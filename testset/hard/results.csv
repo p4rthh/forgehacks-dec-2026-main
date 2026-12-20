@@ -1,0 +1,265 @@
+case_id,case_type,country,template,field,is_absent_truth,ground_truth,claude_run1,claude_run2,gemini_run1,status_setup_A,status_setup_B
+H01,printed,Saudi Arabia,saudi_mea_scan,basic_pay,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,total_pay,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,days_off,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,job_title,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,contract_length_months,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H01,printed,Saudi Arabia,saudi_mea_scan,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,basic_pay,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,total_pay,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,daily_hours,False,12,12,12,12,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,days_off,False,1,1,1,1,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,job_title,True,not stated,domestic_worker,domestic_worker,domestic_worker,WRONG_AGREE,WRONG_AGREE
+H02,printed,Kuwait,kuwait_visa20_scan,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,probation_days,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,recruitment_fees_paid_by,False,employer,employer,employer,employer,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,passport_kept_by_employer,False,False,False,False,False,CORRECT,CORRECT
+H02,printed,Kuwait,kuwait_visa20_scan,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,basic_pay,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,allowances,False,300 QAR,300 QAR,300 QAR,300 QAR,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,total_pay,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,daily_hours,False,8,8,8,8,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,days_off,False,1,1,1,1,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,job_title,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H03,printed,Qatar,qatar_mec,deductions_permitted,True,not stated,True,True,not stated,WRONG_AGREE,CANNOT_VERIFY
+H04,printed,Saudi Arabia,saudi_eoiriyadh,basic_pay,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H04,printed,Saudi Arabia,saudi_eoiriyadh,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H04,printed,Saudi Arabia,saudi_eoiriyadh,total_pay,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H04,printed,Saudi Arabia,saudi_eoiriyadh,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H04,printed,Saudi Arabia,saudi_eoiriyadh,days_off,False,1,1,1,1,CORRECT,CORRECT
+H04,printed,Saudi Arabia,saudi_eoiriyadh,job_title,True,not stated,domestic_worker,domestic_worker,not stated,WRONG_AGREE,CANNOT_VERIFY
+H04,printed,Saudi Arabia,saudi_eoiriyadh,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H04,printed,Saudi Arabia,saudi_eoiriyadh,probation_days,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H04,printed,Saudi Arabia,saudi_eoiriyadh,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H04,printed,Saudi Arabia,saudi_eoiriyadh,passport_kept_by_employer,False,False,False,False,False,CORRECT,CORRECT
+H04,printed,Saudi Arabia,saudi_eoiriyadh,deductions_permitted,False,False,False,False,False,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,basic_pay,False,1800 SAR,1800 SAR,1800 SAR,1800 SAR,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,allowances,False,400 SAR,400 SAR,400 SAR,400 SAR,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,total_pay,False,2200 SAR,2200 SAR,2200 SAR,2200 SAR,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,daily_hours,False,8,8,8,8,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,days_off,False,1,1,1,1,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,job_title,False,electrician,electrician,electrician,electrician,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,recruitment_fees_paid_by,False,employer,employer,employer,employer,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H05,typed_fill,Saudi Arabia,saudi_estigdam,deductions_permitted,False,True,True,True,True,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,basic_pay,False,1600 QAR,1600 QAR,1600 QAR,1600 QAR,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,allowances,False,300 QAR,300 QAR,300 QAR,300 QAR,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,total_pay,False,1900 QAR,1900 QAR,1900 QAR,1900 QAR,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,daily_hours,False,8,8,8,8,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,days_off,False,1,1,1,1,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,job_title,False,welder,welder,welder,welder,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H06,typed_fill,Qatar,qatar_mec,deductions_permitted,True,not stated,True,True,True,WRONG_AGREE,WRONG_AGREE
+H07,typed_fill,UAE,uae_fahr_noncitizen,basic_pay,False,1500 AED,1500 AED,1500 AED,1500 AED,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,allowances,False,500 AED,500 AED,500 AED,500 AED,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,total_pay,False,2000 AED,2000 AED,2000 AED,2000 AED,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,days_off,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,job_title,False,delivery_driver,delivery_driver,delivery_driver,delivery_driver,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,probation_days,False,180,180,180,180,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H07,typed_fill,UAE,uae_fahr_noncitizen,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,basic_pay,False,130 OMR,130 OMR,130 OMR,130 OMR,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,total_pay,False,130 OMR,130 OMR,130 OMR,130 OMR,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,days_off,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,job_title,False,domestic_worker,domestic_worker,domestic_worker,domestic_worker,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,probation_days,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H08,typed_fill,Oman,oman_housemaid,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,basic_pay,False,1700 SAR,1700 SAR,1700 SAR,1500 SAR,CORRECT,CANNOT_VERIFY
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,allowances,False,300 SAR,300 SAR,300 SAR,200 SAR,CORRECT,CANNOT_VERIFY
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,total_pay,False,2000 SAR,2000 SAR,2000 SAR,1700 SAR,CORRECT,CANNOT_VERIFY
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,daily_hours,False,9,9,9,not stated,CORRECT,CANNOT_VERIFY
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,days_off,False,1,1,1,not stated,CORRECT,CANNOT_VERIFY
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,job_title,False,carpenter,carpenter,carpenter,carpenter,CORRECT,CORRECT
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,contract_length_months,False,12,12,12,12,CORRECT,CORRECT
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,probation_days,False,60,60,60,60,CORRECT,CORRECT
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,recruitment_fees_paid_by,False,employer,employer,employer,employer,CORRECT,CORRECT
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H09,handwriting_style,Saudi Arabia,saudi_estigdam,deductions_permitted,False,True,True,True,True,CORRECT,CORRECT
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,basic_pay,False,120 KWD,unreadable,unreadable,not stated,CANNOT_VERIFY,CANNOT_VERIFY
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,total_pay,False,120 KWD,unreadable,unreadable,not stated,CANNOT_VERIFY,CANNOT_VERIFY
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,daily_hours,False,12,12,12,12,CORRECT,CORRECT
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,days_off,False,1,1,1,1,CORRECT,CORRECT
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,job_title,False,private_driver,private_driver,private_driver,private_driver,CORRECT,CORRECT
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,probation_days,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,recruitment_fees_paid_by,False,employer,employer,employer,employer,CORRECT,CORRECT
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,passport_kept_by_employer,False,False,False,False,False,CORRECT,CORRECT
+H10,handwriting_style,Kuwait,kuwait_visa20_scan,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,basic_pay,False,2200 AED,2200 AED,2200 AED,2200 AED,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,allowances,False,600 AED,600 AED,600 AED,600 AED,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,total_pay,False,2800 AED,2800 AED,2800 AED,2800 AED,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,days_off,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,job_title,False,chef,chef,chef,chef,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,contract_length_months,False,36,36,36,36,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,probation_days,False,180,180,180,180,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H11,handwriting_style,UAE,uae_fahr_noncitizen,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,basic_pay,False,1950 SAR,1950 SAR,1950 SAR,1950 SAR,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,total_pay,False,1950 SAR,1950 SAR,1950 SAR,1950 SAR,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,days_off,False,1,1,1,1,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,job_title,False,plumber,plumber,plumber,plumber,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,probation_days,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,passport_kept_by_employer,False,False,False,False,False,CORRECT,CORRECT
+H12,handwriting_style,Saudi Arabia,saudi_eoiriyadh,deductions_permitted,False,False,False,False,False,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,basic_pay,False,2100 SAR,2100 SAR,2100 SAR,2100 SAR,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,allowances,False,500 SAR,500 SAR,500 SAR,500 SAR,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,total_pay,False,2600 SAR,2600 SAR,2600 SAR,2600 SAR,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,daily_hours,False,8,8,8,8,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,days_off,False,2,2,2,2,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,job_title,False,warehouse_worker,warehouse_worker,warehouse_worker,warehouse_worker,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,recruitment_fees_paid_by,False,employer,employer,employer,employer,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H13,stamped,Saudi Arabia,saudi_estigdam,deductions_permitted,False,True,True,True,True,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,basic_pay,False,1850 QAR,1850 QAR,1850 QAR,1850 QAR,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,allowances,False,300 QAR,300 QAR,300 QAR,300 QAR,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,total_pay,False,2150 QAR,2150 QAR,2150 QAR,2150 QAR,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,daily_hours,False,8,8,8,8,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,days_off,False,1,1,1,1,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,job_title,False,hvac_technician,hvac_technician,hvac_technician,hvac_technician,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H14,stamped,Qatar,qatar_mec,deductions_permitted,True,not stated,True,True,not stated,WRONG_AGREE,CANNOT_VERIFY
+H15,stamped,Kuwait,kuwait_visa20_domestic,basic_pay,False,110 KWD,110 KWD,110 KWD,110 KWD,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,total_pay,False,110 KWD,110 KWD,110 KWD,110 KWD,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,days_off,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,job_title,False,domestic_worker,domestic_worker,domestic_worker,domestic_worker,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,probation_days,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H15,stamped,Kuwait,kuwait_visa20_domestic,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H16,stamped,Saudi Arabia,saudi_mea_scan,basic_pay,False,1650 SAR,unreadable,unreadable,1250 SAR,CANNOT_VERIFY,CANNOT_VERIFY
+H16,stamped,Saudi Arabia,saudi_mea_scan,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H16,stamped,Saudi Arabia,saudi_mea_scan,total_pay,False,1650 SAR,unreadable,unreadable,1250 SAR,CANNOT_VERIFY,CANNOT_VERIFY
+H16,stamped,Saudi Arabia,saudi_mea_scan,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H16,stamped,Saudi Arabia,saudi_mea_scan,days_off,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H16,stamped,Saudi Arabia,saudi_mea_scan,job_title,False,security_guard,security_guard,security_guard,security_guard,CORRECT,CORRECT
+H16,stamped,Saudi Arabia,saudi_mea_scan,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H16,stamped,Saudi Arabia,saudi_mea_scan,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H16,stamped,Saudi Arabia,saudi_mea_scan,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H16,stamped,Saudi Arabia,saudi_mea_scan,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H16,stamped,Saudi Arabia,saudi_mea_scan,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,basic_pay,False,1900 SAR,1900 SAR,1900 SAR,1900 SAR,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,allowances,False,450 SAR,450 SAR,450 SAR,450 SAR,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,total_pay,False,2350 SAR,2350 SAR,2350 SAR,2350 SAR,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,daily_hours,False,10,10,10,10,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,days_off,False,1,1,1,1,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,job_title,False,electrician,electrician,electrician,electrician,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,recruitment_fees_paid_by,False,employer,employer,employer,employer,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H17,phone_photo_1280,Saudi Arabia,saudi_estigdam,deductions_permitted,False,True,True,True,True,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,basic_pay,False,1450 QAR,1450 QAR,1450 QAR,1450 QAR,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,allowances,False,300 QAR,300 QAR,300 QAR,300 QAR,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,total_pay,False,1750 QAR,1750 QAR,1750 QAR,1750 QAR,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,daily_hours,False,8,8,8,8,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,days_off,False,1,1,1,1,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,job_title,False,plumber,plumber,plumber,plumber,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H18,phone_photo_1280,Qatar,qatar_mec,deductions_permitted,True,not stated,True,True,True,WRONG_AGREE,WRONG_AGREE
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,basic_pay,False,1250 AED,1250 AED,1250 AED,1250 AED,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,allowances,False,350 AED,350 AED,350 AED,350 AED,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,total_pay,False,1600 AED,1600 AED,1600 AED,1600 AED,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,days_off,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,job_title,False,cleaner,cleaner,cleaner,cleaner,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,probation_days,False,180,180,180,180,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H19,phone_photo_1280,UAE,uae_fahr_noncitizen,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,basic_pay,False,140 KWD,unreadable,unreadable,not stated,CANNOT_VERIFY,CANNOT_VERIFY
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,total_pay,False,140 KWD,unreadable,unreadable,not stated,CANNOT_VERIFY,CANNOT_VERIFY
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,daily_hours,False,12,12,12,12,CORRECT,CORRECT
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,days_off,False,1,1,1,1,CORRECT,CORRECT
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,job_title,False,chef,chef,chef,chef,CORRECT,CORRECT
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,probation_days,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,recruitment_fees_paid_by,False,employer,employer,employer,employer,CORRECT,CORRECT
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,passport_kept_by_employer,False,False,False,False,False,CORRECT,CORRECT
+H20,phone_photo_1280,Kuwait,kuwait_visa20_scan,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,basic_pay,False,2050 SAR,2050 SAR,2050 SAR,2058 SAR,CORRECT,CANNOT_VERIFY
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,allowances,False,350 SAR,350 SAR,350 SAR,350 SAR,CORRECT,CORRECT
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,total_pay,False,2400 SAR,2400 SAR,2400 SAR,2408 SAR,CORRECT,CANNOT_VERIFY
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,daily_hours,False,8,8,8,8,CORRECT,CORRECT
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,days_off,False,1,1,1,1,CORRECT,CORRECT
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,job_title,False,welder,welder,welder,welder,CORRECT,CORRECT
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,contract_length_months,False,36,36,36,24,CORRECT,CANNOT_VERIFY
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,recruitment_fees_paid_by,False,employer,employer,employer,employer,CORRECT,CORRECT
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H21,phone_photo_640,Saudi Arabia,saudi_estigdam,deductions_permitted,False,True,True,True,True,CORRECT,CORRECT
+H22,phone_photo_640,Qatar,qatar_mec,basic_pay,False,1750 QAR,unreadable,unreadable,1400 QAR,CANNOT_VERIFY,CANNOT_VERIFY
+H22,phone_photo_640,Qatar,qatar_mec,allowances,False,300 QAR,300 QAR,300 QAR,300 QAR,CORRECT,CORRECT
+H22,phone_photo_640,Qatar,qatar_mec,total_pay,False,2050 QAR,unreadable,unreadable,1700 QAR,CANNOT_VERIFY,CANNOT_VERIFY
+H22,phone_photo_640,Qatar,qatar_mec,daily_hours,False,8,8,8,8,CORRECT,CORRECT
+H22,phone_photo_640,Qatar,qatar_mec,days_off,False,1,1,1,1,CORRECT,CORRECT
+H22,phone_photo_640,Qatar,qatar_mec,job_title,False,carpenter,unreadable,unreadable,carpenter,CANNOT_VERIFY,CANNOT_VERIFY
+H22,phone_photo_640,Qatar,qatar_mec,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H22,phone_photo_640,Qatar,qatar_mec,probation_days,False,90,90,90,90,CORRECT,CORRECT
+H22,phone_photo_640,Qatar,qatar_mec,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H22,phone_photo_640,Qatar,qatar_mec,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H22,phone_photo_640,Qatar,qatar_mec,deductions_permitted,True,not stated,True,True,not stated,WRONG_AGREE,CANNOT_VERIFY
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,basic_pay,False,2400 AED,2400 AED,2400 AED,2400 AED,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,allowances,False,600 AED,600 AED,600 AED,600 AED,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,total_pay,False,3000 AED,3000 AED,3000 AED,3000 AED,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,daily_hours,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,days_off,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,job_title,False,truck_driver,truck_driver,truck_driver,truck_driver,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,probation_days,False,180,180,180,180,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,recruitment_fees_paid_by,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,passport_kept_by_employer,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H23,phone_photo_640,UAE,uae_fahr_noncitizen,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,basic_pay,False,135 KWD,unreadable,unreadable,unreadable,CANNOT_VERIFY,CANNOT_VERIFY
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,allowances,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,total_pay,False,135 KWD,unreadable,unreadable,unreadable,CANNOT_VERIFY,CANNOT_VERIFY
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,daily_hours,False,12,12,12,12,CORRECT,CORRECT
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,days_off,False,1,1,1,1,CORRECT,CORRECT
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,job_title,False,private_driver,unreadable,private_driver,private_driver,CANNOT_VERIFY,CANNOT_VERIFY
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,contract_length_months,False,24,24,24,24,CORRECT,CORRECT
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,probation_days,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,recruitment_fees_paid_by,False,employer,employer,employer,employer,CORRECT,CORRECT
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,passport_kept_by_employer,False,False,False,False,False,CORRECT,CORRECT
+H24,phone_photo_640,Kuwait,kuwait_visa20_scan,deductions_permitted,True,not stated,not stated,not stated,not stated,CORRECT,CORRECT

@@ -1,0 +1,15 @@
+{
+  "basic_pay": "1600 QAR",
+  "allowances": "300 QAR",
+  "total_pay": "1900 QAR",
+  "daily_hours": 8,
+  "days_off": 1,
+  "job_title": "welder",
+  "contract_length_months": 24,
+  "probation_days": 90,
+  "recruitment_fees_paid_by": "not stated",
+  "passport_kept_by_employer": "not stated",
+  "deductions_permitted": true,
+  "_raw_len": 335,
+  "_elapsed_s": 20.63
+}

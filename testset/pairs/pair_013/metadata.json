@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_013",
+  "invented": true,
+  "split": "text",
+  "language_mix": "devanagari_hinglish",
+  "currency": "AED",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "dedh_hazaar_pay_fee_job_switch",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

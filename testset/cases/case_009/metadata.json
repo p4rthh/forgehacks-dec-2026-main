@@ -1,0 +1,11 @@
+{
+  "case_id": "case_009",
+  "invented": true,
+  "split": "photo",
+  "photo_mode": "normal",
+  "expected_needs_retake": false,
+  "template_source": "saudi_estigdam",
+  "trap_type": "planted_lie_pay_passport_fees",
+  "contract_file": "contract.png",
+  "promise_file": "promise.png"
+}

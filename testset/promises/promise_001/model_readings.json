@@ -1,0 +1,162 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1500,
+      "unit": "SAR/month",
+      "source_text": "Basic salary: dedh hazaar SAR/month (Rs 35,000)",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": "free housing",
+      "unit": null,
+      "source_text": "free food & stay provided ✅",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "duty 8 hr, overtime extra 💰",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week (Friday)",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Urgent requirement: AC Technician ✈️",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract: 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "No agent fee, company pays visa",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Worker keeps passport always",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    }
+  },
+  "reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1500,
+      "unit": "SAR/month",
+      "source_text": "Basic salary: dedh hazaar SAR/month (Rs 35,000)",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": "free housing",
+      "unit": null,
+      "source_text": "free food & stay provided ✅",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "duty 8 hr, overtime extra 💰",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week (Friday)",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Urgent requirement: AC Technician ✈️",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract: 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "No agent fee, company pays visa",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Worker keeps passport always",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    }
+  }
+}

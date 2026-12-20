@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_010",
+  "invented": true,
+  "split": "poster",
+  "language_mix": "english",
+  "currency": "SAR",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "poster_housing_allowance_and_hours_lie",
+  "promise_file": "promise.png",
+  "contract_file": "contract.pdf"
+}

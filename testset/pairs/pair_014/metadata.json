@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_014",
+  "invented": true,
+  "split": "text",
+  "language_mix": "english",
+  "currency": "SAR",
+  "scenario_type": "honest",
+  "pattern_tag": "honest_full_11_match",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

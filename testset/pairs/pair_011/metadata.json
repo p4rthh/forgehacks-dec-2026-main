@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_011",
+  "invented": true,
+  "split": "text",
+  "language_mix": "hinglish",
+  "currency": "SAR",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "hidden_contract_only_passport_and_pay_cut",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

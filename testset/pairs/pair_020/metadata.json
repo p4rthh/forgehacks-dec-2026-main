@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_020",
+  "invented": true,
+  "split": "text",
+  "language_mix": "devanagari_hinglish",
+  "currency": "QAR",
+  "scenario_type": "vague_promise",
+  "pattern_tag": "vague_promise_with_hidden_passport_lie",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_015",
+  "invented": true,
+  "split": "screenshot",
+  "language_mix": "hinglish",
+  "currency": "AED",
+  "scenario_type": "honest",
+  "pattern_tag": "honest_weekly_schedule_free_housing",
+  "promise_file": "promise.png",
+  "contract_file": "contract.pdf"
+}

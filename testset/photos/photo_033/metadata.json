@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_033",
+  "invented": true,
+  "template_source": "saudi_estigdam",
+  "scenario": "cut_off",
+  "expected_outcome": "needs_retake",
+  "expected_reason": "cut_off",
+  "photo_file": "photo.png",
+  "width": 1006,
+  "height": 879
+}

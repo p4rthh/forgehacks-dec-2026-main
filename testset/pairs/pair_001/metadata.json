@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_001",
+  "invented": true,
+  "split": "text",
+  "language_mix": "hinglish",
+  "currency": "SAR",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "pay_passport_fee_lies",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

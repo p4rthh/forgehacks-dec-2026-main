@@ -1,0 +1,60 @@
+{
+  "invented": true,
+  "facts": {
+    "basic_pay": {
+      "status": "read",
+      "value": "1800-2000",
+      "unit": "AED/month"
+    },
+    "allowances": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null
+    },
+    "total_pay": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day"
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week"
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months"
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days"
+    },
+    "recruitment_fees_paid_by": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null
+    },
+    "passport_kept_by_employer": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null
+    },
+    "deductions_permitted": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null
+    }
+  }
+}

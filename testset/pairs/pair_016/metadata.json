@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_016",
+  "invented": true,
+  "split": "text",
+  "language_mix": "devanagari",
+  "currency": "KWD",
+  "scenario_type": "honest",
+  "pattern_tag": "honest_devanagari_kwd_safe_contract_only",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

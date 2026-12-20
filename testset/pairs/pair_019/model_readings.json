@@ -1,0 +1,320 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "promise_reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": "1500-2000",
+      "unit": "AED/month",
+      "source_text": "Salary 1500-2000 AED/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "AED/month",
+      "source_text": "Allowance approx 400 AED/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "duty 8 hr",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Role: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "passport_kept_by_employer": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "deductions_permitted": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    }
+  },
+  "promise_reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": "1500-2000",
+      "unit": "AED/month",
+      "source_text": "Salary 1500-2000 AED/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 300,
+      "unit": "AED/month",
+      "source_text": "Allowance approx 400 AED/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 9,
+      "unit": "hours/day",
+      "source_text": "duty 8 hr",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Role: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "passport_kept_by_employer": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "deductions_permitted": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    }
+  },
+  "contract_reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره ١٨٠٠ درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "AED/month",
+      "source_text": "البند الثاني: بدل السكن والمواصلات ٤٠٠ درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "AED/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري ٢٢٠٠ درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "البند الرابع: ساعات العمل اليومية ٨ ساعات يومياً.",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "البند الخامس: الراحة الأسبوعية ١ يوم إجازة أسبوعياً.",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد ٢٤ شهراً.",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الأول (صاحب العمل) كامل رسوم الاستقدام.",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ العامل بجواز سفره ولا يجوز حجزه.",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند الحادي عشر: لا يجوز خصم أي مبالغ من أجر العامل.",
+      "page": 1
+    }
+  },
+  "contract_reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره 1800 درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "AED/month",
+      "source_text": "البند الثاني: بدل السكن والمواصلات 400 درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "AED/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري 2200 درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "البند الرابع: ساعات العمل اليومية 8 ساعات يومياً.",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "البند الخامس: الراحة الأسبوعية 1 يوم إجازة أسبوعياً.",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد 24 شهراً.",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الأول (صاحب العمل) كامل رسوم الاستقدام.",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ العامل بجواز سفره ولا يجوز حجزه.",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند الحادي عشر: لا يجوز خصم أي مبالغ من أجر العامل.",
+      "page": 1
+    }
+  }
+}

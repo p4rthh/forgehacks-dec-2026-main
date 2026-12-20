@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_045",
+  "invented": true,
+  "template_source": "saudi_estigdam",
+  "scenario": "desk_framed_cut_off",
+  "expected_outcome": "needs_retake",
+  "expected_reason": "cut_off",
+  "photo_file": "photo.png",
+  "width": 1156,
+  "height": 1048
+}

@@ -1,0 +1,320 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "promise_reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "Basic 1800 AED/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": "free housing",
+      "unit": null,
+      "source_text": "free food & stay provided",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "Total 1800 AED/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "duty 8 hr, overtime extra",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "Weekly rest: 1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Kaam: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Duration 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "Probation 90 days",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "Company pays visa",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Worker keeps passport",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "No salary deductions",
+      "page": 1
+    }
+  },
+  "promise_reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "Basic 1800 AED/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": "free housing",
+      "unit": null,
+      "source_text": "free food & stay provided",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "Total 1800 AED/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "duty 8 hr, overtime extra",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "Weekly rest: 1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Kaam: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Duration 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "Probation 90 days",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "Company pays visa",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Worker keeps passport",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "No salary deductions",
+      "page": 1
+    }
+  },
+  "contract_reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره ١٨٠٠ درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "allowances": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري ١٨٠٠ درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 12,
+      "unit": "hours/day",
+      "source_text": "البند الرابع: ساعات العمل اليومية ١٢ ساعات يومياً.",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 0,
+      "unit": "days/week",
+      "source_text": "البند الخامس: الراحة الأسبوعية ٠ يوم إجازة أسبوعياً.",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد ٢٤ شهراً.",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 180,
+      "unit": "days",
+      "source_text": "البند الثامن: يخضع الطرف الثاني لفترة تجربة مدتها ١٨٠ يوماً.",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الأول (صاحب العمل) كامل رسوم الاستقدام.",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ العامل بجواز سفره ولا يجوز حجزه.",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند الحادي عشر: لا يجوز خصم أي مبالغ من أجر العامل.",
+      "page": 1
+    }
+  },
+  "contract_reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره 1800 درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "allowances": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري 1800 درهم إماراتي شهرياً.",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 12,
+      "unit": "hours/day",
+      "source_text": "البند الرابع: ساعات العمل اليومية 12 ساعات يومياً.",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 0,
+      "unit": "days/week",
+      "source_text": "البند الخامس: الراحة الأسبوعية 0 يوم إجازة أسبوعياً.",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد 24 شهراً.",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 180,
+      "unit": "days",
+      "source_text": "البند الثامن: يخضع الطرف الثاني لفترة تجربة مدتها 180 يوماً.",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الأول (صاحب العمل) كامل رسوم الاستقدام.",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ العامل بجواز سفره ولا يجوز حجزه.",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند الحادي عشر: لا يجوز خصم أي مبالغ من أجر العامل.",
+      "page": 1
+    }
+  }
+}

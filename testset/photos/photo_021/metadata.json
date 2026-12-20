@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_021",
+  "invented": true,
+  "template_source": "uae_fahr",
+  "scenario": "low_light",
+  "expected_outcome": "needs_retake",
+  "expected_reason": "too_dark",
+  "photo_file": "photo.png",
+  "width": 2350,
+  "height": 1667
+}

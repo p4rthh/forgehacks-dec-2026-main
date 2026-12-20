@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_018",
+  "invented": true,
+  "split": "text",
+  "language_mix": "hinglish",
+  "currency": "SAR",
+  "scenario_type": "vague_promise",
+  "pattern_tag": "vague_promise_not_stated",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

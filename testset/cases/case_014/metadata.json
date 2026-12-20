@@ -1,0 +1,11 @@
+{
+  "case_id": "case_014",
+  "invented": true,
+  "split": "scan",
+  "photo_mode": "normal",
+  "expected_needs_retake": false,
+  "template_source": "uae_fahr",
+  "trap_type": "planted_lie_deductions_and_length",
+  "contract_file": "contract.png",
+  "promise_file": "promise.png"
+}

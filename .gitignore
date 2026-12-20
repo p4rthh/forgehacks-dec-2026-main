@@ -1,0 +1,4 @@
+.board/
+.env*
+!.env.example
+__pycache__/

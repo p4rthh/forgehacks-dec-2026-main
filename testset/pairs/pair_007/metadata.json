@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_007",
+  "invented": true,
+  "split": "text",
+  "language_mix": "english",
+  "currency": "SAR",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "days_off_and_passport_kept",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

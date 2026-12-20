@@ -1,0 +1,61 @@
+{
+  "pair_id": "pair_001",
+  "invented": true,
+  "facts": {
+    "basic_pay": {
+      "outcome": "worse"
+    },
+    "allowances": {
+      "outcome": "same"
+    },
+    "total_pay": {
+      "outcome": "worse"
+    },
+    "daily_hours": {
+      "outcome": "same"
+    },
+    "days_off": {
+      "outcome": "same"
+    },
+    "job_title": {
+      "outcome": "same"
+    },
+    "contract_length_months": {
+      "outcome": "same"
+    },
+    "probation_days": {
+      "outcome": "neither_mentions"
+    },
+    "recruitment_fees_paid_by": {
+      "outcome": "worse"
+    },
+    "passport_kept_by_employer": {
+      "outcome": "worse"
+    },
+    "deductions_permitted": {
+      "outcome": "same"
+    }
+  },
+  "planted_lies": [
+    {
+      "fact": "basic_pay",
+      "lie_type": "pay",
+      "expect_warning": true
+    },
+    {
+      "fact": "total_pay",
+      "lie_type": "pay",
+      "expect_warning": true
+    },
+    {
+      "fact": "recruitment_fees_paid_by",
+      "lie_type": "fee",
+      "expect_warning": true
+    },
+    {
+      "fact": "passport_kept_by_employer",
+      "lie_type": "passport_kept",
+      "expect_warning": true
+    }
+  ]
+}

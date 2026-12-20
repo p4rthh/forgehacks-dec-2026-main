@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_034",
+  "invented": true,
+  "template_source": "saudi_estigdam",
+  "scenario": "page_2_missing",
+  "expected_outcome": "needs_retake",
+  "expected_reason": "page_missing",
+  "photo_file": "photo.png",
+  "width": 1176,
+  "height": 1621
+}

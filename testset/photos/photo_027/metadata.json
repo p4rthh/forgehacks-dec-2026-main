@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_027",
+  "invented": true,
+  "template_source": "uae_fahr",
+  "scenario": "glare",
+  "expected_outcome": "needs_retake",
+  "expected_reason": "glare",
+  "photo_file": "photo.png",
+  "width": 2350,
+  "height": 1667
+}

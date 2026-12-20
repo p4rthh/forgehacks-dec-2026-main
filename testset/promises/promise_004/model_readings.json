@@ -1,0 +1,162 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1600,
+      "unit": "AED/month",
+      "source_text": "Basic 1600 AED/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "total_pay": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "8 hours per day",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "contract_length_months": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "passport_kept_by_employer": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "deductions_permitted": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    }
+  },
+  "reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1600,
+      "unit": "AED/month",
+      "source_text": "Basic 1600 AED/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "total_pay": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "8 hours per day",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "contract_length_months": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "passport_kept_by_employer": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "deductions_permitted": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    }
+  }
+}

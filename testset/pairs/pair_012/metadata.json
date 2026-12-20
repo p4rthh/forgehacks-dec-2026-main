@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_012",
+  "invented": true,
+  "split": "text",
+  "language_mix": "english",
+  "currency": "OMR",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "omr_fee_days_off_length",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_006",
+  "invented": true,
+  "split": "text",
+  "language_mix": "hinglish",
+  "currency": "BHD",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "bhd_pay_and_hours_lie",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_032",
+  "invented": true,
+  "template_source": "uae_fahr",
+  "scenario": "cut_off",
+  "expected_outcome": "needs_retake",
+  "expected_reason": "cut_off",
+  "photo_file": "photo.png",
+  "width": 1022,
+  "height": 906
+}

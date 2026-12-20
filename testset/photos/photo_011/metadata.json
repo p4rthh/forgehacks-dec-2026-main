@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_011",
+  "invented": true,
+  "template_source": "saudi_estigdam",
+  "scenario": "strongly_tilted",
+  "expected_outcome": "ok",
+  "expected_reason": null,
+  "photo_file": "photo.png",
+  "width": 2630,
+  "height": 2095
+}

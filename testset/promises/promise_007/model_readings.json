@@ -1,0 +1,162 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "SAR/month",
+      "source_text": "Basic 1800 SAR/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month",
+      "source_text": "Allowance 400 SAR/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "SAR/month",
+      "source_text": "Total 2200 SAR/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "Duty 8 hr daily",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Position: AC Technician 🔧",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "90 days probation",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "Company pays all fees",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Passport stays with worker",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "No deductions",
+      "page": 1
+    }
+  },
+  "reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "SAR/month",
+      "source_text": "Basic 1800 SAR/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month",
+      "source_text": "Allowance 400 SAR/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "SAR/month",
+      "source_text": "Total 2200 SAR/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "Duty 8 hr daily",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Position: AC Technician 🔧",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "90 days probation",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "Company pays all fees",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Passport stays with worker",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "No deductions",
+      "page": 1
+    }
+  }
+}

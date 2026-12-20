@@ -1,0 +1,173 @@
+{
+  "checked_date": "2026-12-19",
+  "rules": [
+    {
+      "id": "IN_RA_FEE_CAP",
+      "country": "IN",
+      "facts": [
+        "recruitment_fee_amount"
+      ],
+      "limit": {
+        "type": "max_amount",
+        "amount": 35400,
+        "currency": "INR",
+        "base_amount": 30000,
+        "gst_percent": 18
+      },
+      "rule_says": "A registered Indian recruiting agent may charge at most 30,000 INR plus 18% GST (35,400 INR total) and must issue a receipt.",
+      "source": {
+        "title": "Press Information Bureau / Ministry of External Affairs, Government of India",
+        "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1985025",
+        "quote": "service charges more than Rs. 30,000 + GST (18%), in respect of services provided by it to that emigrant and the recruiting agent shall issue a receipt to the emigrant for the amount collected by it in this regard."
+      },
+      "checked_date": "2026-12-19"
+    },
+    {
+      "id": "SA_MRW_2025",
+      "country": "SA",
+      "facts": [
+        "basic_pay",
+        "job_title"
+      ],
+      "limit": {
+        "type": "min_wage_by_role",
+        "currency": "SAR",
+        "period": "month",
+        "roles": {
+          "ordinary labour": 1700,
+          "general labour": 1700,
+          "construction labour": 1700,
+          "labourer": 1700,
+          "cleaner": 1600,
+          "helper": 1600,
+          "domestic worker": 1500,
+          "domestic helper": 1500,
+          "agricultural labour": 1500,
+          "gardener": 1500,
+          "mason": 1800,
+          "carpenter": 1800,
+          "steel fixer": 1800,
+          "tailor": 1800,
+          "decorator": 1900,
+          "fisherman": 1900,
+          "plumber": 1900,
+          "fabricator": 1900,
+          "denter": 1900,
+          "tile fixer": 1900,
+          "mechanic": 2000,
+          "cook": 2000,
+          "waiter": 1600,
+          "steward": 1600,
+          "supervisor": 2300,
+          "air conditioning technician": 2000,
+          "electrician": 3000,
+          "auto electrician": 3000,
+          "driver": 3000,
+          "nurse": 3000,
+          "lab technician": 3000,
+          "draftsman": 2700,
+          "clerk": 3500,
+          "typist": 3500,
+          "secretary": 4000,
+          "crane operator": 4000,
+          "heavy equipment operator": 5000,
+          "computer operator": 5000,
+          "accountant": 5500,
+          "computer programmer": 7000
+        }
+      },
+      "rule_says": "Published 2025 minimum referral wage (in SAR/month) set by the Embassy of India, Riyadh for listed occupations.",
+      "source": {
+        "title": "Embassy of India, Riyadh — Referral Wages for 2025",
+        "url": "https://www.eoiriyadh.gov.in/page/referral-wages/",
+        "quote": "Referral Wages for 2025 Category Wages (In SR)"
+      },
+      "checked_date": "2026-12-19"
+    },
+    {
+      "id": "SA_RECRUITMENT_FEES",
+      "country": "SA",
+      "facts": [
+        "recruitment_fees_paid_by"
+      ],
+      "limit": {
+        "type": "employer_pays_fees"
+      },
+      "rule_says": "The employer bears the fees for recruitment of non-Saudi workers, residence permits (Iqama), and work permits.",
+      "source": {
+        "title": "Saudi Ministry of Human Resources and Social Development — Labor Law, Article 40(1)",
+        "url": "https://www.hrsd.gov.sa/sites/default/files/2017-05/LABOR%20LAW.pdf",
+        "quote": "An employer shall incur the fees pertaining to recruitment of non-Saudi workers, the fees of the residence permit (Iqama) and work permit together with their renewal"
+      },
+      "checked_date": "2026-12-19"
+    },
+    {
+      "id": "QA_RECRUITMENT_FEES",
+      "country": "QA",
+      "facts": [
+        "recruitment_fees_paid_by"
+      ],
+      "limit": {
+        "type": "employer_pays_fees"
+      },
+      "rule_says": "Charging recruitment fees to workers is forbidden under Qatar Labour Law No. 14 of 2004 and Ministerial Order No. 8 of 2005.",
+      "source": {
+        "title": "ILO Governing Body report citing Qatar Labour Law No. 14 of 2004 and Ministerial Order No. 8 of 2005",
+        "url": "https://www.ilo.org/media/192491/download",
+        "quote": "Labour Law No. 2004 and Ministerial Order No. 8 of 2005 issued thereunder strictly forbid the charging of fees to workers."
+      },
+      "checked_date": "2026-12-19"
+    },
+    {
+      "id": "QA_PASSPORT_RETURN",
+      "country": "QA",
+      "facts": [
+        "passport_kept_by_employer"
+      ],
+      "limit": {
+        "type": "passport_not_retained"
+      },
+      "rule_says": "The employer must hand back the worker's passport after residence procedures, unless the worker requests in writing to keep it there, and must return it on request.",
+      "source": {
+        "title": "Qatar Ministry of Justice — Law No. (21) of 2015, Article 8",
+        "url": "https://www.moj.gov.qa/sites/default/files/MOJ_nqo/laws/Law%20No.%20(21)%20of%202015%20Regulating%20Entry,%20Exit%20&%20Residency%20of%20Expatriates.pdf",
+        "quote": "The employer shall hand over to the expatriate for work his passport or travel document after finalising the actions for permission and renewal, unless such expatriate has requested the employer in writing to keep it, provided that it shall be handed over to him upon request."
+      },
+      "checked_date": "2026-12-19"
+    },
+    {
+      "id": "OM_RECRUITMENT_FEES",
+      "country": "OM",
+      "facts": [
+        "recruitment_fees_paid_by"
+      ],
+      "limit": {
+        "type": "employer_pays_fees"
+      },
+      "rule_says": "Charging workers any amounts in return for employing them is prohibited under Oman Labour Law, Article 31.",
+      "source": {
+        "title": "Oman Labour Law — Royal Decree No. 53/2023, Article 31",
+        "url": "https://decree.om/2023/rd20230053/",
+        "quote": "It is also prohibited to charge any amounts to the workers whose recruitment is permitted in return for employing him."
+      },
+      "checked_date": "2026-12-19"
+    },
+    {
+      "id": "OM_PASSPORT_RETENTION",
+      "country": "OM",
+      "facts": [
+        "passport_kept_by_employer"
+      ],
+      "limit": {
+        "type": "passport_not_retained"
+      },
+      "rule_says": "The employer may not keep the worker's passport or personal documents except with the worker's written consent.",
+      "source": {
+        "title": "Oman Labour Law — Royal Decree No. 53/2023, Article 6",
+        "url": "https://decree.om/2023/rd20230053/",
+        "quote": "It is not permitted for the employer to keep the passport of the worker or his personal documents except with the written consent of the worker."
+      },
+      "checked_date": "2026-12-19"
+    }
+  ]
+}

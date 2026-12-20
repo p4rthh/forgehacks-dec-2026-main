@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_009",
+  "invented": true,
+  "split": "text",
+  "language_mix": "devanagari",
+  "currency": "QAR",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "devanagari_pay_and_length_lie",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

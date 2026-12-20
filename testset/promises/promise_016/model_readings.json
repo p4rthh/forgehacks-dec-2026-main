@@ -1,0 +1,162 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "Basic Pay: 1800 AED/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "AED/month",
+      "source_text": "Allowances: 400 AED/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "AED/month",
+      "source_text": "Total Pay: 2200 AED/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "Working Hours: 8 hours per day",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "Days Off: 1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Job Title: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract Length: 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "Probation: 90 days",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "Recruitment Fees: Paid by employer",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Passport: Worker keeps passport",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Deductions: Not permitted",
+      "page": 1
+    }
+  },
+  "reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "AED/month",
+      "source_text": "Basic Pay: 1800 AED/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "AED/month",
+      "source_text": "Allowances: 400 AED/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "AED/month",
+      "source_text": "Total Pay: 2200 AED/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "Working Hours: 8 hours per day",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "Days Off: 1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Job Title: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract Length: 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "Probation: 90 days",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "Recruitment Fees: Paid by employer",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Passport: Worker keeps passport",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Deductions: Not permitted",
+      "page": 1
+    }
+  }
+}

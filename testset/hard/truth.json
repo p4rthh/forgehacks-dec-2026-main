@@ -1,0 +1,482 @@
+{
+  "H01": {
+    "case_id": "H01",
+    "case_type": "printed",
+    "country": "Saudi Arabia",
+    "template": "saudi_mea_scan",
+    "num_pages": 4,
+    "truth": {
+      "basic_pay": "not stated",
+      "allowances": "not stated",
+      "total_pay": "not stated",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "not stated",
+      "contract_length_months": "not stated",
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H02": {
+    "case_id": "H02",
+    "case_type": "printed",
+    "country": "Kuwait",
+    "template": "kuwait_visa20_scan",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "not stated",
+      "allowances": "not stated",
+      "total_pay": "not stated",
+      "daily_hours": 12,
+      "days_off": 1,
+      "job_title": "not stated",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H03": {
+    "case_id": "H03",
+    "case_type": "printed",
+    "country": "Qatar",
+    "template": "qatar_mec",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "not stated",
+      "allowances": "300 QAR",
+      "total_pay": "not stated",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "not stated",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H04": {
+    "case_id": "H04",
+    "case_type": "printed",
+    "country": "Saudi Arabia",
+    "template": "saudi_eoiriyadh",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "not stated",
+      "allowances": "not stated",
+      "total_pay": "not stated",
+      "daily_hours": "not stated",
+      "days_off": 1,
+      "job_title": "not stated",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": false
+    }
+  },
+  "H05": {
+    "case_id": "H05",
+    "case_type": "typed_fill",
+    "country": "Saudi Arabia",
+    "template": "saudi_estigdam",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1800 SAR",
+      "allowances": "400 SAR",
+      "total_pay": "2200 SAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "electrician",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": true
+    }
+  },
+  "H06": {
+    "case_id": "H06",
+    "case_type": "typed_fill",
+    "country": "Qatar",
+    "template": "qatar_mec",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1600 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "1900 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "welder",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H07": {
+    "case_id": "H07",
+    "case_type": "typed_fill",
+    "country": "UAE",
+    "template": "uae_fahr_noncitizen",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "1500 AED",
+      "allowances": "500 AED",
+      "total_pay": "2000 AED",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "delivery_driver",
+      "contract_length_months": 24,
+      "probation_days": 180,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H08": {
+    "case_id": "H08",
+    "case_type": "typed_fill",
+    "country": "Oman",
+    "template": "oman_housemaid",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "130 OMR",
+      "allowances": "not stated",
+      "total_pay": "130 OMR",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "housemaid",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H09": {
+    "case_id": "H09",
+    "case_type": "handwriting_style",
+    "country": "Saudi Arabia",
+    "template": "saudi_estigdam",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1700 SAR",
+      "allowances": "300 SAR",
+      "total_pay": "2000 SAR",
+      "daily_hours": 9,
+      "days_off": 1,
+      "job_title": "carpenter",
+      "contract_length_months": 12,
+      "probation_days": 60,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": true
+    }
+  },
+  "H10": {
+    "case_id": "H10",
+    "case_type": "handwriting_style",
+    "country": "Kuwait",
+    "template": "kuwait_visa20_scan",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "120 KWD",
+      "allowances": "not stated",
+      "total_pay": "120 KWD",
+      "daily_hours": 12,
+      "days_off": 1,
+      "job_title": "private_driver",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H11": {
+    "case_id": "H11",
+    "case_type": "handwriting_style",
+    "country": "UAE",
+    "template": "uae_fahr_noncitizen",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "2200 AED",
+      "allowances": "600 AED",
+      "total_pay": "2800 AED",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "chef",
+      "contract_length_months": 36,
+      "probation_days": 180,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H12": {
+    "case_id": "H12",
+    "case_type": "handwriting_style",
+    "country": "Saudi Arabia",
+    "template": "saudi_eoiriyadh",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1950 SAR",
+      "allowances": "not stated",
+      "total_pay": "1950 SAR",
+      "daily_hours": "not stated",
+      "days_off": 1,
+      "job_title": "plumber",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": false
+    }
+  },
+  "H13": {
+    "case_id": "H13",
+    "case_type": "stamped",
+    "country": "Saudi Arabia",
+    "template": "saudi_estigdam",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "2100 SAR",
+      "allowances": "500 SAR",
+      "total_pay": "2600 SAR",
+      "daily_hours": 8,
+      "days_off": 2,
+      "job_title": "warehouse_worker",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": true
+    }
+  },
+  "H14": {
+    "case_id": "H14",
+    "case_type": "stamped",
+    "country": "Qatar",
+    "template": "qatar_mec",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1850 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "2150 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "hvac_technician",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H15": {
+    "case_id": "H15",
+    "case_type": "stamped",
+    "country": "Kuwait",
+    "template": "kuwait_visa20_domestic",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "110 KWD",
+      "allowances": "not stated",
+      "total_pay": "110 KWD",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "domestic_worker",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H16": {
+    "case_id": "H16",
+    "case_type": "stamped",
+    "country": "Saudi Arabia",
+    "template": "saudi_mea_scan",
+    "num_pages": 4,
+    "truth": {
+      "basic_pay": "1650 SAR",
+      "allowances": "not stated",
+      "total_pay": "1650 SAR",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "security_guard",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H17": {
+    "case_id": "H17",
+    "case_type": "phone_photo_1280",
+    "country": "Saudi Arabia",
+    "template": "saudi_estigdam",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1900 SAR",
+      "allowances": "450 SAR",
+      "total_pay": "2350 SAR",
+      "daily_hours": 10,
+      "days_off": 1,
+      "job_title": "electrician",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": true
+    }
+  },
+  "H18": {
+    "case_id": "H18",
+    "case_type": "phone_photo_1280",
+    "country": "Qatar",
+    "template": "qatar_mec",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1450 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "1750 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "plumber",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H19": {
+    "case_id": "H19",
+    "case_type": "phone_photo_1280",
+    "country": "UAE",
+    "template": "uae_fahr_noncitizen",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "1250 AED",
+      "allowances": "350 AED",
+      "total_pay": "1600 AED",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "cleaner",
+      "contract_length_months": 24,
+      "probation_days": 180,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H20": {
+    "case_id": "H20",
+    "case_type": "phone_photo_1280",
+    "country": "Kuwait",
+    "template": "kuwait_visa20_scan",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "140 KWD",
+      "allowances": "not stated",
+      "total_pay": "140 KWD",
+      "daily_hours": 12,
+      "days_off": 1,
+      "job_title": "chef",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H21": {
+    "case_id": "H21",
+    "case_type": "phone_photo_640",
+    "country": "Saudi Arabia",
+    "template": "saudi_estigdam",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "2050 SAR",
+      "allowances": "350 SAR",
+      "total_pay": "2400 SAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "welder",
+      "contract_length_months": 36,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": true
+    }
+  },
+  "H22": {
+    "case_id": "H22",
+    "case_type": "phone_photo_640",
+    "country": "Qatar",
+    "template": "qatar_mec",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1750 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "2050 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "carpenter",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H23": {
+    "case_id": "H23",
+    "case_type": "phone_photo_640",
+    "country": "UAE",
+    "template": "uae_fahr_noncitizen",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "2400 AED",
+      "allowances": "600 AED",
+      "total_pay": "3000 AED",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "truck_driver",
+      "contract_length_months": 24,
+      "probation_days": 180,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    }
+  },
+  "H24": {
+    "case_id": "H24",
+    "case_type": "phone_photo_640",
+    "country": "Kuwait",
+    "template": "kuwait_visa20_scan",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "135 KWD",
+      "allowances": "not stated",
+      "total_pay": "135 KWD",
+      "daily_hours": 12,
+      "days_off": 1,
+      "job_title": "private_driver",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": "not stated"
+    }
+  }
+}

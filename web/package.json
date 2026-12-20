@@ -1,0 +1,28 @@
+{
+  "name": "samedeal-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:e2e": "playwright test",
+    "build:service": "NEXT_DIST_DIR=.next-service NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766 next build",
+    "demo-data": "python3 scripts/build-demo-data.py",
+    "demo-data:check": "python3 scripts/build-demo-data.py --check",
+    "error-codes:check": "node scripts/check-error-codes.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "^22.19.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  }
+}

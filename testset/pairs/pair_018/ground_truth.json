@@ -1,0 +1,40 @@
+{
+  "pair_id": "pair_018",
+  "invented": true,
+  "facts": {
+    "basic_pay": {
+      "outcome": "contract_only"
+    },
+    "allowances": {
+      "outcome": "neither_mentions"
+    },
+    "total_pay": {
+      "outcome": "contract_only"
+    },
+    "daily_hours": {
+      "outcome": "contract_only"
+    },
+    "days_off": {
+      "outcome": "same"
+    },
+    "job_title": {
+      "outcome": "contract_only"
+    },
+    "contract_length_months": {
+      "outcome": "contract_only"
+    },
+    "probation_days": {
+      "outcome": "contract_only"
+    },
+    "recruitment_fees_paid_by": {
+      "outcome": "contract_only"
+    },
+    "passport_kept_by_employer": {
+      "outcome": "contract_only"
+    },
+    "deductions_permitted": {
+      "outcome": "contract_only"
+    }
+  },
+  "planted_lies": []
+}

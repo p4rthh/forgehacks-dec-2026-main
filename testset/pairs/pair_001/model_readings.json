@@ -1,0 +1,320 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "promise_reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "SAR/month",
+      "source_text": "Basic salary: 1.8k SAR/month (INR 43,000)",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month",
+      "source_text": "Food & stay allowance 400 SAR/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "SAR/month",
+      "source_text": "Total 2200 SAR/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "duty 8 hr, overtime extra",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Urgent requirement: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "No agent fee, company pays visa",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Worker keeps passport always",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "No deductions",
+      "page": 1
+    }
+  },
+  "promise_reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "SAR/month",
+      "source_text": "Basic salary: 1.8k SAR/month (INR 43,000)",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month",
+      "source_text": "Food & stay allowance 400 SAR/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "SAR/month",
+      "source_text": "Total 2200 SAR/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "duty 8 hr, overtime extra",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Urgent requirement: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "No agent fee, company pays visa",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Worker keeps passport always",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "No deductions",
+      "page": 1
+    }
+  },
+  "contract_reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1200,
+      "unit": "SAR/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره ١٢٠٠ ريال سعودي شهرياً.",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month",
+      "source_text": "البند الثاني: بدل السكن والمواصلات ٤٠٠ ريال سعودي شهرياً.",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 1600,
+      "unit": "SAR/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري ١٦٠٠ ريال سعودي شهرياً.",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "البند الرابع: ساعات العمل اليومية ٨ ساعات يومياً.",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "البند الخامس: الراحة الأسبوعية ١ يوم إجازة أسبوعياً.",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد ٢٤ شهراً.",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "worker",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الثاني (العامل) رسوم الاستقدام.",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ صاحب العمل بجواز السفر طوال مدة العقد.",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند الحادي عشر: لا يجوز خصم أي مبالغ من أجر العامل.",
+      "page": 1
+    }
+  },
+  "contract_reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1200,
+      "unit": "SAR/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره 1200 ريال سعودي شهرياً.",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month",
+      "source_text": "البند الثاني: بدل السكن والمواصلات 400 ريال سعودي شهرياً.",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 1600,
+      "unit": "SAR/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري 1600 ريال سعودي شهرياً.",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "البند الرابع: ساعات العمل اليومية 8 ساعات يومياً.",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "البند الخامس: الراحة الأسبوعية 1 يوم إجازة أسبوعياً.",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد 24 شهراً.",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "worker",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الثاني (العامل) رسوم الاستقدام.",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ صاحب العمل بجواز السفر طوال مدة العقد.",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند الحادي عشر: لا يجوز خصم أي مبالغ من أجر العامل.",
+      "page": 1
+    }
+  }
+}

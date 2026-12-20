@@ -1,0 +1,320 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "promise_reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 150,
+      "unit": "KWD/month",
+      "source_text": "Basic: १५० KWD/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 30,
+      "unit": "KWD/month",
+      "source_text": "Allowance: ३० KWD/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 180,
+      "unit": "KWD/month",
+      "source_text": "Total: १८० KWD/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "Working hours: 8 hours per day",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Job: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract length: 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "Probation: 90 days",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "Company pays visa fees",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Worker keeps passport",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "No salary deductions",
+      "page": 1
+    }
+  },
+  "promise_reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 150,
+      "unit": "KWD/month",
+      "source_text": "Basic: १५० KWD/month",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 30,
+      "unit": "KWD/month",
+      "source_text": "Allowance: ३० KWD/month",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 180,
+      "unit": "KWD/month",
+      "source_text": "Total: १८० KWD/month",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "Working hours: 8 hours per day",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "1 day off per week",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "Job: AC Technician",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "Contract length: 24 months",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "Probation: 90 days",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "Company pays visa fees",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "Worker keeps passport",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "No salary deductions",
+      "page": 1
+    }
+  },
+  "contract_reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": 150,
+      "unit": "KWD/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره ١٥٠ دينار كويتي شهرياً.",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 30,
+      "unit": "KWD/month",
+      "source_text": "البند الثاني: بدل السكن والمواصلات ٣٠ دينار كويتي شهرياً.",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 180,
+      "unit": "KWD/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري ١٨٠ دينار كويتي شهرياً.",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "البند الرابع: ساعات العمل اليومية ٨ ساعات يومياً.",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "البند الخامس: الراحة الأسبوعية ١ يوم إجازة أسبوعياً.",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 48,
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد ٤٨ شهراً.",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "البند الثامن: يخضع الطرف الثاني لفترة تجربة مدتها ٩٠ يوماً.",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الأول (صاحب العمل) كامل رسوم الاستقدام.",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ العامل بجواز سفره ولا يجوز حجزه.",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "البند الحادي عشر: يحق لصاحب العمل إجراء خصومات عامة من الراتب.",
+      "page": 1
+    }
+  },
+  "contract_reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 150,
+      "unit": "KWD/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره 150 دينار كويتي شهرياً.",
+      "page": 1
+    },
+    "allowances": {
+      "status": "read",
+      "value": 30,
+      "unit": "KWD/month",
+      "source_text": "البند الثاني: بدل السكن والمواصلات 30 دينار كويتي شهرياً.",
+      "page": 1
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 180,
+      "unit": "KWD/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري 180 دينار كويتي شهرياً.",
+      "page": 1
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "البند الرابع: ساعات العمل اليومية 8 ساعات يومياً.",
+      "page": 1
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "البند الخامس: الراحة الأسبوعية 1 يوم إجازة أسبوعياً.",
+      "page": 1
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 48,
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد 48 شهراً.",
+      "page": 1
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "البند الثامن: يخضع الطرف الثاني لفترة تجربة مدتها 90 يوماً.",
+      "page": 1
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الأول (صاحب العمل) كامل رسوم الاستقدام.",
+      "page": 1
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ العامل بجواز سفره ولا يجوز حجزه.",
+      "page": 1
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "البند الحادي عشر: يحق لصاحب العمل إجراء خصومات عامة من الراتب.",
+      "page": 1
+    }
+  }
+}

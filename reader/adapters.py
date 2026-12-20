@@ -1,0 +1,370 @@
+"""Swappable AI model adapter interface for dual-family document reading."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+import base64
+import json
+from typing import Any, Callable
+import urllib.request
+
+from reader.env import get_backend_api_key
+from reader.preprocess import PageImage
+from reader.prompts import build_extraction_prompt, build_promise_extraction_prompt
+from reader.schema import ALL_FACT_NAMES, FACT_NAMES, RawFactExtraction, ReadMode
+
+
+def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]:
+    """Parse a model's JSON response into RawFactExtraction objects, tolerating prose/notes."""
+    cleaned = payload_text.strip()
+    if "```" in cleaned:
+        start_fence = cleaned.find("```")
+        end_fence = cleaned.find("```", start_fence + 3)
+        if end_fence != -1:
+            inner = cleaned[start_fence + 3 : end_fence].strip()
+            if inner.lower().startswith("json"):
+                inner = inner[4:].strip()
+            cleaned = inner
+
+    decoder = json.JSONDecoder()
+    data: Any = None
+    pos = 0
+    while True:
+        brace_idx = cleaned.find("{", pos)
+        if brace_idx == -1:
+            break
+        try:
+            candidate, end_idx = decoder.raw_decode(cleaned, idx=brace_idx)
+        except json.JSONDecodeError:
+            pos = brace_idx + 1
+            continue
+        if isinstance(candidate, dict) and ("facts" in candidate or any(k in candidate for k in ALL_FACT_NAMES)):
+            data = candidate
+            break
+        if data is None and isinstance(candidate, dict):
+            data = candidate
+        pos = end_idx
+
+    if data is None:
+        raise ValueError("Model response contained no valid JSON facts object")
+
+    raw_container = data.get("facts", data) if isinstance(data, dict) else {}
+    if isinstance(raw_container, list):
+        raw_facts: dict[str, Any] = {
+            item["fact"]: item
+            for item in raw_container
+            if isinstance(item, dict) and isinstance(item.get("fact"), str)
+        }
+    elif isinstance(raw_container, dict):
+        raw_facts = raw_container
+    else:
+        raw_facts = {}
+    parsed: dict[str, RawFactExtraction] = {}
+
+    for fact_name in FACT_NAMES:
+        entry = raw_facts.get(fact_name)
+        if not isinstance(entry, dict):
+            parsed[fact_name] = RawFactExtraction(fact=fact_name, status="not_stated")
+            continue
+        parsed[fact_name] = RawFactExtraction(
+            fact=fact_name,
+            status=entry.get("status", "not_stated"),
+            value=entry.get("value"),
+            unit=entry.get("unit"),
+            source_text=entry.get("source_text"),
+            page=entry.get("page"),
+            from_header=bool(entry.get("from_header", False)),
+            conditional_only=bool(entry.get("conditional_only", False)),
+        )
+    for fact_name in ALL_FACT_NAMES:
+        if fact_name in parsed:
+            continue
+        entry = raw_facts.get(fact_name)
+        if not isinstance(entry, dict):
+            continue
+        parsed[fact_name] = RawFactExtraction(
+            fact=fact_name,
+            status=entry.get("status", "not_stated"),
+            value=entry.get("value"),
+            unit=entry.get("unit"),
+            source_text=entry.get("source_text"),
+            page=entry.get("page"),
+            from_header=bool(entry.get("from_header", False)),
+            conditional_only=bool(entry.get("conditional_only", False)),
+        )
+    return parsed
+
+
+def extract_anthropic_text_blocks(payload: dict[str, Any]) -> str:
+    """Extract and join text blocks by block['type'] == 'text' from Anthropic Messages API payload."""
+    blocks = payload.get("content", [])
+    text_parts = [
+        block.get("text", "")
+        for block in blocks
+        if isinstance(block, dict) and block.get("type") == "text"
+    ]
+    joined = "\n".join(part for part in text_parts if part).strip()
+    if not joined:
+        raise ValueError("Anthropic response contained no text blocks")
+    return joined
+
+
+class ModelAdapter(ABC):
+    """Minimal swappable interface for any vision/document model (Adaption, Gemini, Claude, OpenAI)."""
+
+    family: str
+    model_id: str
+
+    @abstractmethod
+    def read_document(
+        self,
+        pages: list[PageImage],
+        mode: ReadMode,
+        language_hint: str = "ar",
+        document_kind: str = "contract",
+    ) -> dict[str, RawFactExtraction]:
+        """Extract the 11 raw facts from document pages or promise text."""
+
+
+def _prompt_for_kind(mode: ReadMode, language_hint: str, document_kind: str) -> str:
+    if document_kind == "promise":
+        return build_promise_extraction_prompt(mode=mode, language_hint=language_hint)
+    return build_extraction_prompt(mode=mode, language_hint=language_hint)
+
+
+class CallableAdapter(ModelAdapter):
+    """Adapter backed by a Python callable (ideal for tests and local evaluators)."""
+
+    def __init__(
+        self,
+        fn: Callable[[list[PageImage], ReadMode, str], dict[str, RawFactExtraction]],
+        family: str,
+        model_id: str,
+    ) -> None:
+        self._fn = fn
+        self.family = family
+        self.model_id = model_id
+
+    def read_document(
+        self,
+        pages: list[PageImage],
+        mode: ReadMode,
+        language_hint: str = "ar",
+        document_kind: str = "contract",
+    ) -> dict[str, RawFactExtraction]:
+        return self._fn(pages, mode, language_hint)
+
+
+class OpenAICompatibleVisionAdapter(ModelAdapter):
+    """Adapter for OpenAI-compatible vision endpoints (including Adaption once credits arrive)."""
+
+    def __init__(
+        self,
+        model_id: str,
+        family: str = "adaption",
+        base_url: str = "https://api.adaptionlabs.ai/v1",
+        api_key_env: str = "ADAPTION_API_KEY",
+        timeout_s: float = 60.0,
+    ) -> None:
+        self.model_id = model_id
+        self.family = family
+        self.base_url = base_url.rstrip("/")
+        self.api_key_env = api_key_env
+        self.timeout_s = timeout_s
+
+    def read_document(
+        self,
+        pages: list[PageImage],
+        mode: ReadMode,
+        language_hint: str = "ar",
+        document_kind: str = "contract",
+    ) -> dict[str, RawFactExtraction]:
+        api_key = get_backend_api_key(self.api_key_env)
+
+        prompt = _prompt_for_kind(mode=mode, language_hint=language_hint, document_kind=document_kind)
+
+        content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+        for page in pages:
+            if page.text is not None:
+                content.append({"type": "text", "text": page.text})
+            if page.png_bytes:
+                b64 = base64.b64encode(page.png_bytes).decode("ascii")
+                content.append(
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/png;base64,{b64}"},
+                    }
+                )
+
+        body = json.dumps(
+            {
+                "model": self.model_id,
+                "temperature": 0,
+                "response_format": {"type": "json_object"},
+                "messages": [{"role": "user", "content": content}],
+            }
+        ).encode("utf-8")
+
+        req = urllib.request.Request(
+            url=f"{self.base_url}/chat/completions",
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {api_key}",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+
+        text = payload["choices"][0]["message"]["content"]
+        return parse_model_json_response(text)
+
+
+class GeminiVisionAdapter(ModelAdapter):
+    """Adapter for Google Gemini generateContent REST API (free-tier default, no 429 retries)."""
+
+    def __init__(
+        self,
+        model_id: str = "gemini-3.8-flash",
+        family: str = "gemini",
+        api_key_env: str = "GEMINI_API_KEY",
+        timeout_s: float = 60.0,
+    ) -> None:
+        self.model_id = model_id
+        self.family = family
+        self.api_key_env = api_key_env
+        self.timeout_s = timeout_s
+
+    def read_document(
+        self,
+        pages: list[PageImage],
+        mode: ReadMode,
+        language_hint: str = "ar",
+        document_kind: str = "contract",
+    ) -> dict[str, RawFactExtraction]:
+        api_key = get_backend_api_key(self.api_key_env)
+
+        prompt = _prompt_for_kind(mode=mode, language_hint=language_hint, document_kind=document_kind)
+
+        parts: list[dict[str, Any]] = [{"text": prompt}]
+        for page in pages:
+            if page.text is not None:
+                parts.append({"text": page.text})
+            if page.png_bytes:
+                parts.append(
+                    {
+                        "inline_data": {
+                            "mime_type": "image/png",
+                            "data": base64.b64encode(page.png_bytes).decode("ascii"),
+                        }
+                    }
+                )
+
+        body = json.dumps(
+            {
+                "contents": [{"parts": parts}],
+                "generationConfig": {
+                    "temperature": 0,
+                    "responseMimeType": "application/json",
+                },
+            }
+        ).encode("utf-8")
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_id}:generateContent"
+        req = urllib.request.Request(
+            url=url,
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key,
+            },
+            method="POST",
+        )
+        # Single request with no automatic retry loop on 429 rate limits.
+        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+
+        candidates = payload.get("candidates") or []
+        if not candidates:
+            raise ValueError("Gemini response contained no candidates")
+        parts_out = candidates[0].get("content", {}).get("parts", [])
+        text_chunks = [
+            part.get("text", "")
+            for part in parts_out
+            if isinstance(part, dict) and isinstance(part.get("text"), str) and not part.get("thought")
+        ]
+        text = "\n".join(chunk for chunk in text_chunks if chunk).strip()
+        if not text:
+            raise ValueError("Gemini response contained no text parts")
+        return parse_model_json_response(text)
+
+
+class AnthropicVisionAdapter(ModelAdapter):
+    """Adapter for Anthropic Messages REST API using ANTHROPIC_API_KEY."""
+
+    def __init__(
+        self,
+        model_id: str = "claude-sonnet-5-5",
+        family: str = "claude",
+        api_key_env: str = "ANTHROPIC_API_KEY",
+        timeout_s: float = 60.0,
+        max_tokens: int = 4096,
+    ) -> None:
+        self.model_id = model_id
+        self.family = family
+        self.api_key_env = api_key_env
+        self.timeout_s = timeout_s
+        self.max_tokens = max_tokens
+
+    def read_document(
+        self,
+        pages: list[PageImage],
+        mode: ReadMode,
+        language_hint: str = "ar",
+        document_kind: str = "contract",
+    ) -> dict[str, RawFactExtraction]:
+        api_key = get_backend_api_key(self.api_key_env)
+
+        prompt = _prompt_for_kind(mode=mode, language_hint=language_hint, document_kind=document_kind)
+
+        content: list[dict[str, Any]] = []
+        for page in pages:
+            if page.text is not None:
+                content.append({"type": "text", "text": page.text})
+            if page.png_bytes:
+                content.append(
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/png",
+                            "data": base64.b64encode(page.png_bytes).decode("ascii"),
+                        },
+                    }
+                )
+        content.append({"type": "text", "text": prompt})
+
+        body = json.dumps(
+            {
+                "model": self.model_id,
+                "max_tokens": self.max_tokens,
+                "messages": [{"role": "user", "content": content}],
+            }
+        ).encode("utf-8")
+
+        req = urllib.request.Request(
+            url="https://api.anthropic.com/v1/messages",
+            data=body,
+            headers={
+                "Content-Type": "application/json",
+                "x-api-key": api_key,
+                "anthropic-version": "2023-06-01",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+
+        text = extract_anthropic_text_blocks(payload)
+        return parse_model_json_response(text)

@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_002",
+  "invented": true,
+  "split": "text",
+  "language_mix": "hinglish",
+  "currency": "AED",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "hours_days_off_probation_and_missing_housing",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}

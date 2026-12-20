@@ -1,0 +1,11 @@
+{
+  "promise_id": "promise_001",
+  "paired_contract_case": "case_001",
+  "invented": true,
+  "split": "text",
+  "expected_comparison": "worse",
+  "pattern_tag": "hinglish_devanagari_inr_and_chat_noise",
+  "degrade_mode": "normal",
+  "expected_needs_retake": false,
+  "promise_file": "promise.txt"
+}

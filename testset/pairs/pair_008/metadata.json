@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_008",
+  "invented": true,
+  "split": "screenshot",
+  "language_mix": "hinglish",
+  "currency": "AED",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "fee_lie_and_omitted_housing",
+  "promise_file": "promise.png",
+  "contract_file": "contract.pdf"
+}

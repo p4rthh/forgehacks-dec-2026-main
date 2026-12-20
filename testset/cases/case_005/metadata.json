@@ -1,0 +1,11 @@
+{
+  "case_id": "case_005",
+  "invented": true,
+  "split": "scan",
+  "photo_mode": "normal",
+  "expected_needs_retake": false,
+  "template_source": "saudi_estigdam",
+  "trap_type": "small_arabic_pay_digits",
+  "contract_file": "contract.png",
+  "promise_file": "promise.png"
+}

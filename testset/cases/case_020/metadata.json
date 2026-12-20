@@ -1,0 +1,11 @@
+{
+  "case_id": "case_020",
+  "invented": true,
+  "split": "scan",
+  "photo_mode": "normal",
+  "expected_needs_retake": false,
+  "template_source": "uae_fahr",
+  "trap_type": "hallucination_and_header_guard",
+  "contract_file": "contract.png",
+  "promise_file": "promise.png"
+}

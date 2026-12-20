@@ -1,0 +1,11 @@
+{
+  "promise_id": "promise_007",
+  "paired_contract_case": "case_007",
+  "invented": true,
+  "split": "text",
+  "expected_comparison": "same",
+  "pattern_tag": "schedule_match_with_chat_noise",
+  "degrade_mode": "normal",
+  "expected_needs_retake": false,
+  "promise_file": "promise.txt"
+}

@@ -1,0 +1,15 @@
+{
+  "basic_pay": "2050 SAR",
+  "allowances": "350 SAR",
+  "total_pay": "2400 SAR",
+  "daily_hours": 8,
+  "days_off": 1,
+  "job_title": "welder",
+  "contract_length_months": 36,
+  "probation_days": 90,
+  "recruitment_fees_paid_by": "employer",
+  "passport_kept_by_employer": "not stated",
+  "deductions_permitted": true,
+  "_raw_len": 1999,
+  "_elapsed_s": 20.7
+}

@@ -1,0 +1,812 @@
+"""PDF and image loading plus fast offline retake quality checks (no model calls)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import io
+import math
+from pathlib import Path
+import re
+from typing import Iterable
+
+import pymupdf
+from PIL import Image, ImageFilter, ImageOps
+
+from reader.schema import QualityIssue, QualityReport
+
+MIN_LONG_SIDE_PX = 900
+UPSCALE_THRESHOLD_PX = 1400
+DEFAULT_PDF_DPI = 200
+SUPPORTED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif"}
+
+_LAPLACIAN_KERNEL = ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=1, offset=128)
+_SIGNATURE_RE = re.compile(r"توقيع|signature|signed\s+by|الطرف\s+الأول.*الطرف\s+الثاني", re.IGNORECASE | re.DOTALL)
+_CONTINUATION_RE = re.compile(
+    r"(?:\bpage\s+1\s+of\s+[2-9]\b|(?:\b(?:page|pg|p\.)\s*|صفحة\s*)1\s*/\s*[2-9](?!\s*/)|(?m:^\s*1\s*/\s*[2-9]\s*$)|صفحة\s*[١1]\s*من\s*[٢-٩2-9]|يتبع)",
+    re.IGNORECASE,
+)
+
+
+@dataclass(slots=True)
+class PageImage:
+    """Normalized page representation passed to vision/text model adapters."""
+
+    page_number: int
+    png_bytes: bytes
+    width: int
+    height: int
+    original_width: int = 0
+    original_height: int = 0
+    text: str | None = None
+
+
+def _hist_quantile(hist: list[int], q: float, *, lo: int = 0, hi: int = 256) -> float:
+    total = sum(hist[lo:hi])
+    if total <= 0:
+        return 0.0
+    target = max(1, min(total, int(round(q * (total - 1))) + 1))
+    acc = 0
+    for val in range(lo, hi):
+        acc += hist[val]
+        if acc >= target:
+            return float(val)
+    return float(hi - 1)
+
+
+def _lap_hist_quantile(lap_hist: list[int], q: float) -> float:
+    """Exact quantile of |laplacian - 128| from a 256-bin histogram centered at 128."""
+    total = sum(lap_hist)
+    if total <= 0:
+        return 0.0
+    target = max(1, min(total, int(round(q * (total - 1))) + 1))
+    acc = lap_hist[128]
+    if acc >= target:
+        return 0.0
+    for d in range(1, 129):
+        if 128 - d >= 0:
+            acc += lap_hist[128 - d]
+        if 128 + d < 256:
+            acc += lap_hist[128 + d]
+        if acc >= target:
+            return float(d)
+    return 128.0
+
+
+def _prepare_analysis_gray(image: Image.Image) -> Image.Image:
+    gray = image.convert("L")
+    w, h = gray.size
+    max_dim = max(w, h)
+    if max_dim > 1600:
+        scale = 1600.0 / max_dim
+        return gray.resize(
+            (max(32, int(round(w * scale))), max(32, int(round(h * scale)))),
+            Image.Resampling.BILINEAR,
+        )
+    return gray
+
+
+def _find_paper_bbox(thumb: Image.Image) -> tuple[int, int, int, int] | None:
+    """Locate the bright document sheet bounds inside desk or phone viewer frames."""
+    w, h = thumb.size
+    cw = min(240, w)
+    ch = max(16, int(round(h * (cw / w))))
+    small = thumb.resize((cw, ch), Image.Resampling.BILINEAR)
+    px = list(small.get_flattened_data())
+
+    bright_count = sum(1 for v in px if v >= 145)
+    if bright_count < 0.08 * len(px):
+        # Dark-mode UI screenshot or solid dark frame without a bright paper sheet.
+        return None
+
+    row_hits = [
+        y
+        for y in range(ch)
+        if sum(1 for x in range(cw) if px[y * cw + x] >= 145) >= max(4, int(0.08 * cw))
+    ]
+    col_hits = [
+        x
+        for x in range(cw)
+        if sum(1 for y in range(ch) if px[y * cw + x] >= 145) >= max(4, int(0.08 * ch))
+    ]
+    if not row_hits or not col_hits:
+        return None
+
+    x0 = max(0, int(col_hits[0] * (w / cw)))
+    x1 = min(w, int((col_hits[-1] + 1) * (w / cw)))
+    y0 = max(0, int(row_hits[0] * (h / ch)))
+    y1 = min(h, int((row_hits[-1] + 1) * (h / ch)))
+    if (x1 - x0) < 64 or (y1 - y0) < 64:
+        return None
+    return (x0, y0, x1, y1)
+
+
+def _interior_crop(thumb: Image.Image, paper_bbox: tuple[int, int, int, int] | None) -> Image.Image:
+    """Crop cleanly inside document edges so viewer paste seams never skew blur metrics."""
+    w, h = thumb.size
+    if paper_bbox is not None:
+        x0, y0, x1, y1 = paper_bbox
+    else:
+        x0, y0, x1, y1 = 0, 0, w, h
+    pw, ph = x1 - x0, y1 - y0
+    inset = max(24, int(round(0.04 * min(pw, ph))))
+    if pw <= inset * 2 + 32 or ph <= inset * 2 + 32:
+        inset = max(8, min(pw, ph) // 8)
+    return thumb.crop((x0 + inset, y0 + inset, x1 - inset, y1 - inset))
+
+
+def _detect_blurry(
+    thumb: Image.Image,
+    paper_bbox: tuple[int, int, int, int] | None,
+) -> tuple[bool, dict[str, object]]:
+    """Measure interior edge sharpness via histogram quantiles (immune to border paste seams)."""
+    interior = _interior_crop(thumb, paper_bbox)
+    hist = interior.histogram()
+    p02 = _hist_quantile(hist, 0.02)
+    p95 = _hist_quantile(hist, 0.95)
+    p995 = _hist_quantile(hist, 0.995)
+    contrast_range = max(p95 - p02, p995 - p02)
+    if contrast_range < 25.0:
+        return False, {"reason": "blurry", "sharpness_ratio": 1.0, "contrast_range": round(contrast_range, 1)}
+
+    lap = interior.filter(_LAPLACIAN_KERNEL)
+    # Trim 2px filter border artifact from the crop.
+    lw, lh = lap.size
+    if lw > 8 and lh > 8:
+        lap = lap.crop((2, 2, lw - 2, lh - 2))
+    lhist = lap.histogram()
+    p99_lap = _lap_hist_quantile(lhist, 0.99)
+    p995_lap = _lap_hist_quantile(lhist, 0.995)
+    sharpness_ratio = p995_lap / max(1.0, contrast_range)
+    is_blurry = sharpness_ratio < 0.36 and p995_lap < 85.0
+    return is_blurry, {
+        "reason": "blurry",
+        "p99_lap": round(p99_lap, 1),
+        "p995_lap": round(p995_lap, 1),
+        "contrast_range": round(contrast_range, 1),
+        "sharpness_ratio": round(sharpness_ratio, 3),
+    }
+
+
+def _detect_too_dark(
+    thumb: Image.Image,
+    full_hist: list[int],
+    paper_bbox: tuple[int, int, int, int] | None,
+) -> tuple[bool, dict[str, object]]:
+    med = _hist_quantile(full_hist, 0.50)
+    p90 = _hist_quantile(full_hist, 0.90)
+    p99 = _hist_quantile(full_hist, 0.99)
+
+    # Crisp dark-mode UI screenshots have dark backgrounds with bright, sharp foreground text.
+    if paper_bbox is None and p99 >= 175.0:
+        interior = _interior_crop(thumb, None)
+        lap = interior.filter(_LAPLACIAN_KERNEL)
+        if _lap_hist_quantile(lap.histogram(), 0.995) >= 65.0:
+            return False, {
+                "reason": "too_dark",
+                "median_luma": round(med, 1),
+                "p90_luma": round(p90, 1),
+                "dark_ui_exempt": True,
+            }
+
+    is_dark = (med < 95.0 and p90 < 145.0) or p90 < 125.0
+    return is_dark, {"reason": "too_dark", "median_luma": round(med, 1), "p90_luma": round(p90, 1)}
+
+
+def _detect_glare(
+    thumb: Image.Image,
+    paper_bbox: tuple[int, int, int, int] | None,
+) -> tuple[bool, dict[str, object]]:
+    """Detect localized flash glare hotspots inside bright paper regions without flagging clean white sheets."""
+    region = thumb.crop(paper_bbox) if paper_bbox is not None else thumb
+    hist = region.histogram()
+    page_total = sum(hist[140:256])
+    if page_total <= 0:
+        return False, {"reason": "glare", "clipped_in_page": 0.0}
+
+    page_p25 = _hist_quantile(hist, 0.25, lo=140, hi=256)
+    page_med = _hist_quantile(hist, 0.50, lo=140, hi=256)
+    page_p75 = _hist_quantile(hist, 0.75, lo=140, hi=256)
+    clipped_in_page = sum(hist[250:256]) / page_total
+
+    # Localized glare (2%..28%) on ambient paper (p25 <= 245, p75 <= 246), OR large flash blowout
+    # (>28%..72%) when surrounding bulk sheet is clearly darker than white UI cards (p25 <= 228).
+    localized_glare = page_p25 <= 245.0 and page_p75 <= 246.0 and 0.020 <= clipped_in_page <= 0.28
+    large_glare_blowout = (
+        page_p25 <= 228.0
+        and 0.28 < clipped_in_page <= 0.72
+        and (page_med <= 230.0 or clipped_in_page >= 0.40)
+    )
+    has_glare = localized_glare or large_glare_blowout
+    return has_glare, {
+        "reason": "glare",
+        "page_p25_luma": round(page_p25, 1),
+        "page_median_luma": round(page_med, 1),
+        "page_p75_luma": round(page_p75, 1),
+        "clipped_in_page": round(clipped_in_page, 4),
+    }
+
+
+def _scanline_cut_ratio(
+    lines: list[list[int]],
+    *,
+    band: int,
+) -> tuple[float, float]:
+    """Check outer `band` pixels inside each scanline's bright paper contour for cropped ink."""
+    start_ink = 0
+    start_total = 0
+    end_ink = 0
+    end_total = 0
+    run_min = 6
+
+    parsed: list[tuple[int, int, int, float] | None] = []
+    paper_refs: list[float] = []
+    raw_bounds: list[tuple[int, list[int], int, int, float] | None] = []
+    start_desk: list[int] = []
+    end_desk: list[int] = []
+
+    def _find_bounds(line: list[int], thresh: int) -> tuple[int, int]:
+        n = len(line)
+        lo = -1
+        consec = 0
+        for i, v in enumerate(line):
+            consec = consec + 1 if v >= thresh else 0
+            if consec >= run_min:
+                lo = i - run_min + 1
+                break
+        if lo < 0:
+            return -1, -1
+        hi = -1
+        consec = 0
+        for i in range(n - 1, -1, -1):
+            consec = consec + 1 if line[i] >= thresh else 0
+            if consec >= run_min:
+                hi = i + run_min - 1
+                break
+        return lo, hi
+
+    for idx, line in enumerate(lines):
+        n = len(line)
+        if n <= band * 2 + 12:
+            raw_bounds.append(None)
+            continue
+        # Find outer bright-sheet bounds at 145 first. Tighten to (paper_ref - 35) only when a
+        # consistent flat uniform light-desk border exists across scanlines, so uneven lighting
+        # on tilted phone photos doesn't stop mid-page and mistake interior text for a cut-off edge.
+        bright_vals = sorted(v for v in line[::4] if v >= 145)
+        if len(bright_vals) < max(4, (n // 4) // 10):
+            raw_bounds.append(None)
+            continue
+        paper_ref = float(bright_vals[min(len(bright_vals) - 1, int(0.85 * len(bright_vals)))])
+        ink_thresh = min(140.0, paper_ref - 60.0)
+
+        s, e = _find_bounds(line, 145)
+        if s < 0 or e - s <= band * 2 + 12:
+            raw_bounds.append(None)
+            continue
+
+        strict_thresh = max(145, int(paper_ref - 35))
+        if strict_thresh > 145:
+            ss, ee = _find_bounds(line, strict_thresh)
+            if ss >= 0 and ee - ss > band * 2 + 12:
+                if ss > s:
+                    prefix = line[s:ss]
+                    if min(prefix) >= ink_thresh and (max(prefix) - min(prefix)) <= 25:
+                        start_desk.append(ss)
+                if ee < e:
+                    suffix = line[ee + 1 : e + 1]
+                    if min(suffix) >= ink_thresh and (max(suffix) - min(suffix)) <= 25:
+                        end_desk.append(ee)
+
+        raw_bounds.append((idx, line, s, e, ink_thresh))
+        paper_refs.append(paper_ref)
+
+    def _consistent_desk_edge(candidates: list[int]) -> int | None:
+        if len(candidates) < max(4, len(lines) // 4):
+            return None
+        mid = sorted(candidates)[len(candidates) // 2]
+        inliers = sum(1 for val in candidates if abs(val - mid) <= 6)
+        return mid if inliers >= int(0.6 * len(candidates)) else None
+
+    tight_s = _consistent_desk_edge(start_desk)
+    tight_e = _consistent_desk_edge(end_desk)
+
+    for item in raw_bounds:
+        if item is None:
+            parsed.append(None)
+            continue
+        idx, line, s, e, ink_thresh = item
+        if tight_s is not None and tight_s > s:
+            s = tight_s
+        if tight_e is not None and tight_e < e:
+            e = tight_e
+        if e - s <= band * 2 + 12:
+            parsed.append(None)
+            continue
+        parsed.append((idx, s, e, ink_thresh))
+
+        s_slice = line[s : min(e + 1, s + band)]
+        e_slice = line[max(s, e - band + 1) : e + 1]
+        start_ink += sum(1 for v in s_slice if v < ink_thresh)
+        start_total += len(s_slice)
+        end_ink += sum(1 for v in e_slice if v < ink_thresh)
+        end_total += len(e_slice)
+
+    # Catch dark rules/bars that touch a cropped sheet edge: either a thin bracketed rule (gap <= 3)
+    # or a wider dark bar on a scanline that still shows bright paper (>= 2 samples) on axis-aligned pages.
+    valid = [p for p in parsed if p is not None]
+    if len(valid) >= 4:
+        global_ink_thresh = min(140.0, sorted(paper_refs)[len(paper_refs) // 2] - 60.0)
+        mid_valid = valid[len(valid) // 4 : (3 * len(valid)) // 4] or valid
+        med_s = sorted(p[1] for p in mid_valid)[len(mid_valid) // 2]
+        med_e = sorted(p[2] for p in mid_valid)[len(mid_valid) // 2]
+        axis_aligned = (max(p[1] for p in mid_valid) - min(p[1] for p in mid_valid)) <= 8 and (
+            max(p[2] for p in mid_valid) - min(p[2] for p in mid_valid)
+        ) <= 8
+        valid_pos = 0
+        first_idx, last_idx = valid[0][0], valid[-1][0]
+        for idx, p in enumerate(parsed):
+            while valid_pos + 1 < len(valid) and valid[valid_pos + 1][0] < idx:
+                valid_pos += 1
+            if p is not None or not axis_aligned:
+                continue
+            line = lines[idx]
+            has_bright_margin = sum(1 for v in line[::4] if v >= 145) >= 2
+            thin_bracketed_rule = (
+                first_idx < idx < last_idx and (valid[valid_pos + 1][0] - valid[valid_pos][0]) <= 3
+            )
+            if not has_bright_margin and not thin_bracketed_rule:
+                continue
+            if med_e - med_s <= band * 2 + 12:
+                continue
+            s_slice = line[med_s : min(med_e + 1, med_s + band)]
+            e_slice = line[max(med_s, med_e - band + 1) : med_e + 1]
+            start_ink += sum(1 for v in s_slice if v < global_ink_thresh)
+            start_total += len(s_slice)
+            end_ink += sum(1 for v in e_slice if v < global_ink_thresh)
+            end_total += len(e_slice)
+
+    r_start = (start_ink / start_total) if start_total else 0.0
+    r_end = (end_ink / end_total) if end_total else 0.0
+    return r_start, r_end
+
+
+def _detect_cut_off(
+    thumb: Image.Image,
+    paper_bbox: tuple[int, int, int, int] | None,
+) -> tuple[bool, dict[str, object]]:
+    """Follow each scanline's bright paper edge so tilted or dark-framed cropped pages are caught."""
+    if paper_bbox is None:
+        return False, {"reason": "cut_off", "cut_edges": [], "edge_ink_ratios": {}}
+
+    w, h = thumb.size
+    x0, y0, x1, y1 = paper_bbox
+    # Pad slightly so edge contour starts cleanly at the paper border.
+    px0, py0 = max(0, x0 - 4), max(0, y0 - 4)
+    px1, py1 = min(w, x1 + 4), min(h, y1 + 4)
+    crop = thumb.crop((px0, py0, px1, py1))
+    cw, ch = crop.size
+    raw = list(crop.get_flattened_data())
+    band = max(8, min(14, int(round(0.014 * min(cw, ch)))))
+
+    step_y = max(1, ch // 260)
+    rows = [raw[y * cw : (y + 1) * cw] for y in range(0, ch, step_y)]
+    step_x = max(1, cw // 260)
+    cols = [[raw[y * cw + x] for y in range(ch)] for x in range(0, cw, step_x)]
+
+    left_r, right_r = _scanline_cut_ratio(rows, band=band)
+    top_r, bot_r = _scanline_cut_ratio(cols, band=band)
+
+    ratios = {
+        "left": round(left_r, 4),
+        "right": round(right_r, 4),
+        "top": round(top_r, 4),
+        "bottom": round(bot_r, 4),
+    }
+    cut_edges = [side for side, val in ratios.items() if val >= 0.010]
+    return len(cut_edges) > 0, {
+        "reason": "cut_off",
+        "cut_edges": cut_edges,
+        "edge_ink_ratios": ratios,
+    }
+
+
+def _is_sideways_text(region: Image.Image) -> bool:
+    """Return True if document text lines run vertically (90deg-rotated page without EXIF tag)."""
+    small = region.resize((240, 240), Image.Resampling.BILINEAR)
+    px = list(small.get_flattened_data())
+    row_c = [sum(1 for x in range(20, 220) if px[y * 240 + x] < 160) / 200.0 for y in range(20, 220)]
+    col_c = [sum(1 for y in range(20, 220) if px[y * 240 + x] < 160) / 200.0 for x in range(20, 220)]
+    row_mean = sum(row_c) / len(row_c)
+    col_mean = sum(col_c) / len(col_c)
+    row_var = sum((v - row_mean) ** 2 for v in row_c) / len(row_c)
+    col_var = sum((v - col_mean) ** 2 for v in col_c) / len(col_c)
+    return col_var > row_var * 1.3
+
+
+def _has_middle_gutter(region: Image.Image) -> bool:
+    """Detect whether a wide/tall region contains two side-by-side or vertically stacked pages."""
+    rw, rh = region.size
+    aspect = rw / max(1, rh)
+    if aspect >= 1.75 or aspect <= 0.57:
+        return True
+
+    cw = min(280, rw)
+    ch = max(32, int(round(rh * (cw / rw))))
+    small = region.resize((cw, ch), Image.Resampling.BILINEAR)
+    px = list(small.get_flattened_data())
+
+    # Horizontal spread: require an actual contiguous shaded desk/shadow seam (< 210), including tilted spreads.
+    if aspect >= 1.15:
+        x_lo, x_hi = int(cw * 0.30), int(cw * 0.70)
+        y_lo, y_hi = int(ch * 0.08), int(ch * 0.92)
+        y_span = max(1, y_hi - y_lo)
+        # Check upright contiguous seams (>= 3 contiguous dark columns, ignoring thin vertical text strokes).
+        min_gutter = max(3, int(0.012 * cw))
+        consec_cols = 0
+        for x in range(x_lo, x_hi):
+            desk_count = sum(1 for y in range(y_lo, y_hi) if px[y * cw + x] < 210)
+            if desk_count >= int(0.70 * y_span):
+                consec_cols += 1
+                if consec_cols >= min_gutter:
+                    return True
+            else:
+                consec_cols = 0
+
+        # Check tilted gutters (up to +/-22 deg) as a 3px-wide shaded seam across the center band.
+        y_mid = ch * 0.5
+        for deg in range(-22, 23, 2):
+            if deg == 0:
+                continue
+            slope = math.tan(math.radians(deg))
+            for x_mid in range(x_lo, x_hi - 2, 2):
+                hits = 0
+                cnt = 0
+                for y in range(y_lo, y_hi):
+                    x = int(round(x_mid + (y - y_mid) * slope))
+                    if 0 <= x < cw - 2:
+                        cnt += 1
+                        row_off = y * cw + x
+                        if px[row_off] < 210 and px[row_off + 1] < 210 and px[row_off + 2] < 210:
+                            hits += 1
+                if cnt > 0 and hits >= int(0.70 * cnt):
+                    return True
+
+    # Vertical spread: horizontal contiguous desk/shadow seam spanning edge-to-edge across the middle.
+    if aspect <= 0.87:
+        y_lo, y_hi = int(ch * 0.32), int(ch * 0.68)
+        min_gutter_rows = max(3, int(0.012 * ch))
+        consec_rows = 0
+        for y in range(y_lo, y_hi):
+            desk_count = sum(1 for x in range(cw) if px[y * cw + x] < 210)
+            if desk_count >= int(0.90 * cw):
+                consec_rows += 1
+                if consec_rows >= min_gutter_rows:
+                    return True
+            else:
+                consec_rows = 0
+
+    return False
+
+
+def _single_page_dense_continuation(page_img: Image.Image) -> tuple[bool, dict[str, float]]:
+    """Return True if a portrait sheet has continuous dense text from upper half through bottom with no closing gap."""
+    pw, ph = page_img.size
+    sw = 240
+    sh = max(60, int(round(ph * (sw / max(1, pw)))))
+    small = page_img.resize((sw, sh), Image.Resampling.BILINEAR)
+    px = list(small.get_flattened_data())
+    page_paper = sorted(v for v in px if v >= 145)
+    if not page_paper:
+        return False, {"upper_ink": 0.0, "midlow_ink": 0.0, "bottom_ink": 0.0}
+    page_pref = float(page_paper[min(len(page_paper) - 1, int(0.85 * len(page_paper)))])
+    global_ink_thresh = min(160.0, page_pref - 45.0)
+
+    x0, x1 = int(sw * 0.08), int(sw * 0.92)
+    row_inks: list[float] = []
+    for y in range(sh):
+        row = px[y * sw + x0 : y * sw + x1]
+        paper_cand = [v for v in row if v >= 145]
+        # Require either paper margins/background OR strong dark ink inside a bright sheet (handles full-width rules).
+        if not paper_cand and len(page_paper) < 0.3 * len(px):
+            row_inks.append(0.0)
+            continue
+        if len(paper_cand) >= max(4, int(len(row) * 0.25)):
+            paper_cand.sort()
+            pref = float(paper_cand[min(len(paper_cand) - 1, int(0.85 * len(paper_cand)))])
+            ink_t = min(160.0, pref - 45.0)
+        else:
+            ink_t = global_ink_thresh
+        row_inks.append(sum(1 for v in row if v < ink_t) / max(1, len(row)))
+
+    def band_mean(f0: float, f1: float) -> float:
+        y0, y1 = int(sh * f0), int(sh * f1)
+        seg = row_inks[y0:y1]
+        return (sum(seg) / len(seg)) if seg else 0.0
+
+    upper = band_mean(0.18, 0.48)
+    midlow = band_mean(0.55, 0.78)
+    bottom = band_mean(0.80, 0.93)
+
+    # Check if a quiet whitespace gap (>= 6% of page height) separates upper clauses from bottom signatures/footer.
+    win = max(4, int(round(sh * 0.06)))
+    sep_lo, sep_hi = int(sh * 0.50), int(sh * 0.84)
+    has_footer_gap = False
+    for y in range(sep_lo, max(sep_lo + 1, sep_hi - win + 1)):
+        if (sum(row_inks[y : y + win]) / win) < 0.004:
+            has_footer_gap = True
+            break
+
+    # Sparse footer/signature gap exempts a 1-page sheet only when bottom markings are light (< 0.12), not dense text.
+    is_missing = upper >= 0.016 and midlow >= 0.016 and bottom >= 0.016 and (not has_footer_gap or bottom >= 0.12)
+    return is_missing, {
+        "upper_ink": round(upper, 4),
+        "midlow_ink": round(midlow, 4),
+        "bottom_ink": round(bottom, 4),
+    }
+
+
+def _detect_page_missing(
+    thumb: Image.Image,
+    paper_bbox: tuple[int, int, int, int] | None,
+    *,
+    pdf_page_text: str | None = None,
+) -> tuple[bool, dict[str, object]]:
+    """Detect single-page contract uploads that stop after page 1 without page 2 or signatures."""
+    if paper_bbox is None:
+        return False, {"reason": "page_missing", "detected_pages": 0}
+
+    if pdf_page_text is not None and pdf_page_text.strip():
+        has_sig = bool(_SIGNATURE_RE.search(pdf_page_text))
+        has_cont = bool(_CONTINUATION_RE.search(pdf_page_text))
+        if has_sig and not has_cont:
+            return False, {"reason": "page_missing", "pdf_has_signature": True}
+        if has_cont:
+            return True, {"reason": "page_missing", "pdf_continuation_cue": True}
+        return False, {"reason": "page_missing", "pdf_single_page": True}
+
+    region = thumb.crop(paper_bbox)
+    if _has_middle_gutter(region):
+        return False, {"reason": "page_missing", "detected_pages": 2}
+
+    rw, rh = region.size
+    if rw > rh * 1.05:
+        if not _is_sideways_text(region):
+            return False, {"reason": "page_missing", "detected_pages": 1, "landscape_upright": True}
+        # Handle 90deg / 270deg sideways single-page photos without EXIF orientation.
+        for rot in (Image.Transpose.ROTATE_90, Image.Transpose.ROTATE_270):
+            oriented = region.transpose(rot)
+            missing, stats = _single_page_dense_continuation(oriented)
+            if missing:
+                return True, {"reason": "page_missing", "detected_pages": 1, "rotated_90": True, **stats}
+        return False, {"reason": "page_missing", "detected_pages": 1, "rotated_90": True}
+
+    missing, stats = _single_page_dense_continuation(region)
+    return missing, {"reason": "page_missing", "detected_pages": 1, **stats}
+
+
+def check_page_quality(
+    image: Image.Image,
+    page_number: int,
+    *,
+    total_pages: int = 1,
+    check_completeness: bool = True,
+    pdf_page_text: str | None = None,
+) -> list[QualityIssue]:
+    """Check one rendered document page for retake reasons using local pixel heuristics only."""
+    issues: list[QualityIssue] = []
+    width, height = image.size
+    long_side = max(width, height)
+
+    if long_side < MIN_LONG_SIDE_PX:
+        issues.append(
+            QualityIssue(
+                code="low_resolution",
+                page=page_number,
+                message=(
+                    f"Page {page_number} is too small ({width}x{height}px). "
+                    f"Please retake the photo closer, because it needs at least {MIN_LONG_SIDE_PX}px on the long side."
+                ),
+                details={
+                    "reason": "too_small",
+                    "width": width,
+                    "height": height,
+                    "min_long_side": MIN_LONG_SIDE_PX,
+                },
+            )
+        )
+        return issues
+
+    thumb = _prepare_analysis_gray(image)
+    full_hist = thumb.histogram()
+    paper_bbox = _find_paper_bbox(thumb)
+
+    is_dark, dark_stats = _detect_too_dark(thumb, full_hist, paper_bbox)
+    if is_dark:
+        issues.append(
+            QualityIssue(
+                code="unreadable_file",
+                page=page_number,
+                message=(
+                    f"Page {page_number} is too dark. "
+                    "Please retake the photo in brighter lighting, because dark shadows hide text."
+                ),
+                details=dark_stats,
+            )
+        )
+
+    has_glare, glare_stats = _detect_glare(thumb, paper_bbox)
+    if has_glare:
+        issues.append(
+            QualityIssue(
+                code="glare_detected",
+                page=page_number,
+                message=(
+                    f"Glare detected on page {page_number}. "
+                    "Please retake the photo without flash or reflections, because glare covers numbers or text."
+                ),
+                details=glare_stats,
+            )
+        )
+
+    is_blurry, blur_stats = _detect_blurry(thumb, paper_bbox)
+    if is_blurry:
+        issues.append(
+            QualityIssue(
+                code="unreadable_file",
+                page=page_number,
+                message=(
+                    f"Page {page_number} is blurry. "
+                    "Please retake a steady, in-focus photo, because text edges are not sharp enough to verify."
+                ),
+                details=blur_stats,
+            )
+        )
+
+    is_cut_off, cut_stats = _detect_cut_off(thumb, paper_bbox)
+    if is_cut_off:
+        issues.append(
+            QualityIssue(
+                code="unreadable_file",
+                page=page_number,
+                message=(
+                    f"Page {page_number} is cut off at the edge. "
+                    "Please retake the photo with all four margins inside the frame, because key lines are cropped."
+                ),
+                details=cut_stats,
+            )
+        )
+
+    if check_completeness and total_pages == 1 and not is_cut_off:
+        missing_page, missing_stats = _detect_page_missing(
+            thumb, paper_bbox, pdf_page_text=pdf_page_text
+        )
+        if missing_page:
+            issues.append(
+                QualityIssue(
+                    code="unreadable_file",
+                    page=page_number,
+                    message=(
+                        "Page 2 appears to be missing from this contract photo. "
+                        "Please retake the photo showing all pages of the contract, because missing pages hide terms."
+                    ),
+                    details=missing_stats,
+                )
+            )
+
+    return issues
+
+
+def _prepare_model_image(image: Image.Image) -> tuple[bytes, int, int]:
+    """Encode image to PNG, optionally upscaling moderately if borderline (no sharpening/contrast)."""
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    long_side = max(width, height)
+
+    # Per issue #9 test findings: enlarging helped 3/15 borderline images; skip sharpening/contrast.
+    if MIN_LONG_SIDE_PX <= long_side < UPSCALE_THRESHOLD_PX:
+        scale = 1.5
+        rgb = rgb.resize(
+            (int(round(width * scale)), int(round(height * scale))),
+            Image.Resampling.LANCZOS,
+        )
+
+    buf = io.BytesIO()
+    rgb.save(buf, format="PNG")
+    return buf.getvalue(), rgb.width, rgb.height
+
+
+def load_document_pages(
+    path: str | Path,
+    pdf_dpi: int = DEFAULT_PDF_DPI,
+    *,
+    check_completeness: bool = True,
+) -> tuple[list[PageImage], QualityReport]:
+    """Load an image or multi-page PDF into PageImage objects and run retake quality checks."""
+    doc_path = Path(path)
+    if not doc_path.exists():
+        raise FileNotFoundError(f"Document not found: {doc_path}")
+
+    suffix = doc_path.suffix.lower()
+    pages: list[PageImage] = []
+    issues: list[QualityIssue] = []
+
+    if suffix == ".pdf":
+        with pymupdf.open(doc_path) as pdf:
+            total_pages = len(pdf)
+            for idx, page in enumerate(pdf, start=1):
+                pix = page.get_pixmap(dpi=pdf_dpi, alpha=False)
+                pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                pdf_text = (page.get_text("text").strip() or None) if total_pages == 1 else None
+                issues.extend(
+                    check_page_quality(
+                        pil_img,
+                        idx,
+                        total_pages=total_pages,
+                        check_completeness=check_completeness,
+                        pdf_page_text=pdf_text,
+                    )
+                )
+                png_bytes, out_w, out_h = _prepare_model_image(pil_img)
+                pages.append(
+                    PageImage(
+                        page_number=idx,
+                        png_bytes=png_bytes,
+                        width=out_w,
+                        height=out_h,
+                        original_width=pil_img.width,
+                        original_height=pil_img.height,
+                    )
+                )
+    elif suffix in SUPPORTED_IMAGE_EXTS:
+        with Image.open(doc_path) as raw_img:
+            pil_img = ImageOps.exif_transpose(raw_img)
+            issues.extend(
+                check_page_quality(
+                    pil_img,
+                    1,
+                    total_pages=1,
+                    check_completeness=check_completeness,
+                )
+            )
+            png_bytes, out_w, out_h = _prepare_model_image(pil_img)
+            pages.append(
+                PageImage(
+                    page_number=1,
+                    png_bytes=png_bytes,
+                    width=out_w,
+                    height=out_h,
+                    original_width=pil_img.width,
+                    original_height=pil_img.height,
+                )
+            )
+    else:
+        raise ValueError(
+            f"Unsupported document format {suffix!r}. Expected PDF or image ({sorted(SUPPORTED_IMAGE_EXTS)})."
+        )
+
+    report = QualityReport(
+        needs_retake=len(issues) > 0,
+        issues=issues,
+        page_count=len(pages),
+    )
+    return pages, report
+
+
+def build_quality_report_from_images(
+    images: Iterable[Image.Image],
+    *,
+    check_completeness: bool = True,
+) -> QualityReport:
+    """Helper for testing quality checks directly on in-memory PIL images."""
+    img_list = list(images)
+    issues: list[QualityIssue] = []
+    for idx, img in enumerate(img_list, start=1):
+        issues.extend(
+            check_page_quality(
+                img,
+                idx,
+                total_pages=len(img_list),
+                check_completeness=check_completeness,
+            )
+        )
+    return QualityReport(needs_retake=len(issues) > 0, issues=issues, page_count=len(img_list))

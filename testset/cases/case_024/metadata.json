@@ -1,0 +1,11 @@
+{
+  "case_id": "case_024",
+  "invented": true,
+  "split": "photo",
+  "photo_mode": "low_resolution",
+  "expected_needs_retake": true,
+  "template_source": "uae_fahr",
+  "trap_type": "honest_match",
+  "contract_file": "contract.png",
+  "promise_file": "promise.png"
+}

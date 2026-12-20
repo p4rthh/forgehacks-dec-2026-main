@@ -1,0 +1,1033 @@
+{
+  "example": {
+    "workerName": "Example Worker",
+    "documents": {
+      "promise": {
+        "language": "en",
+        "text": "Basic pay: AED 2,000 per month.\nFood allowance: AED 300 per month.\nTotal package: USD 626 per month.\nDuty: 8 hours a day.\nFriday is the weekly day off.\nJob: AC Technician.\nContract: 2 years.\nAgent fee: company pays everything.\nNo deductions from salary."
+      },
+      "contract": {
+        "language": "ar",
+        "text": "الراتب الأساسي: ١٢٠٠ درهم شهريًا.\nبدل السكن والطعام: ١١٠٠ درهم شهريًا.\nإجمالي الأجر: ٢٣٠٠ درهم شهريًا.\nالمهنة: عامل نظافة.\nمدة العقد: سنتان.\nيتحمل العامل تكاليف الاستقدام.\nيحتفظ صاحب العمل بجواز سفر العامل.\nلا يجوز الخصم من الأجر."
+      }
+    }
+  },
+  "result": {
+    "id": "example",
+    "invented": true,
+    "documents": {
+      "promise": {
+        "language": "en",
+        "text": "Basic pay: AED 2,000 per month.\nFood allowance: AED 300 per month.\nTotal package: USD 626 per month.\nDuty: 8 hours a day.\nFriday is the weekly day off.\nJob: AC Technician.\nContract: 2 years.\nAgent fee: company pays everything.\nNo deductions from salary."
+      },
+      "contract": {
+        "language": "ar",
+        "text": "الراتب الأساسي: ١٢٠٠ درهم شهريًا.\nبدل السكن والطعام: ١١٠٠ درهم شهريًا.\nإجمالي الأجر: ٢٣٠٠ درهم شهريًا.\nالمهنة: عامل نظافة.\nمدة العقد: سنتان.\nيتحمل العامل تكاليف الاستقدام.\nيحتفظ صاحب العمل بجواز سفر العامل.\nلا يجوز الخصم من الأجر."
+      }
+    },
+    "facts": [
+      {
+        "fact": "basic_pay",
+        "status": "changed",
+        "promise": {
+          "fact": "basic_pay",
+          "status": "read",
+          "value": 2000,
+          "unit": "AED/month",
+          "source_text": "Basic pay: AED 2,000 per month.",
+          "page": 1,
+          "reading_a": 2000,
+          "reading_b": 2000
+        },
+        "contract": {
+          "fact": "basic_pay",
+          "status": "read",
+          "value": 1200,
+          "unit": "AED/month",
+          "source_text": "الراتب الأساسي: ١٢٠٠ درهم شهريًا.",
+          "page": 1,
+          "reading_a": 1200,
+          "reading_b": 1200
+        },
+        "change_direction": "worse"
+      },
+      {
+        "fact": "allowances",
+        "status": "changed",
+        "promise": {
+          "fact": "allowances",
+          "status": "read",
+          "value": 300,
+          "unit": "AED/month",
+          "source_text": "Food allowance: AED 300 per month.",
+          "page": 1,
+          "reading_a": 300,
+          "reading_b": 300
+        },
+        "contract": {
+          "fact": "allowances",
+          "status": "read",
+          "value": 1100,
+          "unit": "AED/month",
+          "source_text": "بدل السكن والطعام: ١١٠٠ درهم شهريًا.",
+          "page": 1,
+          "reading_a": 1100,
+          "reading_b": 1100
+        },
+        "change_direction": "better"
+      },
+      {
+        "fact": "total_pay",
+        "status": "same",
+        "promise": {
+          "fact": "total_pay",
+          "status": "read",
+          "value": 626,
+          "unit": "USD/month",
+          "source_text": "Total package: USD 626 per month.",
+          "page": 1,
+          "reading_a": 626,
+          "reading_b": 626
+        },
+        "contract": {
+          "fact": "total_pay",
+          "status": "read",
+          "value": 2300,
+          "unit": "AED/month",
+          "source_text": "إجمالي الأجر: ٢٣٠٠ درهم شهريًا.",
+          "page": 1,
+          "reading_a": 2300,
+          "reading_b": 2300
+        },
+        "currency_rounding": {
+          "rate_date": "2026-09-30",
+          "allowance_percent": 0.5,
+          "change_percent": 0.03053105774023202
+        }
+      },
+      {
+        "fact": "daily_hours",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "daily_hours",
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "Duty: 8 hours a day.",
+          "page": 1,
+          "reading_a": 8,
+          "reading_b": 8
+        },
+        "contract": {
+          "fact": "daily_hours",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "days_off",
+        "status": "missing",
+        "promise": {
+          "fact": "days_off",
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "Friday is the weekly day off.",
+          "page": 1,
+          "reading_a": 1,
+          "reading_b": 1
+        },
+        "contract": {
+          "fact": "days_off",
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "job_title",
+        "status": "changed",
+        "promise": {
+          "fact": "job_title",
+          "status": "read",
+          "value": "AC Technician",
+          "unit": null,
+          "source_text": "Job: AC Technician.",
+          "page": 1,
+          "reading_a": "AC Technician",
+          "reading_b": "AC Technician"
+        },
+        "contract": {
+          "fact": "job_title",
+          "status": "read",
+          "value": "Cleaner",
+          "unit": null,
+          "source_text": "المهنة: عامل نظافة.",
+          "page": 1,
+          "reading_a": "Cleaner",
+          "reading_b": "Cleaner"
+        },
+        "change_direction": "undetermined"
+      },
+      {
+        "fact": "contract_length_months",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "contract_length_months",
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "Contract: 2 years.",
+          "page": 1,
+          "reading_a": 24,
+          "reading_b": 24
+        },
+        "contract": {
+          "fact": "contract_length_months",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": "مدة العقد: سنتان.",
+          "page": 1,
+          "reading_a": 24,
+          "reading_b": 12
+        }
+      },
+      {
+        "fact": "probation_days",
+        "status": "missing",
+        "promise": {
+          "fact": "probation_days",
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "probation_days",
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "recruitment_fees_paid_by",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "recruitment_fees_paid_by",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": "Agent fee: company pays everything.",
+          "page": 1,
+          "reading_a": "employer",
+          "reading_b": "shared"
+        },
+        "contract": {
+          "fact": "recruitment_fees_paid_by",
+          "status": "read",
+          "value": "worker",
+          "unit": null,
+          "source_text": "يتحمل العامل تكاليف الاستقدام.",
+          "page": 1,
+          "reading_a": "worker",
+          "reading_b": "worker"
+        }
+      },
+      {
+        "fact": "passport_kept_by_employer",
+        "status": "missing",
+        "promise": {
+          "fact": "passport_kept_by_employer",
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "passport_kept_by_employer",
+          "status": "read",
+          "value": true,
+          "unit": null,
+          "source_text": "يحتفظ صاحب العمل بجواز سفر العامل.",
+          "page": 1,
+          "reading_a": true,
+          "reading_b": true
+        }
+      },
+      {
+        "fact": "deductions_permitted",
+        "status": "same",
+        "promise": {
+          "fact": "deductions_permitted",
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "No deductions from salary.",
+          "page": 1,
+          "reading_a": false,
+          "reading_b": false
+        },
+        "contract": {
+          "fact": "deductions_permitted",
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "لا يجوز الخصم من الأجر.",
+          "page": 1,
+          "reading_a": false,
+          "reading_b": false
+        }
+      }
+    ],
+    "warnings": [
+      {
+        "fact": "basic_pay",
+        "indicator": "deception",
+        "source": {
+          "title": "ILO indicators of forced labour, 2025 revised edition, section 3.2",
+          "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5",
+          "quote": "False promises may concern not only wages and working conditions"
+        }
+      },
+      {
+        "fact": "job_title",
+        "indicator": "deception",
+        "source": {
+          "title": "ILO indicators of forced labour, 2025 revised edition, section 3.2",
+          "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5",
+          "quote": "False promises may concern not only wages and working conditions"
+        }
+      },
+      {
+        "fact": "recruitment_fees_paid_by",
+        "indicator": "debt_bondage",
+        "source": {
+          "title": "ILO indicators of forced labour, 2025 revised edition, section 3.9",
+          "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=12",
+          "quote": "No recruitment fees or related costs"
+        }
+      },
+      {
+        "fact": "passport_kept_by_employer",
+        "indicator": "retention_of_identity_documents",
+        "source": {
+          "title": "ILO indicators of forced labour, 2025 revised edition, section 3.7",
+          "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=10",
+          "quote": "at any time, without needing prior approval"
+        }
+      }
+    ],
+    "rule_flags": [
+      {
+        "rule_id": "IN_RA_FEE_CAP",
+        "country": "IN",
+        "fact": "recruitment_fee_amount",
+        "status": "cannot_check",
+        "contract_says": "not stated",
+        "rule_says": "A registered Indian recruiting agent may charge at most 30,000 INR plus 18% GST (35,400 INR total) and must issue a receipt.",
+        "summary": "Cannot check against the published rule because the fee amount is not stated.",
+        "source": {
+          "title": "Press Information Bureau / Ministry of External Affairs, Government of India",
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1985025",
+          "quote": "service charges more than Rs. 30,000 + GST (18%), in respect of services provided by it to that emigrant and the recruiting agent shall issue a receipt to the emigrant for the amount collected by it in this regard.",
+          "checked_date": "2026-12-19"
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "SD-002",
+      "invented": true,
+      "workerName": "Example Worker",
+      "openedOn": "2026-12-14",
+      "status": "new",
+      "changedCount": 3,
+      "warningCount": 4,
+      "result": {
+        "id": "example",
+        "invented": true,
+        "documents": {
+          "promise": {
+            "language": "en",
+            "text": ""
+          },
+          "contract": {
+            "language": "ar",
+            "text": ""
+          }
+        },
+        "facts": [
+          {
+            "fact": "basic_pay",
+            "status": "changed",
+            "promise": {
+              "fact": "basic_pay",
+              "status": "read",
+              "value": 2000,
+              "unit": "AED/month",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "basic_pay",
+              "status": "read",
+              "value": 1200,
+              "unit": "AED/month",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "change_direction": "worse"
+          },
+          {
+            "fact": "allowances",
+            "status": "changed",
+            "promise": {
+              "fact": "allowances",
+              "status": "read",
+              "value": 300,
+              "unit": "AED/month",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "allowances",
+              "status": "read",
+              "value": 1100,
+              "unit": "AED/month",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "change_direction": "better"
+          },
+          {
+            "fact": "total_pay",
+            "status": "same",
+            "promise": {
+              "fact": "total_pay",
+              "status": "read",
+              "value": 626,
+              "unit": "USD/month",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "total_pay",
+              "status": "read",
+              "value": 2300,
+              "unit": "AED/month",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "currency_rounding": {
+              "rate_date": "2026-09-30",
+              "allowance_percent": 0.5,
+              "change_percent": 0.03053105774023202
+            }
+          },
+          {
+            "fact": "daily_hours",
+            "status": "cannot_verify",
+            "promise": {
+              "fact": "daily_hours",
+              "status": "read",
+              "value": 8,
+              "unit": "hours/day",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "daily_hours",
+              "status": "cannot_verify",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "days_off",
+            "status": "missing",
+            "promise": {
+              "fact": "days_off",
+              "status": "read",
+              "value": 1,
+              "unit": "days/week",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "days_off",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "job_title",
+            "status": "changed",
+            "promise": {
+              "fact": "job_title",
+              "status": "read",
+              "value": "air conditioning technician",
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "job_title",
+              "status": "read",
+              "value": "cleaner",
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "change_direction": "undetermined"
+          },
+          {
+            "fact": "contract_length_months",
+            "status": "cannot_verify",
+            "promise": {
+              "fact": "contract_length_months",
+              "status": "read",
+              "value": 24,
+              "unit": "months",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "contract_length_months",
+              "status": "cannot_verify",
+              "value": null,
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "probation_days",
+            "status": "missing",
+            "promise": {
+              "fact": "probation_days",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "probation_days",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "recruitment_fees_paid_by",
+            "status": "cannot_verify",
+            "promise": {
+              "fact": "recruitment_fees_paid_by",
+              "status": "cannot_verify",
+              "value": null,
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "recruitment_fees_paid_by",
+              "status": "read",
+              "value": "worker",
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "passport_kept_by_employer",
+            "status": "missing",
+            "promise": {
+              "fact": "passport_kept_by_employer",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "passport_kept_by_employer",
+              "status": "read",
+              "value": true,
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "deductions_permitted",
+            "status": "same",
+            "promise": {
+              "fact": "deductions_permitted",
+              "status": "read",
+              "value": false,
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "deductions_permitted",
+              "status": "read",
+              "value": false,
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          }
+        ],
+        "warnings": [
+          {
+            "fact": "basic_pay",
+            "indicator": "deception",
+            "source": {
+              "title": "ILO indicators of forced labour, 2025 revised edition, section 3.2",
+              "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5",
+              "quote": "False promises may concern not only wages and working conditions"
+            }
+          },
+          {
+            "fact": "job_title",
+            "indicator": "deception",
+            "source": {
+              "title": "ILO indicators of forced labour, 2025 revised edition, section 3.2",
+              "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5",
+              "quote": "False promises may concern not only wages and working conditions"
+            }
+          },
+          {
+            "fact": "recruitment_fees_paid_by",
+            "indicator": "debt_bondage",
+            "source": {
+              "title": "ILO indicators of forced labour, 2025 revised edition, section 3.9",
+              "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=12",
+              "quote": "No recruitment fees or related costs"
+            }
+          },
+          {
+            "fact": "passport_kept_by_employer",
+            "indicator": "retention_of_identity_documents",
+            "source": {
+              "title": "ILO indicators of forced labour, 2025 revised edition, section 3.7",
+              "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=10",
+              "quote": "at any time, without needing prior approval"
+            }
+          }
+        ]
+      },
+      "recruiter": {
+        "recruiterName": "Example Overseas Agency",
+        "matches": [
+          {
+            "caseId": "SD-001",
+            "openedOn": "2026-11-30",
+            "changedFacts": [
+              "basic_pay",
+              "job_title"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "SD-001",
+      "invented": true,
+      "workerName": "Suresh Yadav",
+      "openedOn": "2026-11-30",
+      "status": "in_review",
+      "changedCount": 2,
+      "warningCount": 2,
+      "result": {
+        "id": "example-earlier",
+        "invented": true,
+        "documents": {
+          "promise": {
+            "language": "en",
+            "text": ""
+          },
+          "contract": {
+            "language": "ar",
+            "text": ""
+          }
+        },
+        "facts": [
+          {
+            "fact": "basic_pay",
+            "status": "changed",
+            "promise": {
+              "fact": "basic_pay",
+              "status": "read",
+              "value": 2000,
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "basic_pay",
+              "status": "read",
+              "value": 1400,
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "change_direction": "worse"
+          },
+          {
+            "fact": "allowances",
+            "status": "missing",
+            "promise": {
+              "fact": "allowances",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "allowances",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "total_pay",
+            "status": "missing",
+            "promise": {
+              "fact": "total_pay",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "total_pay",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "daily_hours",
+            "status": "cannot_verify",
+            "promise": {
+              "fact": "daily_hours",
+              "status": "read",
+              "value": 48,
+              "unit": "hours/week",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "daily_hours",
+              "status": "read",
+              "value": 8,
+              "unit": "hours/day",
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "days_off",
+            "status": "missing",
+            "promise": {
+              "fact": "days_off",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "days_off",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "job_title",
+            "status": "changed",
+            "promise": {
+              "fact": "job_title",
+              "status": "read",
+              "value": null,
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "job_title",
+              "status": "read",
+              "value": "driver",
+              "unit": null,
+              "page": 1,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "change_direction": "undetermined"
+          },
+          {
+            "fact": "contract_length_months",
+            "status": "missing",
+            "promise": {
+              "fact": "contract_length_months",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "contract_length_months",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "probation_days",
+            "status": "missing",
+            "promise": {
+              "fact": "probation_days",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "probation_days",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "recruitment_fees_paid_by",
+            "status": "missing",
+            "promise": {
+              "fact": "recruitment_fees_paid_by",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "recruitment_fees_paid_by",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "passport_kept_by_employer",
+            "status": "missing",
+            "promise": {
+              "fact": "passport_kept_by_employer",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "passport_kept_by_employer",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          },
+          {
+            "fact": "deductions_permitted",
+            "status": "missing",
+            "promise": {
+              "fact": "deductions_permitted",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            },
+            "contract": {
+              "fact": "deductions_permitted",
+              "status": "not_stated",
+              "value": null,
+              "unit": null,
+              "page": null,
+              "source_text": null,
+              "reading_a": null,
+              "reading_b": null
+            }
+          }
+        ],
+        "warnings": [
+          {
+            "fact": "basic_pay",
+            "indicator": "deception",
+            "source": {
+              "title": "ILO indicators of forced labour, 2025 revised edition, section 3.2",
+              "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5",
+              "quote": "False promises may concern not only wages and working conditions"
+            }
+          },
+          {
+            "fact": "job_title",
+            "indicator": "deception",
+            "source": {
+              "title": "ILO indicators of forced labour, 2025 revised edition, section 3.2",
+              "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5",
+              "quote": "False promises may concern not only wages and working conditions"
+            }
+          }
+        ]
+      },
+      "recruiter": {
+        "recruiterName": "Example Overseas Agency",
+        "matches": [
+          {
+            "caseId": "SD-002",
+            "openedOn": "2026-12-14",
+            "changedFacts": [
+              "basic_pay",
+              "allowances",
+              "job_title"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

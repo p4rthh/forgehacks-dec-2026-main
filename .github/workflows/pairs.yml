@@ -1,0 +1,25 @@
+name: pairs
+
+on:
+  push:
+    paths: ["reader/**", "testset/**", "api/**", "engine/**", ".github/workflows/pairs.yml"]
+  pull_request:
+    paths: ["reader/**", "testset/**", "api/**", "engine/**", ".github/workflows/pairs.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  pairs-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r reader/requirements.txt
+      - run: python -m pytest -v
+      - run: python -m testset.score --kind pairs
+      - run: python -m testset.score --kind photos
+      - run: python -m testset.score --kind hard

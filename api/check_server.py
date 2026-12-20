@@ -1,0 +1,483 @@
+"""SameDeal multipart check service for the local app."""
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from email import policy
+from email.parser import BytesParser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
+import json
+import math
+import os
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+from threading import BoundedSemaphore
+from time import monotonic
+from typing import Callable
+from urllib.error import URLError
+from urllib.parse import urlsplit
+
+from api.checks import check_readings
+from api.formats import CheckResult, DocumentReading, Documents
+from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
+from api.reading_service import CheckReaders, ReaderUnavailable, configured_readers
+
+MAX_FILE_BYTES = 10 * 1024 * 1024
+MAX_BODY_BYTES = 2 * MAX_FILE_BYTES + 64 * 1024
+MAX_PDF_PAGES = 4
+MAX_PAGE_PIXELS = 20_000_000
+MIN_PHOTO_LONG_SIDE = 900
+UPLOAD_IDLE_SECONDS = 20
+CHECK_TIMEOUT_SECONDS = 145
+MAX_CONCURRENT_CHECKS = 4
+REJECT_DRAIN_BYTES = 64 * 1024
+REJECT_DRAIN_SECONDS = 0.25
+PATH = "/api/checks"
+DEFAULT_ORIGIN = "http://localhost:3000"
+FIELDS = {"promise_text", "promise_file", "contract_file"}
+
+
+class CheckError(Exception):
+    def __init__(self, code: str, status: HTTPStatus, details: dict | None = None) -> None:
+        super().__init__(code)
+        self.code = code
+        self.status = status
+        self.details = details or {}
+
+
+@dataclass(frozen=True)
+class Upload:
+    contents: bytes
+    extension: str
+
+
+def _parse_form(content_type: str, body: bytes) -> dict[str, bytes]:
+    media = re.fullmatch(
+        r'multipart/form-data\s*;\s*boundary=(?:"([A-Za-z0-9\x27()+_,./:=? -]{1,70})"|([A-Za-z0-9\x27()+_,./:=?-]{1,70}))',
+        content_type,
+        flags=re.IGNORECASE,
+    )
+    if media is None:
+        raise CheckError("unsupported_media_type", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+    message = BytesParser(policy=policy.default).parsebytes(
+        b"Content-Type: " + content_type.encode("ascii") + b"\r\n\r\n" + body
+    )
+    if not message.is_multipart() or message.defects:
+        raise CheckError("invalid_multipart", HTTPStatus.BAD_REQUEST)
+
+    parts: dict[str, bytes] = {}
+    for part in message.iter_parts():
+        field = part.get_param("name", header="content-disposition")
+        if (
+            part.get_content_disposition() != "form-data"
+            or field not in FIELDS or field in parts or part.is_multipart()
+            or len(part.get_all("Content-Disposition", [])) != 1
+            or part.get("Content-Transfer-Encoding") is not None
+        ):
+            raise CheckError("invalid_multipart", HTTPStatus.BAD_REQUEST)
+        contents = part.get_payload(decode=True)
+        if contents is None or part.defects:
+            raise CheckError("invalid_multipart", HTTPStatus.BAD_REQUEST)
+        if len(contents) > MAX_FILE_BYTES:
+            raise CheckError("file_too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        parts[field] = contents
+    return parts
+
+
+def _validate_pdf(contents: bytes) -> None:
+    import pymupdf
+
+    from reader.preprocess import DEFAULT_PDF_DPI
+
+    try:
+        with pymupdf.open(stream=contents, filetype="pdf") as document:
+            if document.needs_pass or document.page_count == 0:
+                raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
+            if document.page_count > MAX_PDF_PAGES:
+                raise CheckError("too_many_pages", HTTPStatus.UNPROCESSABLE_ENTITY)
+            for page in document:
+                scale = DEFAULT_PDF_DPI / 72
+                pixels = math.ceil(page.rect.width * scale) * math.ceil(page.rect.height * scale)
+                if not 0 < pixels <= MAX_PAGE_PIXELS:
+                    raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+    except (RuntimeError, ValueError, OSError, OverflowError):
+        raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY) from None
+
+
+def _validate_image(contents: bytes, expected: str) -> tuple[int, int]:
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(contents), formats=[expected]) as image:
+            if image.width * image.height > MAX_PAGE_PIXELS:
+                raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            if getattr(image, "n_frames", 1) != 1:
+                raise CheckError("unsupported_file_type", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+            image.load()
+            return image.size
+    except Image.DecompressionBombError:
+        raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE) from None
+    except (OSError, ValueError, SyntaxError):
+        raise CheckError("invalid_image", HTTPStatus.UNPROCESSABLE_ENTITY) from None
+
+
+def _upload(contents: bytes, *, allow_pdf: bool, document: str) -> Upload:
+    if not contents:
+        raise CheckError("empty_file", HTTPStatus.BAD_REQUEST)
+    if contents.startswith(b"%PDF-") and allow_pdf:
+        _validate_pdf(contents)
+        return Upload(contents, ".pdf")
+    if contents.startswith(b"\x89PNG\r\n\x1a\n"):
+        kind, suffix = "PNG", ".png"
+    elif contents.startswith(b"\xff\xd8\xff"):
+        kind, suffix = "JPEG", ".jpg"
+    else:
+        raise CheckError("unsupported_file_type", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+    width, height = _validate_image(contents, kind)
+    if max(width, height) < MIN_PHOTO_LONG_SIDE:
+        raise CheckError("needs_retake", HTTPStatus.UNPROCESSABLE_ENTITY, {
+            "needs_retake": True,
+            "issues": [{
+                "code": "low_resolution", "document": document, "page": 1,
+                "message": "Retake the photo with at least 900 pixels on its longer side.",
+                "details": {"width": width, "height": height, "min_long_side": MIN_PHOTO_LONG_SIDE},
+            }],
+        })
+    return Upload(contents, suffix)
+
+
+def _normalize_issue(
+    document: str,
+    *,
+    code: object,
+    page: object,
+    message: object,
+    details: object,
+) -> dict[str, object]:
+    normalized_code = code if isinstance(code, str) and code else "unreadable_file"
+    normalized_page = page if isinstance(page, int) and not isinstance(page, bool) and page >= 1 else 1
+    normalized_message = (
+        message.strip()
+        if isinstance(message, str) and message.strip()
+        else "Retake the photo so all text is clear and complete."
+    )
+    normalized_details = dict(details) if isinstance(details, dict) else {}
+    return {
+        "code": normalized_code,
+        "document": document,
+        "page": normalized_page,
+        "message": normalized_message,
+        "details": normalized_details,
+    }
+
+
+def _reading_retake_issues(document: str, reading: DocumentReading) -> list[dict[str, object]]:
+    quality = reading.get("quality")
+    if not isinstance(quality, dict) or not quality.get("needs_retake"):
+        return []
+    raw_issues = quality.get("issues")
+    issues: list[dict[str, object]] = []
+    if isinstance(raw_issues, list):
+        for item in raw_issues:
+            if not isinstance(item, dict):
+                continue
+            issues.append(_normalize_issue(
+                document,
+                code=item.get("code"),
+                page=item.get("page"),
+                message=item.get("message"),
+                details=item.get("details"),
+            ))
+    if not issues:
+        issues.append(_normalize_issue(document, code=None, page=1, message=None, details={}))
+    return issues
+
+
+def _offline_retake_issues(upload: Upload, *, document: str) -> list[dict[str, object]]:
+    from reader.preprocess import DEFAULT_PDF_DPI, check_page_quality
+
+    check_completeness = document == "contract"
+    raw_issues = []
+    if upload.extension == ".pdf":
+        import pymupdf
+        from PIL import Image
+
+        with pymupdf.open(stream=upload.contents, filetype="pdf") as doc:
+            total_pages = doc.page_count
+            for idx, page in enumerate(doc, start=1):
+                pix = page.get_pixmap(dpi=DEFAULT_PDF_DPI, alpha=False)
+                pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                pdf_text = (page.get_text("text").strip() or None) if total_pages == 1 else None
+                raw_issues.extend(check_page_quality(
+                    pil_img, idx, total_pages=total_pages,
+                    check_completeness=check_completeness, pdf_page_text=pdf_text,
+                ))
+    else:
+        from PIL import Image, ImageOps
+
+        with Image.open(io.BytesIO(upload.contents)) as raw_img:
+            pil_img = ImageOps.exif_transpose(raw_img)
+            raw_issues.extend(check_page_quality(
+                pil_img, 1, total_pages=1, check_completeness=check_completeness,
+            ))
+    return [
+        _normalize_issue(
+            document,
+            code=issue.code,
+            page=issue.page,
+            message=issue.message,
+            details=issue.details,
+        )
+        for issue in raw_issues
+    ]
+
+
+def _raise_if_retake(issues: list[dict[str, object]]) -> None:
+    if issues:
+        raise CheckError("needs_retake", HTTPStatus.UNPROCESSABLE_ENTITY, {
+            "needs_retake": True,
+            "issues": issues,
+        })
+
+
+def _read_file(upload: Upload, reader: Callable[[Path], DocumentReading]) -> DocumentReading:
+    with TemporaryDirectory(prefix="samedeal-") as directory:
+        path = Path(directory) / ("upload" + upload.extension)
+        path.write_bytes(upload.contents)
+        return reader(path)
+
+
+def _run_check(
+    parts: dict[str, bytes], readers: CheckReaders, cache: ReadingsCache | None = None,
+    *, deadline: float | None = None,
+) -> CheckResult:
+    if "contract_file" not in parts:
+        raise CheckError("missing_contract_file", HTTPStatus.BAD_REQUEST)
+    if ("promise_text" in parts) == ("promise_file" in parts):
+        raise CheckError("exactly_one_promise_required", HTTPStatus.BAD_REQUEST)
+
+    def read(kind: str, contents: bytes, callback: Callable[[], DocumentReading]) -> DocumentReading:
+        def before_deadline() -> DocumentReading:
+            if deadline is not None and monotonic() >= deadline:
+                raise TimeoutError
+            return callback()
+
+        return cache.read(kind, contents, before_deadline) if cache is not None else before_deadline()
+
+    contract = _upload(parts["contract_file"], allow_pdf=True, document="contract")
+    promise: Upload | None = None
+    promise_text: str | None = None
+    if "promise_file" in parts:
+        promise = _upload(parts["promise_file"], allow_pdf=False, document="promise")
+    else:
+        try:
+            promise_text = parts["promise_text"].decode("utf-8").replace("\r\n", "\n").replace("\r", "\n").strip()
+        except UnicodeDecodeError:
+            raise CheckError("invalid_promise_text", HTTPStatus.BAD_REQUEST) from None
+        if not promise_text:
+            raise CheckError("empty_promise_text", HTTPStatus.BAD_REQUEST)
+
+    retake_issues: list[dict[str, object]] = []
+    if promise is not None:
+        retake_issues.extend(_offline_retake_issues(promise, document="promise"))
+    retake_issues.extend(_offline_retake_issues(contract, document="contract"))
+    _raise_if_retake(retake_issues)
+
+    if promise is not None:
+        promise_reading = read("promise", promise.contents,
+                               lambda: _read_file(promise, lambda path: readers.promise(path=path)))
+    else:
+        assert promise_text is not None
+        promise_reading = read("promise", promise_text.encode(), lambda: readers.promise(text=promise_text))
+    _raise_if_retake(_reading_retake_issues("promise", promise_reading))
+
+    contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract))
+    _raise_if_retake(_reading_retake_issues("contract", contract_reading))
+
+    documents: Documents = {
+        "promise": {"language": promise_reading["language_hint"], "text": ""},
+        "contract": {"language": contract_reading["language_hint"], "text": ""},
+    }
+    return check_readings(promise_reading, contract_reading, documents, invented=readers.invented)
+
+
+class CheckServer(ThreadingHTTPServer):
+    def __init__(
+        self, address: tuple[str, int], readers: CheckReaders, allowed_origins: frozenset[str],
+        *, check_timeout: float = CHECK_TIMEOUT_SECONDS, cache: ReadingsCache | None = None,
+    ) -> None:
+        self.readers = readers
+        self.allowed_origins = allowed_origins
+        self.check_timeout = check_timeout
+        self.cache = cache
+        self.check_slots = BoundedSemaphore(MAX_CONCURRENT_CHECKS)
+        self.pool = ThreadPoolExecutor(max_workers=MAX_CONCURRENT_CHECKS, thread_name_prefix="samedeal")
+        super().__init__(address, CheckHandler)
+
+    def run_check(self, parts: dict[str, bytes]) -> CheckResult:
+        if not self.check_slots.acquire(blocking=False):
+            raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
+        try:
+            pending = self.pool.submit(
+                _run_check, parts, self.readers, self.cache, deadline=monotonic() + self.check_timeout,
+            )
+        except RuntimeError:
+            self.check_slots.release()
+            raise
+        pending.add_done_callback(lambda _: self.check_slots.release())
+        return pending.result(timeout=self.check_timeout)
+
+    def server_close(self) -> None:
+        super().server_close()
+        self.pool.shutdown(wait=False, cancel_futures=True)
+
+
+class CheckHandler(BaseHTTPRequestHandler):
+    server: CheckServer
+
+    def setup(self) -> None:
+        self.request.settimeout(UPLOAD_IDLE_SECONDS)
+        super().setup()
+
+    def log_message(self, format: str, *args: object) -> None:
+        # Do not log request paths, filenames, body text or upstream errors.
+        pass
+
+    def _reply(self, status: HTTPStatus, payload: object = None, *, preflight: bool = False) -> None:
+        body = b"" if payload is None else json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        self.send_response(status)
+        if body:
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Vary", "Origin")
+        origin = self.headers.get("Origin")
+        if origin in self.server.allowed_origins:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            if preflight:
+                self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def _drain_small_rejected_post(self) -> None:
+        # Closing with unread bytes can reset a Windows connection before the
+        # client receives the rejection. Discard only a small, bounded body.
+        lengths = self.headers.get_all("Content-Length", [])
+        if (
+            self.command != "POST" or self.headers.get("Transfer-Encoding")
+            or len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,5}", lengths[0])
+        ):
+            return
+        remaining = int(lengths[0])
+        if remaining > REJECT_DRAIN_BYTES:
+            return
+        deadline = monotonic() + REJECT_DRAIN_SECONDS
+        original_timeout = self.connection.gettimeout()
+        try:
+            while remaining:
+                budget = deadline - monotonic()
+                if budget <= 0:
+                    break
+                self.connection.settimeout(budget)
+                chunk = self.rfile.read1(min(remaining, 4096))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except OSError:
+            pass
+        finally:
+            self.connection.settimeout(original_timeout)
+
+    def _route(self, *, preflight: bool = False) -> bool:
+        origins = self.headers.get_all("Origin", [])
+        if (preflight and not origins) or (
+            origins and (len(origins) != 1 or origins[0] not in self.server.allowed_origins)
+        ):
+            self._drain_small_rejected_post()
+            self._reply(HTTPStatus.FORBIDDEN, {"error": "origin_refused"})
+        elif self.path != PATH:
+            self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+        else:
+            return True
+        return False
+
+    def do_OPTIONS(self) -> None:
+        if self._route(preflight=True):
+            method = self.headers.get("Access-Control-Request-Method", "")
+            requested = self.headers.get("Access-Control-Request-Headers", "")
+            if method != "POST" or any(
+                header.strip().lower() != "content-type" for header in requested.split(",") if header.strip()
+            ):
+                self._reply(HTTPStatus.FORBIDDEN, {"error": "cors_preflight_refused"})
+                return
+            self._reply(HTTPStatus.NO_CONTENT, preflight=True)
+
+    def do_POST(self) -> None:
+        if not self._route():
+            return
+        try:
+            length = self.headers.get_all("Content-Length", [])
+            if self.headers.get("Transfer-Encoding") or len(length) != 1 or not re.fullmatch(r"[0-9]{1,12}", length[0]):
+                raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
+            size = int(length[0])
+            if size > MAX_BODY_BYTES:
+                raise CheckError("payload_too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            if size == 0:
+                raise CheckError("empty_request", HTTPStatus.BAD_REQUEST)
+            body = self.rfile.read(size)
+            if len(body) != size:
+                raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
+            form = _parse_form(self.headers.get("Content-Type", ""), body)
+            result = self.server.run_check(form)
+            self._reply(HTTPStatus.OK, result)
+        except CheckError as exc:
+            self._reply(exc.status, {"error": exc.code, **exc.details})
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except ReaderUnavailable:
+            self._reply(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"})
+        except (TimeoutError, URLError) as exc:
+            timeout = isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError)
+            status = HTTPStatus.GATEWAY_TIMEOUT if timeout else HTTPStatus.BAD_GATEWAY
+            self._reply(status, {"error": "timeout" if timeout else "reader_failed"})
+        except RuntimeError as exc:
+            if str(exc).startswith("Missing backend API key for "):
+                self._reply(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"})
+            else:
+                self._reply(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"})
+        except Exception:
+            self._reply(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"})
+
+
+def _allowed_origins(value: str) -> frozenset[str]:
+    origins = frozenset(part.strip() for part in value.split(",") if part.strip())
+    for origin in origins:
+        parsed = urlsplit(origin)
+        if (
+            parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None
+            or parsed.path or parsed.query or parsed.fragment or any(char.isspace() for char in origin)
+        ):
+            raise ValueError("SAMEDEAL_ALLOWED_ORIGINS must contain exact HTTP or HTTPS origins")
+        parsed.port
+    return origins
+
+
+def main() -> None:
+    origins = _allowed_origins(os.environ.get("SAMEDEAL_ALLOWED_ORIGINS", DEFAULT_ORIGIN))
+    fake = os.environ.get("SAMEDEAL_FAKE_READERS") == "1"
+    enable_cache = os.environ.get("SAMEDEAL_CACHE_READINGS") == "1" and not fake
+    readers = configured_readers(fake=fake, cache=enable_cache)
+    cache = None
+    if readers.model_key is not None:
+        cache = ReadingsCache(CACHE_DIRECTORY / "readings.sqlite3", readers.model_key, demo_inputs())
+    port = int(os.environ.get("SAMEDEAL_CHECK_PORT", "8766"))
+    with CheckServer(("127.0.0.1", port), readers, origins, cache=cache) as server:
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

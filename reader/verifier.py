@@ -1,0 +1,886 @@
+"""Dual-reading agreement verifier and anti-hallucination guardrails."""
+
+from __future__ import annotations
+
+import re
+
+from reader.arabic import (
+    extract_english_word_numbers,
+    extract_numbers_in_text,
+    extract_promise_numbers,
+    normalize_arabic_digits,
+    normalize_unit,
+    parse_approx_value,
+    parse_number,
+    parse_promise_scalar,
+    parse_range_value,
+)
+from reader.schema import ALL_FACT_NAMES, FACT_NAMES, Fact, FactValue, RawFactExtraction
+
+NUMERIC_FACTS = frozenset(
+    {
+        "basic_pay",
+        "allowances",
+        "total_pay",
+        "daily_hours",
+        "days_off",
+        "contract_length_months",
+        "probation_days",
+    }
+)
+
+BOOLEAN_FACTS = frozenset({"passport_kept_by_employer", "deductions_permitted"})
+
+_HEADER_PATTERNS = (
+    re.compile(r"^\s*(?:unified|standard|model)?\s*employment\s+contract\s*$", re.IGNORECASE),
+    re.compile(r"^\s*عقد\s+(?:ال)?عمل(?:\s+موحد)?\s*$"),
+    re.compile(r"^\s*contract\s+of\s+employment\s*$", re.IGNORECASE),
+)
+
+_BOOLEAN_PHRASES: dict[str, dict[str, bool | None]] = {
+    "passport_kept_by_employer": {
+        "employer keeps passport": True,
+        "worker keeps passport": False,
+        "employer does not keep passport": False,
+        "employer is not prohibited from keeping passport": None,
+    },
+    "deductions_permitted": {
+        "deductions permitted": True,
+        "deductions prohibited": False,
+        "deductions are not permitted": False,
+        "deductions are not prohibited": True,
+    },
+}
+
+_ARABIC_NEGATIVE_GUARDS: dict[str, re.Pattern[str]] = {
+    "passport_kept_by_employer": re.compile(
+        r"لا\s+يحتفظ\s+صاحب\s+العمل|لا\s+يجوز\s+حجز(?:ه|\s+جواز)|يحتفظ\s+العامل\s+بجواز"
+    ),
+    "deductions_permitted": re.compile(
+        r"لا\s+يجوز\s+خصم|لا\s+تجوز\s+الاستقطاعات|يحظر\s+الخصم"
+    ),
+}
+
+_FEE_PAYER_ALIASES = {
+    "employer": "employer",
+    "company": "employer",
+    "first party": "employer",
+    "الطرف الأول": "employer",
+    "صاحب العمل": "employer",
+    "worker": "worker",
+    "employee": "worker",
+    "second party": "worker",
+    "الطرف الثاني": "worker",
+    "العامل": "worker",
+    "shared": "shared",
+    "both": "shared",
+}
+
+
+def _is_header_boilerplate(source_text: str) -> bool:
+    cleaned = re.sub(r"\s+", " ", source_text).strip()
+    return any(pattern.match(cleaned) for pattern in _HEADER_PATTERNS)
+
+
+_CLAUSE_MARKER_RE = re.compile(
+    r"(?:^|(?<=[\s(\[]))"
+    r"(?:article|clause|section|item|paragraph|para|rule|part|no\.?|البند|المادة|الفقرة|رقم)"
+    r"\s+\d+(?:\.\d+)*(?=\s*[:.\-–—)]|\s+|$)"
+    r"|(?:^|\n)\s*\d+(?:\.\d+)*\s*[.)\-–—]\s*",
+    re.IGNORECASE,
+)
+
+_HOUR_VALUE_RE = re.compile(
+    r"(?:"
+    r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h(?:/|\b)|ساعات|ساعة|घंटे|घंटा)"
+    r"|(?:hours?|daily\s+hours?|weekly\s+hours?|ساعات\s+العمل(?:\s+اليومية|\s+الأسبوعية)?)\s*[:\-]?\s*(\d+(?:\.\d+)?)"
+    r")",
+    re.IGNORECASE,
+)
+
+# Require an explicit weekly scope word (per week / weekly / أسبوعياً / في الأسبوع / الأسبوعية) for working-days terms.
+_WORKING_DAYS_PER_WEEK_RE = re.compile(
+    r"(?:"
+    r"(?:working\s+days?|workdays?)\s*(?:per\s+week|/week|weekly)\s*[:\-]?\s*(\d+)"
+    r"|(\d+)\s*(?:working\s+days?|workdays?)\s*(?:per\s+week|/week|weekly)"
+    r"|أيام\s+(?:ال)?عمل\s*(?:الأسبوعية)?\s*[:\-]?\s*(\d+)\s*(?:أيام|يوم)?\s*(?:في\s+الأسبوع|أسبوعياً)"
+    r"|(\d+)\s*(?:أيام|يوم)\s+عمل\s*(?:في\s+الأسبوع|أسبوعياً)"
+    r")",
+    re.IGNORECASE,
+)
+
+# Direct days-off / rest phrases only (never bare "N days/week"). Requires weekly scope via _WEEKLY_SCOPE_RE.
+_DAYS_OFF_RE = re.compile(
+    r"(?:"
+    r"(\d+)\s*(?:days?\s+off|rest\s+days?|day(?:s)?\s+off/week|days?\s+off\s+per\s+week|يوم\s+(?:إجازة|راحة)|أيام\s+(?:إجازة|راحة))"
+    r"|(?:days?\s+off|weekly\s+rest|الراحة\s+الأسبوعية|الإجازة\s+الأسبوعية)\s*[:\-]?\s*(\d+)"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _strip_clause_markers(text: str) -> str:
+    return _CLAUSE_MARKER_RE.sub(" ", text)
+
+
+def _matched_numbers(pattern: re.Pattern[str], text: str) -> list[int | float]:
+    values: list[int | float] = []
+    for match in pattern.finditer(text):
+        raw = next((g for g in match.groups() if g is not None), None)
+        if raw is None:
+            continue
+        num = float(raw)
+        values.append(int(num) if num.is_integer() else num)
+    return values
+
+
+_DAILY_SCOPE_RE = re.compile(
+    r"\b(?:per\s+day|/day|daily)\b|يومياً|في\s+اليوم|اليومية|रोज़|रोज|प्रतिदिन",
+    re.IGNORECASE,
+)
+_WEEKLY_SCOPE_RE = re.compile(r"\b(?:per\s+week|/week|weekly)\b|أسبوعياً|في\s+الأسبوع|الأسبوعية|أسبوعية", re.IGNORECASE)
+_NON_WEEKLY_PERIOD_RE = re.compile(
+    r"\b(?:per\s+month|/month|monthly|this\s+month|per\s+year|/year|yearly|annually)\b|شهرياً|في\s+الشهر|سنوياً|في\s+السنة",
+    re.IGNORECASE,
+)
+_PROMISE_DUTY_HOUR_RE = re.compile(
+    r"(?:\b(?:duty|ड्यूटी)\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(?:hrs?|hours?|ghante|घंटे|घंटा)\b"
+    r"|\b(\d+(?:\.\d+)?)\s*(?:hrs?|hours?|ghante|घंटे|घंटा)\s+(?:duty|ड्यूटी)\b)",
+    re.IGNORECASE,
+)
+_PROMISE_FREE_HOUSING_VALUES = frozenset(
+    {
+        "free housing",
+        "free accommodation",
+        "housing provided at no cost",
+        "free food & stay",
+        "free food and stay",
+        "free food & accommodation",
+        "free food and accommodation",
+        "free room & board",
+        "free room and board",
+        "free room and food",
+        "free stay",
+        "free stay & food",
+        "khana rehna free",
+        "food & stay free",
+    }
+)
+_PROMISE_FREE_HOUSING_QUOTE_RE = re.compile(
+    r"\b(?:"
+    r"free\s+(?:food\s*(?:&|and)\s*)?(?:housing|accommodation|stay|room|board|lodging)"
+    r"|(?:food\s*(?:&|and)\s*)?(?:housing|accommodation|stay|room)\s+(?:is\s+)?(?:free|provided\s+(?:free|at\s+no\s+cost))"
+    r"|housing\s+provided\s+at\s+no\s+cost"
+    r"|khana\s+rehna\s+free|rehna\s+free|मुफ्त\s+रहना"
+    r")\b"
+    r"|(?:يوفر\s+(?:صاحب\s+العمل\s+)?السكن\s+مجاناً|(?:السكن|سكن)\s+(?:مجاني|مجاناً|بالمجان))",
+    re.IGNORECASE,
+)
+_PAID_HOUSING_RE = re.compile(
+    r"\b(?:"
+    r"(?:no|not|without)\s+free\s+(?:housing|accommodation|stay|room|board|lodging)"
+    r"|(?:accommodation|housing|stay|room)\s+(?:is\s+)?(?:paid\s+by\s+(?:the\s+)?worker|not\s+free|deducted)"
+    r"|(?<!at\s)(?<!no\s)(?<!without\s)(?<!zero\s)(?<!at\sno\s)\b(?:cost|costs|charge|charges|rent|fee)"
+    r")\b"
+    r"|لا\s+يوفر\s+السكن|السكن\s+غير\s+مجاني|على\s+حساب\s+العامل",
+    re.IGNORECASE,
+)
+
+# Order specific multi-word Gulf currencies (QAR, OMR, BHD) before generic SAR riyal/ريال and KWD dinar/دينار.
+_CURRENCY_QUOTE_PATTERNS: dict[str, str] = {
+    "QAR": r"(?:\bqar\b|\bqr\b|\bqatari\s+riyals?\b|ر\.?ق|ريال\s+قطري)",
+    "OMR": r"(?:\bomr\b|\bro\b|\bomani\s+rials?\b|ر\.?ع|ريال\s+عماني)",
+    "BHD": r"(?:\bbhd\b|\bbd\b|\bbahraini\s+dinars?\b|د\.?ب|دينار\s+بحريني)",
+    "AED": r"(?:\baed\b|\bdhs?\b|\bdirhams?\b|د\.?إ|درهم(?:\s+إماراتي)?)",
+    "KWD": r"(?:\bkwd\b|\bkd\b|\bkuwaiti\s+dinars?\b|د\.?ك|دينار(?:\s+كويتي)?)",
+    "INR": r"(?:\binr\b|\brs\.?(?=\s|\d|$)|\brupees?\b|\brupaye\b|\brupiye\b|\brupya\b|रुपये|रुपए|रुपया|₹)",
+    "USD": r"(?:\busd\b|\$)",
+    "SAR": r"(?:\bsar\b|\bsr\b|\bsaudi\s+riyals?\b|\briyals?\b|ر\.?س|ريال(?:\s+سعودي)?)",
+}
+_ANY_CURRENCY_RE = re.compile("|".join(_CURRENCY_QUOTE_PATTERNS.values()), re.IGNORECASE)
+_NAMED_CURRENCY_RE = re.compile(
+    "|".join(f"(?P<{curr}>{pat})" for curr, pat in _CURRENCY_QUOTE_PATTERNS.items()),
+    re.IGNORECASE,
+)
+_AMT_EXPR = (
+    r"(?:dedh\s+haza?ar|dhai\s+haza?ar|[a-z]+\s+(?:haza?ar|sau|lakh|lac)"
+    r"|\d[\d,]*(?:\.\d+)?(?:\s*k|\s+(?:haza?ar|sau|lakh|lac))?)"
+)
+_RANGE_OR_AMT = rf"{_AMT_EXPR}(?:\s*(?:-|–|—|to|se|से)\s*{_AMT_EXPR})?"
+_NEGATION_PREFIX_RE = re.compile(
+    r"\b(?:no|not|never|without|none|neither|nahi|nahin|mat)\b|नहीं|बिना|لا|ليس|غير",
+    re.IGNORECASE,
+)
+
+
+def _target_currency_from_unit(norm_unit: str | None) -> str | None:
+    if not norm_unit:
+        return None
+    head = norm_unit.split("/", 1)[0].strip().upper()
+    return head if head in _CURRENCY_QUOTE_PATTERNS else None
+
+
+def _currency_bound_numbers(norm_quote: str, target_currency: str) -> list[int | float] | None:
+    """Bind each amount in `norm_quote` to a single currency; prefer full multi-word currency tokens."""
+    curr_tokens = [(m.lastgroup, m.span()) for m in _NAMED_CURRENCY_RE.finditer(norm_quote) if m.lastgroup]
+    if not curr_tokens:
+        return None
+
+    by_currency: dict[str, list[int | float]] = {c: [] for c in _CURRENCY_QUOTE_PATTERNS}
+    claimed_amt_spans: list[tuple[int, int]] = []
+    # Also mark every matched currency span so suffix amounts cannot match inside another currency name.
+    token_owner_by_start = {span[0]: curr for curr, span in curr_tokens}
+
+    def _overlaps(span: tuple[int, int]) -> bool:
+        return any(not (span[1] <= s or span[0] >= e) for s, e in claimed_amt_spans)
+
+    # Pass 1: suffix-bound amounts where the currency token at match.start(curr) is the full token owner.
+    suffix_re = re.compile(
+        rf"({_RANGE_OR_AMT})\s*(?:per\s+(?:month|year)|/(?:month|year))?\s*({_ANY_CURRENCY_RE.pattern})",
+        re.IGNORECASE,
+    )
+    for match in suffix_re.finditer(norm_quote):
+        amt_span = match.span(1)
+        curr_start = match.start(2)
+        owner_curr = token_owner_by_start.get(curr_start)
+        if owner_curr is None or _overlaps(amt_span):
+            continue
+        claimed_amt_spans.append(amt_span)
+        for n in extract_promise_numbers(match.group(1)):
+            if n not in by_currency[owner_curr]:
+                by_currency[owner_curr].append(n)
+
+    # Pass 2: prefix-bound amounts using exact matched currency tokens.
+    prefix_re = re.compile(rf"({_ANY_CURRENCY_RE.pattern})\s*[:\-]?\s*({_RANGE_OR_AMT})", re.IGNORECASE)
+    for match in prefix_re.finditer(norm_quote):
+        curr_start = match.start(1)
+        owner_curr = token_owner_by_start.get(curr_start)
+        amt_span = match.span(2)
+        if owner_curr is None or _overlaps(amt_span):
+            continue
+        claimed_amt_spans.append(amt_span)
+        for n in extract_promise_numbers(match.group(2)):
+            if n not in by_currency[owner_curr]:
+                by_currency[owner_curr].append(n)
+
+    return by_currency.get(target_currency, [])
+
+
+def _quote_in_corpus(quote: str, corpus: str) -> bool:
+    """Verify quote is a token-bounded span in corpus without cropping enclosing negation or grouped numbers."""
+    norm_q = re.sub(r"\s+", " ", normalize_arabic_digits(quote)).strip().casefold()
+    # Preserve line breaks in corpus so prior-line negations (e.g. "No agent fee\nWorker keeps...") stay separate.
+    norm_c = re.sub(r"[ \t\f\v]+", " ", normalize_arabic_digits(corpus).replace("\r\n", "\n").replace("\r", "\n")).strip().casefold()
+    if not norm_q:
+        return False
+
+    prefix_boundary = r"(?<!\w)(?<!\d[,.])" if norm_q[0].isalnum() else ""
+    suffix_boundary = r"(?!\w)(?![,.]\d)" if norm_q[-1].isalnum() else ""
+    escaped_parts = [re.escape(part) for part in norm_q.split(" ")]
+    flex_q = r"\s+".join(escaped_parts)
+    pattern = re.compile(f"{prefix_boundary}{flex_q}{suffix_boundary}")
+
+    for match in pattern.finditer(norm_c):
+        # Check enclosing clause prefix up to nearest sentence/line delimiter for cropped negation.
+        start = match.start()
+        clause_start = 0
+        for delim in (".", "\n", ";", "!", "?", "،", "؛"):
+            idx = norm_c.rfind(delim, 0, start)
+            if idx != -1 and idx + 1 > clause_start:
+                clause_start = idx + 1
+        enclosing_prefix = norm_c[clause_start:start]
+        if _NEGATION_PREFIX_RE.search(enclosing_prefix):
+            continue
+        return True
+    return False
+_QUOTE_RANGE_RE = re.compile(
+    r"\b(\d+(?:\.\d+)?(?:\s*k|\s+(?:hazaar|hazar|sau))?)\s*(?:-|–|—|to|se|से)\s*"
+    r"(\d+(?:\.\d+)?(?:\s*k|\s+(?:hazaar|hazar|sau))?)\b",
+    re.IGNORECASE,
+)
+_QUOTE_APPROX_RE = re.compile(
+    r"\b(?:approx\.?|approximately|around|about|roughly|nearly|lagbhag|लगभग|करीब)\s+(?:\w+\s+){0,2}?(\d+(?:\.\d+)?(?:\s*k|\s+(?:hazaar|hazar|sau))?)\b|~\s*(\d+(?:\.\d+)?(?:\s*k)?)",
+    re.IGNORECASE,
+)
+_VAGUE_CLAIM_RE = re.compile(
+    r"\b(?:good\s+salary|best\s+(?:company|salary|pay)|handsome\s+(?:salary|package)|accha\s+pagar|achha\s+salary|good\s+package|flexible\s+hours)\b",
+    re.IGNORECASE,
+)
+
+
+_PCT_TOKEN_RE = re.compile(r"\b\d+(?:\.\d+)?\s*%")
+_NO_FEE_PROMISE_RE = re.compile(
+    r"(?:"
+    r"\b(?:"
+    r"no\s+(?:agent|agency|recruitment|recruiting|visa|service|processing|office)?\s*(?:fees?|charges?|cost)"
+    r"|zero\s+(?:agent|agency|recruitment|recruiting|visa|service|processing)?\s*(?:fees?|charges?)"
+    r"|free\s+visa|visa\s+(?:is\s+|bilkul\s+)?free|fee[\s\-]free|without\s+(?:any\s+)?fees?"
+    r"|free\s+of\s+(?:cost|charge)|company\s+(?:pays?|bears?|covers?)|employer\s+(?:pays?|bears?|covers?)"
+    r"|koi\s+(?:agent\s+)?(?:fee|fees|charge|charges|paisa|paise|kharcha)\s+nahi(?:n)?"
+    r"|(?:fee|fees|charge|paisa|paise)\s+nahi(?:n)?(?:\s+lagega|\s+dena)?"
+    r"|muft\s+visa|bilkul\s+free|company\s+(?:bharegi|degi)"
+    r")\b"
+    r"|फ्री\s+वी[ज़ज]ा|मुफ्त\s+वी[ज़ज]ा|कोई\s+(?:एजेंट\s+)?(?:फीस|शुल्क|चार्ज|पैसा|पैसे|खर्च)\s+नहीं"
+    r"|नि[ः]?शुल्क|फीस\s+नहीं|कंपनी\s+(?:देगी|भरेगी)"
+    r"|بدون\s+رسوم|لا\s+توجد\s+رسوم|تأشيرة\s+مجانية"
+    r")",
+    re.IGNORECASE,
+)
+_NEGATED_FREE_RE = re.compile(
+    r"\b(?:not|no|never|isn't|is\s+not|without)\s+(?:a\s+)?(?:free\s+visa|visa\s+free|free\s+of\s+(?:cost|charge)|zero\s+fee)\b"
+    r"|\b(?:free\s+visa|visa\s+free)\s+nahi(?:n)?\b"
+    r"|फ्री\s+वी[ज़ज]ा\s+नहीं|मुफ्त\s+वी[ज़ज]ा\s+नहीं",
+    re.IGNORECASE,
+)
+_FEE_EXCEPTION_RE = re.compile(
+    r"(?:"
+    r"\b(?:but|except|excluding|lekin|magar|alag|separate(?:ly)?|extra|plus|additional)\b"
+    r"|\b(?:only\s+pay|must\s+pay|have\s+to\s+pay|pay\s+for|paid\s+by\s+(?:the\s+)?worker|worker\s+pays?|worker\s+to\s+pay|you\s+pay|candidate\s+pays?)\b"
+    r"|\b(?:khud\s+(?:dena|bharna)|apna\s+kharch|(?<!nahi\s)(?<!nahin\s)lagega|(?<!nahi\s)(?<!nahin\s)dena\s+(?:hoga|padega)|bharna\s+hoga)\b"
+    r"|लेकिन|मगर|अलग|सिर्फ|अतिरिक्त|खुद\s+(?:देना|भरना)|(?<!नहीं\s)देना\s+(?:होगा|पड़ेगा)|(?<!नहीं\s)लगेगा|भरना\s+होगा"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _normalize_license_for_compare(value: str) -> str:
+    """Normalize licence strings for dual-reading agreement (digits, strip spaces/dashes/slashes, uppercase)."""
+    normalized = normalize_arabic_digits(value)
+    return re.sub(r"[\s\-/]+", "", normalized).upper()
+
+
+def _extract_fee_numbers_in_quote(norm_quote: str) -> list[int | float]:
+    """Extract numeric, Hinglish, Devanagari, and English word amounts from a fee quote."""
+    nums = list(extract_promise_numbers(norm_quote))
+    for w_num in extract_english_word_numbers(norm_quote):
+        if w_num not in nums:
+            nums.append(w_num)
+    return nums
+
+
+def _is_grounded_zero_fee(
+    norm_quote: str,
+    target_currency: str | None,
+    *,
+    promise_mode: bool,
+) -> bool:
+    """Verify a zero recruitment_fee_amount is explicit and not a partial-free trap."""
+    if _NEGATED_FREE_RE.search(norm_quote) or _FEE_EXCEPTION_RE.search(norm_quote):
+        return False
+
+    stripped_pct = _PCT_TOKEN_RE.sub(" ", norm_quote)
+    quote_nums = _extract_fee_numbers_in_quote(stripped_pct)
+    if any(n != 0 for n in quote_nums):
+        return False
+
+    if 0 in quote_nums:
+        if target_currency is not None:
+            bound = _currency_bound_numbers(norm_quote, target_currency)
+            if bound is not None and 0 not in bound:
+                return False
+        return True
+
+    return promise_mode and bool(_NO_FEE_PROMISE_RE.search(norm_quote))
+
+
+def _fee_number_matches_quote(
+    parsed: int | float,
+    norm_unit: str | None,
+    norm_quote: str,
+    *,
+    promise_mode: bool,
+) -> bool:
+    """Verify recruitment_fee_amount number is grounded in its own source_text quote."""
+    if parsed < 0:
+        return False
+    target_currency = _target_currency_from_unit(norm_unit)
+    if parsed == 0:
+        return _is_grounded_zero_fee(norm_quote, target_currency, promise_mode=promise_mode)
+
+    quote_nums = _extract_fee_numbers_in_quote(norm_quote)
+    if parsed not in quote_nums:
+        return False
+
+    if target_currency is not None:
+        bound_nums = _currency_bound_numbers(norm_quote, target_currency)
+        if bound_nums is not None:
+            if parsed in bound_nums:
+                return True
+            eng_nums = extract_english_word_numbers(norm_quote)
+            if not bound_nums and parsed in eng_nums:
+                curr_tokens = [m.lastgroup for m in _NAMED_CURRENCY_RE.finditer(norm_quote) if m.lastgroup]
+                return target_currency in curr_tokens
+            return False
+    return True
+
+
+def _normalize_recruitment_fee_extraction(
+    raw: RawFactExtraction,
+    quote: str,
+    norm_unit: str | None,
+    *,
+    promise_mode: bool,
+) -> RawFactExtraction:
+    """Ground recruitment_fee_amount against its own source_text quote."""
+    norm_quote = _strip_clause_markers(normalize_arabic_digits(quote))
+    if norm_unit and norm_unit.isupper() and len(norm_unit) == 3:
+        fee_unit: str | None = norm_unit
+    elif norm_unit:
+        fee_unit = norm_unit.upper()
+    else:
+        fee_unit = None
+
+    def _cannot_verify() -> RawFactExtraction:
+        return RawFactExtraction(
+            fact=raw.fact,
+            status="cannot_verify",
+            value=None,
+            unit=fee_unit,
+            source_text=quote,
+            page=raw.page,
+        )
+
+    value = raw.value
+    if promise_mode:
+        range_val = parse_range_value(value)
+        if range_val is not None:
+            lo_s, hi_s = range_val.split("-", 1)
+            lo = parse_number(lo_s)
+            hi = parse_number(hi_s)
+            if (
+                lo is None
+                or hi is None
+                or not _fee_number_matches_quote(lo, fee_unit, norm_quote, promise_mode=True)
+                or not _fee_number_matches_quote(hi, fee_unit, norm_quote, promise_mode=True)
+            ):
+                return _cannot_verify()
+            return RawFactExtraction(
+                fact=raw.fact, status="read", value=range_val, unit=fee_unit, source_text=quote, page=raw.page
+            )
+
+        approx_val = parse_approx_value(value)
+        if approx_val is not None:
+            num = parse_number(approx_val.split(" ", 1)[1])
+            if (
+                num is None
+                or not _QUOTE_APPROX_RE.search(norm_quote)
+                or not _fee_number_matches_quote(num, fee_unit, norm_quote, promise_mode=True)
+            ):
+                return _cannot_verify()
+            return RawFactExtraction(
+                fact=raw.fact, status="read", value=approx_val, unit=fee_unit, source_text=quote, page=raw.page
+            )
+
+        parsed = parse_promise_scalar(value if not isinstance(value, bool) else None)
+        if parsed is None:
+            return _cannot_verify()
+
+        for r_match in _QUOTE_RANGE_RE.finditer(norm_quote):
+            r_lo = parse_promise_scalar(r_match.group(1))
+            r_hi = parse_promise_scalar(r_match.group(2))
+            if r_lo is not None and r_hi is not None and parsed in (r_lo, r_hi) and r_lo != r_hi:
+                return _cannot_verify()
+
+        for a_match in _QUOTE_APPROX_RE.finditer(norm_quote):
+            raw_approx_tok = next((g for g in a_match.groups() if g is not None), None)
+            if raw_approx_tok is not None and parse_promise_scalar(raw_approx_tok) == parsed:
+                return _cannot_verify()
+    else:
+        parsed = parse_number(value if not isinstance(value, bool) else None)
+        if parsed is None:
+            return _cannot_verify()
+
+    if not _fee_number_matches_quote(parsed, fee_unit, norm_quote, promise_mode=promise_mode):
+        return _cannot_verify()
+
+    return RawFactExtraction(
+        fact=raw.fact,
+        status="read",
+        value=parsed,
+        unit=fee_unit,
+        source_text=quote,
+        page=raw.page,
+    )
+
+
+def _numeric_matches_quote(
+    fact_name: str,
+    parsed: int | float,
+    norm_unit: str | None,
+    quote: str,
+    *,
+    promise_mode: bool = False,
+) -> bool:
+    """Verify extracted number binds to the requested term/unit in the quote and respects bounds."""
+    norm_quote = _strip_clause_markers(normalize_arabic_digits(quote))
+
+    if fact_name == "daily_hours":
+        has_daily = bool(_DAILY_SCOPE_RE.search(norm_quote))
+        has_weekly = bool(_WEEKLY_SCOPE_RE.search(norm_quote))
+        has_non_daily_period = bool(_NON_WEEKLY_PERIOD_RE.search(norm_quote))
+        if norm_unit == "hours/week":
+            if not (0 < parsed <= 168) or not has_weekly or (has_daily and not has_weekly):
+                return False
+            hour_nums = _matched_numbers(_HOUR_VALUE_RE, norm_quote)
+            return parsed in hour_nums
+        if norm_unit in (None, "hours/day"):
+            if not (0 < parsed <= 24) or (has_weekly and not has_daily):
+                return False
+            if promise_mode and not has_non_daily_period:
+                duty_nums = _matched_numbers(_PROMISE_DUTY_HOUR_RE, norm_quote)
+                if parsed in duty_nums:
+                    return True
+            if not has_daily:
+                return False
+            hour_nums = _matched_numbers(_HOUR_VALUE_RE, norm_quote)
+            return parsed in hour_nums
+        return False
+
+    if fact_name == "days_off":
+        if not (0 <= parsed <= 7):
+            return False
+        has_weekly = bool(_WEEKLY_SCOPE_RE.search(norm_quote))
+        has_non_weekly = bool(_NON_WEEKLY_PERIOD_RE.search(norm_quote))
+        if not has_weekly or has_non_weekly:
+            return False
+        working_nums = _matched_numbers(_WORKING_DAYS_PER_WEEK_RE, norm_quote)
+        if norm_unit == "working days/week":
+            return parsed in working_nums
+        if norm_unit in (None, "days/week"):
+            days_off_nums = _matched_numbers(_DAYS_OFF_RE, norm_quote)
+            if parsed in days_off_nums and parsed not in working_nums:
+                return True
+            if any(0 <= wd <= 7 and (7 - wd) == parsed for wd in working_nums):
+                return True
+            return False
+        return False
+
+    target_currency = _target_currency_from_unit(norm_unit)
+    if fact_name in {"basic_pay", "allowances", "total_pay"} and target_currency is not None:
+        bound_nums = _currency_bound_numbers(norm_quote, target_currency)
+        if bound_nums is not None:
+            return parsed in bound_nums
+
+    quote_nums = extract_promise_numbers(norm_quote) if promise_mode else extract_numbers_in_text(norm_quote)
+    return parsed in quote_nums
+
+
+def _normalize_single_extraction(
+    raw: RawFactExtraction,
+    *,
+    promise_mode: bool = False,
+    source_text_corpus: str | None = None,
+) -> RawFactExtraction:
+    """Enforce quote grounding, header guards, conditional deductions, and digit normalization."""
+    if raw.status != "read":
+        return RawFactExtraction(
+            fact=raw.fact,
+            status=raw.status,
+            value=None,
+            unit=None,
+            source_text=raw.source_text,
+            page=raw.page,
+        )
+
+    quote = (raw.source_text or "").strip()
+    if not quote:
+        return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
+
+    if source_text_corpus is not None and not _quote_in_corpus(quote, source_text_corpus):
+        # Codex finding #2: pasted-text quotes must be attributable to the cleaned input.
+        return RawFactExtraction(
+            fact=raw.fact,
+            status="cannot_verify",
+            value=None,
+            unit=normalize_unit(raw.unit),
+            source_text=quote,
+            page=raw.page,
+        )
+
+    if raw.fact == "job_title" and (raw.from_header or _is_header_boilerplate(quote)):
+        return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
+
+    if raw.fact == "deductions_permitted" and raw.conditional_only:
+        return RawFactExtraction(
+            fact=raw.fact,
+            status="read",
+            value="conditional",
+            unit=None,
+            source_text=quote,
+            page=raw.page,
+            conditional_only=True,
+        )
+
+    norm_unit = normalize_unit(raw.unit)
+    value = raw.value
+
+    if raw.fact == "allowances" and isinstance(value, str):
+        low_allow = re.sub(r"\s+", " ", value.strip().lower())
+        if low_allow in _PROMISE_FREE_HOUSING_VALUES:
+            if _PROMISE_FREE_HOUSING_QUOTE_RE.search(quote) and not _PAID_HOUSING_RE.search(quote):
+                return RawFactExtraction(
+                    fact=raw.fact,
+                    status="read",
+                    value="free housing",
+                    unit=None,
+                    source_text=quote,
+                    page=raw.page,
+                )
+            return RawFactExtraction(
+                fact=raw.fact,
+                status="cannot_verify",
+                value=None,
+                unit=None,
+                source_text=quote,
+                page=raw.page,
+            )
+
+    if raw.fact == "recruitment_fee_amount":
+        return _normalize_recruitment_fee_extraction(raw, quote, norm_unit, promise_mode=promise_mode)
+
+    if raw.fact in NUMERIC_FACTS:
+        if promise_mode:
+            norm_quote = _strip_clause_markers(normalize_arabic_digits(quote))
+            quote_nums = extract_promise_numbers(norm_quote)
+            if not quote_nums:
+                # Vague claims ("good salary", "best company") or non-numeric phrases -> not_stated.
+                return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
+
+            range_val = parse_range_value(value)
+            if range_val is not None:
+                lo_s, hi_s = range_val.split("-", 1)
+                lo = parse_number(lo_s)
+                hi = parse_number(hi_s)
+                if lo is None or hi is None or lo not in quote_nums or hi not in quote_nums:
+                    return RawFactExtraction(
+                        fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                    )
+                target_currency = _target_currency_from_unit(norm_unit)
+                if raw.fact in {"basic_pay", "allowances", "total_pay"} and target_currency is not None:
+                    bound_nums = _currency_bound_numbers(norm_quote, target_currency)
+                    if bound_nums is not None and (lo not in bound_nums or hi not in bound_nums):
+                        return RawFactExtraction(
+                            fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                        )
+                if raw.fact == "daily_hours":
+                    limit = 168 if norm_unit == "hours/week" else 24
+                    if not (0 < lo <= limit and 0 < hi <= limit):
+                        return RawFactExtraction(
+                            fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                        )
+                return RawFactExtraction(
+                    fact=raw.fact, status="read", value=range_val, unit=norm_unit, source_text=quote, page=raw.page
+                )
+
+            approx_val = parse_approx_value(value)
+            if approx_val is not None:
+                num = parse_number(approx_val.split(" ", 1)[1])
+                if num is None or not _QUOTE_APPROX_RE.search(norm_quote) or not _numeric_matches_quote(
+                    raw.fact, num, norm_unit, quote, promise_mode=True
+                ):
+                    return RawFactExtraction(
+                        fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                    )
+                return RawFactExtraction(
+                    fact=raw.fact, status="read", value=approx_val, unit=norm_unit, source_text=quote, page=raw.page
+                )
+
+            parsed = parse_promise_scalar(value if not isinstance(value, bool) else None)
+            if parsed is None:
+                if isinstance(value, str) and _VAGUE_CLAIM_RE.search(value):
+                    return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
+                return RawFactExtraction(
+                    fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                )
+
+            # Never pick one end of a stated range (e.g. 1500 from "1500-1800 riyal").
+            for r_match in _QUOTE_RANGE_RE.finditer(norm_quote):
+                r_lo = parse_promise_scalar(r_match.group(1))
+                r_hi = parse_promise_scalar(r_match.group(2))
+                if r_lo is not None and r_hi is not None and parsed in (r_lo, r_hi) and r_lo != r_hi:
+                    return RawFactExtraction(
+                        fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                    )
+
+            # Refuse stripping "approx"/"around" from an approximate number.
+            for a_match in _QUOTE_APPROX_RE.finditer(norm_quote):
+                raw_approx_tok = next((g for g in a_match.groups() if g is not None), None)
+                if raw_approx_tok is not None and parse_promise_scalar(raw_approx_tok) == parsed:
+                    return RawFactExtraction(
+                        fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                    )
+
+            if not _numeric_matches_quote(raw.fact, parsed, norm_unit, quote, promise_mode=True):
+                return RawFactExtraction(
+                    fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                )
+            value = parsed
+        else:
+            parsed = parse_number(value if not isinstance(value, bool) else None)
+            if parsed is None:
+                return RawFactExtraction(
+                    fact=raw.fact,
+                    status="cannot_verify",
+                    value=None,
+                    unit=norm_unit,
+                    source_text=quote,
+                    page=raw.page,
+                )
+            if not _numeric_matches_quote(raw.fact, parsed, norm_unit, quote, promise_mode=False):
+                # Review fix #4 + Codex review: require verbatim quote number (or explicit working-days/week for days_off).
+                return RawFactExtraction(
+                    fact=raw.fact,
+                    status="cannot_verify",
+                    value=None,
+                    unit=norm_unit,
+                    source_text=quote,
+                    page=raw.page,
+                )
+            value = parsed
+    elif raw.fact in BOOLEAN_FACTS:
+        if isinstance(value, str):
+            low = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip().lower()).rstrip(".")
+            phrase_map = _BOOLEAN_PHRASES.get(raw.fact, {})
+            if low in phrase_map:
+                value = phrase_map[low]
+            elif low in {"true", "yes", "1", "permitted", "kept"}:
+                value = True
+            elif low in {"false", "no", "0", "prohibited", "not permitted", "not kept"}:
+                value = False
+            elif low == "conditional":
+                value = "conditional"
+        neg_guard = _ARABIC_NEGATIVE_GUARDS.get(raw.fact)
+        if value is True and neg_guard is not None and neg_guard.search(quote):
+            value = None
+        if not isinstance(value, bool) and value != "conditional":
+            return RawFactExtraction(
+                fact=raw.fact,
+                status="cannot_verify",
+                value=None,
+                unit=None,
+                source_text=quote,
+                page=raw.page,
+            )
+    elif raw.fact == "recruitment_fees_paid_by" and isinstance(value, str):
+        key = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip().lower())
+        value = _FEE_PAYER_ALIASES.get(key, key)
+    elif isinstance(value, str):
+        value = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip())
+
+    if value is None:
+        return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
+
+    return RawFactExtraction(
+        fact=raw.fact,
+        status="read",
+        value=value,
+        unit=norm_unit,
+        source_text=quote,
+        page=raw.page,
+    )
+
+
+def _values_match(fact_name: str, val_a: FactValue, unit_a: str | None, val_b: FactValue, unit_b: str | None) -> bool:
+    if fact_name in NUMERIC_FACTS:
+        if val_a != val_b:
+            return False
+        if unit_a and unit_b and unit_a != unit_b:
+            return False
+        # Require unit agreement on pay and schedule fields so weekly/daily units never silently mismatch.
+        if fact_name in {"basic_pay", "allowances", "total_pay", "daily_hours", "days_off"} and (unit_a != unit_b):
+            return False
+        return True
+
+    if fact_name == "recruiting_agent_license":
+        if isinstance(val_a, str) and isinstance(val_b, str):
+            return _normalize_license_for_compare(val_a) == _normalize_license_for_compare(val_b)
+        return val_a == val_b
+
+    if fact_name == "recruitment_fee_amount":
+        if val_a != val_b:
+            return False
+        return (unit_a or "").strip().upper() == (unit_b or "").strip().upper()
+
+    if isinstance(val_a, str) and isinstance(val_b, str):
+        return val_a.strip().lower() == val_b.strip().lower()
+
+    return val_a == val_b
+
+
+def verify_dual_readings(
+    reading_a_map: dict[str, RawFactExtraction],
+    reading_b_map: dict[str, RawFactExtraction],
+    *,
+    promise_mode: bool = False,
+    source_text_corpus: str | None = None,
+    include_recruiter_facts: bool = False,
+) -> list[Fact]:
+    """Compare direct-original and via-English readings across the 11 core facts (and optionally the 3 recruiter facts)."""
+    verified: list[Fact] = []
+    fact_list = ALL_FACT_NAMES if include_recruiter_facts else FACT_NAMES
+
+    for fact_name in fact_list:
+        raw_a = reading_a_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="not_stated")
+        raw_b = reading_b_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="not_stated")
+
+        norm_a = _normalize_single_extraction(raw_a, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
+        norm_b = _normalize_single_extraction(raw_b, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
+
+        if norm_a.status == "not_stated" and norm_b.status == "not_stated":
+            verified.append(
+                Fact(
+                    fact=fact_name,
+                    status="not_stated",
+                    value=None,
+                    unit=None,
+                    source_text=None,
+                    page=None,
+                    reading_a=None,
+                    reading_b=None,
+                )
+            )
+            continue
+
+        if norm_a.status != "read" or norm_b.status != "read":
+            verified.append(
+                Fact(
+                    fact=fact_name,
+                    status="cannot_verify",
+                    value=None,
+                    unit=norm_a.unit or norm_b.unit,
+                    source_text=norm_a.source_text or norm_b.source_text,
+                    page=norm_a.page or norm_b.page,
+                    reading_a=norm_a.value,
+                    reading_b=norm_b.value,
+                )
+            )
+            continue
+
+        if _values_match(fact_name, norm_a.value, norm_a.unit, norm_b.value, norm_b.unit):
+            verified.append(
+                Fact(
+                    fact=fact_name,
+                    status="read",
+                    value=norm_a.value,
+                    unit=norm_a.unit or norm_b.unit,
+                    source_text=norm_a.source_text or norm_b.source_text,
+                    page=norm_a.page or norm_b.page,
+                    reading_a=norm_a.value,
+                    reading_b=norm_b.value,
+                )
+            )
+        else:
+            verified.append(
+                Fact(
+                    fact=fact_name,
+                    status="cannot_verify",
+                    value=None,
+                    unit=norm_a.unit or norm_b.unit,
+                    source_text=norm_a.source_text or norm_b.source_text,
+                    page=norm_a.page or norm_b.page,
+                    reading_a=norm_a.value,
+                    reading_b=norm_b.value,
+                )
+            )
+
+    return verified

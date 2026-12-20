@@ -1,0 +1,1213 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "notice": "Deterministic offline fixtures for checking demo pipeline logic — NOT real model accuracy.",
+  "variants": {
+    "main": {
+      "promise_reading_a": {
+        "basic_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "बेसिक सैलरी: 2200 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": "free housing",
+          "unit": null,
+          "source_text": "रहना: मुफ्त रहना (free housing)",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ड्यूटी: 8 घंटे रोज़ (8 hours/day)",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "साप्ताहिक छुट्टी: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "AC Technician",
+          "unit": null,
+          "source_text": "काम / Role: AC Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "Contract period: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "Probation: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "none",
+          "unit": null,
+          "source_text": "फ्री वीज़ा, कोई फीस नहीं (free visa, no fees)",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Passport aapke paas rahega (worker keeps passport)",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Salary se koi katauti nahi (deductions prohibited)",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "Agency: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 0,
+          "unit": null,
+          "source_text": "फ्री वीज़ा, कोई फीस नहीं (free visa, no fees)",
+          "page": 1
+        }
+      },
+      "promise_reading_b": {
+        "basic_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "बेसिक सैलरी: 2200 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": "free housing",
+          "unit": null,
+          "source_text": "रहना: मुफ्त रहना (free housing)",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ड्यूटी: 8 घंटे रोज़ (8 hours/day)",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "साप्ताहिक छुट्टी: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "AC Technician",
+          "unit": null,
+          "source_text": "काम / Role: AC Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "Contract period: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "Probation: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "none",
+          "unit": null,
+          "source_text": "फ्री वीज़ा, कोई फीस नहीं (free visa, no fees)",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Passport aapke paas rahega (worker keeps passport)",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Salary se koi katauti nahi (deductions prohibited)",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "Agency: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 0,
+          "unit": null,
+          "source_text": "फ्री वीज़ा, कोई फीस नहीं (free visa, no fees)",
+          "page": 1
+        }
+      },
+      "contract_reading_a": {
+        "basic_pay": {
+          "status": "read",
+          "value": 1600,
+          "unit": "SAR/month",
+          "source_text": "الراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً / Basic salary: 1600 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": 600,
+          "unit": "SAR/month",
+          "source_text": "بدل السكن: ٦٠٠ ريال سعودي شهرياً / Housing allowance: 600 SAR/month",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "إجمالي الأجر الشهري: ٢٢٠٠ ريال سعودي شهرياً / Total monthly pay: 2200 SAR/month",
+          "page": 1
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ساعات العمل اليومية: ٨ ساعات يومياً / Daily hours: 8 hours/day",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "الراحة الأسبوعية: ١ يوم إجازة أسبوعياً / Weekly rest: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "Air Conditioning Technician",
+          "unit": null,
+          "source_text": "الوظيفة: فني تكييف / Job title: Air Conditioning Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "مدة العقد: ٢٤ شهراً / Contract length: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "فترة التجربة: ٩٠ يوماً / Probation period: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "worker",
+          "unit": null,
+          "source_text": "رسوم الاستقدام: يتحمل الطرف الثاني (العامل) رسوم الاستقدام / Second Party (Worker) pays recruitment fees",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "جواز السفر: يحتفظ العامل بجواز سفره ولا يجوز حجزه / Worker keeps passport; employer does not keep passport",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "الخصومات: لا يجوز خصم أي مبالغ من أجر العامل / Deductions are not permitted",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "مكتب التوظيف: INVENTED Sunrise Gulf Manpower / Recruiting agent: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "read",
+          "value": "B-0999/DEL/DEMO/2026",
+          "unit": null,
+          "source_text": "رقم الترخيص: B-0999/DEL/DEMO/2026 / Agent licence: B-0999/DEL/DEMO/2026",
+          "page": 1
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 65000,
+          "unit": "INR",
+          "source_text": "مبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000",
+          "page": 1
+        }
+      },
+      "contract_reading_b": {
+        "basic_pay": {
+          "status": "read",
+          "value": 1600,
+          "unit": "SAR/month",
+          "source_text": "الراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً / Basic salary: 1600 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": 600,
+          "unit": "SAR/month",
+          "source_text": "بدل السكن: ٦٠٠ ريال سعودي شهرياً / Housing allowance: 600 SAR/month",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "إجمالي الأجر الشهري: ٢٢٠٠ ريال سعودي شهرياً / Total monthly pay: 2200 SAR/month",
+          "page": 1
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ساعات العمل اليومية: ٨ ساعات يومياً / Daily hours: 8 hours/day",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "الراحة الأسبوعية: ١ يوم إجازة أسبوعياً / Weekly rest: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "Air Conditioning Technician",
+          "unit": null,
+          "source_text": "الوظيفة: فني تكييف / Job title: Air Conditioning Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "مدة العقد: ٢٤ شهراً / Contract length: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "فترة التجربة: ٩٠ يوماً / Probation period: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "worker",
+          "unit": null,
+          "source_text": "رسوم الاستقدام: يتحمل الطرف الثاني (العامل) رسوم الاستقدام / Second Party (Worker) pays recruitment fees",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "جواز السفر: يحتفظ العامل بجواز سفره ولا يجوز حجزه / Worker keeps passport; employer does not keep passport",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "الخصومات: لا يجوز خصم أي مبالغ من أجر العامل / Deductions are not permitted",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "مكتب التوظيف: INVENTED Sunrise Gulf Manpower / Recruiting agent: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "read",
+          "value": "B-0999/DEL/DEMO/2026",
+          "unit": null,
+          "source_text": "رقم الترخيص: B-0999/DEL/DEMO/2026 / Agent licence: B-0999/DEL/DEMO/2026",
+          "page": 1
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 65000,
+          "unit": "INR",
+          "source_text": "مبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000",
+          "page": 1
+        }
+      }
+    },
+    "clean_photo": {
+      "promise_reading_a": {
+        "basic_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "बेसिक सैलरी: 2200 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": "free housing",
+          "unit": null,
+          "source_text": "रहना: मुफ्त रहना (free housing)",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ड्यूटी: 8 घंटे रोज़ (8 hours/day)",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "साप्ताहिक छुट्टी: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "AC Technician",
+          "unit": null,
+          "source_text": "काम / Role: AC Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "Contract period: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "Probation: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "none",
+          "unit": null,
+          "source_text": "फ्री वीज़ा, कोई फीस नहीं (free visa, no fees)",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Passport aapke paas rahega (worker keeps passport)",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Salary se koi katauti nahi (deductions prohibited)",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "Agency: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 0,
+          "unit": null,
+          "source_text": "फ्री वीज़ा, कोई फीस नहीं (free visa, no fees)",
+          "page": 1
+        }
+      },
+      "promise_reading_b": {
+        "basic_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "बेसिक सैलरी: 2200 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": "free housing",
+          "unit": null,
+          "source_text": "रहना: मुफ्त रहना (free housing)",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ड्यूटी: 8 घंटे रोज़ (8 hours/day)",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "साप्ताहिक छुट्टी: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "AC Technician",
+          "unit": null,
+          "source_text": "काम / Role: AC Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "Contract period: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "Probation: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "none",
+          "unit": null,
+          "source_text": "फ्री वीज़ा, कोई फीस नहीं (free visa, no fees)",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Passport aapke paas rahega (worker keeps passport)",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Salary se koi katauti nahi (deductions prohibited)",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "Agency: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 0,
+          "unit": null,
+          "source_text": "फ्री वीज़ा, कोई फीस नहीं (free visa, no fees)",
+          "page": 1
+        }
+      },
+      "contract_reading_a": {
+        "basic_pay": {
+          "status": "read",
+          "value": 1600,
+          "unit": "SAR/month",
+          "source_text": "الراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً / Basic salary: 1600 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": 600,
+          "unit": "SAR/month",
+          "source_text": "بدل السكن: ٦٠٠ ريال سعودي شهرياً / Housing allowance: 600 SAR/month",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "إجمالي الأجر الشهري: ٢٢٠٠ ريال سعودي شهرياً / Total monthly pay: 2200 SAR/month",
+          "page": 1
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ساعات العمل اليومية: ٨ ساعات يومياً / Daily hours: 8 hours/day",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "الراحة الأسبوعية: ١ يوم إجازة أسبوعياً / Weekly rest: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "Air Conditioning Technician",
+          "unit": null,
+          "source_text": "الوظيفة: فني تكييف / Job title: Air Conditioning Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "مدة العقد: ٢٤ شهراً / Contract length: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "فترة التجربة: ٩٠ يوماً / Probation period: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "worker",
+          "unit": null,
+          "source_text": "رسوم الاستقدام: يتحمل الطرف الثاني (العامل) رسوم الاستقدام / Second Party (Worker) pays recruitment fees",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "جواز السفر: يحتفظ العامل بجواز سفره ولا يجوز حجزه / Worker keeps passport; employer does not keep passport",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "الخصومات: لا يجوز خصم أي مبالغ من أجر العامل / Deductions are not permitted",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "مكتب التوظيف: INVENTED Sunrise Gulf Manpower / Recruiting agent: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "read",
+          "value": "B-0999/DEL/DEMO/2026",
+          "unit": null,
+          "source_text": "رقم الترخيص: B-0999/DEL/DEMO/2026 / Agent licence: B-0999/DEL/DEMO/2026",
+          "page": 1
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 65000,
+          "unit": "INR",
+          "source_text": "مبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000",
+          "page": 1
+        }
+      },
+      "contract_reading_b": {
+        "basic_pay": {
+          "status": "read",
+          "value": 1600,
+          "unit": "SAR/month",
+          "source_text": "الراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً / Basic salary: 1600 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": 600,
+          "unit": "SAR/month",
+          "source_text": "بدل السكن: ٦٠٠ ريال سعودي شهرياً / Housing allowance: 600 SAR/month",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "إجمالي الأجر الشهري: ٢٢٠٠ ريال سعودي شهرياً / Total monthly pay: 2200 SAR/month",
+          "page": 1
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ساعات العمل اليومية: ٨ ساعات يومياً / Daily hours: 8 hours/day",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "الراحة الأسبوعية: ١ يوم إجازة أسبوعياً / Weekly rest: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "Air Conditioning Technician",
+          "unit": null,
+          "source_text": "الوظيفة: فني تكييف / Job title: Air Conditioning Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "مدة العقد: ٢٤ شهراً / Contract length: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "فترة التجربة: ٩٠ يوماً / Probation period: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "worker",
+          "unit": null,
+          "source_text": "رسوم الاستقدام: يتحمل الطرف الثاني (العامل) رسوم الاستقدام / Second Party (Worker) pays recruitment fees",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "جواز السفر: يحتفظ العامل بجواز سفره ولا يجوز حجزه / Worker keeps passport; employer does not keep passport",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "الخصومات: لا يجوز خصم أي مبالغ من أجر العامل / Deductions are not permitted",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "مكتب التوظيف: INVENTED Sunrise Gulf Manpower / Recruiting agent: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "read",
+          "value": "B-0999/DEL/DEMO/2026",
+          "unit": null,
+          "source_text": "رقم الترخيص: B-0999/DEL/DEMO/2026 / Agent licence: B-0999/DEL/DEMO/2026",
+          "page": 1
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 65000,
+          "unit": "INR",
+          "source_text": "مبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000",
+          "page": 1
+        }
+      }
+    },
+    "english_promise": {
+      "promise_reading_a": {
+        "basic_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "Basic salary: 2200 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": "free housing",
+          "unit": null,
+          "source_text": "Allowances: Free housing included",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "Duty: 8 hours/day",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "Weekly rest: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "AC Technician",
+          "unit": null,
+          "source_text": "Role: AC Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "Contract length: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "Probation period: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "none",
+          "unit": null,
+          "source_text": "Free visa — no fees for the worker",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Worker keeps passport",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Deductions are not permitted",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "Recruiting agency: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 0,
+          "unit": null,
+          "source_text": "Free visa — no fees for the worker",
+          "page": 1
+        }
+      },
+      "promise_reading_b": {
+        "basic_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "Basic salary: 2200 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": "free housing",
+          "unit": null,
+          "source_text": "Allowances: Free housing included",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "Duty: 8 hours/day",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "Weekly rest: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "AC Technician",
+          "unit": null,
+          "source_text": "Role: AC Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "Contract length: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "Probation period: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "none",
+          "unit": null,
+          "source_text": "Free visa — no fees for the worker",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Worker keeps passport",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "Deductions are not permitted",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "Recruiting agency: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 0,
+          "unit": null,
+          "source_text": "Free visa — no fees for the worker",
+          "page": 1
+        }
+      },
+      "contract_reading_a": {
+        "basic_pay": {
+          "status": "read",
+          "value": 1600,
+          "unit": "SAR/month",
+          "source_text": "الراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً / Basic salary: 1600 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": 600,
+          "unit": "SAR/month",
+          "source_text": "بدل السكن: ٦٠٠ ريال سعودي شهرياً / Housing allowance: 600 SAR/month",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "إجمالي الأجر الشهري: ٢٢٠٠ ريال سعودي شهرياً / Total monthly pay: 2200 SAR/month",
+          "page": 1
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ساعات العمل اليومية: ٨ ساعات يومياً / Daily hours: 8 hours/day",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "الراحة الأسبوعية: ١ يوم إجازة أسبوعياً / Weekly rest: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "Air Conditioning Technician",
+          "unit": null,
+          "source_text": "الوظيفة: فني تكييف / Job title: Air Conditioning Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "مدة العقد: ٢٤ شهراً / Contract length: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "فترة التجربة: ٩٠ يوماً / Probation period: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "worker",
+          "unit": null,
+          "source_text": "رسوم الاستقدام: يتحمل الطرف الثاني (العامل) رسوم الاستقدام / Second Party (Worker) pays recruitment fees",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "جواز السفر: يحتفظ العامل بجواز سفره ولا يجوز حجزه / Worker keeps passport; employer does not keep passport",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "الخصومات: لا يجوز خصم أي مبالغ من أجر العامل / Deductions are not permitted",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "مكتب التوظيف: INVENTED Sunrise Gulf Manpower / Recruiting agent: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "read",
+          "value": "B-0999/DEL/DEMO/2026",
+          "unit": null,
+          "source_text": "رقم الترخيص: B-0999/DEL/DEMO/2026 / Agent licence: B-0999/DEL/DEMO/2026",
+          "page": 1
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 65000,
+          "unit": "INR",
+          "source_text": "مبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000",
+          "page": 1
+        }
+      },
+      "contract_reading_b": {
+        "basic_pay": {
+          "status": "read",
+          "value": 1600,
+          "unit": "SAR/month",
+          "source_text": "الراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً / Basic salary: 1600 SAR/month",
+          "page": 1
+        },
+        "allowances": {
+          "status": "read",
+          "value": 600,
+          "unit": "SAR/month",
+          "source_text": "بدل السكن: ٦٠٠ ريال سعودي شهرياً / Housing allowance: 600 SAR/month",
+          "page": 1
+        },
+        "total_pay": {
+          "status": "read",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "إجمالي الأجر الشهري: ٢٢٠٠ ريال سعودي شهرياً / Total monthly pay: 2200 SAR/month",
+          "page": 1
+        },
+        "daily_hours": {
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ساعات العمل اليومية: ٨ ساعات يومياً / Daily hours: 8 hours/day",
+          "page": 1
+        },
+        "days_off": {
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "الراحة الأسبوعية: ١ يوم إجازة أسبوعياً / Weekly rest: 1 day off per week",
+          "page": 1
+        },
+        "job_title": {
+          "status": "read",
+          "value": "Air Conditioning Technician",
+          "unit": null,
+          "source_text": "الوظيفة: فني تكييف / Job title: Air Conditioning Technician",
+          "page": 1
+        },
+        "contract_length_months": {
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "مدة العقد: ٢٤ شهراً / Contract length: 24 months",
+          "page": 1
+        },
+        "probation_days": {
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "فترة التجربة: ٩٠ يوماً / Probation period: 90 days",
+          "page": 1
+        },
+        "recruitment_fees_paid_by": {
+          "status": "read",
+          "value": "worker",
+          "unit": null,
+          "source_text": "رسوم الاستقدام: يتحمل الطرف الثاني (العامل) رسوم الاستقدام / Second Party (Worker) pays recruitment fees",
+          "page": 1
+        },
+        "passport_kept_by_employer": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "جواز السفر: يحتفظ العامل بجواز سفره ولا يجوز حجزه / Worker keeps passport; employer does not keep passport",
+          "page": 1
+        },
+        "deductions_permitted": {
+          "status": "read",
+          "value": false,
+          "unit": null,
+          "source_text": "الخصومات: لا يجوز خصم أي مبالغ من أجر العامل / Deductions are not permitted",
+          "page": 1
+        },
+        "recruiting_agent_name": {
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "مكتب التوظيف: INVENTED Sunrise Gulf Manpower / Recruiting agent: INVENTED Sunrise Gulf Manpower",
+          "page": 1
+        },
+        "recruiting_agent_license": {
+          "status": "read",
+          "value": "B-0999/DEL/DEMO/2026",
+          "unit": null,
+          "source_text": "رقم الترخيص: B-0999/DEL/DEMO/2026 / Agent licence: B-0999/DEL/DEMO/2026",
+          "page": 1
+        },
+        "recruitment_fee_amount": {
+          "status": "read",
+          "value": 65000,
+          "unit": "INR",
+          "source_text": "مبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000",
+          "page": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_017",
+  "invented": true,
+  "split": "poster",
+  "language_mix": "english",
+  "currency": "BHD",
+  "scenario_type": "honest",
+  "pattern_tag": "honest_bhd_poster_match",
+  "promise_file": "promise.png",
+  "contract_file": "contract.pdf"
+}

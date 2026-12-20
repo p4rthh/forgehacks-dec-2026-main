@@ -1,0 +1,117 @@
+{
+  "invented": true,
+  "promise": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "SAR/month"
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month"
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "SAR/month"
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day"
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week"
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months"
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days"
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null
+    }
+  },
+  "contract": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1200,
+      "unit": "SAR/month"
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month"
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 1600,
+      "unit": "SAR/month"
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day"
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week"
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months"
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days"
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "worker",
+      "unit": null
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": true,
+      "unit": null
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "case_id": "case_003",
+  "invented": true,
+  "split": "photo",
+  "photo_mode": "glare",
+  "expected_needs_retake": true,
+  "template_source": "saudi_estigdam",
+  "trap_type": "honest_trap_conditional_deduction_and_not_stated",
+  "contract_file": "contract.png",
+  "promise_file": "promise.png"
+}

@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_019",
+  "invented": true,
+  "split": "screenshot",
+  "language_mix": "english_hinglish",
+  "currency": "AED",
+  "scenario_type": "vague_promise",
+  "pattern_tag": "vague_range_and_disagreed_promise_cannot_verify",
+  "promise_file": "promise.png",
+  "contract_file": "contract.pdf"
+}

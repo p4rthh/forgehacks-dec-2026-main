@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_037",
+  "invented": true,
+  "template_source": "uae_fahr",
+  "scenario": "page_2_missing",
+  "expected_outcome": "needs_retake",
+  "expected_reason": "page_missing",
+  "photo_file": "photo.png",
+  "width": 1151,
+  "height": 1603
+}

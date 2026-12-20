@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_038",
+  "invented": true,
+  "template_source": "saudi_estigdam",
+  "scenario": "too_small",
+  "expected_outcome": "needs_retake",
+  "expected_reason": "too_small",
+  "photo_file": "photo.png",
+  "width": 800,
+  "height": 560
+}

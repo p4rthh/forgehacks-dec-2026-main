@@ -1,0 +1,11 @@
+{
+  "promise_id": "promise_003",
+  "paired_contract_case": "case_003",
+  "invented": true,
+  "split": "poster",
+  "expected_comparison": "better",
+  "pattern_tag": "worker_fee_80000_lagega_and_approx",
+  "degrade_mode": "normal",
+  "expected_needs_retake": false,
+  "promise_file": "promise.png"
+}

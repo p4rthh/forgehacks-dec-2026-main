@@ -1,0 +1,11 @@
+{
+  "photo_id": "photo_024",
+  "invented": true,
+  "template_source": "saudi_estigdam",
+  "scenario": "glare",
+  "expected_outcome": "needs_retake",
+  "expected_reason": "glare",
+  "photo_file": "photo.png",
+  "width": 2348,
+  "height": 1667
+}

@@ -1,0 +1,231 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "description": "14 invented job-promise test cases for recruitment_fee_amount (English, Hindi, Hinglish, including 5 WhatsApp screenshots and free-visa traps). Every name, phone, agency, and message is invented.",
+  "cases": [
+    {
+      "id": "RP01_en_no_fee_text",
+      "category": "explicit_no_fee",
+      "language": "en",
+      "kind": "text",
+      "promise_text": "INVENTED Gulf offer: AC Technician, 1800 SAR/month. No recruitment fee, company pays everything.",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null, "source_text": "No recruitment fee, company pays everything.", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null, "source_text": "No recruitment fee, company pays everything.", "page": 1}
+      }
+    },
+    {
+      "id": "RP02_hi_free_visa_screenshot",
+      "category": "explicit_no_fee",
+      "language": "hi",
+      "kind": "screenshot",
+      "screenshot": "screenshots/rp02_hindi_free_visa.png",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null, "source_text": "फ्री वीज़ा, कोई फीस नहीं है", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null, "source_text": "फ्री वीज़ा, कोई फीस नहीं है", "page": 1}
+      }
+    },
+    {
+      "id": "RP03_hinglish_free_visa_text",
+      "category": "explicit_no_fee",
+      "language": "hi",
+      "kind": "text",
+      "promise_text": "INVENTED offer: Driver Dubai 1600 AED/month. Bhai visa bilkul free hai, koi paisa nahi lagega.",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null, "source_text": "Bhai visa bilkul free hai, koi paisa nahi lagega.", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null, "source_text": "Bhai visa bilkul free hai, koi paisa nahi lagega.", "page": 1}
+      }
+    },
+    {
+      "id": "RP04_en_silent_not_stated",
+      "category": "silent",
+      "language": "en",
+      "kind": "text",
+      "promise_text": "INVENTED vacancy: Helper in Riyadh, 1400 SAR/month, 8 hours/day, 1 day off per week.",
+      "expected": {
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      }
+    },
+    {
+      "id": "RP05_en_explicit_fee_inr",
+      "category": "quoted_fee",
+      "language": "en",
+      "kind": "text",
+      "promise_text": "INVENTED offer: Welder Qatar 1700 QAR/month. Service charge INR 45,000 payable before flight.",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 45000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 45000, "unit": "INR", "source_text": "Service charge INR 45,000 payable before flight.", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 45000, "unit": "INR", "source_text": "Service charge INR 45,000 payable before flight.", "page": 1}
+      }
+    },
+    {
+      "id": "RP06_hinglish_fee_words",
+      "category": "quoted_fee",
+      "language": "hi",
+      "kind": "text",
+      "promise_text": "INVENTED offer: Plumber UAE 1500 AED/month. Agent fee assi hazaar rupaye lagega.",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 80000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 80000, "unit": "INR", "source_text": "Agent fee assi hazaar rupaye lagega.", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 80000, "unit": "INR", "source_text": "Agent fee assi hazaar rupaye lagega.", "page": 1}
+      }
+    },
+    {
+      "id": "RP07_hi_devanagari_fee",
+      "category": "quoted_fee",
+      "language": "hi",
+      "kind": "text",
+      "promise_text": "INVENTED भर्ती: सैलरी 1800 SAR/month। वीज़ा और प्रोसेसिंग शुल्क ६५००० रुपये।",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 65000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 65000, "unit": "INR", "source_text": "वीज़ा और प्रोसेसिंग शुल्क ६५००० रुपये।", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 65000, "unit": "INR", "source_text": "वीज़ा और प्रोसेसिंग शुल्क ६५००० रुपये।", "page": 1}
+      }
+    },
+    {
+      "id": "RP08_en_gulf_currency_vs_salary",
+      "category": "different_currency",
+      "language": "en",
+      "kind": "text",
+      "promise_text": "INVENTED offer: Salary 1800 SAR/month, office fee SAR 2,000.",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 2000, "unit": "SAR"}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 2000, "unit": "SAR", "source_text": "Salary 1800 SAR/month, office fee SAR 2,000.", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 2000, "unit": "SAR", "source_text": "Salary 1800 SAR/month, office fee SAR 2,000.", "page": 1}
+      }
+    },
+    {
+      "id": "RP09_trap_en_medical_ticket_screenshot",
+      "category": "free_visa_trap",
+      "language": "en",
+      "kind": "screenshot",
+      "screenshot": "screenshots/rp09_trap_en_medical_ticket.png",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 15000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 15000, "unit": "INR", "source_text": "Free visa! Only pay INR 15,000 for medical and air ticket", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 15000, "unit": "INR", "source_text": "Free visa! Only pay INR 15,000 for medical and air ticket", "page": 1}
+      }
+    },
+    {
+      "id": "RP10_trap_hinglish_khud_screenshot",
+      "category": "free_visa_trap",
+      "language": "hi",
+      "kind": "screenshot",
+      "screenshot": "screenshots/rp10_trap_hinglish_khud.png",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 18000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 18000, "unit": "INR", "source_text": "Free visa bhai, lekin medical aur ticket ka khud dena padega (Rs 18,000)", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 18000, "unit": "INR", "source_text": "Free visa bhai, lekin medical aur ticket ka khud dena padega (Rs 18,000)", "page": 1}
+      }
+    },
+    {
+      "id": "RP11_trap_hindi_unpriced_screenshot",
+      "category": "free_visa_trap",
+      "language": "hi",
+      "kind": "screenshot",
+      "screenshot": "screenshots/rp11_trap_hindi_unpriced.png",
+      "expected": {
+        "recruitment_fee_amount": {"status": "cannot_verify", "value": null, "unit": null}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null, "source_text": "फ्री वीज़ा! पर मेडिकल और टिकट के लिए अलग से खर्च देना होगा", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": null, "source_text": "फ्री वीज़ा! पर मेडिकल और टिकट के लिए अलग से खर्च देना होगा", "page": 1}
+      }
+    },
+    {
+      "id": "RP12_en_free_visa_literal_zero_screenshot",
+      "category": "explicit_no_fee",
+      "language": "en",
+      "kind": "screenshot",
+      "screenshot": "screenshots/rp12_en_free_visa_zero.png",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": "INR", "source_text": "Free visa offer — INR 0 processing fee", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 0, "unit": "INR", "source_text": "Free visa offer — INR 0 processing fee", "page": 1}
+      }
+    },
+    {
+      "id": "RP13_hallucinated_fee_number",
+      "category": "grounding_guard",
+      "language": "en",
+      "kind": "text",
+      "promise_text": "INVENTED offer: Carpenter Kuwait. Recruitment fee applies, details on call.",
+      "expected": {
+        "recruitment_fee_amount": {"status": "cannot_verify", "value": null, "unit": null}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": 50000, "unit": "INR", "source_text": "Recruitment fee applies, details on call.", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": 50000, "unit": "INR", "source_text": "Recruitment fee applies, details on call.", "page": 1}
+      }
+    },
+    {
+      "id": "RP14_hinglish_fee_range",
+      "category": "range_preserved",
+      "language": "hi",
+      "kind": "text",
+      "promise_text": "INVENTED offer: Helper Riyadh. Agent fee INR 50k-60k lagega.",
+      "expected": {
+        "recruitment_fee_amount": {"status": "read", "value": "50000-60000", "unit": "INR"}
+      },
+      "reading_a": {
+        "recruitment_fee_amount": {"status": "read", "value": "50000-60000", "unit": "INR", "source_text": "Agent fee INR 50k-60k lagega.", "page": 1}
+      },
+      "reading_b": {
+        "recruitment_fee_amount": {"status": "read", "value": "50000-60000", "unit": "INR", "source_text": "Agent fee INR 50k-60k lagega.", "page": 1}
+      }
+    }
+  ]
+}

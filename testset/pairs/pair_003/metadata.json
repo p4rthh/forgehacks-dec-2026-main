@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_003",
+  "invented": true,
+  "split": "screenshot",
+  "language_mix": "english",
+  "currency": "QAR",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "housing_allowance_cut_screenshot",
+  "promise_file": "promise.png",
+  "contract_file": "contract.pdf"
+}

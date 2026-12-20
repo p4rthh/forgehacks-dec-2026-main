@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_005",
+  "invented": true,
+  "split": "poster",
+  "language_mix": "english_devanagari",
+  "currency": "KWD",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "kwd_poster_length_deductions",
+  "promise_file": "promise.png",
+  "contract_file": "contract.pdf"
+}

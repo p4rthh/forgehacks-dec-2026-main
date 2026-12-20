@@ -1,0 +1,11 @@
+{
+  "promise_id": "promise_008",
+  "paired_contract_case": "case_008",
+  "invented": true,
+  "split": "screenshot",
+  "expected_comparison": "same",
+  "pattern_tag": "honest_match_full_terms",
+  "degrade_mode": "normal",
+  "expected_needs_retake": false,
+  "promise_file": "promise.png"
+}

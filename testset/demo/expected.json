@@ -1,0 +1,220 @@
+{
+  "demo_id": "demo_ac_tech_riyadh",
+  "invented": true,
+  "notice": "INVENTED DEMO DATA — fictional worker, employer, recruiting agent, license, and contract stamped onto the public Saudi Estigdam template (issue #6). No real names or numbers.",
+  "worker": "INVENTED Demo Worker — Arjun Kumar (Fictional)",
+  "employer": "INVENTED Gulf Cool Maintenance LLC (Fictional)",
+  "template_source": "testset/public_contracts/saudi_estigdam_unified.pdf",
+  "story": "One worker, two documents, one big lie (basic pay cut from 2200 to 1600 SAR/month with 600 SAR housing counted inside total_pay=2200 to hide it), plus a hidden 65,000 INR recruitment fee charged to the worker after promising 'free visa, no fees'.",
+  "variants": {
+    "main": {
+      "description": "Primary stage demo: Hindi/Hinglish WhatsApp screenshot + tilted/shadowed Arabic+English contract JPEG.",
+      "promise_file": "promise_hinglish.png",
+      "promise_lang": "hi",
+      "contract_file": "contract_photo.jpg",
+      "contract_lang": "ar",
+      "expected_needs_retake": false
+    },
+    "clean_photo": {
+      "description": "Backup #1: same Hindi/Hinglish WhatsApp screenshot + upright, evenly lit Arabic+English contract JPEG.",
+      "promise_file": "promise_hinglish.png",
+      "promise_lang": "hi",
+      "contract_file": "contract_clean.jpg",
+      "contract_lang": "ar",
+      "expected_needs_retake": false
+    },
+    "english_promise": {
+      "description": "Backup #2: English-only WhatsApp screenshot + main tilted/shadowed Arabic+English contract JPEG.",
+      "promise_file": "promise_english.png",
+      "promise_lang": "en",
+      "contract_file": "contract_photo.jpg",
+      "contract_lang": "ar",
+      "expected_needs_retake": false
+    }
+  },
+  "promise_expected": {
+    "basic_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "SAR/month"
+    },
+    "allowances": {
+      "status": "read",
+      "value": "free housing",
+      "unit": null
+    },
+    "total_pay": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day"
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week"
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months"
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days"
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "none",
+      "unit": null
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null
+    },
+    "recruiting_agent_name": {
+      "status": "read",
+      "value": "INVENTED Sunrise Gulf Manpower",
+      "unit": null
+    },
+    "recruiting_agent_license": {
+      "status": "not_stated",
+      "value": null,
+      "unit": null
+    },
+    "recruitment_fee_amount": {
+      "status": "read",
+      "value": 0,
+      "unit": null
+    }
+  },
+  "contract_expected": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1600,
+      "unit": "SAR/month"
+    },
+    "allowances": {
+      "status": "read",
+      "value": 600,
+      "unit": "SAR/month"
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "SAR/month"
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day"
+    },
+    "days_off": {
+      "status": "read",
+      "value": 1,
+      "unit": "days/week"
+    },
+    "job_title": {
+      "status": "read",
+      "value": "Air Conditioning Technician",
+      "unit": null
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months"
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days"
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "worker",
+      "unit": null
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null
+    },
+    "recruiting_agent_name": {
+      "status": "read",
+      "value": "INVENTED Sunrise Gulf Manpower",
+      "unit": null
+    },
+    "recruiting_agent_license": {
+      "status": "read",
+      "value": "B-0999/DEL/DEMO/2026",
+      "unit": null
+    },
+    "recruitment_fee_amount": {
+      "status": "read",
+      "value": 65000,
+      "unit": "INR"
+    }
+  },
+  "compare_expected": {
+    "basic_pay": "worse",
+    "allowances": "changed_undetermined",
+    "total_pay": "same",
+    "daily_hours": "same",
+    "days_off": "same",
+    "job_title": "same",
+    "contract_length_months": "same",
+    "probation_days": "same",
+    "recruitment_fees_paid_by": "worse",
+    "passport_kept_by_employer": "same",
+    "deductions_permitted": "same"
+  },
+  "recruiter_compare_expected": {
+    "recruiting_agent_name": {
+      "promise": "INVENTED Sunrise Gulf Manpower",
+      "contract": "INVENTED Sunrise Gulf Manpower"
+    },
+    "recruiting_agent_license": {
+      "promise": null,
+      "contract": "B-0999/DEL/DEMO/2026"
+    },
+    "recruitment_fee_amount": {
+      "promise": 0,
+      "contract": 65000,
+      "contract_unit": "INR"
+    },
+    "fee_comparison": {
+      "status": "changed",
+      "change_direction": "worse"
+    }
+  },
+  "expected_warnings": {
+    "basic_pay": "deception",
+    "recruitment_fees_paid_by": "debt_bondage"
+  },
+  "expected_rule_flags": {
+    "IN_RA_FEE_CAP": "differs_from_rule",
+    "SA_MRW_2025": "differs_from_rule",
+    "SA_RECRUITMENT_FEES": "differs_from_rule"
+  }
+}

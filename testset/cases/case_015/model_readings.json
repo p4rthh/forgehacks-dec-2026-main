@@ -1,0 +1,184 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "reading_a": {
+    "basic_pay": {
+      "status": "read",
+      "value": "١٨٠٠",
+      "unit": "SAR/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره ١٨٠٠ ريال سعودي شهرياً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "allowances": {
+      "status": "read",
+      "value": "٤٠٠",
+      "unit": "SAR/month",
+      "source_text": "البند الثاني: بدل السكن والمواصلات ٤٠٠ ريال سعودي شهرياً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "status": "read",
+      "value": "٢٢٠٠",
+      "unit": "SAR/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري ٢٢٠٠ ريال سعودي شهرياً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": "٤٨",
+      "unit": "hours/week",
+      "source_text": "البند الرابع: ساعات العمل الأسبوعية ٤٨ ساعة موزعة على ٦ أيام عمل.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "days_off": {
+      "status": "read",
+      "value": "٦",
+      "unit": "working days/week",
+      "source_text": "البند الخامس: أيام العمل ٦ أيام في الأسبوع والباقي راحة أسبوعية.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": "٢٤",
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد ٢٤ شهراً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "status": "read",
+      "value": "٩٠",
+      "unit": "days",
+      "source_text": "البند الثامن: يخضع الطرف الثاني لفترة تجربة مدتها ٩٠ يوماً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الأول (صاحب العمل) كامل رسوم الاستقدام.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": "False",
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ العامل بجواز سفره ولا يجوز حجزه.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": "False",
+      "unit": null,
+      "source_text": "البند الحادي عشر: لا يجوز خصم أي مبالغ من أجر العامل.",
+      "page": 1,
+      "conditional_only": false
+    }
+  },
+  "reading_b": {
+    "basic_pay": {
+      "status": "read",
+      "value": 1800,
+      "unit": "SAR/month",
+      "source_text": "البند الأول: براتب شهري أساسي قدره ١٨٠٠ ريال سعودي شهرياً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "allowances": {
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month",
+      "source_text": "البند الثاني: بدل السكن والمواصلات ٤٠٠ ريال سعودي شهرياً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "status": "read",
+      "value": 2200,
+      "unit": "SAR/month",
+      "source_text": "البند الثالث: إجمالي الأجر الشهري ٢٢٠٠ ريال سعودي شهرياً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "status": "read",
+      "value": 48,
+      "unit": "hours/week",
+      "source_text": "البند الرابع: ساعات العمل الأسبوعية ٤٨ ساعة موزعة على ٦ أيام عمل.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "days_off": {
+      "status": "read",
+      "value": 6,
+      "unit": "working days/week",
+      "source_text": "البند الخامس: أيام العمل ٦ أيام في الأسبوع والباقي راحة أسبوعية.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "job_title": {
+      "status": "read",
+      "value": "AC Technician",
+      "unit": null,
+      "source_text": "البند السادس: يعمل الطرف الثاني بوظيفة فني تكييف.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "البند السابع: مدة هذا العقد ٢٤ شهراً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "البند الثامن: يخضع الطرف الثاني لفترة تجربة مدتها ٩٠ يوماً.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "البند التاسع: يتحمل الطرف الأول (صاحب العمل) كامل رسوم الاستقدام.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند العاشر: يحتفظ العامل بجواز سفره ولا يجوز حجزه.",
+      "page": 1,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "البند الحادي عشر: لا يجوز خصم أي مبالغ من أجر العامل.",
+      "page": 1,
+      "conditional_only": false
+    }
+  }
+}

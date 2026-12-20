@@ -1,0 +1,11 @@
+{
+  "promise_id": "promise_010",
+  "paired_contract_case": "case_010",
+  "invented": true,
+  "split": "text",
+  "expected_comparison": "worse",
+  "pattern_tag": "range_duty_8_hr_overtime_extra",
+  "degrade_mode": "normal",
+  "expected_needs_retake": false,
+  "promise_file": "promise.txt"
+}

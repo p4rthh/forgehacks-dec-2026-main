@@ -1,0 +1,385 @@
+{
+  "invented": true,
+  "fixture_only": true,
+  "description": "18 invented test cases for the 3 optional recruiter facts (recruiting_agent_name, recruiting_agent_license, recruitment_fee_amount). Every agency name and licence number is invented.",
+  "cases": [
+    {
+      "id": "R01_en_clear",
+      "category": "printed_clearly",
+      "language": "en",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED GulfBridge Recruiting Pvt Ltd", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0101/MUM/PER/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED GulfBridge Recruiting Pvt Ltd", "unit": null, "source_text": "Recruiting Agent: INVENTED GulfBridge Recruiting Pvt Ltd", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0101/MUM/PER/2026", "unit": null, "source_text": "Licence No: INV-B-0101/MUM/PER/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR", "source_text": "Recruitment fee payable by worker: INR 30,000", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED GulfBridge Recruiting Pvt Ltd", "unit": null, "source_text": "Recruiting Agent: INVENTED GulfBridge Recruiting Pvt Ltd", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0101/MUM/PER/2026", "unit": null, "source_text": "Licence No: INV-B-0101/MUM/PER/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR", "source_text": "Recruitment fee payable by worker: INR 30,000", "page": 1}
+      }
+    },
+    {
+      "id": "R02_en_clear_aed",
+      "category": "printed_clearly",
+      "language": "en",
+      "pay_currency": "AED/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Horizon Overseas Manpower", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0202/DEL/COM/2025", "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 1500, "unit": "AED"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Horizon Overseas Manpower", "unit": null, "source_text": "Agency: INVENTED Horizon Overseas Manpower", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0202/DEL/COM/2025", "unit": null, "source_text": "Reg. No.: INV-B-0202/DEL/COM/2025", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 1500, "unit": "AED", "source_text": "Service charge: AED 1,500", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Horizon Overseas Manpower", "unit": null, "source_text": "Agency: INVENTED Horizon Overseas Manpower", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0202/DEL/COM/2025", "unit": null, "source_text": "Reg. No.: INV-B-0202/DEL/COM/2025", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 1500, "unit": "AED", "source_text": "Service charge: AED 1,500", "page": 1}
+      }
+    },
+    {
+      "id": "R03_missing_all",
+      "category": "missing",
+      "language": "en",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "not_stated", "value": null, "unit": null},
+        "recruiting_agent_license": {"status": "not_stated", "value": null, "unit": null},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null},
+        "recruiting_agent_license": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null},
+        "recruiting_agent_license": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      }
+    },
+    {
+      "id": "R04_missing_fee_only",
+      "category": "missing",
+      "language": "en",
+      "pay_currency": "QAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Delta Careers Agency", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0404/CHE/IND/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Delta Careers Agency", "unit": null, "source_text": "Agent: INVENTED Delta Careers Agency", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0404/CHE/IND/2026", "unit": null, "source_text": "License: INV-B-0404/CHE/IND/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Delta Careers Agency", "unit": null, "source_text": "Agent: INVENTED Delta Careers Agency", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0404/CHE/IND/2026", "unit": null, "source_text": "License: INV-B-0404/CHE/IND/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      }
+    },
+    {
+      "id": "R05_cutoff_license",
+      "category": "half_cut_off",
+      "language": "en",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Coastal Placement Hub", "unit": null},
+        "recruiting_agent_license": {"status": "cannot_verify", "value": null, "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 45000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Coastal Placement Hub", "unit": null, "source_text": "Agency: INVENTED Coastal Placement Hub", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0505/KOC/", "unit": null, "source_text": "Lic: INV-B-0505/KOC/", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 45000, "unit": "INR", "source_text": "Agent fee: Rs 45,000", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Coastal Placement Hub", "unit": null, "source_text": "Agency: INVENTED Coastal Placement Hub", "page": 1},
+        "recruiting_agent_license": {"status": "cannot_verify", "value": null, "unit": null, "source_text": "Lic: INV-B-0505/KOC/", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 45000, "unit": "INR", "source_text": "Agent fee: Rs 45,000", "page": 1}
+      }
+    },
+    {
+      "id": "R06_cutoff_agent_name",
+      "category": "half_cut_off",
+      "language": "en",
+      "pay_currency": "OMR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "cannot_verify", "value": null, "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0606/HYD/PER/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "cannot_verify", "value": null, "unit": null, "source_text": "INVENTED Sunr...", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0606/HYD/PER/2026", "unit": null, "source_text": "PGE No: INV-B-0606/HYD/PER/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "cannot_verify", "value": null, "unit": null, "source_text": "INVENTED Sunr...", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0606/HYD/PER/2026", "unit": null, "source_text": "PGE No: INV-B-0606/HYD/PER/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      }
+    },
+    {
+      "id": "R07_arabic_clear",
+      "category": "arabic_and_english",
+      "language": "ar",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "مكتب الخليج التجريبي (INVENTED)", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-AR-0707/RUH/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 2500, "unit": "SAR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "مكتب الخليج التجريبي (INVENTED)", "unit": null, "source_text": "مكتب الاستقدام: مكتب الخليج التجريبي (INVENTED)", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-AR-0707/RUH/2026", "unit": null, "source_text": "رقم الترخيص: INV-AR-0707/RUH/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 2500, "unit": "SAR", "source_text": "رسوم الاستقدام على العامل: 2500 ريال سعودي", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "مكتب الخليج التجريبي (INVENTED)", "unit": null, "source_text": "مكتب الاستقدام: مكتب الخليج التجريبي (INVENTED)", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-AR-0707/RUH/2026", "unit": null, "source_text": "رقم الترخيص: INV-AR-0707/RUH/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 2500, "unit": "SAR", "source_text": "رسوم الاستقدام على العامل: 2500 ريال سعودي", "page": 1}
+      }
+    },
+    {
+      "id": "R08_bilingual_ar_en",
+      "category": "arabic_and_english",
+      "language": "ar",
+      "pay_currency": "QAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Al-Noor Manpower Services", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0808/MUM/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 1200, "unit": "QAR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Al-Noor Manpower Services", "unit": null, "source_text": "مكتب / Agency: INVENTED Al-Noor Manpower Services", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0808/MUM/2026", "unit": null, "source_text": "Licence / الترخيص: INV-B-0808/MUM/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 1200, "unit": "QAR", "source_text": "Fee / الرسوم: 1200 QAR", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Al-Noor Manpower Services", "unit": null, "source_text": "مكتب / Agency: INVENTED Al-Noor Manpower Services", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0808/MUM/2026", "unit": null, "source_text": "Licence / الترخيص: INV-B-0808/MUM/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 1200, "unit": "QAR", "source_text": "Fee / الرسوم: 1200 QAR", "page": 1}
+      }
+    },
+    {
+      "id": "R09_mixed_alnum_license_1",
+      "category": "mixed_license",
+      "language": "en",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Meridian Links India", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0123/MUM/PER/1000+/5/9999/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Meridian Links India", "unit": null, "source_text": "Agent: INVENTED Meridian Links India", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0123/MUM/PER/1000+/5/9999/2026", "unit": null, "source_text": "eMigrate Reg: INV-B-0123/MUM/PER/1000+/5/9999/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR", "source_text": "Fee: INR 30,000", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Meridian Links India", "unit": null, "source_text": "Agent: INVENTED Meridian Links India", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0123/MUM/PER/1000+/5/9999/2026", "unit": null, "source_text": "eMigrate Reg: INV-B-0123/MUM/PER/1000+/5/9999/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR", "source_text": "Fee: INR 30,000", "page": 1}
+      }
+    },
+    {
+      "id": "R10_mixed_alnum_license_2",
+      "category": "mixed_license",
+      "language": "en",
+      "pay_currency": "KWD/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED NorthStar Staffing Co", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-RC-2026/DL-88A/X7", "unit": null},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED NorthStar Staffing Co", "unit": null, "source_text": "Recruiter: INVENTED NorthStar Staffing Co", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-RC-2026/DL-88A/X7", "unit": null, "source_text": "License No.: INV-RC-2026/DL-88A/X7", "page": 1},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED NorthStar Staffing Co", "unit": null, "source_text": "Recruiter: INVENTED NorthStar Staffing Co", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-RC-2026/DL-88A/X7", "unit": null, "source_text": "License No.: INV-RC-2026/DL-88A/X7", "page": 1},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      }
+    },
+    {
+      "id": "R11_fee_in_words_en",
+      "category": "fee_in_words",
+      "language": "en",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED SilverGate Overseas", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1111/PUN/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 75000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED SilverGate Overseas", "unit": null, "source_text": "Agent: INVENTED SilverGate Overseas", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1111/PUN/2026", "unit": null, "source_text": "Lic: INV-B-1111/PUN/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 75000, "unit": "INR", "source_text": "Rupees Seventy Five Thousand only", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED SilverGate Overseas", "unit": null, "source_text": "Agent: INVENTED SilverGate Overseas", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1111/PUN/2026", "unit": null, "source_text": "Lic: INV-B-1111/PUN/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 75000, "unit": "INR", "source_text": "Rupees Seventy Five Thousand only", "page": 1}
+      }
+    },
+    {
+      "id": "R12_fee_in_words_hinglish",
+      "category": "fee_in_words",
+      "language": "en",
+      "pay_currency": "AED/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED BharatRoute Agency", "unit": null},
+        "recruiting_agent_license": {"status": "not_stated", "value": null, "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 80000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED BharatRoute Agency", "unit": null, "source_text": "INVENTED BharatRoute Agency", "page": 1},
+        "recruiting_agent_license": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null},
+        "recruitment_fee_amount": {"status": "read", "value": 80000, "unit": "INR", "source_text": "fees assi hazaar rupaye lagega", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED BharatRoute Agency", "unit": null, "source_text": "INVENTED BharatRoute Agency", "page": 1},
+        "recruiting_agent_license": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null},
+        "recruitment_fee_amount": {"status": "read", "value": 80000, "unit": "INR", "source_text": "fees assi hazaar rupaye lagega", "page": 1}
+      }
+    },
+    {
+      "id": "R13_fee_diff_currency_inr_vs_sar",
+      "category": "different_currency",
+      "language": "en",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Deccan Labour Exports", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1313/BLR/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 65000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Deccan Labour Exports", "unit": null, "source_text": "Agency: INVENTED Deccan Labour Exports", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1313/BLR/2026", "unit": null, "source_text": "Reg: INV-B-1313/BLR/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 65000, "unit": "INR", "source_text": "Salary 1800 SAR/month; agent processing fee INR 65,000", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Deccan Labour Exports", "unit": null, "source_text": "Agency: INVENTED Deccan Labour Exports", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1313/BLR/2026", "unit": null, "source_text": "Reg: INV-B-1313/BLR/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 65000, "unit": "INR", "source_text": "Salary 1800 SAR/month; agent processing fee INR 65,000", "page": 1}
+      }
+    },
+    {
+      "id": "R14_fee_diff_currency_usd_vs_aed",
+      "category": "different_currency",
+      "language": "en",
+      "pay_currency": "AED/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Skyway Recruiters", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1414/GOA/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 900, "unit": "USD"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Skyway Recruiters", "unit": null, "source_text": "Recruiter: INVENTED Skyway Recruiters", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1414/GOA/2026", "unit": null, "source_text": "Licence: INV-B-1414/GOA/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 900, "unit": "USD", "source_text": "Pay: 2000 AED/month. Worker fee: USD 900", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Skyway Recruiters", "unit": null, "source_text": "Recruiter: INVENTED Skyway Recruiters", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1414/GOA/2026", "unit": null, "source_text": "Licence: INV-B-1414/GOA/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 900, "unit": "USD", "source_text": "Pay: 2000 AED/month. Worker fee: USD 900", "page": 1}
+      }
+    },
+    {
+      "id": "R15_disagree_fee",
+      "category": "disagreement",
+      "language": "en",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Western Crest Agency", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1515/AMD/2026", "unit": null},
+        "recruitment_fee_amount": {"status": "cannot_verify", "value": null, "unit": null}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Western Crest Agency", "unit": null, "source_text": "Agent: INVENTED Western Crest Agency", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1515/AMD/2026", "unit": null, "source_text": "Licence: INV-B-1515/AMD/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 50000, "unit": "INR", "source_text": "Fee: INR 50,000", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Western Crest Agency", "unit": null, "source_text": "Agent: INVENTED Western Crest Agency", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1515/AMD/2026", "unit": null, "source_text": "Licence: INV-B-1515/AMD/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 60000, "unit": "INR", "source_text": "Fee: INR 60,000", "page": 1}
+      }
+    },
+    {
+      "id": "R16_disagree_license_digit",
+      "category": "disagreement",
+      "language": "en",
+      "pay_currency": "AED/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Apex Corridor India", "unit": null},
+        "recruiting_agent_license": {"status": "cannot_verify", "value": null, "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Apex Corridor India", "unit": null, "source_text": "Agent: INVENTED Apex Corridor India", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1616/DEL/2026", "unit": null, "source_text": "Lic: INV-B-1616/DEL/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR", "source_text": "Fee: INR 30,000", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED Apex Corridor India", "unit": null, "source_text": "Agent: INVENTED Apex Corridor India", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-1618/DEL/2026", "unit": null, "source_text": "Lic: INV-B-1618/DEL/2026", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR", "source_text": "Fee: INR 30,000", "page": 1}
+      }
+    },
+    {
+      "id": "R17_license_normalize_punct_case",
+      "category": "license_normalization",
+      "language": "en",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED PalmCrest Recruiting", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "B-0123/MUM/2024", "unit": null},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR"}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED PalmCrest Recruiting", "unit": null, "source_text": "Agent: INVENTED PalmCrest Recruiting", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "B-0123/MUM/2024", "unit": null, "source_text": "Lic: B-0123/MUM/2024", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR", "source_text": "Fee: INR 30,000", "page": 1}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED PalmCrest Recruiting", "unit": null, "source_text": "Agent: INVENTED PalmCrest Recruiting", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "b 0123 mum 2024", "unit": null, "source_text": "Lic: b 0123 mum 2024", "page": 1},
+        "recruitment_fee_amount": {"status": "read", "value": 30000, "unit": "INR", "source_text": "Fee: INR 30,000", "page": 1}
+      }
+    },
+    {
+      "id": "R18_license_normalize_arabic_digits",
+      "category": "license_normalization",
+      "language": "ar",
+      "pay_currency": "SAR/month",
+      "expected": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED DesertLine Agency", "unit": null},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-0123/MUM/2024", "unit": null},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null}
+      },
+      "reading_a": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED DesertLine Agency", "unit": null, "source_text": "Agent: INVENTED DesertLine Agency", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INV-B-٠١٢٣/MUM/2024", "unit": null, "source_text": "الترخيص: INV-B-٠١٢٣/MUM/2024", "page": 1},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      },
+      "reading_b": {
+        "recruiting_agent_name": {"status": "read", "value": "INVENTED DesertLine Agency", "unit": null, "source_text": "Agent: INVENTED DesertLine Agency", "page": 1},
+        "recruiting_agent_license": {"status": "read", "value": "INVB0123MUM2024", "unit": null, "source_text": "Licence: INVB0123MUM2024", "page": 1},
+        "recruitment_fee_amount": {"status": "not_stated", "value": null, "unit": null, "source_text": null, "page": null}
+      }
+    }
+  ]
+}

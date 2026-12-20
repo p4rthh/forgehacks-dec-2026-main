@@ -1,0 +1,11 @@
+{
+  "pair_id": "pair_004",
+  "invented": true,
+  "split": "text",
+  "language_mix": "devanagari",
+  "currency": "OMR",
+  "scenario_type": "planted_lie",
+  "pattern_tag": "devanagari_omr_fee_passport",
+  "promise_file": "promise.txt",
+  "contract_file": "contract.pdf"
+}
