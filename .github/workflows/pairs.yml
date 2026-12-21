@@ -2,9 +2,9 @@ name: pairs
 
 on:
   push:
-    paths: ["reader/**", "testset/**", "api/**", "engine/**", ".github/workflows/pairs.yml"]
+    paths: ["reader/**", "testset/**", "api/**", "engine/**", "case_agent/**", "web/src/lib/momen/types.ts", ".github/workflows/pairs.yml"]
   pull_request:
-    paths: ["reader/**", "testset/**", "api/**", "engine/**", ".github/workflows/pairs.yml"]
+    paths: ["reader/**", "testset/**", "api/**", "engine/**", "case_agent/**", "web/src/lib/momen/types.ts", ".github/workflows/pairs.yml"]
 
 permissions:
   contents: read
