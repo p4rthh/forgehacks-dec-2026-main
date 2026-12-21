@@ -204,6 +204,18 @@ class ScamCheckTests(unittest.TestCase):
             "Apna original passport agent ko de do.",
             "Passport company ke paas jama karna hoga.",
             "अपना पासपोर्ट एजेंट के पास जमा करें।",
+            "Send your original passport to our agent.",
+            "Leave your original passport with the company.",
+            "You must keep your passport with our agent.",
+            "We ask that you keep your passport with the company.",
+            "The agent will collect your original passport from your home.",
+            "We will be holding passports until the contract ends.",
+            "Send a copy of your CV and your original passport to our office.",
+            "Fees nahi lagegi, apna passport agent ke paas jama kar do.",
+            "Copy nahi, asli passport jama karna hoga.",
+            "कॉपी नहीं, पासपोर्ट जमा करना होगा।",
+            "Passport ki copy bhejo aur original passport agent ke paas jama karo.",
+            "पासपोर्ट कंपनी के पास जमा करें, पैसे वापस नहीं मिलेंगे।",
         ):
             with self.subTest(message=message):
                 self.assertTrue(self._demands(message))
@@ -227,6 +239,13 @@ class ScamCheckTests(unittest.TestCase):
             "Collect your original passport from our office after stamping.",
             "Passport ki copy agent ko de do.",
             "Passport kisi ko mat dena, apne paas rakhein.",
+            "Please submit a copy of your valid passport to our agent.",
+            "Please submit a copy of the front page of your passport to our agent.",
+            "Give your passport xerox to our agent.",
+            "We will keep a copy of your valid passport.",
+            "Do not give your original passport, give a passport copy to our agent.",
+            "We never keep your passport, just submit a passport copy to our agent.",
+            "Please give your passport copy, not your original passport, to our agent.",
         ):
             with self.subTest(message=message):
                 self.assertFalse(self._demands(message))
@@ -237,6 +256,8 @@ class ScamCheckTests(unittest.TestCase):
             "The visa fee is Rs 50000 and the passport process takes 2 weeks.",
             "Pay INR 1500000 now. Salary 25000-30000 per month, or 1200000 rupees a year.",
             "Salary 2500 (2000 basic + 500 food). Fee 9500. 2026 joining. Passport: 5000 rupees charge.",
+            "1500-1750 AED, or 1250-1750 per month. 25000.00 per month, 30000.00 rupees, 50000.00/-, 25000.50 AED.",
+            "Salary AED 1500-1750, fee Rs 25000-30000, total 1,50,000. Join by 12/12/2026.",
         ):
             with self.subTest(message=message):
                 self.assertEqual(redact_for_kariaa(message), message)
@@ -253,6 +274,53 @@ class ScamCheckTests(unittest.TestCase):
             self.assertNotIn(private, redacted)
         self.assertIn("Rs 5000", redacted)
         self.assertIn("[link:wa.me]", redacted)
+
+    def test_redaction_of_split_and_unusual_private_data(self):
+        for message, private in (
+            ("PAN: ABCDE1234F", "ABCDE1234F"), ("PAN card no: ABCDE1234F", "ABCDE1234F"),
+            ("Fee 987654 3210", "3210"), ("Pay 987654-3210", "3210"), ("Pay 98765\u00a043210", "43210"),
+            ("Pay 98765.43210", "43210"), ("Pay Rs 98765 43210", "43210"), ("Aadhaar: 1234,5678,9012", "9012"),
+            ("Visa 24/12345", "12345"), ("Call 00971/50/123/4567", "4567"), ("Call 98765,43210", "43210"),
+            ("Passport no: 12345678 basic salary 2000", "12345678"), ("Visa no: 12345678 monthly", "12345678"),
+            ("tg://resolve?domain=private_group", "private_group"), ("192.168.1.1/apply?token=secret", "secret"),
+            ("my_site.example.com/apply?ref=secret", "secret"),
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn(private, redact_for_kariaa(message))
+
+    def test_other_scripts_and_hinglish_are_not_read_as_english(self):
+        for message in (
+            "உங்கள் பாஸ்போர்ட்டை எங்கள் முகவரிடம் கொடுங்கள்.",
+            "Dubai me driver ki job, pehle 50000 bharo, kal flight.",
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(check_message(message, consent=False)["state"], "could_not_check")
+
+    def test_partly_untranslated_replies_are_could_not_check(self):
+        for reply in ("Urgent job offer Dubai, पैसे भेजें।", "aap jaldi paise bhejo, naukri pakki hai"):
+            for source in ({"original_text": "आज ही पैसे भेजें।"}, {"original_text": "", "image": b"x", "image_mime": "image/png"}):
+                with self.subTest(reply=reply, source=source), patch("api.scam_check._adaption_request", return_value=reply):
+                    result = check_message(**source, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+                self.assertEqual(result["state"], "could_not_check")
+
+    def test_a_kariaa_tool_error_is_not_a_clean_result(self):
+        responses = iter([
+            ({"result": {}}, None), ({}, None),
+            ({"result": {"isError": True, "structuredContent": {"risk": "low", "signals": []}}}, None),
+        ])
+        with patch("api.scam_check._json_rpc", side_effect=lambda *_, **__: next(responses)):
+            with self.assertRaises(UpstreamUnavailable):
+                check_kariaa("This invented job message has enough characters for Kariaa.")
+
+    def test_excerpts_survive_typed_ellipses_and_repeated_spaces(self):
+        for message, excerpt, expected in (
+            ("Before the visa you must pay a registration\nfee…", "Before the visa you must pay a registration fee…", [0, 1]),
+            ("Before the visa,   pay   a   fee\nContact us on WhatsApp only for more details.",
+             "Before the visa, pay a fee Contact us on WhatsApp only for m…", [0]),
+        ):
+            result = check_message(message, consent=True, kariaa=lambda _: [KariaaSignal("upfront_fee", "high", excerpt)])
+            lines = message.split("\n")
+            self.assertEqual(result["warnings"][0]["quote"], "\n".join(lines[index] for index in expected))
 
     def test_unread_messages_are_never_no_signs_found(self):
         image = b"invented image bytes"

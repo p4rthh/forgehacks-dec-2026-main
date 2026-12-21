@@ -309,7 +309,7 @@ def _run_check(
 def _run_message_check(parts: dict[str, bytes], *, fixture_mode: bool = False) -> MessageCheckResult:
     if ("message_text" in parts) == ("message_file" in parts) or "consent" not in parts:
         raise CheckError("exactly_one_message_and_consent_required", HTTPStatus.BAD_REQUEST)
-    consent = parts["consent"].decode("ascii", "ignore").strip().lower()
+    consent = parts["consent"].decode("ascii", "replace").strip().lower()
     if consent not in ("true", "false"):
         raise CheckError("invalid_consent", HTTPStatus.BAD_REQUEST)
     if "message_text" in parts:
