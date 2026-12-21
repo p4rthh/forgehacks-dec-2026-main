@@ -46,16 +46,25 @@ def passport_rule() -> Callable[[str], str]:
 
 
 def sample(items: list[dict], size: int) -> list[dict]:
-    """A fixed subset for slow models: the same number per language, spread over tier and sign or none."""
+    """A fixed subset, so models that cannot take all items are compared on the same ones.
+
+    The same number per language, a third of them hard, each tier split between
+    items with and without a sign as the whole tier is.
+    """
     languages = sorted({item["lang"] for item in items})
-    if size < len(languages):
+    take = size // len(languages)
+    if take < 1:
         raise ValueError(f"a sample needs at least one item per language, so {len(languages)} or more")
     picked: set[str] = set()
     for lang in languages:
-        mine = sorted((item for item in items if item["lang"] == lang),
-                      key=lambda item: (item["tier"], not item["signs"], hashlib.sha256(item["id"].encode()).hexdigest()))
-        take = size // len(languages)
-        picked.update(mine[(2 * n + 1) * len(mine) // (2 * take)]["id"] for n in range(take))
+        hard = round(take / 3)
+        for tier, count in (("hard", hard), ("plain", take - hard)):
+            pool = sorted((item for item in items if item["lang"] == lang and item["tier"] == tier),
+                          key=lambda item: hashlib.sha256(item["id"].encode()).hexdigest())
+            signed = [item for item in pool if item["signs"]]
+            clear = [item for item in pool if not item["signs"]]
+            with_sign = round(count * len(signed) / len(pool)) if pool else 0
+            picked.update(item["id"] for item in signed[:with_sign] + clear[:count - with_sign])
     return [item for item in items if item["id"] in picked]
 
 

@@ -48,12 +48,16 @@ class TestSetTest(unittest.TestCase):
             if item["lang"] in ("hi", "hinglish"):
                 self.assertEqual(item.get("review"), "REVIEW", item["id"])
 
-    def test_the_sample_for_slow_models_is_fixed_and_even_across_languages(self):
+    def test_the_shared_sample_is_fixed_balanced_and_has_hard_items(self):
         with self.assertRaises(ValueError):
             sample(self.items, 3)
-        picked = sample(self.items, 60)
-        self.assertEqual(picked, sample(self.items, 60))
-        self.assertEqual(collections.Counter(item["lang"] for item in picked), {lang: 15 for lang in LANGUAGES})
+        picked = sample(self.items, 120)
+        self.assertEqual(picked, sample(self.items, 120))
+        self.assertEqual(collections.Counter(item["lang"] for item in picked), {lang: 30 for lang in LANGUAGES})
+        hard = [item for item in picked if item["tier"] == "hard"]
+        self.assertEqual(len(hard), 40)
+        self.assertEqual(sum(not item["signs"] for item in hard), 20)
+        self.assertTrue(0.4 <= sum(not item["signs"] for item in picked) / 120 <= 0.5)
 
 
 class TrainingRowsTest(unittest.TestCase):
