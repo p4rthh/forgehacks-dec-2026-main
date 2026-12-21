@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from api.check_server import CheckServer, DEFAULT_ORIGIN
+from api.message_cases import measure
 from api.reading_service import configured_readers
 from api.scam_check import (
     KariaaSignal,
@@ -149,8 +150,8 @@ class ScamCheckTests(unittest.TestCase):
             "Pay a fee before your travel.\nCall +91 9876543210.", consent=True,
             kariaa=lambda redacted: [KariaaSignal("upfront_fee", "high", "Pay a fee before your travel.")],
         )
-        warning = result["warnings"][0]
-        self.assertEqual((warning["origin"], warning["quote"]), ("Kariaa", "Pay a fee before your travel."))
+        [warning] = [item for item in result["warnings"] if item["origin"] == "Kariaa"]
+        self.assertEqual(warning["quote"], "Pay a fee before your travel.")
         self.assertNotIn("9876543210", redact("Call +91 9876543210."))
 
     def test_malformed_kariaa_reply_becomes_could_not_check(self):
@@ -189,7 +190,7 @@ class ScamCheckTests(unittest.TestCase):
         self.assertIn("safe", result["no_signs_notice"])
 
     def test_local_rules_alone_never_report_no_signs_found(self):
-        message = "Pay Rs 50,000 registration fee before travel. Urgent, contact on WhatsApp only."
+        message = "Urgent, contact on WhatsApp only. Start next week."
         for result in (check_message(message, consent=False), check_message(message, consent=True, fixture_mode=True)):
             self.assertEqual(result["state"], "could_not_check")
 
@@ -367,7 +368,7 @@ class ScamCheckTests(unittest.TestCase):
         sent = []
         message = "Bhai 30000 bhejo, call 98765 43210 ya likho worker@gmail.com\npassport A1234567"
         with patch("api.scam_check._adaption_request", side_effect=lambda content: sent.append(content[0]["text"])
-                   or "TRANSLATION: Send or write to [email removed]\nThis is your passport [ID removed]"):
+                   or "TRANSLATION: Send [number], call [number] or write to [email removed]\nThis is your passport [number]"):
             result = check_message(message, consent=True, kariaa=lambda _: [])
         self.assertEqual(result["kariaa_status"], "checked")
         for private in ("43210", "gmail", "A1234567"):
@@ -385,7 +386,7 @@ class ScamCheckTests(unittest.TestCase):
             "Urgent job in Dubai for a driver. 50000 rupiya advance dal do aur visa pakado.",
         ):
             with self.subTest(message=message):
-                self.assertEqual(check_message(message, consent=False)["state"], "could_not_check")
+                self.assertNotEqual(check_message(message, consent=False)["state"], "no_signs_found")
                 for reply in (message, "Here it is: " + message, "ENGLISH"):
                     with patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + reply):
                         result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
@@ -534,7 +535,8 @@ class ScamCheckTests(unittest.TestCase):
         message = "Urgent offer for a kitchen helper.\nBefore the visa you must pay a registration fee of Rs 8,000\ntoday…"
         evidence = "…e visa you must pay a registration fee of Rs 8,000 today…"
         result = check_message(message, consent=True, kariaa=lambda _: [KariaaSignal("upfront_fee", "high", evidence)])
-        self.assertEqual(result["warnings"][0]["quote"], "\n".join(message.split("\n")[1:]))
+        [quote] = [item["quote"] for item in result["warnings"] if item["origin"] == "Kariaa"]
+        self.assertEqual(quote, "\n".join(message.split("\n")[1:]))
 
     def test_a_kariaa_tool_error_is_not_a_clean_result(self):
         responses = iter([
@@ -553,15 +555,16 @@ class ScamCheckTests(unittest.TestCase):
         ):
             result = check_message(message, consent=True, kariaa=lambda _: [KariaaSignal("upfront_fee", "high", excerpt)])
             lines = message.split("\n")
-            self.assertEqual(result["warnings"][0]["quote"], "\n".join(lines[index] for index in expected))
+            [quote] = [item["quote"] for item in result["warnings"] if item["origin"] == "Kariaa"]
+            self.assertEqual(quote, "\n".join(lines[index] for index in expected))
 
     def test_unread_messages_are_never_no_signs_found(self):
         image = b"invented image bytes"
         for result in (
             check_message("", consent=False, image=image, image_mime="image/png"),
             check_message("", consent=True, image=image, image_mime="image/png", fixture_mode=True),
-            check_message("Naukri pakki hai, jaldi paise bhejo.", consent=False),
-            check_message("आज ही पैसे भेजें, नौकरी पक्की।", consent=False),
+            check_message("Naukri pakki hai, jaldi aa jao.", consent=False),
+            check_message("आज ही आवेदन करें, नौकरी पक्की।", consent=False),
         ):
             self.assertEqual(result["state"], "could_not_check")
 
@@ -590,7 +593,7 @@ class ScamCheckTests(unittest.TestCase):
         ])
         lines = message.split("\n")
         self.assertEqual(
-            [(item["quote"], item["quote_source"]) for item in result["warnings"]],
+            [(item["quote"], item["quote_source"]) for item in result["warnings"] if item["origin"] == "Kariaa"],
             [(lines[2], "original_message"), (lines[0], "original_message"), (lines[3], "original_message"), ("", "no_line")],
         )
 
@@ -630,6 +633,140 @@ class ScamCheckTests(unittest.TestCase):
                                    kariaa=lambda _: self.fail("nothing to send"))
         self.assertEqual(result["state"], "could_not_check")
 
+
+    def _checked(self, message: str, reply: str, image: bool = False):
+        """Run a message, or a picture, through a fake Adaption reply and a fake Kariaa."""
+        sent: list[str] = []
+        with patch("api.scam_check._adaption_request", return_value=reply):
+            result = check_message(
+                "" if image else message, consent=True, image=b"invented" if image else None,
+                image_mime="image/png" if image else None, kariaa=lambda text: sent.append(text) or [],
+            )
+        return result, sent
+
+    def test_a_translation_with_short_or_list_style_clauses_is_used(self):
+        for message, english in (
+            ("Naukri pakki hai. Aaj fees bhejo, sirf WhatsApp message karo.",
+             "The job is confirmed. Send the fee today, just send a WhatsApp message."),
+            ("भर्ती चालू है\nहेल्पर, दुबई\nखाना मुफ्त\nआज ही आवेदन करें",
+             "Hiring is open now\nHelper, Dubai\nFree food\nApply today"),
+        ):
+            with self.subTest(message=message):
+                result, sent = self._checked(message, "TRANSLATION: " + english)
+                self.assertEqual(result["kariaa_status"], "checked")
+                self.assertEqual(sent, [english])
+
+    def test_a_translation_that_lost_or_kept_words_is_not_used(self):
+        message = "Bhai Dubai mein pakki naukri hai, aaj hi 30000 rupaye bhejo warna seat chali jayegi."
+        for reply in (
+            "TRANSLATION: A job in Dubai.",
+            "TRANSLATION: There is a confirmed job in Dubai for you, send money today or the seat will go.",
+            "TRANSLATION: Here it is: " + message,
+            "TRANSLATION: Brother, there is a pakki naukri in Dubai, send [number] rupees today or the seat will go.",
+            "TRANSLATION: I am sorry, but I cannot translate this message for you today or at any other time.",
+            "There is a confirmed job in Dubai, send [number] rupees today or the seat will go.",
+        ):
+            with self.subTest(reply=reply):
+                result, sent = self._checked(message, reply)
+                self.assertEqual((result["state"], sent), ("could_not_check", []))
+
+    def test_a_translation_is_redacted_before_it_reaches_kariaa(self):
+        _, sent = self._checked(
+            "Aaj hi call karo aur paise bhejo.",
+            "TRANSLATION: Call today on 98765 43210 and send the money to worker@gmail.com.",
+        )
+        self.assertNotIn("43210", sent[0])
+        self.assertNotIn("gmail", sent[0])
+
+    def test_a_picture_is_read_and_translated_and_local_rules_see_the_read_words(self):
+        reply = (
+            "READ: दुबई में नौकरी पक्की है।\nपहले 20000 रुपये फीस भेजें।\n"
+            "TRANSLATION: The job in Dubai is confirmed.\nFirst send 20000 rupees as a fee."
+        )
+        result, sent = self._checked("", reply, image=True)
+        self.assertEqual(result["kariaa_status"], "checked")
+        self.assertNotIn("20000", sent[0])
+        [fee] = result["warnings"]
+        self.assertEqual((fee["code"], fee["quote_source"]), ("upfront_fee_demand", "original_message"))
+        self.assertEqual(fee["quote"], "पहले 20000 रुपये फीस भेजें।")
+
+    def test_a_plainly_english_picture_goes_on_as_read(self):
+        read = "You must send the fee for your visa before the flight."
+        result, sent = self._checked("", f"READ: {read}\nTRANSLATION: {read}", image=True)
+        self.assertEqual((result["state"], sent), ("signs_found", [read]))
+
+    def test_an_unusable_picture_translation_still_runs_local_rules_on_the_read_words(self):
+        read = "Aaj hi 5000 rupaye registration fees bhejo."
+        result, sent = self._checked("", f"READ: {read}\nTRANSLATION: {read}", image=True)
+        self.assertEqual((result["state"], sent), ("could_not_check", []))
+        self.assertEqual([item["code"] for item in result["warnings"]], ["upfront_fee_demand"])
+
+    def test_a_picture_reply_in_the_wrong_shape_is_could_not_check(self):
+        for reply in ("TRANSLATION: You have to send the money today.", "READ: paise bhejo", "NO_MESSAGE",
+                      "READ: paise bhejo\nTRANSLATION: Send money today.\nTRANSLATION: Send money for the job."):
+            with self.subTest(reply=reply):
+                result, sent = self._checked("", reply, image=True)
+                self.assertEqual((result["state"], sent), ("could_not_check", []))
+
+    def test_a_picture_in_another_latin_language_is_not_taken_as_english(self):
+        read = "Dringend gesucht. Wer in Dubai arbeiten will, schickt Geld."
+        result, sent = self._checked("", f"READ: {read}\nTRANSLATION: {read}", image=True)
+        self.assertEqual((result["state"], sent), ("could_not_check", []))
+
+    def test_missing_information_is_marked_and_is_not_a_warning_sign(self):
+        signal = KariaaSignal("no_company_named", "low", "no company domain or registered name appears in the posting")
+        result = check_message("Work as a cook. Salary is good.", consent=True, translator=lambda **kwargs: kwargs["text"],
+                               kariaa=lambda _: [signal])
+        self.assertEqual(result["state"], "no_signs_found")
+        self.assertEqual([(item["code"], item["kind"]) for item in result["warnings"]],
+                         [("no_company_named", "missing_information")])
+        self.assertIn("does not mean", result["no_signs_notice"])
+
+    def _fee_codes(self, message: str) -> list[str]:
+        return [item["code"] for item in check_message(message, consent=False)["warnings"] if "fee" in item["code"]]
+
+    def test_fee_demands_are_caught_in_three_languages(self):
+        for message in (
+            "Pay Rs. 15,000 for your visa.",
+            "We never charge fees. But you must pay 5000 for the medical.",
+            "If you do not pay the processing fee, your seat is cancelled.",
+            "Send [number] rupees as a fee.",
+            "Visa ke liye 30000 rupaye jama karo.",
+            "Company visa degi, aap medical ke 4000 rupaye bhejo.",
+            "रजिस्ट्रेशन के लिए 2000 रुपये भेजें।",
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(self._fee_codes(message), ["upfront_fee_demand"])
+
+    def test_no_fee_company_pays_and_deductions_are_not_flagged(self):
+        for message in (
+            "No fee for this job.",
+            "The company pays the visa fee and the ticket.",
+            "Visa fee is paid by the employer.",
+            "Food charges of 100 are deducted from salary.",
+            "You do not have to pay any money.",
+            "Koi fees nahi lagegi.",
+            "Visa ka kharcha company degi.",
+            "कोई शुल्क नहीं लिया जाएगा।",
+            "वीज़ा की फीस कंपनी देगी।",
+            "Send your CV for the visa process.",
+            "Salary 1800 riyals, overtime paid.",
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(self._fee_codes(message), [])
+
+    def test_an_unclear_fee_line_is_soft_and_kariaas_fee_sign_replaces_it(self):
+        message = "Registration charges: Rs 2,500 for this post."
+        self.assertEqual(self._fee_codes(message), ["fee_line_to_check"])
+        result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"],
+                               kariaa=lambda _: [KariaaSignal("upfront_fee", "high", "Registration charges")])
+        self.assertEqual([item["code"] for item in result["warnings"]], ["upfront_fee"])
+
+    def test_the_tuning_half_of_the_labelled_messages(self):
+        # The held-out half is for reporting only, so nothing here reads it.
+        signs, false_firm, false_check, _ = measure("tune")
+        self.assertEqual((false_firm, false_check), (0, 0))
+        self.assertEqual([counts["missed"] for counts in signs.values()], [0, 0, 0])
 
 if __name__ == "__main__":
     unittest.main()
