@@ -777,6 +777,57 @@ class ScamCheckTests(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertEqual(self._fee_codes(message), [])
 
+    def test_a_fee_demand_beside_other_words_is_still_seen(self):
+        for message in (
+            "Pay Rs 15,000 for your visa and your salary is 2000 SAR.",
+            "Visa ke liye 30000 rupaye bhejo salary 2000 hogi.",
+            "We never charge agency fees and you must pay Rs 5,000 for the medical.",
+            "The company pays the ticket and please send Rs 10,000 for the visa.",
+            "Pay Rs 5,000 registration fee and visa is paid by the company.",
+            "Bina interview 15000 visa fees jama karo koi experience nahi chahiye.",
+            "Paise nahi bheje to seat cancel ho jayegi.",
+            "Medical ke 4000 lagenge company visa degi.",
+            "वीज़ा के लिए रु. 15,000 भेजें।",
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(self._fee_codes(message), ["upfront_fee_demand"])
+
+    def test_a_longer_denial_is_not_a_fee_demand(self):
+        for message in (
+            "No medical fee or registration charges required.",
+            "No money to pay for your visa.",
+            "You will not have to pay Rs 5,000 for visa.",
+            "We never ask candidates to pay Rs 5,000 for visa.",
+            "Agar koi agent paise maange to mat dena.",
+            "अगर कोई पैसे मांगे तो मत देना।",
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn("upfront_fee_demand", self._fee_codes(message))
+
+    def test_a_partly_translated_or_refused_reply_is_not_used(self):
+        for message, english in (
+            ("Dubai mein driver job hai. Bina interview selection, baat kro, seat kam h.",
+             "Driver job in Dubai. Bina interview selection, baat kro, seat kam h."),
+            ("Dubai mein driver ki naukri hai.\nPaise bhejo aaj hi.", "There is a driver job in Dubai, send the money."),
+            ("Dubai driver venum, interview illa contact pannunga.", "Sorry, the text is not in a language that can be read."),
+        ):
+            with self.subTest(message=message):
+                result, sent = self._checked(message, "TRANSLATION: " + english)
+                self.assertEqual((result["state"], sent), ("could_not_check", []))
+
+    def test_a_picture_reply_that_admits_a_gap_is_could_not_check(self):
+        read = "Work in Dubai for you and your friend today."
+        for reply in (f"READ: {read}\nTRANSLATION: NO_MESSAGE",
+                      f"READ: Unable to read the rest. {read}\nTRANSLATION: {read}"):
+            with self.subTest(reply=reply):
+                result, sent = self._checked("", reply, image=True)
+                self.assertEqual((result["state"], sent), ("could_not_check", []))
+
+    def test_spaced_emails_and_backslash_links_are_redacted(self):
+        redacted = redact("Email worker @ gmail.com or x\uff20yahoo.com. See https://example.com\\rahul.sharma")
+        for private in ("gmail", "yahoo", "rahul"):
+            self.assertNotIn(private, redacted)
+
     def test_an_unclear_fee_line_is_soft_and_kariaas_fee_sign_replaces_it(self):
         message = "Registration charges: Rs 2,500 for this post."
         self.assertEqual(self._fee_codes(message), ["fee_line_to_check"])
