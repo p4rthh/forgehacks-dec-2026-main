@@ -1,0 +1,22 @@
+name: warning-model
+
+on:
+  push:
+    paths: ["warning_model/**", "engine/**", "api/**", "reader/adapters.py", ".github/workflows/warning-model.yml"]
+  pull_request:
+    paths: ["warning_model/**", "engine/**", "api/**", "reader/adapters.py", ".github/workflows/warning-model.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r reader/requirements.txt
+      - run: python -m unittest warning_model.test_check warning_model.test_data -v
