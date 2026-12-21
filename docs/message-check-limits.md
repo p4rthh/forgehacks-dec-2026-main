@@ -21,6 +21,11 @@
 
 ## Language
 
+- **Many good translations are rejected.** The strict English check also applies to the translator's reply,
+  so a short clause without a listed grammar word, or a list-style poster, ends as "could not check". In the
+  live run this stopped the Hinglish fee message and every picture (`message-check-live-validation.md`).
+  A likely fix is to require grammar words per clause only of typed text, not of a marked translation; that
+  changes what reaches Kariaa, so it needs its own review.
 - Deciding what is already English uses a word list that wants two different English grammar words. Short or
   clipped English ("Dubai driver job. Urgent.")
   is sent to the translator, comes back unchanged, and ends as "could not check".
