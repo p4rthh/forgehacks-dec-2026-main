@@ -46,7 +46,11 @@ The reply checks catch an unmarked, short, echoed, line-dropping or visibly untr
   findings for typed text, and that nothing was checked by Kariaa. There is no automatic retry.
 - **English that the strict check does not recognise** is sent to the translator. It goes on only if every
   lower-case word of the unchanged reply is in a short list of job-message words, so one unlisted word stops it.
-- A translator reply without its mark, or a `NO_MESSAGE` answer to a readable message.
+- A translator reply without its mark, or a `NO_MESSAGE` answer to a readable message. In the live runs one
+  readable Hinglish message got `NO_MESSAGE` both times.
+- **Open bug: a picture in Hindi with a short amount.** Redaction blanks an amount of two to four digits that
+  follows a short Hindi word ("के 2000") but keeps it in the English. The translation then seems to have lost a
+  number and is rejected. It fails safely, and the fee rule still reads the Hindi.
 
 ## Without Kariaa
 

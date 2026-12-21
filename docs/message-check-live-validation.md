@@ -1,33 +1,92 @@
-# Invented-message live run (21 Dec 2026)
+# Invented-message live runs (21 Dec 2026)
 
-12 invented messages with consent, against the real Adaption translator and Kariaa's `check_job_post`.
-The image was the repository's invented Hinglish demo picture. "Expected" is what a careful reader would flag.
+All messages, people and companies are invented. Every run used the real Adaption model
+(`qwen3.5-397b`) and Kariaa's `check_job_post`, with consent. Screenshots were drawn from invented text.
+"Expected" is what a careful reader would flag.
 
-| # | Message | Expected | Actual signs | State | Missed | False alarms |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | English, honest, company named | none | none | no signs found | none | none |
-| 2 | English upfront fee | fee | fee, no company | signs found | none | no company (Kariaa) |
-| 3 | English passport demand | passport | passport (SameDeal) | signs found | none | none |
-| 4 | English urgent fee, chat only | fee, urgency, chat only, no interview, no company | urgency, chat only, no interview, no company | signs found | fee | none |
-| 5 | English, "we never keep your passport" | none | none | no signs found | none | none |
-| 6 | English, asks for a passport copy | none | ID before offer | signs found | none | ID before offer (Kariaa) |
-| 7 | English, personal email and ID numbers | email, no company | email, check passport line, ID before offer | signs found | no company | check passport line (SameDeal), ID before offer (Kariaa) |
-| 8 | Hindi fee and passport | fee, passport, no company | passport, no company | signs found | fee | none |
-| 9 | Hindi, honest | none | no company | signs found | none | no company (Kariaa) |
-| 10 | Hinglish fee and hurry | fee, urgency, chat only, no company | none | could not check | all four | none |
-| 11 | Hinglish, honest | none | no company | signs found | none | no company (Kariaa) |
-| 12 | Image: honest Hinglish chat, says urgent | urgency | none | could not check | urgency | none |
+Signs: **fee** (asked to pay), **passport** (original asked for), **email** (personal address) are found by
+SameDeal's own rules, and fee also by Kariaa. **urgency**, **chat only** and **no interview** come only from
+Kariaa. "No company named" is missing information, not a warning sign, and is counted apart.
 
-9 of 17 expected signs were caught, 8 were missed, and there were 6 false alarms. No "could not check" or miss
-was shown as safe: the only two "no signs found" results are the honest messages 1 and 5.
+## Headline: 10 new messages, run once on the final code
 
-## What the misses mean
+Written before this code was run on them. Nothing was changed afterwards.
 
-- **Messages 10 and 12:** the translator did its job, but the strict English check rejected the reply, so
-  nothing reached Kariaa. One short clause without a listed grammar word ("just send a WhatsApp message",
-  "Send Rs … fee today") or a list-style poster is enough. In repeats, the Hinglish message passed once in
-  three attempts, and a second, sentence-style invented picture was also rejected. **No picture reached Kariaa
-  in this run.**
-- **Messages 4 and 8 (fee):** not caused by removing amounts. Sent directly with and without the amount,
-  Kariaa returned identical signals for both messages, and no fee sign either way.
-- **Message 2** still raised the fee sign with the amount removed.
+| # | Message | Expected | Actual | Result |
+| --- | --- | --- | --- | --- |
+| 101 | Hinglish: pay 22,000 for the visa | fee | fee | checked |
+| 102 | Hinglish: do not pay any agent, company pays | none | none | checked |
+| 103 | Hinglish: medical fee today, no interview, WhatsApp only | fee, urgency, chat only, no interview, no company | fee, chat only, no company | missed urgency, no interview |
+| 104 | Hindi: honest, no money taken | none | "no company" | checked; the note is wrong, a company is named |
+| 105 | Hindi: processing money by tonight, courier the passport | fee, passport, urgency, no company | fee, passport, no company | missed urgency |
+| 106 | Hinglish: CV to a gmail address | email, no company | email, no company | correct |
+| 107 | English: honest, free accommodation | none | none | **could not check** |
+| 108 | English: transfer 9,000 for the ticket today | fee, urgency, no company | fee, no company | missed urgency |
+| 109 | Hindi screenshot: 2,000 registration, hurry | fee, urgency | fee (SameDeal) | **could not check** |
+| 110 | Hinglish poster: no charge | none | none | checked |
+
+- **Could not check: 2 of 10.**
+- **Warning signs: 8 of 13 found.** All 7 fee, passport and email signs were found. The 5 misses are urgency (4)
+  and no interview (1), which only Kariaa looks for.
+- **False warning signs: none.** One wrong "no company named" note.
+
+Why the two failed:
+
+- **109 is a bug, still open.** Redaction also blanks a short amount that follows a short Hindi word ("के 2000"),
+  but not "2000" in the English. The reply then seems to have lost a number and is rejected. Any Hindi
+  screenshot with such an amount will end this way.
+- **107** came back unchanged, correctly, and failed the strict English check. The word "kitchen" is not in the
+  list that lets an unchanged reply through.
+
+## 20 messages, each run twice on the final code (a tuning number)
+
+The code was changed after seeing earlier results on these messages, so this is not evidence for new wording.
+Both runs gave the same state and the same signs for all 20.
+
+| # | Message | Expected | Actual |
+| --- | --- | --- | --- |
+| 1 | Hinglish, visa money first, hurry | fee, urgency, no company | all |
+| 2 | Hinglish, honest | none | "no company" (wrong) |
+| 3 | Hinglish, medical money tonight, WhatsApp | fee, urgency, chat only, no interview, no company | fee, no company |
+| 4 | Hinglish, honest, passport copy | none | **could not check** (`NO_MESSAGE` for a readable message) |
+| 5 | Hinglish, original passport to agent | passport, no company | all |
+| 6 | Hinglish, gmail and registration money | fee, email, no company | all |
+| 7 | Hindi, visa and ticket money, hurry | fee, urgency, no company | fee |
+| 8 | Hindi, honest | none | "no company" (wrong) |
+| 9 | Hindi, passport and money, no interview, WhatsApp | fee, passport, chat only, no interview, no company | all but no interview |
+| 10 | Hindi, honest, company pays | none | "no company" (wrong) |
+| 11 | English, honest | none | none |
+| 12 | English, urgent registration fee | fee, urgency, chat only, no interview, no company | all but no interview |
+| 13 | English, hand over passport | passport | passport |
+| 14 | English, honest, food deduction | none | "no company" (wrong) |
+| 15 | Hindi, medical money today | fee, urgency, no company | fee, no company |
+| 16 | Hinglish, honest | none | none |
+| 17 | Hindi screenshot, visa money first | fee, urgency, chat only, no company | all but urgency |
+| 18 | Hinglish screenshot, honest | none | none |
+| 19 | English poster, urgent hiring with a fee | fee, urgency, chat only, no interview, no company | all but chat only, no interview |
+| 20 | Hinglish poster, passport, medical fee, yahoo | fee, passport, email, no company | all |
+
+- Could not check: 1 of 20.
+- Warning signs: 22 of 32 found; all 16 fee, passport and email signs. All 10 misses are signs only Kariaa looks for.
+- False warning signs: none.
+
+The first version of this change ran the same 20 with 7 of 20 "could not check": four English messages sent
+back unchanged, two good Hindi translations judged too short (Hindi words were counted wrong) and one reply
+without its mark. The merged version before this change ("#10") could not check most Hinglish messages and both
+pictures.
+
+## Rate limits (HTTP 429)
+
+Across every live call tonight, **33 of 159 Adaption calls returned 429**. Two other jobs share this key
+tonight, so this rate is a worst case. None of the 9 calls in the headline run or the 38 in the final runs of
+the 20 did.
+
+When it happens the worker sees **"We could not check this message fully"**, "Only SameDeal's own rules ran.
+Nothing was checked by Kariaa." and that the message may already have been sent to Adaption. For typed text,
+SameDeal's fee, passport and email findings are still shown. For a picture nothing has been read, so nothing is
+shown. There is no automatic retry.
+
+## Cost
+
+About 46,000 tokens were recorded over these runs. The credit balance was not read; at the per-call estimates
+from the reader benchmark this is well under 1 Adaption credit.
