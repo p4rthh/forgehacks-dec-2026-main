@@ -6,8 +6,10 @@ Use these strings when the recruiter-message check screen is designed.
 
 **Check this message for warning signs?** If you agree, SameDeal sends your message to two outside services.
 
-- **Adaption** receives a Hindi or Hinglish message, or a picture, exactly as it is, to put it into English. Nothing is removed first.
-- **Kariaa** receives the English words to look for warning signs. Before that, we remove phone numbers, email addresses, passport, Aadhaar, visa and other ID numbers, and everything in a link except the website name. Pay and fee amounts stay.
+- **Adaption** receives a picture exactly as it is, with nothing removed. It also receives a typed message that we cannot tell is English (for example Hindi or Hinglish), to put it into English.
+- **Kariaa** receives the English words to look for warning signs.
+
+Before any typed words are sent, we remove phone numbers, email addresses, passport, Aadhaar, visa and other ID numbers, any other long number, and everything in a link except the website name. Pay and fee amounts stay where we can tell that is what they are; some may be removed too.
 
 Names, addresses and other personal details may remain in what is sent.
 
@@ -23,7 +25,7 @@ Note under the second button: SameDeal's own rules look only for two signs: some
 
 ## Under every result
 
-- Always show `privacy_notice`: **Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Kariaa.**
+- Always show `privacy_notice`: **Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Kariaa. A picture is sent to Adaption as it is.**
 - For an empty result, always show `no_signs_notice`: **No signs found does not mean this job is genuine or safe.**
 - When `kariaa_status` is `not_sent`, add: **Only SameDeal's own rules ran. Nothing was checked by Kariaa.** (`not_sent` also covers a failed translation, where the message may already have reached Adaption.)
 - When `kariaa_status` is `could_not_check`, add: **Kariaa could not check this message, so this is not a complete check. SameDeal's own rules are below.**

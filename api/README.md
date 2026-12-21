@@ -15,7 +15,8 @@ The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 
 `POST /api/message-check` is separate from a contract check. It accepts multipart `message_text` UTF-8 or a PNG/JPEG `message_file`, and a required `consent` field of `true` or `false`. It returns `MessageCheckResult` (`api/scam_check.py`).
 
 - Without consent nothing leaves the machine. Local passport-retention and personal-email rules still run.
-- With consent, a Hindi, Hinglish or image message goes to Adaption unredacted to be put into English. Kariaa then receives the English text with phone numbers, emails, ID numbers and link paths/queries removed. Pay and fee amounts remain; names may remain.
+- With consent, a picture goes to Adaption as it is, and a typed message that does not positively read as English goes there redacted, to be put into English. Kariaa then receives the redacted English text. A reply that is missing or does not read as English is not sent on.
+- Redaction removes emails, link paths/queries, codes that could be an ID, and every run of 6 or more digits (in any script, across any separator except letters) unless it is an amount or round range attached to a currency or pay word. Names may remain.
 - `state` is `could_not_check` when Kariaa or translation fails, times out or changes its format, and when nothing was found in a message the local rules could not read (an image, or a non-English message, without consent). Local warnings are kept.
 - `quote` is always the worker's own line or its translation (`quote_source`). A sign about something missing has an empty quote and `quote_source: "no_line"`.
 - `no_signs_found` carries the notice that this does not mean the job is genuine or safe. Every result carries `privacy_notice`.
