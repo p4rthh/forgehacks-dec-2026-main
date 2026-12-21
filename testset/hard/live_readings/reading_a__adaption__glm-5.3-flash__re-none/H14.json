@@ -1,0 +1,137 @@
+{
+  "case_id": "H14",
+  "model": "adaption:glm-5.3-flash",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": "none",
+  "page_count": 3,
+  "elapsed_s": 18.859,
+  "wall_s": 18.862,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 9372,
+    "completion_tokens": 846,
+    "total_tokens": 10218,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.0018288,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "عدد ساعات العمل الأساسية (٨) ساعة في الشهر/اليوم مقابل عدد ساعات العمل الإضافية وفقًا لأحكام قانون العمل القطري",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 180,
+      "unit": "days",
+      "source_text": "مدة العقد: - ١. مدة هذا العقد هي ستة أشهر تبدأ من تاريخ مغادرة الطرف الثاني من بلد المنشأ وتحسب الأشهر التالية الأولى فترة تجريبية، بحيث خلالها الطرف الأول إنهاء العقد بإشعار الطرف الثاني قبل ثلاثة أيام على الأقل، ويحمل الطرف الأول نقفات إعادة الطرف الثاني إلى بلده. وإذا احتال الطرف الثاني فترة التجريبية بنجاح، يعتبر العقد ساريًا باقي مدته، وينتهي العقد تلقائيًا بانتهاء مدته دون حاجة لإشعار مسبق.",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T19:38:45.852241+00:00"
+}

@@ -1,0 +1,137 @@
+{
+  "case_id": "H12",
+  "model": "adaption:deepseek-v4.1-flash-1017",
+  "slot": "reading_b",
+  "mode": "via_english",
+  "reasoning_effort": "none",
+  "page_count": 3,
+  "elapsed_s": 7.741,
+  "wall_s": 7.745,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 4259,
+    "completion_tokens": 985,
+    "total_tokens": 5244,
+    "prompt_tokens_details": {
+      "cached_tokens": 1152
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.0024597,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "يمنح العامل المنزلي راحة متواصلة لا تقل عن 8 ساعات في اليوم.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "يستحق العامل المنزلي راحة يوم واحد في الأسبوع.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Driver",
+      "unit": null,
+      "source_text": "سائق",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "يسري العقد لمدة سنتين تبدأ من تاريخ وصول العامل المنزلي إلى المملكة العربية السعودية.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "يجب أن يبقى جواز سفر وإقامة العامل المنزلي / العاملة المنزلية بحوزته/ بحوزتها.",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "على صاحب العمل عدم حسم أي مبلغ من راتب العامل المنزلي المعتاد. ولكن يجوز عمل خصومات لاسترداد أي مبلغ تم دفعه مقدما إلى العامل المنزلي أو بناء على أوامر سلطة مختصة.",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": true
+    }
+  },
+  "recorded_at": "2026-12-21T19:05:04.349718+00:00"
+}

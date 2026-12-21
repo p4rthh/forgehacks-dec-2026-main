@@ -22,7 +22,14 @@ from reader.preprocess import load_document_pages
 from reader.promise import read_promise
 from reader.schema import FACT_NAMES, RawFactExtraction
 from testset.generator import CASES_DIR
-from testset.hard_score import HARD_DIR, evaluate_hard_testset, print_hard_report
+from testset.hard_record import DEFAULT_HARD_OUT_DIR, record_hard_slot
+from testset.hard_score import (
+    HARD_DIR,
+    evaluate_hard_live_pair,
+    evaluate_hard_testset,
+    print_hard_live_report,
+    print_hard_report,
+)
 from testset.pair_generator import PAIRS_DIR
 from testset.photo_generator import PHOTOS_DIR
 from testset.promise_generator import PROMISES_DIR
@@ -89,6 +96,7 @@ def evaluate_testset(
     readings_dir: Path | None = None,
     model_a_spec: str = "gemini:gemini-3.8-flash",
     model_b_spec: str = "claude:claude-sonnet-5-5",
+    reasoning_effort: str | None = None,
 ) -> tuple[dict[str, SplitStats], SplitStats]:
     """Run DocumentReaderPipeline over all contract cases and return per-split and total stats."""
     case_dirs = sorted(p for p in cases_dir.iterdir() if p.is_dir() and (p / "metadata.json").exists())
@@ -100,8 +108,8 @@ def evaluate_testset(
 
     live_pipeline = (
         DocumentReaderPipeline(
-            _build_adapter(model_a_spec),
-            _build_adapter(model_b_spec),
+            _build_adapter(model_a_spec, reasoning_effort=reasoning_effort),
+            _build_adapter(model_b_spec, reasoning_effort=reasoning_effort),
             skip_models_on_retake=False,
         )
         if live
@@ -141,6 +149,7 @@ def evaluate_promise_testset(
     readings_dir: Path | None = None,
     model_a_spec: str = "gemini:gemini-3.8-flash",
     model_b_spec: str = "claude:claude-sonnet-5-5",
+    reasoning_effort: str | None = None,
 ) -> tuple[dict[str, SplitStats], SplitStats]:
     """Run read_promise over all promise cases and return stats split by text, screenshot, and poster."""
     promise_dirs = sorted(p for p in promises_dir.iterdir() if p.is_dir() and (p / "metadata.json").exists())
@@ -152,8 +161,8 @@ def evaluate_promise_testset(
     by_split: dict[str, SplitStats] = defaultdict(SplitStats)
     total = SplitStats()
 
-    live_a = _build_adapter(model_a_spec) if live else None
-    live_b = _build_adapter(model_b_spec) if live else None
+    live_a = _build_adapter(model_a_spec, reasoning_effort=reasoning_effort) if live else None
+    live_b = _build_adapter(model_b_spec, reasoning_effort=reasoning_effort) if live else None
 
     for p_dir in promise_dirs:
         meta = json.loads((p_dir / "metadata.json").read_text(encoding="utf-8"))
@@ -325,6 +334,7 @@ def evaluate_pair_testset(
     readings_dir: Path | None = None,
     model_a_spec: str = "gemini:gemini-3.8-flash",
     model_b_spec: str = "claude:claude-sonnet-5-5",
+    reasoning_effort: str | None = None,
 ) -> tuple[dict[str, SplitStats], SplitStats]:
     """Run POST /api/checks over all pair cases and score fact outcomes plus planted-lie detection."""
     pair_dirs = sorted(p for p in pairs_dir.iterdir() if p.is_dir() and (p / "metadata.json").exists())
@@ -334,8 +344,8 @@ def evaluate_pair_testset(
     by_split: dict[str, SplitStats] = defaultdict(SplitStats)
     total = SplitStats()
 
-    live_a = _build_adapter(model_a_spec) if live else None
-    live_b = _build_adapter(model_b_spec) if live else None
+    live_a = _build_adapter(model_a_spec, reasoning_effort=reasoning_effort) if live else None
+    live_b = _build_adapter(model_b_spec, reasoning_effort=reasoning_effort) if live else None
 
     def _readers_for(pair_dir: Path) -> CheckReaders:
         if live_a is not None and live_b is not None:
@@ -660,13 +670,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--photos-dir", type=Path, default=PHOTOS_DIR, help="Path to generated photo cases directory.")
     parser.add_argument("--hard-dir", type=Path, default=HARD_DIR, help="Path to hard contract cases directory.")
     parser.add_argument("--readings-dir", type=Path, default=None, help="Score pre-recorded real model JSON readings.")
+    parser.add_argument("--run-a", type=Path, default=None, help="Recorded hard reading_a run folder for --kind hard.")
+    parser.add_argument("--run-b", type=Path, default=None, help="Recorded hard reading_b run folder for --kind hard.")
     parser.add_argument("--live", action="store_true", help="Call live vision model adapters instead of fixture readings.")
     parser.add_argument("--model-a", default="gemini:gemini-3.8-flash", help="Live model A spec.")
     parser.add_argument("--model-b", default="claude:claude-sonnet-5-5", help="Live model B spec.")
+    parser.add_argument(
+        "--reasoning-effort",
+        default=None,
+        help="Optional reasoning_effort setting forwarded to Adaption adapters (e.g. 'none').",
+    )
     parser.add_argument("--max-wrong-pct", type=float, default=2.0, help="Failure threshold for wrong-without-warning percentage.")
     args = parser.parse_args(argv)
 
-    is_real_accuracy = args.live or args.readings_dir is not None
+    is_real_accuracy = args.live or args.readings_dir is not None or (args.run_a is not None and args.run_b is not None)
     ok = True
 
     if args.kind in ("contracts", "all"):
@@ -676,6 +693,7 @@ def main(argv: list[str] | None = None) -> int:
             readings_dir=args.readings_dir,
             model_a_spec=args.model_a,
             model_b_spec=args.model_b,
+            reasoning_effort=args.reasoning_effort,
         )
         title = (
             "SameDeal Contract Accuracy Score (REAL MODEL OUTPUTS on INVENTED TEST SET)"
@@ -691,6 +709,7 @@ def main(argv: list[str] | None = None) -> int:
             readings_dir=args.readings_dir,
             model_a_spec=args.model_a,
             model_b_spec=args.model_b,
+            reasoning_effort=args.reasoning_effort,
         )
         title_p = (
             "SameDeal Promise Accuracy Score (REAL MODEL OUTPUTS on INVENTED TEST SET)"
@@ -706,6 +725,7 @@ def main(argv: list[str] | None = None) -> int:
             readings_dir=args.readings_dir,
             model_a_spec=args.model_a,
             model_b_spec=args.model_b,
+            reasoning_effort=args.reasoning_effort,
         )
         title_pairs = (
             "SameDeal Pair Accuracy Score (REAL MODEL OUTPUTS on INVENTED TEST SET)"
@@ -730,8 +750,30 @@ def main(argv: list[str] | None = None) -> int:
         ) and ok
 
     if args.kind in ("hard", "all"):
-        hard_report = evaluate_hard_testset(hard_dir=args.hard_dir)
-        ok = print_hard_report(hard_report) and ok
+        if args.run_a is not None and args.run_b is not None:
+            live_report = evaluate_hard_live_pair(args.run_a, args.run_b, hard_dir=args.hard_dir)
+            ok = print_hard_live_report(live_report) and ok
+        elif args.live and args.kind == "hard":
+            out_dir = args.readings_dir or DEFAULT_HARD_OUT_DIR
+            sum_a = record_hard_slot(
+                slot="reading_a",
+                model_spec=args.model_a,
+                hard_dir=args.hard_dir,
+                out_dir=out_dir,
+                reasoning_effort=args.reasoning_effort,
+            )
+            sum_b = record_hard_slot(
+                slot="reading_b",
+                model_spec=args.model_b,
+                hard_dir=args.hard_dir,
+                out_dir=out_dir,
+                reasoning_effort=args.reasoning_effort,
+            )
+            live_report = evaluate_hard_live_pair(sum_a.run_dir, sum_b.run_dir, hard_dir=args.hard_dir)
+            ok = print_hard_live_report(live_report) and ok
+        else:
+            hard_report = evaluate_hard_testset(hard_dir=args.hard_dir)
+            ok = print_hard_report(hard_report) and ok
 
     return 0 if ok else 1
 

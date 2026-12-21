@@ -1,0 +1,142 @@
+{
+  "case_id": "H24",
+  "model": "gemini:gemini-3.5-flash-lite",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": null,
+  "page_count": 2,
+  "elapsed_s": 5.899,
+  "wall_s": 5.901,
+  "finish_reason": "STOP",
+  "usage": {
+    "promptTokenCount": 3506,
+    "candidatesTokenCount": 1230,
+    "totalTokenCount": 4736,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1322
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 2184
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "estimated_credits": null,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": null,
+      "unit": "KWD/month",
+      "source_text": "يعمل الطرف الثاني لدى الطرف الأول بمهنة ........................... براتب شهرى مقداره .....................",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 12,
+      "unit": "hours/day",
+      "source_text": "لا يجوز تشغيل الطرف الثاني أكثر من 12 ساعة يومياً على ألا تزيد ساعات العمل المتصلة عن خمس ساعات يومياً يعقبها فترة راحة لا تقل عن ساعة ، ويعمل الطرف الثاني استراحة ليلية لمدة 8 ساعات متواصلة على الأقل.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "أحقية الطرف الثاني في الحصول على يوم راحة أسبوعية مدفوع الأجر .",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Domestic Worker",
+      "unit": null,
+      "source_text": "عقد إستخدام ( عامل / عاملة منزلية )",
+      "page": 1,
+      "from_header": true,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": null,
+      "unit": "months",
+      "source_text": "مدة هذا العقد ............ تبدأ من تاريخ مباشرة العمل وتكون قابلة للتجديد لمدد أخرى ما لم ينم طرفين رغبتهما في عدم التجديد قبل نهاية مدة العقد بشهرين على الأقل",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": null,
+      "unit": "days",
+      "source_text": "مدة هذا العقد ............ تبدأ من تاريخ مباشرة العمل",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "يتحمل مصاريف استخدام الطرف الثاني ولا يجوز له الرجوع بها عليه.",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "يحظر على الطرف الثاني الاحتفاظ بجواز سفره أو أية مستندات أو وثائق تثبت شخصيته ويعتبر حق الطرف الأول الاحتفاظ بها إلا بناء على موافقة الطرف الثاني.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T19:05:10.218653+00:00"
+}

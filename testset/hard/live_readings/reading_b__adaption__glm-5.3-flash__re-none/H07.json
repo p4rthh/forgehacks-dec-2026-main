@@ -1,0 +1,137 @@
+{
+  "case_id": "H07",
+  "model": "adaption:glm-5.3-flash",
+  "slot": "reading_b",
+  "mode": "via_english",
+  "reasoning_effort": "none",
+  "page_count": 2,
+  "elapsed_s": 19.41,
+  "wall_s": 19.413,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 6902,
+    "completion_tokens": 841,
+    "total_tokens": 7743,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.0014558,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 10000,
+      "unit": "SAR/month",
+      "source_text": "براتب شهري أساسي قدره ( ١٠٠٠٠ ) درهم والعلاوة التكميلية قدرها ( ٥٠٠ ) والمزايا المالية المقررة للدرجة",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "read",
+      "value": 500,
+      "unit": "SAR/month",
+      "source_text": "براتب شهري أساسي قدره ( ١٠٠٠٠ ) درهم والعلاوة التكميلية قدرها ( ٥٠٠ ) والمزايا المالية المقررة للدرجة",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Security Guard",
+      "unit": null,
+      "source_text": "خادم سمير علي",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "مدة هذا العقد ( سنتان ) تبدأ من تاريخ / / ٢٠ وتنتهي في تاريخ / / ٢٠",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "يخضع \"الطرف الثاني\" لفترة اختبار مدتها سنة أشهر قابلة للتمديد لمدة ثلاثة أشهر",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "تتحمل جهة العمل تكاليف ورسوم الاقامة للموظف",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T19:10:37.229519+00:00"
+}

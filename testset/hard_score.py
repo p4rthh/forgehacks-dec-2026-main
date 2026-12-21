@@ -9,6 +9,7 @@ import io
 import json
 from pathlib import Path
 import re
+import statistics
 from threading import Thread
 from typing import Any
 from urllib.error import HTTPError
@@ -25,6 +26,7 @@ from reader.pipeline import DocumentReaderPipeline
 from reader.preprocess import DEFAULT_PDF_DPI
 from reader.promise import read_promise
 from reader.schema import FACT_NAMES, RawFactExtraction
+from testset.hard_record import load_hard_run_records, model_company
 
 HARD_DIR = Path(__file__).resolve().parent / "hard"
 HARD_SLICE_ORDER = (
@@ -774,3 +776,333 @@ def print_hard_report(report: HardReportData) -> bool:
             f"new wrong vs reader baseline 0, false warnings 0."
         )
     return passed
+
+
+@dataclass
+class HardLivePairResult:
+    label: str
+    model_a: str
+    model_b: str
+    company_a: str
+    company_b: str
+    cases_scored: int = 0
+    missing_cases: list[str] = field(default_factory=list)
+    excl_640: HardBucket = field(default_factory=HardBucket)
+    only_640: HardBucket = field(default_factory=HardBucket)
+    total: HardBucket = field(default_factory=HardBucket)
+    by_slice: dict[str, HardBucket] = field(default_factory=lambda: defaultdict(HardBucket))
+    by_fact: dict[str, HardBucket] = field(default_factory=lambda: defaultdict(HardBucket))
+    wrong_cases_excl_640: list[HardWrongCase] = field(default_factory=list)
+    wrong_cases_640: list[HardWrongCase] = field(default_factory=list)
+    a_median_s: float = 0.0
+    a_max_s: float = 0.0
+    a_credits: float = 0.0
+    a_failed_calls: int = 0
+    a_retried_errors: int = 0
+    b_median_s: float = 0.0
+    b_max_s: float = 0.0
+    b_credits: float = 0.0
+    b_failed_calls: int = 0
+    b_retried_errors: int = 0
+    pair_median_s: float = 0.0
+    pair_max_s: float = 0.0
+
+    @property
+    def max_doc_s(self) -> float:
+        return max(self.a_max_s, self.b_max_s)
+
+    @property
+    def total_credits(self) -> float:
+        return self.a_credits + self.b_credits
+
+    @property
+    def wrong_excl_640_pct(self) -> float:
+        return self.excl_640.pct(self.excl_640.wrong_without_warning)
+
+    @property
+    def passes_wrong_bar(self) -> bool:
+        return self.cases_scored > 0 and self.wrong_excl_640_pct <= 2.0
+
+    @property
+    def passes_time_bar(self) -> bool:
+        return self.cases_scored > 0 and self.max_doc_s <= 35.0
+
+
+def _raw_map_from_extracted(facts_dict: dict[str, dict[str, Any]]) -> dict[str, RawFactExtraction]:
+    parsed: dict[str, RawFactExtraction] = {}
+    for fact_name in FACT_NAMES:
+        entry = facts_dict.get(fact_name)
+        if not isinstance(entry, dict):
+            parsed[fact_name] = RawFactExtraction(fact=fact_name, status="not_stated")
+            continue
+        parsed[fact_name] = RawFactExtraction(
+            fact=fact_name,
+            status=entry["status"],
+            value=entry.get("value"),
+            unit=entry.get("unit"),
+            source_text=entry.get("source_text"),
+            page=entry.get("page"),
+            from_header=bool(entry.get("from_header", False)),
+            conditional_only=bool(entry.get("conditional_only", False)),
+        )
+    return parsed
+
+
+def _summarize_extracted_fact(entry: dict[str, Any] | None) -> Any:
+    if not isinstance(entry, dict):
+        return "not stated"
+    status = entry.get("status")
+    if status == "not_stated":
+        return "not stated"
+    if status == "cannot_verify":
+        return "unreadable"
+    val = entry.get("value")
+    unit = entry.get("unit")
+    return f"{val} {unit}" if unit else val
+
+
+def _extract_credits_from_record(rec: dict[str, Any]) -> float:
+    reported = rec.get("reported_credits")
+    if isinstance(reported, (int, float)) and not isinstance(reported, bool):
+        return float(reported)
+    estimated = rec.get("estimated_credits")
+    if isinstance(estimated, (int, float)) and not isinstance(estimated, bool):
+        return float(estimated)
+    return 0.0
+
+
+def evaluate_hard_live_pair(
+    run_a_dir: Path,
+    run_b_dir: Path,
+    *,
+    label: str | None = None,
+    hard_dir: Path = HARD_DIR,
+) -> HardLivePairResult:
+    """Score a pair of recorded live hard-set runs through reader verifier, engine, and truth.json."""
+    truth_map = json.loads((hard_dir / "truth.json").read_text(encoding="utf-8"))
+    case_ids = sorted(truth_map.keys())
+    recs_a, fails_a = load_hard_run_records(run_a_dir)
+    recs_b, fails_b = load_hard_run_records(run_b_dir)
+
+    sample_a = next(iter(recs_a.values()), {})
+    sample_b = next(iter(recs_b.values()), {})
+    model_a = str(sample_a.get("model") or (fails_a[0]["model"] if fails_a else run_a_dir.name))
+    model_b = str(sample_b.get("model") or (fails_b[0]["model"] if fails_b else run_b_dir.name))
+    fam_a, id_a = model_a.split(":", 1) if ":" in model_a else (model_a, model_a)
+    fam_b, id_b = model_b.split(":", 1) if ":" in model_b else (model_b, model_b)
+    comp_a = model_company(model_a)
+    comp_b = model_company(model_b)
+
+    if comp_a == comp_b:
+        raise ValueError(
+            f"Pair readers must come from different companies: got {model_a!r} ({comp_a}) and {model_b!r} ({comp_b})."
+        )
+    require_diff_fam = fam_a != fam_b
+
+    res = HardLivePairResult(
+        label=label or f"{model_a} (A) + {model_b} (B)",
+        model_a=model_a,
+        model_b=model_b,
+        company_a=comp_a,
+        company_b=comp_b,
+        a_failed_calls=sum(1 for f in fails_a if not f.get("will_retry", False)),
+        a_retried_errors=sum(1 for f in fails_a if f.get("will_retry", False)),
+        b_failed_calls=sum(1 for f in fails_b if not f.get("will_retry", False)),
+        b_retried_errors=sum(1 for f in fails_b if f.get("will_retry", False)),
+    )
+
+    a_times: list[float] = []
+    b_times: list[float] = []
+    pair_times: list[float] = []
+
+    for cid in case_ids:
+        rec_a = recs_a.get(cid)
+        rec_b = recs_b.get(cid)
+        if rec_a is None or rec_b is None:
+            res.missing_cases.append(cid)
+            continue
+
+        meta = truth_map[cid]
+        case_type = meta["case_type"]
+        template = meta["template"]
+        truth = meta["truth"]
+        case_dir = hard_dir / "cases" / cid
+
+        if isinstance(rec_a.get("elapsed_s"), (int, float)):
+            a_times.append(float(rec_a["elapsed_s"]))
+        if isinstance(rec_b.get("elapsed_s"), (int, float)):
+            b_times.append(float(rec_b["elapsed_s"]))
+        if isinstance(rec_a.get("elapsed_s"), (int, float)) and isinstance(rec_b.get("elapsed_s"), (int, float)):
+            pair_times.append(float(rec_a["elapsed_s"]) + float(rec_b["elapsed_s"]))
+        res.a_credits += _extract_credits_from_record(rec_a)
+        res.b_credits += _extract_credits_from_record(rec_b)
+
+        promise_text = _matching_promise_text(truth)
+        promise_raw = _raw_map_from_hard(truth, source_label=f"promise-{cid}", verbatim_promise_line=True)
+        p_reading = read_promise(
+            text=promise_text,
+            adapter_a=CallableAdapter(lambda pages, mode, lang, _m=promise_raw: _m, family="truth_a", model_id="mp-a"),
+            adapter_b=CallableAdapter(lambda pages, mode, lang, _m=promise_raw: _m, family="truth_b", model_id="mp-b"),
+            skip_models_on_retake=False,
+        ).to_dict()
+
+        raw_a_map = _raw_map_from_extracted(rec_a["facts"])
+        raw_b_map = _raw_map_from_extracted(rec_b["facts"])
+        c_reading = DocumentReaderPipeline(
+            CallableAdapter(lambda pages, mode, lang, _m=raw_a_map: _m, family=fam_a, model_id=id_a),
+            CallableAdapter(lambda pages, mode, lang, _m=raw_b_map: _m, family=fam_b, model_id=id_b),
+            require_different_families=require_diff_fam,
+            skip_models_on_retake=False,
+        ).read(case_dir / "page_1.png", language_hint="ar").to_dict()
+
+        docs = {
+            "promise": {"language": p_reading["language_hint"], "text": ""},
+            "contract": {"language": c_reading["language_hint"], "text": ""},
+        }
+        check_payload = check_readings(p_reading, c_reading, docs, invented=True)
+        c_facts_by_name = {row["fact"]: row for row in check_payload["facts"]}
+        warning_facts = {w["fact"] for w in check_payload["warnings"]}
+
+        is_640 = case_type == "phone_photo_640"
+        buckets_for_case = [res.by_slice[case_type], res.total, res.only_640 if is_640 else res.excl_640]
+        for bucket in buckets_for_case:
+            bucket.cases += 1
+        res.cases_scored += 1
+
+        for fact_name in FACT_NAMES:
+            truth_val = truth[fact_name]
+            expected_outcome = "neither_mentions" if truth_val == "not stated" else "same"
+            row = c_facts_by_name[fact_name]
+            api_outcome = _classify_outcome(row)
+            warned = fact_name in warning_facts
+            contract_status = row["contract"]["status"]
+
+            fact_buckets = [*buckets_for_case, res.by_fact[fact_name]]
+            for bucket in fact_buckets:
+                bucket.facts += 1
+                if warned:
+                    bucket.false_warnings += 1
+
+            if api_outcome == expected_outcome:
+                for bucket in fact_buckets:
+                    bucket.correct += 1
+            elif api_outcome == "cannot_verify":
+                for bucket in fact_buckets:
+                    bucket.cannot_verify += 1
+            else:
+                for bucket in fact_buckets:
+                    if warned:
+                        bucket.wrong_with_warning += 1
+                    else:
+                        bucket.wrong_without_warning += 1
+                sum_a = _summarize_extracted_fact(rec_a["facts"].get(fact_name))
+                sum_b = _summarize_extracted_fact(rec_b["facts"].get(fact_name))
+                wrong = HardWrongCase(
+                    setup=res.label,
+                    case_id=cid,
+                    case_type=case_type,
+                    template=template,
+                    fact=fact_name,
+                    truth=truth_val,
+                    reading_a=sum_a,
+                    reading_b=sum_b,
+                    reader_status=contract_status,
+                    api_outcome=api_outcome,
+                    warned=warned,
+                    gate_step=_diagnose_gate_step(
+                        truth_val=truth_val,
+                        raw_a=sum_a,
+                        raw_b=sum_b,
+                        verified_status=contract_status,
+                        api_outcome=api_outcome,
+                        warned=warned,
+                    ),
+                )
+                if not warned:
+                    if is_640:
+                        res.wrong_cases_640.append(wrong)
+                    else:
+                        res.wrong_cases_excl_640.append(wrong)
+
+    if a_times:
+        res.a_median_s = round(statistics.median(a_times), 3)
+        res.a_max_s = round(max(a_times), 3)
+    if b_times:
+        res.b_median_s = round(statistics.median(b_times), 3)
+        res.b_max_s = round(max(b_times), 3)
+    if pair_times:
+        res.pair_median_s = round(statistics.median(pair_times), 3)
+        res.pair_max_s = round(max(pair_times), 3)
+    return res
+
+
+def print_hard_live_report(result: HardLivePairResult) -> bool:
+    print(f"\n=== {result.label} ===")
+    print(
+        f"Models: A={result.model_a} ({result.company_a}) | B={result.model_b} ({result.company_b}) | "
+        f"Cases scored: {result.cases_scored}/24"
+    )
+    if result.missing_cases:
+        print(f"Missing cases: {', '.join(result.missing_cases)}")
+    print(
+        f"{'Split':<16} {'Cases':>5} {'Facts':>5} "
+        f"{'Right':>13} {'CannotVerify':>14} {'WrongNoWarn':>13} {'WrongWarn':>9}"
+    )
+    for name, b in (
+        ("Excl H21-H24", result.excl_640),
+        ("H21-H24 (640px)", result.only_640),
+        ("TOTAL (all 24)", result.total),
+    ):
+        print(
+            f"{name:<16} {b.cases:>5} {b.facts:>5} "
+            f"{b.correct:>5} ({b.pct(b.correct):>5.1f}%) "
+            f"{b.cannot_verify:>5} ({b.pct(b.cannot_verify):>5.1f}%) "
+            f"{b.wrong_without_warning:>5} ({b.pct(b.wrong_without_warning):>5.1f}%) "
+            f"{b.wrong_with_warning:>9}"
+        )
+    print(
+        f"Timing A: median={result.a_median_s:.2f}s max={result.a_max_s:.2f}s "
+        f"failed={result.a_failed_calls} (retried={result.a_retried_errors}) credits={result.a_credits:.5f}"
+    )
+    print(
+        f"Timing B: median={result.b_median_s:.2f}s max={result.b_max_s:.2f}s "
+        f"failed={result.b_failed_calls} (retried={result.b_retried_errors}) credits={result.b_credits:.5f}"
+    )
+    print(
+        f"Bars: wrong<=2% (excl H21-H24) -> {result.wrong_excl_640_pct:.2f}% "
+        f"({'PASS' if result.passes_wrong_bar else 'FAIL'}) | "
+        f"max doc<=35s -> {result.max_doc_s:.2f}s "
+        f"({'PASS' if result.passes_time_bar else 'FAIL'})"
+    )
+    print(f"Wrong-without-warning (excl H21-H24): {len(result.wrong_cases_excl_640)}")
+    for w in result.wrong_cases_excl_640:
+        print(f"  - {w.case_id} [{w.case_type}/{w.template}] {w.fact}: truth={w.truth!r} A={w.reading_a!r} B={w.reading_b!r}")
+    print(f"Wrong-without-warning (H21-H24): {len(result.wrong_cases_640)}")
+    for w in result.wrong_cases_640:
+        print(f"  - {w.case_id} [{w.case_type}/{w.template}] {w.fact}: truth={w.truth!r} A={w.reading_a!r} B={w.reading_b!r}")
+    return result.passes_wrong_bar and result.passes_time_bar
+
+
+def format_hard_live_markdown(results: list[HardLivePairResult]) -> str:
+    lines = [
+        "| Pair (A + B) | Split | Right | Cannot verify | Wrong no warn | Failed calls (A/B) | Median s (A/B) | Slowest s (A/B) | Credits (A+B) | Bars |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for r in results:
+        for split_label, b in (("H01–H20", r.excl_640), ("H21–H24 (640px)", r.only_640)):
+            bars = (
+                f"{'PASS' if (r.passes_wrong_bar and r.passes_time_bar) else 'FAIL'} "
+                f"(W:{'OK' if r.passes_wrong_bar else 'X'}, T:{'OK' if r.passes_time_bar else 'X'})"
+                if split_label == "H01–H20"
+                else "retake slice"
+            )
+            lines.append(
+                f"| {r.label} | {split_label} | {b.correct}/{b.facts} ({b.pct(b.correct):.1f}%) | "
+                f"{b.cannot_verify}/{b.facts} ({b.pct(b.cannot_verify):.1f}%) | "
+                f"{b.wrong_without_warning}/{b.facts} ({b.pct(b.wrong_without_warning):.1f}%) | "
+                f"{r.a_failed_calls}/{r.b_failed_calls} | "
+                f"{r.a_median_s:.2f}/{r.b_median_s:.2f} | "
+                f"{r.a_max_s:.2f}/{r.b_max_s:.2f} | "
+                f"{r.total_credits:.5f} | {bars} |"
+            )
+    return "\n".join(lines)

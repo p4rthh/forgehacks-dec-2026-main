@@ -1,0 +1,137 @@
+{
+  "case_id": "H17",
+  "model": "adaption:glm-5.3-flash",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": "none",
+  "page_count": 3,
+  "elapsed_s": 22.765,
+  "wall_s": 22.784,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 11580,
+    "completion_tokens": 878,
+    "total_tokens": 12458,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.002176,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 450,
+      "unit": "SAR/month",
+      "source_text": "كما يلتزم الطرف الأول للطرف الثاني بالتالي: ١. دفع مبلغ ٤٥٠ ريال شهرياً",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "تحدد أيام العمل العادية بـ ......... أيام في الأسبوع ، وتحدد ساعات العمل بـ (....) ......... يومياً",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Driver",
+      "unit": null,
+      "source_text": "سائق",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "انه في يوم ......./....../١٤.. هـ الموافق ....../....../٢٠..م تم الاتفاق بين كل من",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "يخضع الطرف الثاني لفترة تجربة مدتها (....) يومًا",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "يلتزم الطرف الأول بتقديم تذاكر الطرف الثاني بالتأمين الصحي ، وفقًا لأحكام نظام الضمان الصحي التعاوني",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "يلتزم الطرف الأول بنقل تذاكر الطرف الثاني بالتأمين الصحي",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "لا يجوز للطرف الأول أن يفرض على الطرف الثاني أي خصم من راتبه إلا بموجب حكم قضائي أو اتفاق مكتوب بين الطرفين",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T19:39:55.774322+00:00"
+}

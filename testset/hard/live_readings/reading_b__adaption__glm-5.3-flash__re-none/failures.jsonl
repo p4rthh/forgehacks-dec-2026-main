@@ -1,0 +1,1 @@
+{"case_id": "H22", "model": "adaption:glm-5.3-flash", "slot": "reading_b", "mode": "via_english", "reasoning_effort": "none", "elapsed_s": 91.3, "http_status": null, "error_type": "TimeoutError", "error": "The read operation timed out", "will_retry": false, "ts": "2026-12-21T19:16:57.121017+00:00"}
