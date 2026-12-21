@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import copy
 import re
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from api.formats import ComparedFact, Fact
 from case_agent import text
 from case_agent.inputs import BriefCase, BriefInput, matched_on
 from case_agent.sources import Passage, covers, passages
+from engine.compare import is_free_housing
 from engine.warnings import INDICATOR_SOURCES
 
 CHANGE_CATEGORIES = ("changed", "omitted", "contract_only")
@@ -25,7 +26,6 @@ PRIORITY = (
     "probation_days",
 )
 MAX_SUMMARY = 3
-_VERDICT = re.compile(r"legal|lawful|safe|scam|fraud", re.IGNORECASE)
 _DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 
@@ -47,6 +47,7 @@ class Stats(TypedDict):
 
 class Brief(TypedDict):
     case_id: str
+    case_date: str
     invented: bool
     status: Literal["draft", "approved"]
     approved_by: str | None
@@ -54,6 +55,7 @@ class Brief(TypedDict):
     notice_hi: str
     sections: dict[str, list[Sentence]]
     stats: Stats
+    run: NotRequired[dict]  # how the agent run ended; set by the agent
 
 
 class Rejected(ValueError):
@@ -76,8 +78,18 @@ def category(row: ComparedFact | None) -> str:
     return row["status"] if (promise, contract) == ("read", "read") else "unverified"
 
 
-def direction(row: ComparedFact) -> str:
-    return row.get("change_direction", "undetermined")
+def direction(row: ComparedFact, facts: dict[str, ComparedFact]) -> str:
+    """The stored direction, except where the engine's total counts cash only.
+
+    Swapping free housing for cash raises or lowers the cash total without
+    showing whether the worker is better or worse off.
+    """
+    found = row.get("change_direction", "undetermined")
+    if row["fact"] == "total_pay" and "allowances" in facts:
+        housing = tuple(is_free_housing(facts["allowances"][side]["value"]) for side in ("promise", "contract"))
+        if (found, housing) in (("better", (True, False)), ("worse", (False, True))):
+            return "undetermined"
+    return found
 
 
 def shown_value(side: Fact) -> text.Pair | None:
@@ -91,8 +103,8 @@ def shown_value(side: Fact) -> text.Pair | None:
         return text.CHOICES["yes" if value else "no"]
     if isinstance(value, (int, float)):
         return text.amount(value, side["unit"])
-    if name == "job_title":
-        return None if _VERDICT.search(value) else (f"“{value}”", f"“{value}”")
+    if name == "job_title":  # only titles from the fixed list get this far
+        return f"“{value}”", f"“{value}”"
     return text.CHOICES.get(value)
 
 
@@ -103,7 +115,7 @@ def _fill(pair: text.Pair, **values: str | text.Pair) -> text.Pair:
     )
 
 
-def change_body(row: ComparedFact) -> text.Pair:
+def change_body(row: ComparedFact, facts: dict[str, ComparedFact]) -> text.Pair:
     """The sentence for one changed, omitted or contract-only fact."""
     kind, label = category(row), text.FACT_LABELS[row["fact"]]
     promise, contract = shown_value(row["promise"]), shown_value(row["contract"])
@@ -115,7 +127,7 @@ def change_body(row: ComparedFact) -> text.Pair:
                 else _fill(text.CONTRACT_ONLY_NO_VALUE, label=label))
     body = (_fill(text.CHANGED, label=label, promise=promise, contract=contract) if promise and contract
             else _fill(text.CHANGED_NO_VALUE, label=label))
-    tail = text.DIRECTIONS[direction(row)]
+    tail = text.DIRECTIONS[direction(row, facts)]
     return f"{body[0]} {tail[0]}", f"{body[1]} {tail[1]}"
 
 
@@ -141,9 +153,9 @@ class Builder:
         self.facts = {row["fact"]: row for row in self.case["facts"]}
         # Only earlier or same-day cases that share a recruiter detail count as related.
         self.related: list[tuple[str, BriefCase, list[str]]] = []
-        for other in sorted(data["matches"], key=lambda c: (c["opened_on"], c["case_id"])):
+        for other in sorted(data["matches"], key=lambda c: (c["openedOn"], c["id"])):
             shared = matched_on(self.case, other)
-            if shared and other["opened_on"] <= self.case["opened_on"]:
+            if shared and other["openedOn"] <= self.case["openedOn"]:
                 self.related.append((f"match{len(self.related) + 1}", other, shared))
         self.passages: dict[str, Passage] = {p["source_id"]: p for p in passages()}
         self.entries: dict[tuple[str, str], Sentence] = {}
@@ -173,14 +185,21 @@ class Builder:
             return []
         found = []
         for _, other, shared in self.related:
-            theirs = next((item for item in other["facts"] if item["fact"] == fact), None)
+            their_facts = {item["fact"]: item for item in other["facts"]}
+            theirs = their_facts.get(fact)
             if category(theirs) != kind:
                 continue
-            if kind == "changed" and direction(theirs) != direction(row):
+            if kind == "changed" and direction(theirs, their_facts) != direction(row, self.facts):
                 continue
-            if kind == "contract_only" and (
-                    row["contract"]["value"] is None
-                    or not _strict_equal(theirs["contract"]["value"], row["contract"]["value"])):
+            # With no worse or better to share, only identical terms are the same change.
+            if kind == "changed" and direction(row, self.facts) == "undetermined":
+                identical = ("promise", "contract")
+            else:
+                identical = ("contract",) if kind == "contract_only" else ()
+            if not all(row[side]["value"] is not None
+                       and _strict_equal(theirs[side]["value"], row[side]["value"])
+                       and theirs[side]["unit"] == row[side]["unit"]
+                       for side in identical):
                 continue
             found.append((other, shared))
         return found
@@ -194,7 +213,7 @@ class Builder:
             raise AssertionError("English and Hindi templates carry different numbers")
         self.entries[(section, key)] = {
             "section": section, "en": pair[0], "hi": pair[1],
-            "ids": [f"case:{self.case['case_id']}", *ids], "by": by,
+            "ids": [f"case:{self.case['id']}", *ids], "by": by,
         }
 
     def key_change(self, ref: str, promise: object = None, contract: object = None,
@@ -210,7 +229,7 @@ class Builder:
                 stored = side["value"] if side["status"] == "read" else None
                 if not _strict_equal(given, stored):
                     raise Rejected("a value does not match the case exactly")
-        self._add("key_changes", fact, change_body(row), [ref], by)
+        self._add("key_changes", fact, change_body(row, self.facts), [ref], by)
 
     def warning_sign(self, ref: str, source_id: object = None, quote: object = None,
                      by: str = "agent") -> None:
@@ -243,21 +262,21 @@ class Builder:
         if not same:
             raise Rejected("no related case has the same change in this fact")
         if by == "agent":
-            ids = [other["case_id"] for other, _ in same]
-            aliases = {alias: other["case_id"] for alias, other, _ in self.related}
+            ids = [other["id"] for other, _ in same]
+            aliases = {alias: other["id"] for alias, other, _ in self.related}
             if not isinstance(cases, list) or not cases or not all(
                     isinstance(c, str) and aliases.get(c) in ids for c in cases):
                 raise Rejected("a listed case does not have the same change")
         head = _fill(text.PATTERN, label=text.FACT_LABELS[fact])
-        parts = [head, _fill(text.PATTERN_THIS, body=change_body(self.facts[fact]))]
+        parts = [head, _fill(text.PATTERN_THIS, date=self.case["openedOn"], body=change_body(self.facts[fact], self.facts))]
         for other, shared in same:
             matched = tuple(text.AND[i].join(text.MATCHED_ON[s][i] for s in shared) for i in range(2))
-            row = next(item for item in other["facts"] if item["fact"] == fact)
-            parts.append(_fill(text.PATTERN_OTHER, case_id=other["case_id"], opened_on=other["opened_on"],
-                               matched=matched, body=change_body(row)))
+            their_facts = {item["fact"]: item for item in other["facts"]}
+            parts.append(_fill(text.PATTERN_OTHER, case_id=other["id"], date=other["openedOn"],
+                               matched=matched, body=change_body(their_facts[fact], their_facts)))
         pair = ("".join(p[0] for p in parts), "".join(p[1] for p in parts))
         self._add("pattern", fact, pair,
-                  [f"fact:{fact}", *(f"case:{other['case_id']}" for other, _ in same)], by)
+                  [f"fact:{fact}", *(f"case:{other['id']}" for other, _ in same)], by)
 
     def question(self, ref: str, variant: object, by: str = "agent") -> None:
         ref, fact, _ = self._target(ref)
@@ -282,7 +301,9 @@ class Builder:
             raise Rejected("unknown document")
         pair, ids = text.DOCUMENTS[doc], []
         if ref is not None:
-            ref, fact, _ = self._target(ref)
+            ref, fact, warning = self._target(ref)
+            if warning is None and self.category(fact) == "unverified":
+                raise Rejected("a fact that could not be verified appears only as a question")
             if (doc == "payment_receipts" and fact not in ("recruitment_fees_paid_by", "deductions_permitted")) \
                     or (doc == "job_papers" and fact != "job_title"):
                 raise Rejected("that document does not fit this fact")
@@ -299,7 +320,7 @@ class Builder:
         if index is None:
             if self.category(fact) not in CHANGE_CATEGORIES:
                 raise Rejected("this fact is not a verified change")
-            body = change_body(self.facts[fact])
+            body = change_body(self.facts[fact], self.facts)
             pair = (text.RAISE_FIRST[0] + body[0], text.RAISE_FIRST[1] + body[1])
         else:
             pair = _fill(text.RAISE_WARNING, label=text.FACT_LABELS[fact])
@@ -372,13 +393,15 @@ class Builder:
             sections[section].append(sentence)
         every = [s for rows in sections.values() for s in rows]
         by_agent = sum(s["by"] == "agent" for s in every)
+        dated = _fill(text.CASE_DATE, case_id=self.case["id"], date=self.case["openedOn"])
         return {
-            "case_id": self.case["case_id"],
+            "case_id": self.case["id"],
+            "case_date": self.case["openedOn"],
             "invented": True,
             "status": "draft",
             "approved_by": None,
-            "notice_en": f"{text.INVENTED[0]} {text.NOTICE[0]}",
-            "notice_hi": f"{text.INVENTED[1]} {text.NOTICE[1]}",
+            "notice_en": f"{text.INVENTED[0]} {dated[0]} {text.NOTICE[0]}",
+            "notice_hi": f"{text.INVENTED[1]} {dated[1]} {text.NOTICE[1]}",
             "sections": sections,
             "stats": {
                 "written": len(every), "by_agent": by_agent, "by_code": len(every) - by_agent,

@@ -23,7 +23,7 @@ from engine.corridor_rules import load_rules
 from engine.warnings import INDICATOR_SOURCES
 from reader.adapters import DEFAULT_ADAPTION_BASE_URL
 
-SEARCH_MODEL = "qwen3.5-397b"
+SEARCH_MODEL = "qwen4-35b-a3b"
 DATASET_ENV = "SAMEDEAL_SOURCES_DATASET_ID"
 MAX_RESULTS = 3
 
@@ -113,7 +113,8 @@ def adaption_search(dataset_id: str, key: str, timeout: float = 20) -> Search:
             "reasoning": {"effort": "none"},
             "tools": [{"type": "file_search", "dataset_ids": [dataset_id]}],
             "max_tool_calls": 1,
-            "max_output_tokens": 64,
+            # A much lower cap stops the reply before the search call is made.
+            "max_output_tokens": 400,
         }, timeout=timeout)
         return [
             result["text"]

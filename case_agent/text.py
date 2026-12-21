@@ -16,6 +16,12 @@ NOTICE: Pair = (
     "सहायता समूह के सहायक के लिए मसौदा, जिसे वह जाँचे, सुधारे और मंज़ूर करे। यह कानूनी सलाह नहीं है और "  # REVIEW
     "किसी व्यक्ति या कंपनी पर कोई फ़ैसला नहीं देता। कोई अंतर न मिलने का मतलब यह नहीं कि कोई समस्या नहीं है।",  # REVIEW
 )
+CASE_DATE: Pair = (
+    "Case {case_id}, saved on {date}. These lines come from the saved comparison. The worker can still "
+    "change a shared case and nothing in it is proven, so check the documents first.",
+    "मामला {case_id}, {date} को सहेजा गया। ये पंक्तियाँ सहेजी गई तुलना से ली गई हैं। कामगार साझा मामले को "  # REVIEW
+    "अब भी बदल सकता है और इसमें कुछ भी साबित नहीं है, इसलिए पहले दस्तावेज़ जाँचें।",  # REVIEW
+)
 INVENTED: Pair = (
     "Invented example. Not a real person, recruiter or contract.",
     "काल्पनिक उदाहरण। कोई असली व्यक्ति, भर्ती एजेंट या अनुबंध नहीं।",  # REVIEW
@@ -117,28 +123,28 @@ COUNTS: Pair = (
     "{warnings}। जिन शर्तों की पुष्टि नहीं हो सकी: {unverified}।",  # REVIEW
 )
 CHANGED: Pair = (
-    "{label}: the promise says {promise}; the contract says {contract}.",
-    "{label}: वादे में {promise}; अनुबंध में {contract}।",  # REVIEW
+    "{label}: saved as {promise} in the promise and {contract} in the contract.",
+    "{label}: वादे में {promise} और अनुबंध में {contract} दर्ज है।",  # REVIEW
 )
 CHANGED_NO_VALUE: Pair = (
-    "{label}: the contract differs from the promise. Check both documents for the exact words.",
-    "{label}: अनुबंध वादे से अलग है। सही शब्द दोनों दस्तावेज़ों में देखें।",  # REVIEW
+    "{label}: saved as different between the promise and the contract. Check both documents for the exact words.",
+    "{label}: वादे और अनुबंध में अलग दर्ज है। सही शब्द दोनों दस्तावेज़ों में देखें।",  # REVIEW
 )
 OMITTED: Pair = (
-    "{label}: the promise says {promise}; the contract does not state it.",
-    "{label}: वादे में {promise}; अनुबंध में यह नहीं लिखा।",  # REVIEW
+    "{label}: saved as {promise} in the promise and as not stated in the contract.",
+    "{label}: वादे में {promise} दर्ज है; अनुबंध में यह लिखा हुआ दर्ज नहीं है।",  # REVIEW
 )
 OMITTED_NO_VALUE: Pair = (
-    "{label}: the promise states this term; the contract does not.",
-    "{label}: वादे में यह शर्त लिखी है; अनुबंध में नहीं।",  # REVIEW
+    "{label}: saved as stated in the promise and not stated in the contract.",
+    "{label}: वादे में यह शर्त दर्ज है; अनुबंध में नहीं।",  # REVIEW
 )
 CONTRACT_ONLY: Pair = (
-    "{label}: the promise does not state it; the contract says {contract}.",
-    "{label}: वादे में यह नहीं लिखा; अनुबंध में {contract}।",  # REVIEW
+    "{label}: saved as not stated in the promise and {contract} in the contract.",
+    "{label}: वादे में यह लिखा हुआ दर्ज नहीं है; अनुबंध में {contract} दर्ज है।",  # REVIEW
 )
 CONTRACT_ONLY_NO_VALUE: Pair = (
-    "{label}: the contract states this term; the promise does not.",
-    "{label}: अनुबंध में यह शर्त लिखी है; वादे में नहीं।",  # REVIEW
+    "{label}: saved as stated in the contract and not stated in the promise.",
+    "{label}: अनुबंध में यह शर्त दर्ज है; वादे में नहीं।",  # REVIEW
 )
 DIRECTIONS: dict[str, Pair] = {
     "worse": ("This is worse for the worker than the promise.", "यह कामगार के लिए वादे से बुरा है।"),  # REVIEW
@@ -169,13 +175,13 @@ MATCHED_ON: dict[str, Pair] = {
 }
 AND: Pair = (" and ", " और ")  # REVIEW
 PATTERN: Pair = (
-    "These cases have the same change in “{label}”. They are a possible match only; check before relying on it.",
-    "इन मामलों में “{label}” में एक जैसा बदलाव है। यह सिर्फ़ संभावित मेल है; भरोसा करने से पहले जाँचें।",  # REVIEW
+    "These cases have the same change in “{label}”. The recruiter is a possible match only; check before relying on it.",
+    "इन मामलों में “{label}” में एक जैसा बदलाव है। भर्ती एजेंट का मेल सिर्फ़ संभावित है; भरोसा करने से पहले जाँचें।",  # REVIEW
 )
-PATTERN_THIS: Pair = (" This case: {body}", " यह मामला: {body}")  # REVIEW
+PATTERN_THIS: Pair = (" This case, saved {date}: {body}", " यह मामला, {date} को सहेजा गया: {body}")  # REVIEW
 PATTERN_OTHER: Pair = (
-    " Case {case_id}, opened {opened_on}, matched on {matched}: {body}",
-    " मामला {case_id}, {opened_on} को खोला गया, मेल का आधार {matched}: {body}",  # REVIEW
+    " Case {case_id}, saved {date}, matched on {matched}: {body}",
+    " मामला {case_id}, {date} को सहेजा गया, मेल का आधार {matched}: {body}",  # REVIEW
 )
 
 QUESTIONS: dict[str, Pair] = {
