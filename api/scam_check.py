@@ -455,6 +455,7 @@ _AMOUNT = (
     rf"|{_FIGURE}[ \t]*(?:/-|(?:rs|inr|rupees?|rupaye|rupay|aed|sar|qar|omr|kwd|bhd|usd|dollars?|dirhams?|riyals?|hazaar|hazar|hajar|thousand|lakhs?|k)\b"
     r"|रुपये|रुपए|रूपये|रियाल|दिरहम|हज़ार|हजार|लाख)"  # REVIEW
     r"|\b(?:send|transfer|remit|deposit|pay|gpay|upi|paytm|phonepe)[ \t]+(?:\d{3,}|\d{1,3}(?:,\d{2,3})+|\[number\])"
+    r"|\bbring[ \t]+(?:\d{3,}|\[number\])(?=[ \t]+(?:cash|for)\b)"
     r"|(?:\b\d{3,}|\[number\])[ \t]+(?:for|ke[ \t]+liye)[ \t]+(?:the[ \t]+|your[ \t]+)?(?:visa|ticket|medical|processing|registration)\b"
     rf"|(?:\b(?:visa|ticket|medical|processing|registration|security)|वीज़ा|वीजा|टिकट|मेडिकल)[ \t]+(?:ke[ \t]+liye|ka|ke|ki|के[ \t]+लिए|के|का|की)"  # REVIEW
     rf"[ \t]+{_FIGURE}(?![\d,]|[ \t]*(?:din|saal|mahine|दिन|साल|महीने)))"  # REVIEW
@@ -471,7 +472,7 @@ _PAY_RE = re.compile(
     rf"|\bpay\b(?=[ \t]+(?:a|an|the|for|your|our|this|half|full|only|just|first|now|today|some|money|upfront|{_AMOUNT}|{_FIGURE}"
     rf"|(?:[\w\-]+[ \t]+){{0,2}}(?:fees?|charges?|deposit|amount)\b))"
     r"|\bbear\b|\b(?:to[ \t]+be|be|is|are)[ \t]+paid\b|\bpayable\b"
-    r"|\b(?:we|agent|agency|office)[ \t]+(?:(?:will|shall)[ \t]+)?(?:charge|collect|take(?![ \t]+care))s?\b"
+    r"|\b(?:we|agent|agency|office)[ \t]+(?:(?:will|shall)[ \t]+)?(?:charge|collect|take(?!s?[ \t]+care))s?\b"
     r"|\b(?:bharo|bharna|bharne|bharni|bhariye|bharein|bharen|chukana|chukane)\b|\bpay[ \t]+(?:kar\w*|kijiye)\b"
     r"|भरें|भरो|भरना|भरने|भरनी|भर[ \t]+(?:दो|दें|दीजिए)|भुगतान)"  # REVIEW
 )
@@ -488,8 +489,13 @@ _WILL_COST_RE = re.compile(
     r"|लगेंगे|लगेगा|लगेगी"  # REVIEW
 )
 _FEE_REQUIRED_RE = re.compile(
-    r"(?i)\b(?:required|compulsory|mandatory|applies|applicable|must)\b"
+    r"(?i)\b(?:required|compulsory|mandatory|applies|applicable|must|zaruri|zaroori)\b"
     r"|अनिवार्य|ज़रूरी|जरूरी"  # REVIEW
+)
+# A requirement that ends its own statement, not an adjective such as "mandatory visa fee".
+_STATED_REQUIREMENT_RE = re.compile(
+    r"(?i)\b(?:required|compulsory|mandatory|zaruri|zaroori)[ \t]+(?:hai|and)\b"
+    r"|(?:अनिवार्य|ज़रूरी|जरूरी)[ \t]+है"  # REVIEW
 )
 _DEDUCTION_RE = re.compile(
     r"(?i)\bdeduct\w*|\b(?:salary|pagar|tankha)[ \t]+se\b|\bkat(?:ega|egi|enge|enge|ta|ti|te)\b"
@@ -511,7 +517,7 @@ _FEE_KIND = (
     r"|embassy|file|biometric|salary)[ \t]+){0,5}(?:fees?|charges?|payments?|money|deposits?|costs?|commission|expenses?|amount|deductions?)\b"
 )
 # Only the things paid for, so "no fee to pay for the visa plus send 5000" keeps what follows.
-_PAID_FOR = r"(?:the[ \t]+|your[ \t]+|this[ \t]+)?(?:visa|ticket|medical|processing|registration|training|joining|job)\b"
+_PAID_FOR = r"(?:the[ \t]+|your[ \t]+|this[ \t]+)?(?:visa|ticket|medical|processing|registration|training|joining|job)\b(?:[ \t]+(?:processing[ \t]+)?(?:fees?|charges?)\b)?"
 _NOT_PAYING_RE = re.compile(
     # "no medical fee or registration charges", and "no money to pay for your visa".
     r"(?i)\b(?:no|zero|nil|without(?:[ \t]+any)?|free[ \t]+of(?:[ \t]+any)?)[ \t]+" + _FEE_KIND
@@ -538,7 +544,8 @@ _COMPANY_PAYS_RE = re.compile(
 )
 _PAID_BY_RE = re.compile(
     r"(?i)^(?P<before>[^\n]*?)\b(?:paid|borne|provided|covered|arranged|given|sponsored)[ \t]+by[ \t]+(?:(?:the|your|our)[ \t]+)?"
-    r"(?:company|employer|sponsor|client|kafeel|us)\b[^\n]*"
+    r"(?:company|employer|sponsor|client|kafeel|us)\b"
+    r"(?:(?!\b(?:after|before|once|if|when|you[ \t]+(?:pay|must|have|need|send|will|should))\b)[^\n])*"
 )
 # Hindi puts the payer before the verb: "medical ka kharcha company degi".
 _COMPANY_PAYS_HINDI_RE = re.compile(
@@ -575,13 +582,16 @@ def _negates_paying(segment: str) -> bool:
     threat = _UNPAID_THREAT_RE.search(segment)
     for match in _HINDI_NEGATION_RE.finditer(segment):
         # "mat" and "na" only ever advise, also after "nahi mila to".
-        if threat and re.match(r"(?i)nah|नहीं", match.group(0)):  # REVIEW
+        if threat and (re.match(r"(?i)nah|नहीं", match.group(0)) or threat.start() <= match.start() < threat.end()):  # REVIEW
             continue
         before = " ".join(_COMMAND_RE.split(segment[max(0, match.start() - 120):match.start()])[-1].split()[-_NEGATION_REACH:])
         after = " ".join(segment[match.end():match.end() + 60].split()[:2])
         if re.search(_MONEY_WORD, before, re.IGNORECASE) or _FEE_TOPIC_RE.search(before):
             return True
         if re.search(_MONEY_WORD, after, re.IGNORECASE) or _HAND_RE.search(after) or _PAY_RE.search(after):
+            return True
+        ahead = " ".join(segment[match.end():match.end() + 60].split()[:4])
+        if _WILL_COST_RE.search(after) and (re.search(_MONEY_WORD, ahead, re.IGNORECASE) or _FEE_TOPIC_RE.search(ahead)):
             return True
     return False
 
@@ -599,7 +609,7 @@ def _fee_segment_verdict(segment: str) -> Literal["demand", "check"] | None:
     def company_pays(match: re.Match[str]) -> str:
         before = match.groupdict().get("before") or ""
         # An asking earlier in the same breath survives: "pay 5000 and visa is paid by the company".
-        asked = any(pattern.search(before) for pattern in (_HAND_RE, _PAY_RE, _WILL_COST_RE, _FEE_REQUIRED_RE))
+        asked = any(pattern.search(before) for pattern in (_HAND_RE, _PAY_RE, _WILL_COST_RE, _STATED_REQUIREMENT_RE))
         return before if asked else " "
 
     rest = _NOT_PAYING_RE.sub(" ", _NOT_ASKED_RE.sub(not_asked, segment))
@@ -778,7 +788,7 @@ def _is_translation(reply: str, source: str) -> bool:
 
 def _keeps_removed_items(reply: str, sent: str) -> bool:
     """What is marked as removed in the source must still be marked in the reply, or part of it is gone."""
-    return all(reply.count(mark) >= sent.count(mark) for mark in ("[number]", "[email removed]", "[link:"))
+    return all(reply.count(mark) >= sent.count(mark) for mark in ("[number]", "[email removed]", "[link:", "[link removed]"))
 
 
 def _read_text_reply(answer: str, sent: str) -> str:
@@ -796,7 +806,7 @@ def _read_picture_reply(answer: str) -> PictureText:
     if not answer.startswith(_READ_MARK) or len(parts) != 2:
         raise UpstreamUnavailable
     read, english = parts[0].strip(), parts[1].strip()
-    if not read or not english or "NO_MESSAGE" in answer or _REFUSAL_RE.search(read) or _UNCLEAR_RE.search(read):
+    if not read or not english or "NO_MESSAGE" in answer or _REFUSAL_RE.search(read) or _UNCLEAR_RE.search(read + "\n" + english):
         raise UpstreamUnavailable
     # Words that are plainly English need no translation, so they go on exactly as written.
     if _looks_english(read):

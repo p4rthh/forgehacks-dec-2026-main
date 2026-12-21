@@ -792,6 +792,10 @@ class ScamCheckTests(unittest.TestCase):
             "15000 visa fees jama karo koi interview nahi lenge.",
             "5000 फीस जमा करें एक्सपीरियंस नहीं चाहिए।",
             "Security ke 10000 jama karo.",
+            "Paise na dene par job cancel hogi.",
+            "Rs 5000 na bharne par visa cancel.",
+            "Visa is paid by the company after you pay 5000 for medical.",
+            "Bring 5000 for joining.",
             "If you can't pay Rs 5,000 for the visa today, your seat is cancelled.",
             "We never charge agency fees and Rs 5,000 must be paid for the medical.",
             "No fee to pay for the visa plus send Rs 5,000 for medical.",
@@ -811,6 +815,11 @@ class ScamCheckTests(unittest.TestCase):
             "Agar koi agent bole visa nahi milega to paise mat dena.",
             "पैसे देने की जरूरत नहीं है।",
             "We take care of the visa fee.",
+            "Our agent takes care of your visa.",
+            "Mandatory visa fee is paid by the company.",
+            "जरूरी वीजा फीस कंपनी देगी।",
+            "Nahi lagegi koi visa fee.",
+            "नहीं लगेगी कोई फीस।",
             "Company does not deduct Rs 15,000 for visa from salary.",
             "No fee is payable for visa or ticket.",
         ):
@@ -837,6 +846,11 @@ class ScamCheckTests(unittest.TestCase):
             with self.subTest(reply=reply):
                 result, sent = self._checked("", reply, image=True)
                 self.assertEqual((result["state"], sent), ("could_not_check", []))
+
+    def test_a_gap_admitted_in_the_translation_of_a_picture_is_could_not_check(self):
+        reply = "READ: दुबई में ड्राइवर की नौकरी।\nTRANSLATION: Driver job in Dubai. This part is blurry."
+        result, sent = self._checked("", reply, image=True)
+        self.assertEqual((result["state"], sent), ("could_not_check", []))
 
     def test_spaced_emails_and_backslash_links_are_redacted(self):
         redacted = redact("Email worker @ gmail.com or x\uff20yahoo.com. See https://example.com\\rahul.sharma")
