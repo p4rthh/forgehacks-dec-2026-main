@@ -1,0 +1,93 @@
+"""Callers for the models compared here: prompt in, reply text out.
+
+Every failure raises RuntimeError, so a rate limit or an outage is never counted
+as an answer. Keys come from the environment through reader/env.py.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from http.client import HTTPException
+from typing import Callable
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from reader.adapters import DEFAULT_ADAPTION_BASE_URL
+from reader.env import get_backend_api_key
+
+TIMEOUT_SECONDS = 90
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+class RateLimited(RuntimeError):
+    """The provider asked us to wait; there is no answer."""
+
+
+def _post(url: str, body: dict, headers: dict[str, str]) -> dict:
+    request = Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
+                      headers={"Content-Type": "application/json", **headers})
+    try:
+        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            return json.loads(response.read())
+    except HTTPError as exc:
+        if exc.code == 429:
+            raise RateLimited("HTTP 429") from exc
+        raise RuntimeError(f"HTTP {exc.code}") from exc
+    except (URLError, OSError, HTTPException, ValueError) as exc:
+        raise RuntimeError(type(exc).__name__) from exc
+
+
+def chat_completions(
+    model: str, base_url: str = DEFAULT_ADAPTION_BASE_URL, api_key_env: str | None = "ADAPTION_API_KEY",
+    temperature: float = 0,
+) -> Callable[[str], str]:
+    """An OpenAI-style endpoint: Adaption, or a local server running a downloaded model."""
+    def call(prompt: str) -> str:
+        headers = {}
+        body = {"model": model, "temperature": temperature, "messages": [{"role": "user", "content": prompt}]}
+        if api_key_env:
+            headers["Authorization"] = f"Bearer {get_backend_api_key(api_key_env)}"
+            body["reasoning_effort"] = "none"
+        payload = _post(f"{base_url.rstrip('/')}/chat/completions", body, headers)
+        try:
+            answer = payload["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise RuntimeError("no answer in response") from exc
+        if not isinstance(answer, str) or not answer.strip():
+            raise RuntimeError("empty answer")
+        return answer
+    return call
+
+
+def gemini(model: str) -> Callable[[str], str]:
+    def call(prompt: str) -> str:
+        payload = _post(
+            GEMINI_URL.format(model=model),
+            {"contents": [{"parts": [{"text": prompt}]}],
+             "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}},
+            {"x-goog-api-key": get_backend_api_key("GEMINI_API_KEY")},
+        )
+        try:
+            parts = payload["candidates"][0]["content"]["parts"]
+            answer = "".join(part.get("text", "") for part in parts if not part.get("thought"))
+        except (KeyError, IndexError, TypeError, AttributeError) as exc:
+            raise RuntimeError("no answer in response") from exc
+        if not answer.strip():
+            raise RuntimeError("empty answer")
+        return answer
+    return call
+
+
+def patient(call: Callable[[str], str], tries: int = 5, sleep=time.sleep) -> Callable[[str], str]:
+    """Wait out rate limits and brief outages in batch runs. Not for a user-facing request."""
+    def retrying(prompt: str) -> str:
+        for attempt in range(tries):
+            try:
+                return call(prompt)
+            except RuntimeError as exc:
+                if attempt == tries - 1:
+                    raise
+                sleep(60 if isinstance(exc, RateLimited) else 5 * (attempt + 1))
+        raise AssertionError("unreachable")
+    return retrying
