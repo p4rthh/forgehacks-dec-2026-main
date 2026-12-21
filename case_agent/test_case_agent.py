@@ -322,6 +322,102 @@ class AgentTests(unittest.TestCase):
         self.assertTrue(all("error" in r for r in model.results()))
 
 
+class ReviewedBugTests(unittest.TestCase):
+    def fact(self, case: dict, name: str) -> dict:
+        return next(row for row in case["facts"] if row["fact"] == name)
+
+    def test_a_rule_is_cited_only_for_the_warning_it_is_about(self):
+        wage = next(p for p in sources.passages() if p["source_id"] == "rule:SA_MRW_2025")
+        fees = next(p for p in sources.passages() if p["source_id"] == "rule:SA_RECRUITMENT_FEES")
+        for passage in (wage, fees):
+            self.assertFalse(sources.covers(passage, "job_title", "deception", "SA"))
+            self.assertFalse(sources.covers(passage, "basic_pay", "deception", "SA"))
+        self.assertTrue(sources.covers(fees, "recruitment_fees_paid_by", "debt_bondage", "SA"))
+        self.assertFalse(sources.covers(fees, "recruitment_fees_paid_by", None, "SA"))
+        self.assertFalse(sources.covers(fees, "recruitment_fees_paid_by", "debt_bondage", "QA"))
+
+    def test_another_question_does_not_replace_could_not_be_verified(self):
+        model = FakeModel([write("open_questions", {"ref": "fact:basic_pay", "variant": "what_promised"})])
+        brief = run_agent(data(104), model)
+        asked = [s["en"] for s in lines(brief, "open_questions") if "fact:basic_pay" in s["ids"]]
+        self.assertEqual(len(asked), 2)
+        self.assertTrue(any("could not be verified" in s for s in asked))
+
+    def test_a_saved_direction_the_values_contradict_is_not_repeated(self):
+        raw = data(102)
+        pay = self.fact(raw["case"], "basic_pay")
+        pay["contract"]["value"] = 2000  # still saved as "worse"
+        self.fact(raw["case"], "passport_kept_by_employer")["change_direction"] = "better"
+        brief = run_agent(raw, None)
+        for name in ("basic_pay", "passport_kept_by_employer"):
+            sentence = next(s for s in lines(brief, "key_changes") if f"fact:{name}" in s["ids"])
+            self.assertIn(text.DIRECTIONS["undetermined"][0], sentence["en"])
+
+    def test_a_saved_same_that_differs_becomes_a_question(self):
+        raw = data(105)
+        self.fact(raw["case"], "basic_pay")["contract"]["value"] = 90
+        brief = run_agent(raw, None)
+        self.assertEqual(refs(brief, "open_questions", "fact:"), ["fact:basic_pay"])
+        self.assertIn("could not be verified: 1.", lines(brief, "summary")[0]["en"])
+
+    def test_the_engine_confirms_the_directions_it_produced(self):
+        for case_id, case in samples.cases().items():
+            parsed = parse_input(data(case_id))["case"]
+            self.assertEqual([(r["status"], r.get("change_direction")) for r in parsed["facts"]],
+                             [(r["status"], r.get("change_direction")) for r in case["facts"]])
+
+    def test_long_recruiter_text_and_many_matches_still_get_a_brief(self):
+        raw = data(102)
+        for case in (raw["case"], raw["matches"][0]):
+            case["recruiter"] = {"name": "Invented " * 40, "licence": None}
+        raw["matches"] = [dict(raw["matches"][0], id=200 + i) for i in range(30)]
+        self.assertEqual(len(refs(run_agent(raw, None), "pattern", "case:")), 4 * 31)
+        raw["case"]["recruiter"] = {"name": False}
+        with self.assertRaises(ValueError):
+            parse_input(raw)
+
+    def test_the_model_cannot_supply_a_job_title(self):
+        model = FakeModel([write("key_changes", {"ref": "fact:job_title", "promise": "driver"})])
+        self.assertEqual(rejected(run_agent(data(102), model)), 1)
+
+    def test_a_warning_ref_does_not_get_a_document_about_an_unverified_fact(self):
+        model = FakeModel([write("documents", {"document": "promise_original", "ref": "warning:1"})])
+        self.assertEqual(rejected(run_agent(data(104), model)), 1)
+
+    def test_a_pattern_must_list_every_case_with_the_same_change(self):
+        raw = data(102)
+        raw["matches"].append(dict(raw["matches"][0], id=100))
+        model = FakeModel([write("pattern", {"ref": "fact:basic_pay", "cases": ["match1"]},
+                                 {"ref": "fact:daily_hours", "cases": ["match2", "match1"]})])
+        brief = run_agent(raw, model)
+        self.assertEqual(rejected(brief), 1)
+        self.assertEqual(brief["stats"]["by_agent"], 1)
+
+    def test_working_days_off_keeps_its_wording(self):
+        self.assertEqual(text.amount(6, "working days off/week")[0], "6 working days off/week")
+        self.assertEqual(text.amount(1, "days off/week")[0], "1 day off per week")
+        self.assertEqual(text.amount(2, "off days/week")[0], "2 days off per week")
+
+    def test_a_huge_warning_number_is_only_a_rejected_item(self):
+        model = FakeModel([write("summary", {"ref": "warning:" + "1" * 5000})])
+        brief = run_agent(data(102), model)
+        self.assertEqual((brief["run"]["outcome"], rejected(brief)), ("finished", 1))
+
+    def test_the_search_is_bounded_by_the_call_limit(self):
+        model = FakeModel([call("look_up_source", query="recruitment fees")])
+        started = time.monotonic()
+        brief = run_agent(data(102), model, search=lambda q: time.sleep(5), call_seconds=0.05)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertEqual(brief["run"]["searches"], {"local": 1})
+
+    def test_a_timeout_before_the_total_runs_out_is_a_failure(self):
+        def model(messages, tools):
+            raise TimeoutError
+
+        brief = run_agent(data(102), model, max_seconds=20)
+        self.assertEqual(brief["run"]["outcome"], "model_failed")
+
+
 class LimitTests(unittest.TestCase):
     ITEM = {"ref": "fact:basic_pay", "promise": 1800, "contract": 1200}
 

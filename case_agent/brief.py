@@ -172,7 +172,7 @@ class Builder:
             kind, _, rest = ref.partition(":")
             if kind == "fact" and rest in text.FACT_LABELS:
                 return ref, rest, None
-            if kind == "warning" and rest.isdecimal() and str(int(rest)) == rest \
+            if kind == "warning" and rest.isdecimal() and len(rest) <= 4 and str(int(rest)) == rest \
                     and 1 <= int(rest) <= len(self.case["warnings"]):
                 return ref, self.case["warnings"][int(rest) - 1]["fact"], int(rest) - 1
         raise Rejected("ref does not name a fact or warning of this case")
@@ -224,9 +224,10 @@ class Builder:
         if self.category(fact) not in CHANGE_CATEGORIES:
             raise Rejected("this fact is not a verified change")
         row = self.facts[fact]
-        if by == "agent" and fact != "job_title":
+        if by == "agent":
             for given, side in ((promise, row["promise"]), (contract, row["contract"])):
-                stored = side["value"] if side["status"] == "read" else None
+                # The model is never shown a job title, so it has none to give.
+                stored = side["value"] if side["status"] == "read" and fact != "job_title" else None
                 if not _strict_equal(given, stored):
                     raise Rejected("a value does not match the case exactly")
         self._add("key_changes", fact, change_body(row, self.facts), [ref], by)
@@ -264,9 +265,9 @@ class Builder:
         if by == "agent":
             ids = [other["id"] for other, _ in same]
             aliases = {alias: other["id"] for alias, other, _ in self.related}
-            if not isinstance(cases, list) or not cases or not all(
-                    isinstance(c, str) and aliases.get(c) in ids for c in cases):
-                raise Rejected("a listed case does not have the same change")
+            if not isinstance(cases, list) or not all(isinstance(c, str) for c in cases) \
+                    or sorted(aliases.get(c, "") for c in cases) != sorted(ids):
+                raise Rejected("list exactly the cases that have the same change")
         head = _fill(text.PATTERN, label=text.FACT_LABELS[fact])
         parts = [head, _fill(text.PATTERN_THIS, date=self.case["openedOn"], body=change_body(self.facts[fact], self.facts))]
         for other, shared in same:
@@ -301,8 +302,8 @@ class Builder:
             raise Rejected("unknown document")
         pair, ids = text.DOCUMENTS[doc], []
         if ref is not None:
-            ref, fact, warning = self._target(ref)
-            if warning is None and self.category(fact) == "unverified":
+            ref, fact, _ = self._target(ref)
+            if self.category(fact) == "unverified":
                 raise Rejected("a fact that could not be verified appears only as a question")
             if (doc == "payment_receipts" and fact not in ("recruitment_fees_paid_by", "deductions_permitted")) \
                     or (doc == "job_papers" and fact != "job_title"):
@@ -369,9 +370,8 @@ class Builder:
         for index in range(len(self.case["warnings"])):
             add("warning_signs", f"warning:{index + 1}", self.warning_sign, f"warning:{index + 1}")
         for fact in unverified:
-            if not any(section == "open_questions" and key.startswith(f"{fact}:")
-                       for section, key in self.entries):
-                self.question(f"fact:{fact}", "clearer_copy", by="code")
+            # Another question about the fact does not say it could not be verified.
+            add("open_questions", f"{fact}:clearer_copy", self.question, f"fact:{fact}", "clearer_copy")
         for document in ("promise_original", "contract_clear_copy"):
             add("documents", document, self.document, document)
         counts = _fill(text.COUNTS, changes=str(len(changes)), warnings=str(len(self.case["warnings"])),

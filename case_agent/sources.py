@@ -23,6 +23,11 @@ from engine.corridor_rules import load_rules
 from engine.warnings import INDICATOR_SOURCES
 from reader.adapters import DEFAULT_ADAPTION_BASE_URL
 
+# Which warning each kind of corridor rule is about. Wage and fee-cap rules support none.
+RULE_INDICATORS = {
+    "employer_pays_fees": "debt_bondage",
+    "passport_not_retained": "retention_of_identity_documents",
+}
 SEARCH_MODEL = "qwen4-35b-a3b"
 DATASET_ENV = "SAMEDEAL_SOURCES_DATASET_ID"
 MAX_RESULTS = 3
@@ -35,7 +40,7 @@ class Passage(TypedDict):
     quote: str
     country: str | None  # None means it applies to every country
     facts: list[str]  # facts a corridor rule covers
-    indicator: str | None  # the ILO indicator a passage belongs to
+    indicator: str | None  # the warning it can support; None for wage and fee-cap rules
 
 
 # A search takes the query and returns the text of each passage the service found.
@@ -51,7 +56,7 @@ def passages() -> list[Passage]:
     found += [
         {"source_id": f"rule:{rule['id']}", "title": rule["source"]["title"], "url": rule["source"]["url"],
          "quote": rule["source"]["quote"], "country": rule["country"], "facts": list(rule["facts"]),
-         "indicator": None}
+         "indicator": RULE_INDICATORS.get(rule["limit"]["type"])}
         for rule in load_rules()
     ]
     return found
@@ -59,8 +64,10 @@ def passages() -> list[Passage]:
 
 def covers(passage: Passage, fact: str, indicator: str | None, country: str) -> bool:
     """Whether this passage may be cited for a warning about this fact in this country."""
-    if passage["indicator"] is not None:
-        return passage["indicator"] == indicator
+    if indicator is None or passage["indicator"] != indicator:
+        return False
+    if passage["country"] is None:  # an ILO indicator passage
+        return True
     return passage["country"] in ("IN", country) and fact in passage["facts"]
 
 

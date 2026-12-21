@@ -18,6 +18,7 @@ from api.cases import _recruiter_key, _stored_fact
 from api.formats import (
     FACT_NAMES, ComparedFact, ComparisonStatus, DocumentLanguage, Fact, Indicator, ReadStatus, WarningSign,
 )
+from engine.compare import compare
 
 Country = Literal["SA", "QA", "KW", "OM", "AE"]
 HandlingStatus = Literal["new", "in_progress", "closed"]
@@ -30,7 +31,6 @@ JOB_TITLES = frozenset({
     "private_driver", "salesperson", "security_guard", "steel_fixer", "tailor", "truck_driver",
     "waiter", "warehouse_worker", "welder",
 })
-MAX_MATCHES = 20
 _CASE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
@@ -83,6 +83,29 @@ def _side(name: str, side: object) -> Fact:
     return fact
 
 
+def _confirm(facts: list[ComparedFact]) -> None:
+    """Do not repeat a saved result that the saved values contradict.
+
+    A worker can overwrite their own shared case, and storage cannot check that
+    its columns agree. The engine compares the stored values again: "same" or
+    "changed" the other way round becomes could-not-verify, and "worse" or
+    "better" it cannot confirm becomes undetermined.
+    """
+    def side(name: str) -> dict:
+        # The engine only compares facts that carry a quote; this one is a placeholder.
+        return {"facts": [{**row[name], "source_text": "saved"} for row in facts]}
+
+    again = {row["fact"]: row for row in compare(side("promise"), side("contract"))}
+    for row in facts:
+        check = again[row["fact"]]
+        if {row["status"], check["status"]} == {"same", "changed"}:
+            row["status"] = "cannot_verify"
+            row.pop("change_direction", None)
+        elif row.get("change_direction") in ("worse", "better") \
+                and check.get("change_direction") != row["change_direction"]:
+            row["change_direction"] = "undetermined"
+
+
 def _case(raw: object) -> BriefCase:
     _require(isinstance(raw, dict), "a case must be an object")
     case_id = raw.get("id")
@@ -113,6 +136,7 @@ def _case(raw: object) -> BriefCase:
             entry["change_direction"] = _one_of(
                 item["change_direction"], ("worse", "better", "undetermined"), "change_direction")
         facts.append(entry)
+    _confirm(facts)
 
     warnings: list[WarningSign] = []
     _require(isinstance(raw.get("warnings"), list), "warnings must be a list")
@@ -143,10 +167,10 @@ def _case(raw: object) -> BriefCase:
     if recruiter is not None:
         _require(isinstance(recruiter, dict), "recruiter must be an object")
         shared: Recruiter = {"name": "", "licence": ""}
-        for key, limit in (("name", 120), ("licence", 60)):
-            value = recruiter.get(key) or ""
-            _require(isinstance(value, str) and len(value) <= limit, f"recruiter {key} is not valid")
-            shared[key] = value.strip()
+        for key in ("name", "licence"):
+            value = recruiter.get(key)
+            _require(value is None or isinstance(value, str), f"recruiter {key} is not valid")
+            shared[key] = (value or "").strip()  # only ever compared, never shown
         if shared["name"] or shared["licence"]:
             case["recruiter"] = shared
     return case
@@ -156,7 +180,7 @@ def parse_input(raw: object) -> BriefInput:
     """Validate and sanitize one case with its possible matches. Raises ValueError."""
     _require(isinstance(raw, dict), "the input must be an object")
     matches = raw.get("matches", [])
-    _require(isinstance(matches, list) and len(matches) <= MAX_MATCHES, "matches must be a short list")
+    _require(isinstance(matches, list), "matches must be a list")
     case = _case(raw.get("case"))
     parsed = [_case(item) for item in matches]
     ids = [case["id"], *(item["id"] for item in parsed)]

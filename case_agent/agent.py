@@ -42,7 +42,7 @@ write_section items:
 - key_changes: {"ref", "promise", "contract"} - copy both values exactly as read_fact gave them
   (null when it gave none; leave out both for job_title).
 - warning_signs: {"ref": "warning:N", "source_id", "quote"}.
-- pattern: {"ref", "cases": ["match1"]} - only cases where compare_cases says same_change is true.
+- pattern: {"ref", "cases": ["match1"]} - every case where compare_cases says same_change is true.
 - open_questions: {"ref", "variant"} - what to ask the worker. clearer_copy is only for category
   unverified; told_before and signed only for changed, omitted or contract_only; paid only for
   fees or deductions; passport_where only for the passport; what_promised fits any fact.
@@ -105,10 +105,11 @@ def _bounded(call: Callable, seconds: float, *args):
 
 
 class _Tools:
-    def __init__(self, builder: Builder, search: Search | None, seconds_left: Callable[[], float]):
+    def __init__(self, builder: Builder, search: Search | None, seconds_left: Callable[[], float],
+                 call_seconds: float):
         self.builder = builder
         self.search = None if search is None else (
-            lambda query: _bounded(search, min(CALL_SECONDS, seconds_left()), query))
+            lambda query: _bounded(search, min(call_seconds, seconds_left()), query))
         self.searched: list[str] = []
 
     def _view(self, name: str) -> dict:
@@ -118,13 +119,12 @@ class _Tools:
             return view
         if kind in CHANGE_CATEGORIES:
             view["direction"] = direction(row, self.builder.facts) if kind == "changed" else None
+        if name == "job_title":  # code writes the titles
+            return view
         for side in ("promise", "contract"):
             fact = row[side]
-            if name == "job_title":
-                view[f"{side}_value"] = "written by code" if fact["value"] is not None else None
-            else:
-                view[f"{side}_value"] = fact["value"] if fact["status"] == "read" else None
-                view[f"{side}_unit"] = fact["unit"] if fact["status"] == "read" else None
+            view[f"{side}_value"] = fact["value"] if fact["status"] == "read" else None
+            view[f"{side}_unit"] = fact["unit"] if fact["status"] == "read" else None
         return view
 
     def read_fact(self, args: dict) -> dict:
@@ -211,7 +211,7 @@ def run_agent(
     def seconds_left() -> float:
         return max_seconds - (clock() - started)
 
-    tools = _Tools(builder, search, seconds_left)
+    tools = _Tools(builder, search, seconds_left, call_seconds)
     messages: list[dict] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": overview(builder)},
@@ -256,7 +256,8 @@ def run_agent(
                     if outcome:
                         break
             except TimeoutError:
-                outcome = "time_limit" if left < call_seconds else "model_failed"
+                # Only the total running out is a time limit; a timed-out call is a failure.
+                outcome = "time_limit" if seconds_left() <= 0 else "model_failed"
                 error = "TimeoutError"
             except Exception as failure:  # any model or reply problem gives the template brief
                 outcome, error = "model_failed", type(failure).__name__

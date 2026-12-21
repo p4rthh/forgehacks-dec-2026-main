@@ -16,8 +16,9 @@ opposite. The cost is that the wording is fixed.
 Code checks every item and removes, and counts, any that fails:
 
 - each value matches the case exactly;
-- a cited passage covers that warning and is quoted word for word (the whole stored passage is printed);
-- a related case really has the same change;
+- a cited passage is about that warning and is quoted word for word (the whole stored passage is printed;
+  corridor rules support only fee and passport warnings);
+- a pattern lists exactly the related cases with the same change;
 - a fact that could not be verified appears only as a question for the worker (a warning already
   stored for it is still shown).
 
@@ -61,6 +62,10 @@ One JSON object. A case uses the field names of `SharedCase` and `SavedCaseDetai
 
 Other fields are ignored. Only invented cases are accepted. Values and units that are not numbers,
 booleans, listed choices or listed job titles are dropped on the way in.
+
+A worker can overwrite their own shared case, so the engine compares the saved values again. A saved
+"same" or "changed" that the values contradict becomes "could not be verified", and a saved "worse"
+or "better" that they do not support becomes "not clear which is better".
 
 A related case counts only if it names the same recruiter or licence and was saved on or before
 this case. The brief calls it a **possible match** and never names the recruiter. "The same change"

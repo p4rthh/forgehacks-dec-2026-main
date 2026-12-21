@@ -105,7 +105,7 @@ def amount(value: int | float, unit: str | None) -> Pair:
     if len(head) == 3 and head not in _MEASURES and period in _PERIODS:
         money = f"{shown} {head.upper()}"
         return f"{money} {_PERIODS[period][0]}", f"{money} {_PERIODS[period][1]}"
-    if head.endswith(" days off") or head in ("days off", "day off"):
+    if head in ("days off", "day off"):
         head = "day off"
     measure = head if head in _MEASURES else head.removesuffix("s")
     if measure not in _MEASURES or (period and period not in _PERIODS):
