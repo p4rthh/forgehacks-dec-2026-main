@@ -10,12 +10,15 @@ import pymupdf
 import pytest
 
 from reader.adapters import (
+    DEFAULT_ADAPTION_BASE_URL,
     AnthropicVisionAdapter,
     CallableAdapter,
     GeminiVisionAdapter,
+    OpenAICompatibleVisionAdapter,
     extract_anthropic_text_blocks,
     parse_model_json_response,
 )
+from reader.cli import _build_adapter
 from reader.arabic import normalize_arabic_digits, normalize_unit, parse_number
 from reader.env import get_backend_api_key
 from reader.pipeline import DocumentReaderPipeline
@@ -639,6 +642,187 @@ def test_gemini_multipart_response_ignores_thought_parts(monkeypatch: pytest.Mon
     monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=60.0: _FakeResp({"candidates": []}))
     with pytest.raises(ValueError, match="no candidates"):
         adapter.read_document([page], mode="direct_original", language_hint="ar")
+
+
+def test_adaption_default_url_request_shape_and_cli_wiring(monkeypatch: pytest.MonkeyPatch) -> None:
+    import base64
+    import urllib.request
+
+    assert DEFAULT_ADAPTION_BASE_URL == "https://api.prod.adaptionlabs.ai/api/v1"
+
+    default_adapter = OpenAICompatibleVisionAdapter(model_id="qwen3.5-397b")
+    assert default_adapter.base_url == DEFAULT_ADAPTION_BASE_URL
+    assert default_adapter.family == "adaption"
+    assert default_adapter.api_key_env == "ADAPTION_API_KEY"
+
+    cli_adaption = _build_adapter("adaption:qwen3.5-397b")
+    assert isinstance(cli_adaption, OpenAICompatibleVisionAdapter)
+    assert cli_adaption.base_url == DEFAULT_ADAPTION_BASE_URL
+    assert cli_adaption.family == "adaption"
+    assert cli_adaption.api_key_env == "ADAPTION_API_KEY"
+
+    cli_openai = _build_adapter("openai:gpt-4o")
+    assert isinstance(cli_openai, OpenAICompatibleVisionAdapter)
+    assert cli_openai.base_url == "https://api.openai.com/v1"
+    assert cli_openai.family == "openai"
+    assert cli_openai.api_key_env == "OPENAI_API_KEY"
+
+    monkeypatch.setenv("ADAPTION_API_KEY", "dummy-adaption-key")
+    captured: dict[str, object] = {}
+
+    class _FakeResp:
+        def __init__(self, payload: dict):
+            self._payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self._payload).encode("utf-8")
+
+    def _mock_urlopen(req, timeout=60.0):
+        captured["url"] = req.full_url
+        captured["auth"] = req.get_header("Authorization")
+        captured["content_type"] = req.get_header("Content-type")
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return _FakeResp(
+            {
+                "choices": [
+                    {
+                        "finish_reason": "stop",
+                        "message": {
+                            "content": '{"facts": {"basic_pay": {"status": "read", "value": 1600, "unit": "SAR/month", "source_text": "1600 SAR", "page": 1}}}'
+                        },
+                    }
+                ]
+            }
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _mock_urlopen)
+
+    raw_png = b"\x89PNG-fake-page"
+    page = PageImage(page_number=1, png_bytes=raw_png, width=1000, height=1000)
+    parsed = cli_adaption.read_document([page], mode="via_english", language_hint="ar")
+
+    assert parsed["basic_pay"].status == "read"
+    assert parsed["basic_pay"].value == 1600
+    assert captured["url"] == "https://api.prod.adaptionlabs.ai/api/v1/chat/completions"
+    assert captured["auth"] == "Bearer dummy-adaption-key"
+    assert captured["content_type"] == "application/json"
+
+    body = captured["body"]
+    assert isinstance(body, dict)
+    assert body["model"] == "qwen3.5-397b"
+    assert body["temperature"] == 0
+    assert body["response_format"] == {"type": "json_object"}
+    assert "reasoning_effort" not in body
+    messages = body["messages"]
+    assert len(messages) == 1 and messages[0]["role"] == "user"
+    parts = messages[0]["content"]
+    assert parts[0]["type"] == "text"
+    expected_b64 = base64.b64encode(raw_png).decode("ascii")
+    assert parts[1] == {
+        "type": "image_url",
+        "image_url": {"url": f"data:image/png;base64,{expected_b64}"},
+    }
+
+    # Explicit reasoning_effort is forwarded to Adaption payload.
+    no_reasoning = _build_adapter("adaption:qwen3.5-397b", reasoning_effort="none")
+    assert isinstance(no_reasoning, OpenAICompatibleVisionAdapter)
+    assert no_reasoning.reasoning_effort == "none"
+    no_reasoning.read_document([page], mode="via_english", language_hint="ar")
+    body_with_effort = captured["body"]
+    assert isinstance(body_with_effort, dict)
+    assert body_with_effort["reasoning_effort"] == "none"
+
+
+def test_adaption_adapter_error_handling_no_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    import urllib.error
+    import urllib.request
+
+    dummy_key = "dummy-secret-adaption-key"
+    monkeypatch.setenv("ADAPTION_API_KEY", dummy_key)
+    adapter = OpenAICompatibleVisionAdapter(model_id="qwen3.5-397b")
+    page = PageImage(page_number=1, png_bytes=b"png", width=1000, height=1000)
+
+    class _FakeResp:
+        def __init__(self, payload: object):
+            self._payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self._payload).encode("utf-8")
+
+    # Truncated response (finish_reason == "length") must raise even if JSON looks parseable.
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda req, timeout=60.0: _FakeResp(
+            {
+                "choices": [
+                    {
+                        "finish_reason": "length",
+                        "message": {
+                            "content": '{"facts": {"basic_pay": {"status": "read", "value": 1200, "unit": "SAR/month", "source_text": "1200 SAR", "page": 1}}}'
+                        },
+                    }
+                ]
+            }
+        ),
+    )
+    with pytest.raises(ValueError, match="cut off.*finish_reason='length'"):
+        adapter.read_document([page], mode="via_english", language_hint="ar")
+
+    # Empty, whitespace, None content, missing message, empty choices, and non-dict payload must raise.
+    bad_payloads: list[tuple[object, str]] = [
+        ([], "not a JSON object"),
+        ({"choices": []}, "no choices"),
+        ({"choices": [{}]}, "empty"),
+        ({"choices": [{"finish_reason": "stop", "message": {"content": ""}}]}, "empty"),
+        ({"choices": [{"finish_reason": "stop", "message": {"content": "   "}}]}, "empty"),
+        ({"choices": [{"finish_reason": "content_filter", "message": {"content": None}}]}, "content_filter"),
+        ({"choices": [{"finish_reason": "stop", "message": {"content": []}}]}, "empty"),
+    ]
+    for bad_payload, pattern in bad_payloads:
+        monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=60.0, p=bad_payload: _FakeResp(p))
+        with pytest.raises(ValueError, match=pattern):
+            adapter.read_document([page], mode="via_english", language_hint="ar")
+
+    # HTTP 429 must raise a clear RuntimeError, redact any echoed key, and never retry.
+    calls = 0
+
+    def _mock_429(req, timeout=60.0):
+        nonlocal calls
+        calls += 1
+        raise urllib.error.HTTPError(
+            req.full_url,
+            429,
+            "Too Many Requests",
+            {"Retry-After": "12"},
+            io.BytesIO(f"quota exceeded for {dummy_key}".encode("utf-8")),
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _mock_429)
+    with pytest.raises(RuntimeError) as exc_info:
+        adapter.read_document([page], mode="via_english", language_hint="ar")
+    message = str(exc_info.value)
+    assert "429" in message
+    assert "retry_after=12" in message
+    assert "qwen3.5-397b" in message
+    assert dummy_key not in message
+    assert "[redacted]" in message
+    assert isinstance(exc_info.value.__cause__, urllib.error.HTTPError)
+    assert exc_info.value.__cause__.code == 429
+    assert calls == 1
 
 
 def test_bahraini_dinar_precedence_and_currency_binding() -> None:
