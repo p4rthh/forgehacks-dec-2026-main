@@ -4,7 +4,8 @@ No model output reaches this module except as a reading to be checked. A value
 is accepted only when:
 
 1. readings from two different companies agree under reader/verifier.py, each
-   with a quote and each passing its checks;
+   with a quote and each passing its checks, and, for the facts whose quote the
+   verifier cannot check, a quote that names the term;
 2. neither of those two companies ever said something else for this fact; and
 3. no other reading still says something else, including "not stated" from a
    whole page.
@@ -16,11 +17,24 @@ a company that changed its answer can never be one of the two that agree.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Literal
 
 from reader.arabic import normalize_unit, parse_number
 from reader.schema import Fact, RawFactExtraction
 from reader.verifier import NUMERIC_FACTS, verify_dual_readings
+
+
+# For these facts the verifier accepts any quote with any value, so two readers
+# that both infer a value from a clause about something else would agree. The
+# quote has to name the term. This can only keep a fact as cannot_verify.
+_TERM_WORDS = {
+    "recruitment_fees_paid_by": re.compile(
+        r"استقدام|استقطاب|رسوم\s+التوظيف|recruit|agent|agency|भर्ती|एजेंट", re.IGNORECASE,
+    ),
+    "passport_kept_by_employer": re.compile(r"جواز|passport|पासपोर्ट", re.IGNORECASE),
+    "deductions_permitted": re.compile(r"خصم|خصوم|استقطاع|اقتطاع|حسم|deduct|कटौती", re.IGNORECASE),
+}
 
 
 @dataclass(frozen=True)
@@ -51,6 +65,9 @@ class Checks:
     def passes(self, raw: RawFactExtraction) -> bool:
         """True when this one reading has a quote and passes the reader's checks."""
         if raw.status != "read" or not (raw.source_text or "").strip():
+            return False
+        term = _TERM_WORDS.get(raw.fact)
+        if term is not None and not term.search(raw.source_text):
             return False
         return self.pair(raw, raw).status == "read"
 

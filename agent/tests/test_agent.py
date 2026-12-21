@@ -130,6 +130,23 @@ class AcceptanceTest(unittest.TestCase):
         ]
         self.assertIsNone(decide(observations, Checks(page_count=2)).page)
 
+    def test_a_quote_about_something_else_cannot_settle_a_fact_the_verifier_cannot_check(self):
+        def settle(fact, value, quote):
+            entry = raw(fact, value, None, quote)
+            return decide([
+                Observation("second", "alibaba", "page", entry),
+                Observation("third", "zhipu", "page", entry),
+            ], Checks())
+
+        residency = "تتحمل جهة العمل تكاليف ورسوم الإقامة للموظف"
+        self.assertIsNone(settle("recruitment_fees_paid_by", "employer", residency))
+        self.assertEqual(settle("recruitment_fees_paid_by", "employer", "يتحمل الطرف الأول رسوم الاستقدام").value,
+                         "employer")
+        self.assertIsNone(settle("passport_kept_by_employer", False, "The employer pays the air ticket"))
+        self.assertIsNotNone(settle("passport_kept_by_employer", False, "The worker keeps their passport"))
+        self.assertIsNone(settle("deductions_permitted", True, "The salary is paid monthly"))
+        self.assertIsNotNone(settle("deductions_permitted", True, "يجوز للطرف الأول الخصم من الأجر"))
+
     def test_translating_cannot_make_different_values_agree(self):
         planner = Fake(steps=[TRANSLATE])
         fact, trace = run(agent(planner, translator=Fake('{"same": "yes"}')), disagreement())

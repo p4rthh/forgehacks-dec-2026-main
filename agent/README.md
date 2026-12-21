@@ -20,7 +20,7 @@ A planner model sees one disputed fact, both readings with their quotes, the ste
 
 Code in `rules.py`, never a model. A fact becomes `read` only when:
 
-1. readings from two different companies agree under `reader/verifier.py`, each with a quote and each passing its checks;
+1. readings from two different companies agree under `reader/verifier.py`, each with a quote and each passing its checks. Where the verifier cannot check a quote at all (who pays recruitment fees, the passport, deductions), the quote must also name the term;
 2. neither of those two companies ever answered differently for that fact; and
 3. no other reading still says something else. "Not stated" from a whole page counts as something else.
 
