@@ -1,0 +1,255 @@
+# What Momen enforces, as dumped with GET_ROLE_DETAIL / GET_TABLE_PERMISSION (momen-mcp 2.9.5).
+# See docs/momen.md for the same rules in words.
+
+===== Anonymous User =====
+name: Anonymous User
+predefined: true
+tablePermissions: []
+tablesWithNoGrants: account, saved_case, case_fact, case_share
+actionFlowPermission:
+  allowAll: false
+  targets: []
+apiPermission:
+  allowAll: false
+  targets: []
+zAiPermission:
+  allowAll: false
+  targets: []
+paymentPermission:
+  allowAll: false
+
+===== Logged-in User =====
+roleName: Logged-in User
+tables:
+  - tableDisplayName: account
+    select:
+      enabled: false
+    insert:
+      enabled: false
+    update:
+      enabled: false
+    delete:
+      enabled: false
+    count:
+      enabled: false
+    aggregate:
+      enabled: false
+  - tableDisplayName: saved_case
+    select:
+      enabled: true
+      columns:
+        - id
+        - created_at
+        - country
+        - contract_language
+        - changed_count
+        - warning_count
+        - invented
+        - handling_status
+      hasCustomCondition: true
+      condition: Queried data/owner_account_id = Logged in user/id
+    insert:
+      enabled: true
+      columns:
+        - country
+        - contract_language
+        - changed_count
+        - warning_count
+        - invented
+        - owner_account_id
+      hasCustomCondition: true
+      condition: >-
+        Inserted data/owner_account_id = Logged in user/id AND Inserted
+        data/changed_count >= 0 AND Inserted data/changed_count <= 11 AND
+        Inserted data/warning_count >= 0 AND Inserted data/warning_count <= 11
+    update:
+      enabled: false
+    delete:
+      enabled: true
+      hasCustomCondition: true
+      condition: >-
+        Deleted data/owner_account_id = Logged in user/id AND Deleted
+        data/share/id is null AND Deleted data/facts is empty
+    count:
+      enabled: false
+    aggregate:
+      enabled: false
+  - tableDisplayName: case_fact
+    select:
+      enabled: true
+      columns:
+        - id
+        - created_at
+        - fact
+        - status
+        - change_direction
+        - indicator
+        - rate_date
+        - allowance_percent
+        - change_percent
+        - promise_status
+        - promise_number
+        - promise_flag
+        - promise_choice
+        - promise_title
+        - promise_currency
+        - promise_period
+        - promise_measure
+        - contract_status
+        - contract_number
+        - contract_flag
+        - contract_choice
+        - contract_title
+        - contract_currency
+        - contract_period
+        - contract_measure
+        - saved_case_id
+      hasCustomCondition: true
+      condition: Queried data/saved_case/owner_account_id = Logged in user/id
+    insert:
+      enabled: true
+      allColumns: true
+      hasCustomCondition: true
+      condition: Inserted data/saved_case/owner_account_id = Logged in user/id
+    update:
+      enabled: false
+    delete:
+      enabled: true
+      hasCustomCondition: true
+      condition: Deleted data/saved_case/owner_account_id = Logged in user/id
+    count:
+      enabled: false
+    aggregate:
+      enabled: false
+  - tableDisplayName: case_share
+    select:
+      enabled: true
+      columns:
+        - id
+        - created_at
+        - saved_case_id
+      hasCustomCondition: true
+      condition: Queried data/saved_case/owner_account_id = Logged in user/id
+    insert:
+      enabled: true
+      allColumns: true
+      hasCustomCondition: true
+      condition: Inserted data/saved_case/owner_account_id = Logged in user/id
+    update:
+      enabled: false
+    delete:
+      enabled: true
+      hasCustomCondition: true
+      condition: Deleted data/saved_case/owner_account_id = Logged in user/id
+    count:
+      enabled: false
+    aggregate:
+      enabled: false
+
+===== support_group =====
+roleName: support_group
+tables:
+  - tableDisplayName: account
+    select:
+      enabled: false
+    insert:
+      enabled: false
+    update:
+      enabled: false
+    delete:
+      enabled: false
+    count:
+      enabled: false
+    aggregate:
+      enabled: false
+  - tableDisplayName: saved_case
+    select:
+      enabled: true
+      columns:
+        - id
+        - created_at
+        - country
+        - contract_language
+        - changed_count
+        - warning_count
+        - invented
+        - handling_status
+      hasCustomCondition: true
+      condition: Queried data/share/id is not null
+    insert:
+      enabled: false
+    update:
+      enabled: true
+      columns:
+        - handling_status
+      hasCustomCondition: true
+      condition: Before-update data/share/id is not null
+    delete:
+      enabled: false
+    count:
+      enabled: false
+    aggregate:
+      enabled: false
+  - tableDisplayName: case_fact
+    select:
+      enabled: true
+      columns:
+        - id
+        - created_at
+        - fact
+        - status
+        - change_direction
+        - indicator
+        - rate_date
+        - allowance_percent
+        - change_percent
+        - promise_status
+        - promise_number
+        - promise_flag
+        - promise_choice
+        - promise_title
+        - promise_currency
+        - promise_period
+        - promise_measure
+        - contract_status
+        - contract_number
+        - contract_flag
+        - contract_choice
+        - contract_title
+        - contract_currency
+        - contract_period
+        - contract_measure
+        - saved_case_id
+      hasCustomCondition: true
+      condition: Queried data/saved_case/share/id is not null
+    insert:
+      enabled: false
+    update:
+      enabled: false
+    delete:
+      enabled: false
+    count:
+      enabled: false
+    aggregate:
+      enabled: false
+  - tableDisplayName: case_share
+    select:
+      enabled: true
+      columns:
+        - id
+        - created_at
+        - saved_case_id
+        - recruiter_name
+        - recruiter_licence
+      hasCustomCondition: true
+      condition: Queried data/saved_case/id is not null
+    insert:
+      enabled: false
+    update:
+      enabled: false
+    delete:
+      enabled: false
+    count:
+      enabled: false
+    aggregate:
+      enabled: false
