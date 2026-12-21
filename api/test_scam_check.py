@@ -8,6 +8,7 @@ import json
 from random import Random
 import re
 from threading import Thread
+from time import monotonic
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -788,6 +789,13 @@ class ScamCheckTests(unittest.TestCase):
             "Paise nahi bheje to seat cancel ho jayegi.",
             "Medical ke 4000 lagenge company visa degi.",
             "वीज़ा के लिए रु. 15,000 भेजें।",
+            "15000 visa fees jama karo koi interview nahi lenge.",
+            "5000 फीस जमा करें एक्सपीरियंस नहीं चाहिए।",
+            "Security ke 10000 jama karo.",
+            "If you can't pay Rs 5,000 for the visa today, your seat is cancelled.",
+            "We never charge agency fees and Rs 5,000 must be paid for the medical.",
+            "No fee to pay for the visa plus send Rs 5,000 for medical.",
+            "Visa ke 30000 rupaye lagenge salary 2000 hogi.",
         ):
             with self.subTest(message=message):
                 self.assertEqual(self._fee_codes(message), ["upfront_fee_demand"])
@@ -800,6 +808,11 @@ class ScamCheckTests(unittest.TestCase):
             "We never ask candidates to pay Rs 5,000 for visa.",
             "Agar koi agent paise maange to mat dena.",
             "अगर कोई पैसे मांगे तो मत देना।",
+            "Agar koi agent bole visa nahi milega to paise mat dena.",
+            "पैसे देने की जरूरत नहीं है।",
+            "We take care of the visa fee.",
+            "Company does not deduct Rs 15,000 for visa from salary.",
+            "No fee is payable for visa or ticket.",
         ):
             with self.subTest(message=message):
                 self.assertNotIn("upfront_fee_demand", self._fee_codes(message))
@@ -810,6 +823,7 @@ class ScamCheckTests(unittest.TestCase):
              "Driver job in Dubai. Bina interview selection, baat kro, seat kam h."),
             ("Dubai mein driver ki naukri hai.\nPaise bhejo aaj hi.", "There is a driver job in Dubai, send the money."),
             ("Dubai driver venum, interview illa contact pannunga.", "Sorry, the text is not in a language that can be read."),
+            ("Dubai driver venum, interview illa contact pannunga.", "This message cannot be translated because it is unclear to me."),
         ):
             with self.subTest(message=message):
                 result, sent = self._checked(message, "TRANSLATION: " + english)
@@ -817,7 +831,8 @@ class ScamCheckTests(unittest.TestCase):
 
     def test_a_picture_reply_that_admits_a_gap_is_could_not_check(self):
         read = "Work in Dubai for you and your friend today."
-        for reply in (f"READ: {read}\nTRANSLATION: NO_MESSAGE",
+        for reply in (f"READ: {read}\nTRANSLATION: NO_MESSAGE", f"READ: {read} Rest is blurry.\nTRANSLATION: {read}",
+                      "READ: पहले 20000 रुपये भेजें।\nTRANSLATION: First send the money.",
                       f"READ: Unable to read the rest. {read}\nTRANSLATION: {read}"):
             with self.subTest(reply=reply):
                 result, sent = self._checked("", reply, image=True)
@@ -827,6 +842,12 @@ class ScamCheckTests(unittest.TestCase):
         redacted = redact("Email worker @ gmail.com or x\uff20yahoo.com. See https://example.com\\rahul.sharma")
         for private in ("gmail", "yahoo", "rahul"):
             self.assertNotIn(private, redacted)
+
+    def test_no_long_message_makes_the_rules_slow(self):
+        start = monotonic()
+        for piece in ("if ", "nahi ", "company ", "कंपनी ", "अगर ", "नहीं ", "a", "no fee or ", "pay 5000 ", "if nahi "):
+            check_message((piece * 20_000)[:20_000], consent=False)
+        self.assertLess(monotonic() - start, 20)
 
     def test_an_unclear_fee_line_is_soft_and_kariaas_fee_sign_replaces_it(self):
         message = "Registration charges: Rs 2,500 for this post."
