@@ -38,6 +38,10 @@ def _verify_same(name: str, **fields):
         ("probation_days", 90, "days", "مدة العقد سنتان وتكون فترة التجربة ثلاثة أشهر"),
         ("contract_length_months", 24, "months", "بعد 90 يوماً تكون مدة العقد سنتان"),
         ("days_off", 2, "days/week", "يومان راحة أسبوعية"),
+        ("contract_length_months", 48, "months", "مدة هذا العقد أربع سنوات"),
+        ("probation_days", 120, "days", "فترة تجربة أربعة أشهر"),
+        ("contract_length_months", 24, "months", "2-year contract"),
+        ("probation_days", 180, "days", "6-month probation"),
         ("daily_hours", 10, "hours/day", "10 hours shift per day including 1 hour break"),
         ("deductions_permitted", True, None, "يجوز الخصم من الأجر إذا وافق العامل سلفاً"),
     ],
@@ -73,6 +77,19 @@ def test_form_line_quote_is_accepted(name, value, unit, quote) -> None:
         ("daily_hours", 24, "hours/week", "راحة لا تقل عن 24 ساعة أسبوعياً"),
         ("days_off", 1, "days/week", "لا يوجد يوم راحة أسبوعية"),
         ("days_off", 1, "days/week", "بدون يوم راحة أسبوعية"),
+        ("daily_hours", 24, "hours/week", "يمنح صاحب العمل راحة لا تقل عن 24 ساعة أسبوعياً"),
+        ("daily_hours", 8, "hours/day", "تلتزم جهة العمل بمنح راحة لا تقل عن 8 ساعات يومياً"),
+        ("probation_days", 30, "days", "فترة تجربة خمسة وثلاثين يوماً"),
+        ("contract_length_months", 30, "months", "مدة العقد ستة وثلاثين شهراً"),
+        ("probation_days", 180, "days", "probation three or six months"),
+        ("probation_days", 180, "days", "فترة تجربة ثلاثة أو ستة أشهر"),
+        ("contract_length_months", 24, "months", "مدة هذا العقد سنة أو سنتين"),
+        ("probation_days", 180, "days", "probation 3/6 months"),
+        ("contract_length_months", 12, "months", "contract length 1 year and 6 months"),
+        ("contract_length_months", 6, "months", "مدة العقد سنة وستة أشهر"),
+        ("contract_length_months", 36, "months", "3 saal 6 mahine"),
+        ("deductions_permitted", True, None, "Employer may deduct for loans from salary"),
+        ("deductions_permitted", True, None, "يجوز الخصم من الأجر لسداد أي دين وسلفة"),
     ],
 )
 def test_unsupported_value_is_refused(name, value, unit, quote) -> None:
@@ -117,6 +134,21 @@ def test_approximate_promise_duration_is_not_made_exact(quote) -> None:
         _reading("contract_length_months", **fields), _reading("contract_length_months", **fields), promise_mode=True
     )
     assert {f.fact: f for f in facts}["contract_length_months"].status == "cannot_verify"
+
+
+@pytest.mark.parametrize("quote", ["مدة العقد تقريب\u064bا سنتان", "مدة العقد سنتان تقريباً"])
+def test_approximate_arabic_promise_duration(quote) -> None:
+    fields = {"value": 24, "unit": "months", "source_text": quote}
+    facts = verify_dual_readings(
+        _reading("contract_length_months", **fields), _reading("contract_length_months", **fields), promise_mode=True
+    )
+    assert {f.fact: f for f in facts}["contract_length_months"].status == "cannot_verify"
+
+
+def test_rest_day_written_in_words_is_read_from_a_promise_too() -> None:
+    fields = {"value": 1, "unit": "days/week", "source_text": "يوم راحة أسبوعية"}
+    facts = verify_dual_readings(_reading("days_off", **fields), _reading("days_off", **fields), promise_mode=True)
+    assert {f.fact: f for f in facts}["days_off"].status == "read"
 
 
 @pytest.mark.parametrize("flag", ["from_header", "conditional_only"])

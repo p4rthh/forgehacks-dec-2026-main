@@ -214,7 +214,7 @@ def extract_durations(text: str) -> list[tuple[float, str]]:
     cleaned = clean_quote(text).casefold()
     found: list[tuple[int, float, str]] = []
     for unit, words in _DURATION_UNITS.items():
-        for match in re.finditer(rf"(?<![\w.,]){_NUMBER_OR_WORD}\s*{words}(?!\w)", cleaned):
+        for match in re.finditer(rf"(?<![\w.,]){_NUMBER_OR_WORD}[\s\-]*{words}(?!\w)", cleaned):
             raw = match.group(1)
             amount = float(_DURATION_NUMBER_WORDS.get(raw, 0) or raw)
             found.append((match.start(), amount, unit))
@@ -231,19 +231,27 @@ def extract_durations(text: str) -> list[tuple[float, str]]:
 
 
 _UNIT_NUMERALS = (
-    r"(?:أحد|احد|إحدى|احدى|اثنا|اثني|اثنتا|ثلاث|ثلاثة|أربع|اربع|أربعة|اربعة|خمس|خمسة|"
-    r"ست|ستة|سبع|سبعة|ثمان|ثماني|ثمانية|تسع|تسعة)"
+    r"(?:واحد|اثنين|اثنان|أحد|احد|إحدى|احدى|اثنا|اثني|اثنتا|ثلاث|ثلاثة|أربع|اربع|أربعة|اربعة|"
+    r"خمس|خمسة|ست|ستة|سبع|سبعة|ثمان|ثماني|ثمانية|تسع|تسعة)"
 )
+_ARABIC_TENS = r"(?:عشر|عشرة|(?:عشر|ثلاث|أربع|اربع|خمس|ست|سبع|ثمان|تسع)(?:ين|ون))"
+_ANY_UNIT = "|".join([*_DURATION_UNITS.values(), *_DUAL_DURATIONS.values()])
 _INEXACT_DURATION_RE = re.compile(
-    # Compound numbers ("fifteen", "twenty four"): only the last word would be matched.
-    rf"(?<!\w){_UNIT_NUMERALS}\s+(?:عشر|عشرة)(?!\w)"
+    # Compound numbers ("fifteen", "thirty five"): only one word of them would be matched.
+    rf"(?<!\w){_UNIT_NUMERALS}\s+(?:و\s*)?{_ARABIC_TENS}(?!\w)"
     r"|\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[\s\-]+"
     r"(?:one|two|three|four|five|six|seven|eight|nine)\b"
-    # Halves and quarters.
-    r"|نصف|ربع|\bhalf\b|\bquarter\b|आधा|साढ़े|डेढ़|\bdedh\b|\bsadhe\b"
-    # Ranges and alternatives: "1-2 years", "3 أو 6 أشهر".
-    r"|\d+\s*(?:-|–|—|\bto\b|إلى|الى|أو|\bor\b|\bse\b|से)\s*\d+\s*"
-    r"(?:سن|عام|أعوام|شهر|أشهر|اشهر|شهور|أسبوع|أسابيع|يوم|أيام|year|yr|month|week|day|saal|साल|mahin|महीन|din|दिन)",
+    # Halves and quarters. "أربع" (four) contains "ربع" (quarter), so whole words only.
+    r"|(?<!\w)[وبلك]?(?:ال)?(?:نصف|ربع)(?!\w)|\bhalf\b|\bquarter\b|आधा|साढ़े|डेढ़|\bdedh\b|\bsadhe\b"
+    # Ranges and alternatives: "1-2 years", "3 or 6 months", "سنة أو سنتين".
+    rf"|(?<!\w){_NUMBER_OR_WORD}\s*(?:-|–|—|/|(?<!\w)(?:to|or|se)(?!\w)|(?<!\w)(?:إلى|الى|أو|او|या|से)(?!\w))\s*"
+    rf"{_NUMBER_OR_WORD}(?!\w)"
+    rf"|(?<!\w)(?:{_ANY_UNIT})\s*(?<!\w)(?:to|or|إلى|الى|أو|او|या)(?!\w)\s*(?:{_NUMBER_OR_WORD}|{_ANY_UNIT})(?!\w)"
+    # Two units added together: "1 year and 6 months", "سنة وستة أشهر".
+    rf"|(?:{_DURATION_UNITS['year']}|{_DUAL_DURATIONS['year']})\s*(?:و|and|&|,|،|plus|aur|और)?\s*"
+    rf"{_NUMBER_OR_WORD}\s*(?:{_DURATION_UNITS['month']}|{_DURATION_UNITS['day']})"
+    rf"|(?:{_DURATION_UNITS['month']}|{_DUAL_DURATIONS['month']})\s*(?:و|and|&|plus|aur|और)\s*"
+    rf"{_NUMBER_OR_WORD}\s*{_DURATION_UNITS['day']}",
     re.IGNORECASE,
 )
 

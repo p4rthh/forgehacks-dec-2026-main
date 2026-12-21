@@ -131,6 +131,8 @@ _TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومان|يومي|ي�
 _NO_REST_DAY_RE = re.compile(r"(?<!\w)(?:لا|بدون|دون|ليس|no|not|without)(?!\w)|नहीं|\bnahi", re.IGNORECASE)
 # A minimum rest period is not working time.
 _REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|आराम", re.IGNORECASE)
+# "صاحب العمل" (employer) and "عقد العمل" (employment contract) do not describe working time.
+_NOT_WORKING_TIME_RE = re.compile(r"(?:صاحب|جهة|رب|عقد|مكتب|وزارة|قانون|نظام)\s+(?:ال)?عمل")
 _WORK_WORDS_RE = re.compile(
     r"عمل|دوام|وردية|نوبة|\bwork(?:ing)?\b|\bduty\b|\bshift\b|काम|ड्यूटी|शिफ्ट", re.IGNORECASE
 )
@@ -141,7 +143,7 @@ _RECRUITMENT_WORDS_RE = re.compile(
 )
 # Taking back a loan or advance, usually in instalments, is not a general permission to deduct pay.
 _LOAN_WORDS_RE = re.compile(
-    r"قرض|(?<!\w)(?:ال)?سلف(?:ة|ه)?(?!\w)|[أا]قساط|\bloan\b|\binstall?ments?\b|\badvance\s+(?:pay|salary|payment)|कर्ज|उधार|किस्त",
+    r"قرض|(?<!\w)[وبلكف]{0,2}(?:ال|لل)?سلف(?:ة|ه)?(?!\w)|[أا]قساط|\bloans?\b|\binstall?ments?\b|\badvance\s+(?:pay|salary|payment)|कर्ज|उधार|किस्त",
     re.IGNORECASE,
 )
 # Every employment contract form has a line for these, so silence from both readers
@@ -167,6 +169,10 @@ def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> 
         return False
     unstated = ("year",) if fact_name == "contract_length_months" else ("month", "year", "week")
     return False if mentions_duration_unit(quote, *unstated) else None
+
+
+def _is_rest_only(text: str) -> bool:
+    return bool(_REST_WORDS_RE.search(text)) and not _WORK_WORDS_RE.search(_NOT_WORKING_TIME_RE.sub(" ", text))
 
 
 def _strip_clause_markers(text: str) -> str:
@@ -575,7 +581,7 @@ def _numeric_matches_quote(
         has_daily = bool(_DAILY_SCOPE_RE.search(norm_quote))
         has_weekly = bool(_WEEKLY_SCOPE_RE.search(norm_quote))
         has_non_daily_period = bool(_NON_WEEKLY_PERIOD_RE.search(norm_quote))
-        if _REST_WORDS_RE.search(norm_quote) and not _WORK_WORDS_RE.search(norm_quote):
+        if _is_rest_only(norm_quote):
             return False
         if norm_unit == "hours/week":
             if not (0 < parsed <= 168) or not has_weekly or (has_daily and not has_weekly):
@@ -734,7 +740,10 @@ def _normalize_single_extraction(
         if promise_mode:
             norm_quote = _strip_clause_markers(normalize_arabic_digits(quote))
             quote_nums = extract_promise_numbers(norm_quote)
-            if not quote_nums and not extract_durations(quote):
+            rest_day_in_words = _ONE_REST_DAY_RE.search(clean_quote(quote)) or _TWO_REST_DAYS_RE.search(
+                clean_quote(quote)
+            )
+            if not quote_nums and not extract_durations(quote) and not rest_day_in_words:
                 # Vague claims ("good salary", "best company") or non-numeric phrases -> not_stated.
                 return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
 
@@ -796,7 +805,7 @@ def _normalize_single_extraction(
 
             # A converted duration ("about 2 years" -> 24) must not lose its qualifier either.
             if raw.fact in {"contract_length_months", "probation_days"} and (
-                _QUOTE_APPROX_RE.search(norm_quote) or _APPROX_WORDS_RE.search(norm_quote)
+                _QUOTE_APPROX_RE.search(norm_quote) or _APPROX_WORDS_RE.search(clean_quote(quote))
             ):
                 return RawFactExtraction(
                     fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
