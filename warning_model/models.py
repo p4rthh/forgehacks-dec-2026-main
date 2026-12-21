@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 from reader.adapters import DEFAULT_ADAPTION_BASE_URL
 from reader.env import get_backend_api_key
 
-TIMEOUT_SECONDS = 90
+TIMEOUT_SECONDS = 60
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
@@ -86,6 +86,7 @@ def patient(call: Callable[[str], str], tries: int = 5, sleep=time.sleep) -> Cal
             try:
                 return call(prompt)
             except RuntimeError as exc:
+                print(f"try {attempt + 1} of {tries} failed: {exc}", flush=True)
                 if attempt == tries - 1:
                     raise
                 sleep(60 if isinstance(exc, RateLimited) else 5 * (attempt + 1))

@@ -96,6 +96,8 @@ def main() -> None:
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         for row in pool.map(lambda item: answer_item(item, call, prompt), todo):
             done[row["id"]] = row
+            if len(done) % 25 == 0:
+                print(f"{len(done)} of {len(items)}", flush=True)
             with out.open("w", encoding="utf-8") as handle:
                 for item in items:
                     if item["id"] in done:

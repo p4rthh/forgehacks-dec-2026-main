@@ -1,0 +1,88 @@
+# Warning-sign model
+
+Takes one contract clause or recruiter message in English, Hindi, Hinglish or
+Arabic and lists the forced-labour warning signs its words show, each with the
+exact words that show it:
+
+```json
+{"signs": [{"label": "debt_bondage", "quote": "recovered from your salary"}]}
+```
+
+A sign is a reason to look closer. It is not a finding about an employer or a
+recruiter, and an empty list does not say a job is all right. The model never
+decides what changed between two documents; `engine/` does that.
+
+Eight signs, each tied to a section of the ILO indicators of forced labour
+(2025), are in `labels.py`. [`guide.md`](guide.md) says what counts.
+
+## The code check
+
+`check.py` sits around any model. A sign whose quoted words are not in the input
+(two words at least) is dropped. A reply that cannot be read is reported as
+`unavailable`, never as "no sign".
+
+```python
+from warning_model.check import build_short_prompt, check_text
+from warning_model.models import chat_completions
+
+model = chat_completions("local", "http://127.0.0.1:8080/v1", api_key_env=None)
+check_text("Your passport stays with us until you finish two years.", model, build_short_prompt)
+```
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `testset/` | 336 labelled items, the blind-label record, 40 Hindi items for a person to check |
+| `train/train.jsonl` | 2,400 prompt and completion rows |
+| `train/phrases_raw.json`, `train/curation.json`, `train/build.py` | the sentences a model wrote, the corrections, and the code that builds the rows |
+| `run.py`, `score.py`, `results/` | run a model over the test set, score the saved replies |
+
+```sh
+python -m unittest warning_model.test_check warning_model.test_data   # offline
+python -m warning_model.train.build && python -m warning_model.train.overlap
+python -m warning_model.run adaption:qwen3.5-397b                     # needs ADAPTION_API_KEY
+python -m warning_model.run gemini:gemini-3.5-flash-lite              # needs GEMINI_API_KEY
+python -m warning_model.score
+```
+
+## Training data
+
+The sentences were written by `qwen3.5-397b` on Adaption from the guide alone
+(`train/draft_phrases.py`), then read and corrected by the author
+(`train/curation.json`). The model never saw a test item. `train/build.py`
+composes the sentences into messages and clauses offline: 600 rows per language,
+220 of them with no sign, and sentences too close to a test item left out.
+
+Overlap with the test set: no exact match and no near-duplicate. The closest
+pair shares 36% of its five-letter runs, and at most 61% of a test item's runs
+appear inside any one row.
+
+The rows are built from a limited number of sentences (940 different quoted
+sentences, reused up to six times), so the model sees less variety than 2,400
+rows suggests. Hindi and Hinglish rows are marked `REVIEW`; no person has
+checked the Hindi or the Arabic.
+
+## Results on the test set
+
+RESULTS_PLACEHOLDER
+
+## Training
+
+Not started. It spends shared credits and Adaption publishes no price per run.
+
+## Running a trained model for the demo
+
+Not tried: there is no trained model yet.
+
+Adaption's documentation shows how to download the best checkpoint (a LoRA
+adapter) and shows no endpoint that serves it. So:
+
+1. `client.autoscientist.download(run.id)` and unpack the archive.
+2. Merge the adapter into the base model with PEFT (`merge_and_unload`).
+   Merging first avoids an [open llama.cpp problem](https://github.com/ggml-org/llama.cpp/issues/33843)
+   with loading Qwen3.5-family adapters on their own.
+3. Convert the merged model with llama.cpp's `convert_hf_to_gguf.py` and quantise
+   it to `Q4_K_M`.
+4. `llama-server -m model.gguf --reasoning off --host 127.0.0.1 --port 8080`,
+   then call it as in the snippet above.

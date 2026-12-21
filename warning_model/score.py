@@ -12,6 +12,11 @@ from warning_model.labels import LABELS
 from warning_model.run import RESULTS, TEST_SET, load_jsonl
 
 LANGUAGES = ("en", "hi", "hinglish", "ar")
+TIERS = ("plain", "hard")
+
+
+def _bucket() -> dict:
+    return {"answered": 0, "exact": 0, "gold": 0, "missed": 0, "false": 0, "no_sign": 0, "no_sign_flagged": 0}
 
 
 def _overlap(a: str, b: str) -> bool:
@@ -22,10 +27,11 @@ def score(items: list[dict], rows: list[dict]) -> dict:
     """Items with no usable reply are counted apart and never scored as "no sign"."""
     replies = {row["id"]: row["answer"] for row in rows}
     total = {"items": len(items), "answered": 0, "exact": 0, "with_sign": 0, "with_sign_flagged": 0,
-             "no_sign": 0, "no_sign_flagged": 0, "hard": 0, "hard_flagged": 0,
+             "no_sign": 0, "no_sign_flagged": 0,
              "quotes_dropped": 0, "found_right_words": 0, "found": 0}
     labels = {label: {"gold": 0, "missed": 0, "false": 0} for label in LABELS}
-    languages = {lang: {"gold": 0, "missed": 0, "false": 0, "no_sign": 0, "no_sign_flagged": 0} for lang in LANGUAGES}
+    languages = {lang: _bucket() for lang in LANGUAGES}
+    tiers = {tier: _bucket() for tier in TIERS}
     for item in items:
         answer = replies.get(item["id"])
         checked = apply_check(answer, item["text"]) if answer is not None else None
@@ -33,7 +39,13 @@ def score(items: list[dict], rows: list[dict]) -> dict:
             continue
         gold = {sign["label"] for sign in item["signs"]}
         said = {sign["label"] for sign in checked["signs"]}
-        lang = languages[item["lang"]]
+        groups = [languages[item["lang"]]] + ([tiers[item["tier"]]] if item.get("tier") in tiers else [])
+        for group in groups:
+            group["answered"] += 1
+            group["exact"] += gold == said
+            if not gold:
+                group["no_sign"] += 1
+                group["no_sign_flagged"] += bool(said)
         total["answered"] += 1
         total["exact"] += gold == said
         total["quotes_dropped"] += checked["dropped"]
@@ -43,13 +55,8 @@ def score(items: list[dict], rows: list[dict]) -> dict:
         else:
             total["no_sign"] += 1
             total["no_sign_flagged"] += bool(said)
-            lang["no_sign"] += 1
-            lang["no_sign_flagged"] += bool(said)
-            if item.get("hard_negative"):
-                total["hard"] += 1
-                total["hard_flagged"] += bool(said)
         for label in LABELS:
-            for bucket in (labels[label], lang):
+            for bucket in [labels[label], *groups]:
                 bucket["gold"] += label in gold
                 bucket["missed"] += label in gold - said
                 bucket["false"] += label in said - gold
@@ -60,7 +67,7 @@ def score(items: list[dict], rows: list[dict]) -> dict:
                 for a in item["signs"] if a["label"] == label
                 for b in checked["signs"] if b["label"] == label
             )
-    return {"total": total, "labels": labels, "languages": languages}
+    return {"total": total, "labels": labels, "languages": languages, "tiers": tiers}
 
 
 def _rate(part: int, whole: int) -> str:
@@ -79,10 +86,16 @@ def report(results: dict[str, dict]) -> str:
     row("Items with a sign that got any flag",
         lambda r: _rate(r["total"]["with_sign_flagged"], r["total"]["with_sign"]))
     row("No-sign items wrongly flagged", lambda r: _rate(r["total"]["no_sign_flagged"], r["total"]["no_sign"]))
-    row("Hard negatives wrongly flagged", lambda r: _rate(r["total"]["hard_flagged"], r["total"]["hard"]))
     row("Found signs quoting the right words",
         lambda r: _rate(r["total"]["found_right_words"], r["total"]["found"]))
     row("Signs dropped by the code check", lambda r: str(r["total"]["quotes_dropped"]))
+    for tier in TIERS:
+        row(f"{tier} items: exactly right", lambda r, tier=tier: _rate(
+            r["tiers"][tier]["exact"], r["tiers"][tier]["answered"]))
+        row(f"{tier} items: missed, false alarms", lambda r, tier=tier: (
+            f"{r['tiers'][tier]['missed']}/{r['tiers'][tier]['gold']}, {r['tiers'][tier]['false']}"))
+        row(f"{tier} items: no-sign flagged", lambda r, tier=tier: _rate(
+            r["tiers"][tier]["no_sign_flagged"], r["tiers"][tier]["no_sign"]))
     for label in LABELS:
         row(f"{label}: missed, false alarms", lambda r, label=label: (
             f"{r['labels'][label]['missed']}/{r['labels'][label]['gold']}, {r['labels'][label]['false']}"))

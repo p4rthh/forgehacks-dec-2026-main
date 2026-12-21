@@ -89,7 +89,7 @@ class ScoringTest(unittest.TestCase):
     ITEMS = [
         {"id": "a", "lang": "en", "text": "Passport stays here.",
          "signs": [{"label": "retention_of_identity_documents", "quote": "Passport stays here"}]},
-        {"id": "b", "lang": "en", "text": "No fee is charged.", "signs": [], "hard_negative": "no_fee"},
+        {"id": "b", "lang": "en", "text": "No fee is charged.", "signs": [], "tier": "hard"},
         {"id": "c", "lang": "ar", "text": "سكن مجاني للعمال", "signs": []},
     ]
 
@@ -101,9 +101,10 @@ class ScoringTest(unittest.TestCase):
         ]
         result = score(self.ITEMS, rows)
         self.assertEqual(result["total"]["answered"], 2)
-        self.assertEqual(result["total"]["hard_flagged"], 1)
+        self.assertEqual(result["total"]["no_sign_flagged"], 1)
         self.assertEqual(result["labels"]["retention_of_identity_documents"]["missed"], 1)
         self.assertEqual(result["labels"]["debt_bondage"]["false"], 1)
+        self.assertEqual(result["tiers"]["hard"]["no_sign_flagged"], 1)
         self.assertEqual(result["languages"]["ar"]["no_sign"], 0)
         self.assertIn("| Items answered | 2/3 (67%) |", report({"fake": result}))
 
