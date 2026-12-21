@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 from pathlib import Path
 
@@ -537,11 +538,39 @@ def test_parse_model_json_skips_prose_braces() -> None:
     assert parsed_plain["days_off"].value == 1
 
 
-def test_parse_model_json_handles_empty_facts_list() -> None:
-    parsed = parse_model_json_response('{"facts": []}')
-    assert len(parsed) == len(FACT_NAMES)
-    assert all(item.status == "not_stated" for item in parsed.values())
+def test_a_reply_that_names_no_fact_is_an_error_not_not_stated() -> None:
+    complete = (
+        '{"facts": [{"fact": "basic_pay", "status": "read", "value": 1200, "unit": "SAR/month", '
+        '"source_text": "1200", "page": 1}, {"fact": "allowances", "status": "not_stated"}]}'
+    )
+    assert len(parse_model_json_response(complete)) >= len(FACT_NAMES)
+    for reply in (
+        "{}",
+        '{"facts": []}',
+        '{"facts": {}}',
+        '{"error": "I cannot read this document"}',
+        complete[:-30],  # cut off after the first fact
+        '{"facts": {"basic_pay": {"status": "read", "value": 1200}, "allow',
+    ):
+        with pytest.raises(ValueError):
+            parse_model_json_response(reply)
 
+
+@pytest.mark.parametrize("adapter_class, payload", [
+    (AnthropicVisionAdapter, {"stop_reason": "max_tokens", "content": [
+        {"type": "text", "text": '{"facts": {"days_off": {"status": "not_stated"}}}'}]}),
+    (GeminiVisionAdapter, {"candidates": [{"finishReason": "MAX_TOKENS", "content": {"parts": [
+        {"text": '{"facts": {"days_off": {"status": "not_stated"}}}'}]}}]}),
+])
+def test_a_reply_the_provider_marks_as_cut_off_is_an_error(adapter_class, payload, monkeypatch) -> None:
+    adapter = adapter_class()
+    monkeypatch.setenv(adapter.api_key_env, "test-key-not-real")
+    monkeypatch.setattr("urllib.request.urlopen", lambda *_a, **_k: io.BytesIO(json.dumps(payload).encode()))
+    with pytest.raises(ValueError, match="cut off"):
+        adapter.read_document([], "direct_original")
+
+
+def test_anthropic_adapter_defaults() -> None:
     adapter = AnthropicVisionAdapter()
     assert adapter.model_id == "claude-sonnet-5-5"
     assert adapter.max_tokens >= 4096

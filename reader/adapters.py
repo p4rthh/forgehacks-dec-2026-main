@@ -63,6 +63,10 @@ def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]
         raw_facts = raw_container
     else:
         raw_facts = {}
+    # A refusal, an empty reply or a cut-off reply names no fact. Reading that as "not stated"
+    # would tell a worker the contract leaves out what was promised.
+    if not any(isinstance(raw_facts.get(name), dict) for name in ALL_FACT_NAMES):
+        raise ValueError("Model response contained no valid JSON facts object")
     parsed: dict[str, RawFactExtraction] = {}
 
     for fact_name in FACT_NAMES:
@@ -360,6 +364,8 @@ class GeminiVisionAdapter(ModelAdapter):
         candidates = payload.get("candidates") or []
         if not candidates:
             raise ValueError("Gemini response contained no candidates")
+        if candidates[0].get("finishReason") == "MAX_TOKENS":
+            raise ValueError(f"Gemini response for model {self.model_id} was cut off")
         parts_out = candidates[0].get("content", {}).get("parts", [])
         text_chunks = [
             part.get("text", "")
@@ -444,5 +450,7 @@ class AnthropicVisionAdapter(ModelAdapter):
         with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
 
+        if payload.get("stop_reason") == "max_tokens":
+            raise ValueError(f"Anthropic response for model {self.model_id} was cut off")
         text = extract_anthropic_text_blocks(payload)
         return parse_model_json_response(text)
