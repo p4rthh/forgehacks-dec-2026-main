@@ -14,11 +14,12 @@ The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 
 
 `POST /api/message-check` is separate from a contract check. It accepts multipart `message_text` UTF-8 or a PNG/JPEG `message_file`, and a required `consent` field of `true` or `false`. It returns `MessageCheckResult` (`api/scam_check.py`).
 
-- Without consent nothing leaves the machine. Local passport-retention and personal-email rules still run.
-- With consent, a picture goes to Adaption as it is, and a typed message that does not positively read as English goes there redacted, to be put into English. Kariaa then receives the redacted English text. A reply that is missing or does not read as English is not sent on.
+- Without consent nothing leaves the machine. Local passport-retention, fee and personal-email rules still run on typed text.
+- With consent, a picture goes to Adaption as it is, to be read and put into English in one call, and a typed message that does not positively read as English goes there redacted. Kariaa then receives the redacted English text. A reply that is unmarked, far shorter than the message, or has words left untranslated is not sent on. An unchanged reply is used only if every word in it is known English or a name.
 - Redaction removes emails, link paths/queries, every word mixing letters and digits, and every number of 5 or more digits (any script, any separator except whole words), pay and fees included: Kariaa no longer sees amounts. Names may remain. Known limits: `docs/message-check-limits.md`.
-- `passport_line_to_check` (severity `low`) is raised instead of `original_passport_demand` when the passport rule cannot tell.
-- `state` is `could_not_check` when Kariaa or translation fails, times out or changes its format, and whenever nothing was found without Kariaa (no consent, or fixture mode): the two local rules alone never report `no_signs_found`. Local warnings are kept.
+- `passport_line_to_check` and `fee_line_to_check` (severity `low`) are raised instead of `original_passport_demand` and `upfront_fee_demand` when the rule cannot tell. For a picture, the local rules also run on the words read from it.
+- Each warning has a `kind`: `warning_sign`, or `missing_information` (`no_company_named`). Missing information alone leaves `state` as `no_signs_found`.
+- `state` is `could_not_check` when Kariaa or translation fails, times out or changes its format, and whenever nothing was found without Kariaa (no consent, or fixture mode): the local rules alone never report `no_signs_found`. Local warnings are kept.
 - `quote` is always the worker's own line or its translation (`quote_source`). A sign about something missing has an empty quote and `quote_source: "no_line"`.
 - `no_signs_found` carries the notice that this does not mean the job is genuine or safe. Every result carries `privacy_notice`.
 

@@ -393,7 +393,7 @@ class ScamCheckTests(unittest.TestCase):
                     self.assertEqual(result["state"], "could_not_check")
 
     def test_the_translators_word_that_text_is_english_is_not_taken(self):
-        for message, reply in (("Cook needed Dubai. Salary 2000 monthly.", "Cook needed Dubai. Salary 2000 monthly."),
+        for message, reply in (("Dubai driver venum. Salary 2000 kodukkum.", "Dubai driver venum. Salary 2000 kodukkum."),
                                ("Dubai job, 50000 mundu pampandi.", "ENGLISH")):
             with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + reply):
                 result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
@@ -712,6 +712,22 @@ class ScamCheckTests(unittest.TestCase):
         read = "Dringend gesucht. Wer in Dubai arbeiten will, schickt Geld."
         result, sent = self._checked("", f"READ: {read}\nTRANSLATION: {read}", image=True)
         self.assertEqual((result["state"], sent), ("could_not_check", []))
+
+    def test_an_english_message_the_translator_leaves_alone_is_checked_if_every_word_is_known(self):
+        for message in (
+            "Cook needed Dubai. Salary 2000 monthly.",
+            "Urgent! Cleaners needed in Dubai, no interview. Pay Rs 800 registration fee today.",
+            "Cook vacancy at Invented Lantern Restaurant, Manama. Company pays visa and ticket.",
+        ):
+            with self.subTest(message=message):
+                result, sent = self._checked(message, "TRANSLATION: " + message)
+                self.assertEqual((result["kariaa_status"], sent), ("checked", [message]))
+
+    def test_one_unknown_word_stops_an_unchanged_reply(self):
+        for message in ("Cook needed Dubai. Salary 2000 monthly, munnadi.", "DRINGEND GESUCHT HELFER DUBAI"):
+            with self.subTest(message=message):
+                result, sent = self._checked(message, "TRANSLATION: " + message)
+                self.assertEqual((result["state"], sent), ("could_not_check", []))
 
     def test_missing_information_is_marked_and_is_not_a_warning_sign(self):
         signal = KariaaSignal("no_company_named", "low", "no company domain or registered name appears in the posting")

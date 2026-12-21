@@ -6,7 +6,7 @@ Use these strings when the recruiter-message check screen is designed.
 
 **Check this message for warning signs?** If you agree, SameDeal sends your message to two outside services.
 
-- **Adaption** receives a picture exactly as it is, with nothing removed. It also receives a typed message that we cannot tell is English (for example Hindi or Hinglish), to put it into English.
+- **Adaption** receives a picture exactly as it is, with nothing removed, to read it and put it into English. It also receives a typed message that we cannot tell is English (for example Hindi or Hinglish), with the items below removed.
 - **Kariaa** receives the English words to look for warning signs.
 
 Before any typed words are sent, we remove email addresses, everything in a link except the website name, every number of five digits or more, and codes that mix letters and digits. That includes pay and fee amounts: Kariaa sees words such as "fee" but not the figure.
@@ -15,7 +15,7 @@ Names, addresses and other personal details may remain in what is sent.
 
 Buttons: **Send and check my message** / **Check only with SameDeal rules (nothing is sent)**
 
-Note under the second button: SameDeal's own rules look only for two signs: your original passport being asked for, and a personal email address.
+Note under the second button: SameDeal's own rules look only for three signs: being asked to pay, your original passport being asked for, and a personal email address. For a picture, nothing is read unless you agree, so these rules find nothing.
 
 ## Result headings
 
@@ -34,14 +34,17 @@ Note under the second button: SameDeal's own rules look only for two signs: your
 ## Each warning
 
 - Say **SameDeal found this sign** or **Kariaa found this sign**, by `origin`.
-- Show `quote` as written. For `english_translation`, label it **From the English translation**. A translated line shows `[number]` where a number was removed.
+- Show `quote` as written. For `english_translation`, label it **From the English translation**. A translated line shows `[number]` where a number was removed. For a picture, `original_message` means the words read from it.
 - For `no_line`, show no quote. Say **This sign is about something missing from the message.**
+- When `kind` is `missing_information`, show it under its own heading, **Not in this message**, not with the warning signs. A result can be `no_signs_found` and still list one.
 - Never call a recruiter or a job a scam. Describe the sign.
 
 | `code` | Suggested wording |
 | --- | --- |
 | `original_passport_demand` | Someone asks to take or keep your passport. |
 | `passport_line_to_check` | Check this line about your passport. |
+| `upfront_fee_demand` | You are asked to pay money. |
+| `fee_line_to_check` | Check this line about a payment. |
 | `personal_email_address` | The message uses a personal email address. |
 | `upfront_fee` | You are asked to pay money first. |
 | `urgency_pressure` | You are being rushed. |

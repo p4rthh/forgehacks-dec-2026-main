@@ -143,13 +143,35 @@ _ENGLISH_WORDS = frozenset(
 )
 # Words such as "in", "for", "are" or "will" also occur in other languages, so two different ones are needed.
 _ONLY_ENGLISH_WORDS = frozenset("after and are before for from have month must only our that the this today will with work you your".split())
-# Everyday words of a job message, used only on a translator's reply. Words other languages borrow, such as
-# "visa", "job" or "driver", are left out.
-_REPLY_WORDS = frozenset(
-    "all any apply before bring call come confirm confirmed contact day days each fee fees first get give hiring hour "
-    "hours immediately just keep money month monthly more needed no not now offer only pay please quickly required "
-    "salary send soon take today tomorrow urgent urgently week work year years".split()
-)
+# Words of everyday English job messages, used only on a translator's reply. A word missing here costs a
+# "could not check", never a wrong "no signs found".
+_VOCABULARY = _ENGLISH_WORDS | _ONLY_ENGLISH_WORDS | frozenset("""
+    a about above accommodation account address advance age agency agent aed air airport all allowance also amount
+    any applicant applicants application apply arrange arrival ask asked at available back bahrain bank basic be
+    before below benefits bhd book both bring brother building but buy by call camp can candidate candidates card
+    carpenter charge charges chat cleaner cleaners cleaning client collect come company complete completion confirm
+    confirmed construction contact contract cook cooks copy cost costs cv daily date day days deadline deduction
+    deductions deliver delivery deposit details direct do document documents done dear driver drivers driving duty
+    each earn electrician electricians email employee employees employer end english experience extra factory fee
+    fees female final fill first flight food form free friday full gender get give given go good hand has have he
+    helper helpers her here his hiring home hospital hostel hotel hour hours housekeeping i immediate immediately
+    including inr insurance interested interview interviews invented job jobs join joining just keep kindly kit
+    kuwait kwd labour last later leave license licence like limited list llc ltd machine made mail maintenance male
+    manager mason masons medical meet message mobile monday money month monthly months more most name near need
+    needed needs new next night no non not nothing now number nurse of offer offered office oman omr on one only
+    open operator or other our out over overtime package packing paid part passport passports pay payable payment
+    pays per permit phone photo photos pick picture plumber plumbers position positions post price processing
+    project provided provides qar qatar rate ready receive recruit recruiting recruitment refund refundable
+    registration required requirement requirements reply restaurant resume rial rials room rooms rs rupee rupees
+    safety salary sales same sar saturday saudi scan seat seats secure security selected selection self send
+    service services shift shop shortlisted sign single sir site skilled so soon staff start stay still store
+    submit sunday supervisor supply taxi team technician technicians test than thank thanks that the their them
+    then there these they thursday ticket tickets time to today tomorrow tonight training transfer transport
+    travel tuesday two type uniform until up urgent urgently us vacancy vacancies valid via visa visit waiter
+    waiters walk wanted warehouse was we wednesday week weekly welcome welder welders whatsapp when where which
+    who will with within without work worker workers working year years yes you your
+    zero three four five six seven eight nine ten twelve
+""".split())
 _PLACEHOLDER_RE = re.compile(r"\[(?:number|email removed|link removed|link:[^\]\s]*)\]")
 _REFUSAL_RE = re.compile(r"(?i)^\W*(?:(?:i['’]?m |i am )?sorry\b[^.]{0,20}\bi\b|i (?:cannot|can['’]?t|am unable|am not able)\b|unable to (?:read|translate)\b)")
 _CLAUSE_RE = re.compile(r"(?i)(?<=[.!?।;])\s+|\bbut\b|\bhowever\b|\blekin\b|लेकिन")
@@ -638,25 +660,38 @@ def _contains(words: list[str], run: list[str]) -> bool:
     return f" {' '.join(run)} " in f" {' '.join(words)} "
 
 
+def _every_word_is_english(text: str) -> bool:
+    """For a reply that changed nothing: each word must be one we know as English, or look like a name."""
+    cleaned = _PLACEHOLDER_RE.sub(" ", redact(text)).replace("’", "'")
+    words = re.findall(r"[^\W\d_]+", re.sub(r"(?i)n't\b", " not", re.sub(r"(?i)'(?:s|re|ve|ll|d|m)\b", "", cleaned)))
+    known = [word.lower() in _VOCABULARY for word in words]
+    # An unknown word passes only with a capital, as a name has, and names must stay the smaller part.
+    return (
+        not _non_english(cleaned)
+        and sum(known) >= 4
+        and sum(known) >= 0.7 * len(words)
+        and all(is_known or word[0].isupper() for word, is_known in zip(words, known))
+    )
+
+
 def _is_translation(reply: str, source: str) -> bool:
     """Whether a translator's reply can stand for the source: complete, not an echo, nothing left untranslated."""
     said, meant = _word_list(reply), _word_list(source)
-    if not said or "NO_MESSAGE" in reply or _REFUSAL_RE.match(reply) or said == meant:
-        return False
-    if not _non_english(_PLACEHOLDER_RE.sub(" ", redact(source))):
-        # Nothing shows that the source needed translating (another language, or short English), so
-        # nothing would show that it was left as it was: the strict check stays.
-        return _looks_english(reply)
-    # A cut-off or summarised reply is far shorter than what it translates.
-    if len(said) < len(meant) / 2 or (len(meant) >= 4 and _contains(said, meant)):
+    if not said or "NO_MESSAGE" in reply or _REFUSAL_RE.match(reply):
         return False
     cleaned = _PLACEHOLDER_RE.sub(" ", redact(reply))
-    if _non_english(cleaned):
+    # A cut-off or summarised reply is far shorter than what it translates.
+    if _non_english(cleaned) or len(said) < len(meant) / 2:
+        return False
+    if said == meant or not _non_english(_PLACEHOLDER_RE.sub(" ", redact(source))):
+        # Nothing shows that the source needed translating (another language, or short English), so
+        # nothing would show that it was left as it was: the reply must stand on its own as English.
+        return _looks_english(reply) or _every_word_is_english(reply)
+    if len(meant) >= 4 and _contains(said, meant):
         return False
     clauses = [re.findall(r"[a-z']+", clause) for clause in re.split(r"[.!?;\n]+|,(?!\d)", cleaned.lower())]
-    known = _ENGLISH_WORDS | _REPLY_WORDS
-    return len((_ONLY_ENGLISH_WORDS | _REPLY_WORDS).intersection(said)) >= 2 and all(
-        known.intersection(clause) for clause in clauses if len(clause) >= 4
+    return len(_VOCABULARY.intersection(said)) >= 2 and all(
+        _VOCABULARY.intersection(clause) for clause in clauses if len(clause) >= 4
     )
 
 
@@ -713,7 +748,10 @@ def translate_to_english(*, text: str | None = None, image: bytes | None = None,
     if _looks_english(text):
         return text
     safe = redact(text)
-    instruction = f"Start your reply with {_TRANSLATION_MARK} and then the message in {_TRANSLATE}"
+    instruction = (
+        f"Put the message below into {_TRANSLATE} Every other reply starts with {_TRANSLATION_MARK} and then "
+        "the English message, also when the message is already English."
+    )
     return _read_text_reply(_adaption_request([{"type": "text", "text": f"{instruction}\n\nMessage:\n{safe}"}]), safe)
 
 
