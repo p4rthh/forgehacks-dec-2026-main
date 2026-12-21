@@ -11,7 +11,9 @@
     "build:service": "NEXT_DIST_DIR=.next-service NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766 next build",
     "demo-data": "python3 scripts/build-demo-data.py",
     "demo-data:check": "python3 scripts/build-demo-data.py --check",
-    "error-codes:check": "node scripts/check-error-codes.mjs"
+    "error-codes:check": "node scripts/check-error-codes.mjs",
+    "test:momen": "tsc -p tsconfig.momen-test.json && node --test .momen-test/momen/momen.test.js",
+    "momen:access-check": "tsc -p tsconfig.momen-test.json && node scripts/momen-access-check.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
