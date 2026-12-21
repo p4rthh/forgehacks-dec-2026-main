@@ -79,7 +79,8 @@ class Fake:
             raise step
         return step
 
-    def choose_tool(self, system, user, tools, *, timeout):
+    def choose_tools(self, system, user, tools, *, timeout):
+        """One scripted step applies to every open term; a list gives the calls one by one."""
         self.offered.append([tool["function"]["name"] for tool in tools])
         self.questions.append(user)
         step = self.steps.pop(0) if self.steps else ("stay_cannot_verify", {})
@@ -87,8 +88,11 @@ class Fake:
             step = step()
         if isinstance(step, Exception):
             raise step
+        if isinstance(step, list):
+            return [(name, {"reason": "readings_differ", **arguments}) for name, arguments in step]
         name, arguments = step
-        return name, {"reason": "readings_differ", **arguments}
+        terms = [case["term"] for case in json.loads(user)["open_terms"]]
+        return [(name, {"term": term, "reason": "readings_differ", **arguments}) for term in terms]
 
 
 def reread(slot):

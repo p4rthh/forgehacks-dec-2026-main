@@ -38,7 +38,9 @@ TIME_BUDGET_SECONDS = 60.0
 RESPONSE_RESERVE_SECONDS = 10.0
 CALL_TIMEOUT_SECONDS = 35.0
 MIN_CALL_SECONDS = 3.0
-PARALLEL_FACTS = 3
+# Adaption allows 25 requests a minute on one account, shared by every model, so
+# the planner is asked once per round for all open facts.
+MAX_TRANSLATIONS_PER_DOCUMENT = 2
 # Model calls in flight at once in one check, to stay under provider rate limits.
 PARALLEL_CALLS = 4
 

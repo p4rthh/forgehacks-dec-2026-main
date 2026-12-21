@@ -147,6 +147,53 @@ class AcceptanceTest(unittest.TestCase):
         self.assertIsNone(settle("deductions_permitted", True, "The salary is paid monthly"))
         self.assertIsNotNone(settle("deductions_permitted", True, "يجوز للطرف الأول الخصم من الأجر"))
 
+    def test_a_second_look_naming_another_value_objects_even_when_it_fails_the_checks(self):
+        unusable = raw(value=1700, quote="Basic salary seventeen hundred SAR per month")
+        observations = [
+            Observation("first", "google", "page", raw(value=1500)),
+            Observation("first", "google", "crop", unusable),
+            Observation("second", "alibaba", "page", raw(value=1500)),
+            Observation("third", "zhipu", "page", raw(value=1500)),
+        ]
+        self.assertIsNone(decide(observations, Checks()))
+
+    def test_a_second_look_that_finds_nothing_on_any_page_means_not_stated(self):
+        def outcome(crops):
+            observations = [Observation("first", "google", "page", raw(value=1500))]
+            observations += [Observation("first", "google", "crop", entry) for entry in crops]
+            observations.append(Observation("third", "zhipu", "page", raw(value=1500)))
+            return decide(observations, Checks(page_count=2))
+
+        self.assertIsNone(outcome([raw(), raw()]))
+        self.assertIsNotNone(outcome([raw(), raw(value=1500)]))
+
+    def test_a_missing_unit_cannot_join_two_readings_with_different_units(self):
+        def entry(unit):
+            return raw("contract_length_months", 2, unit, "Contract length: 2 years")
+
+        observations = [
+            Observation("first", "google", "page", entry("years")),
+            Observation("second", "alibaba", "page", entry("months")),
+            Observation("second", "alibaba", "crop", entry(None)),
+            Observation("third", "zhipu", "page", entry(None)),
+        ]
+        self.assertIsNone(decide(observations, Checks()))
+
+    def test_an_unusable_reading_with_no_unit_still_objects(self):
+        dollars = raw(value=1500, unit=None, status="cannot_verify", quote="Basic salary 1500 USD per month")
+        observations = [
+            Observation("first", "google", "page", raw(value=1500)),
+            Observation("second", "alibaba", "page", dollars),
+            Observation("third", "zhipu", "page", raw(value=1500)),
+        ]
+        self.assertIsNone(decide(observations, Checks()))
+
+    def test_a_flag_written_as_text_is_no_reading(self):
+        for flag in ("conditional_only", "from_header"):
+            entry = {"status": "read", "value": True, "source_text": "Deductions apply", flag: "false"}
+            self.assertIsNone(parse_answer(json.dumps({"facts": {"deductions_permitted": entry}}),
+                                           "deductions_permitted"))
+
     def test_translating_cannot_make_different_values_agree(self):
         planner = Fake(steps=[TRANSLATE])
         fact, trace = run(agent(planner, translator=Fake('{"same": "yes"}')), disagreement())
@@ -300,7 +347,7 @@ class ToolAndLimitTest(unittest.TestCase):
         third = Fake(answer(raw(value=1500)))
         fact, trace = run(agent(planner, third=third), disagreement())
         self.assertEqual(fact["status"], "cannot_verify")
-        self.assertEqual([step["action"] for step in trace[0]["steps"]], ["invalid", "invalid"])
+        self.assertEqual([step["action"] for step in trace[0]["steps"]], ["invalid", "invalid", "limit"])
         self.assertEqual(third.calls, [])
 
     def test_steps_already_taken_are_not_offered_or_accepted_again(self):
@@ -326,7 +373,7 @@ class ToolAndLimitTest(unittest.TestCase):
         planner = Fake()
         with patch.object(config, "MAX_STEPS_PER_DOCUMENT", 2):
             _, trace = agent(planner).resolve([source], 30)
-        self.assertEqual(len(planner.offered), 2)
+        self.assertEqual(len(planner.offered), 1)
         reasons = [item["steps"][-1]["reason"] for item in trace]
         self.assertEqual(reasons.count("the step limit for this document was reached"), 1)
 
@@ -336,15 +383,11 @@ class ToolAndLimitTest(unittest.TestCase):
         second = Fake(answer(*(raw(name, 100) for name in facts)))
         third = Fake(answer(*(raw(name, 100) for name in facts)))
 
-        class Planner(Fake):
-            def choose_tool(self, system, user, tools, *, timeout):
-                taken = len(json.loads(user)["steps_taken"])
-                name, arguments = (reread("second"), ANOTHER)[taken]
-                return name, {"reason": "readings_differ", **arguments}
-
-        (reading,), _ = agent(Planner(), second=second, third=third).resolve([source], 30)
+        planner = Fake(steps=[reread("second"), ANOTHER])
+        (reading,), _ = agent(planner, second=second, third=third).resolve([source], 30)
         self.assertEqual([fact_of(reading, name)["value"] for name in facts], [100, 100])
-        self.assertEqual((len(second.calls), len(third.calls)), (1, 1))
+        # One planner call a round, however many facts are open.
+        self.assertEqual((len(planner.offered), len(second.calls), len(third.calls)), (2, 1, 1))
         for name in facts:
             self.assertIn(name, second.calls[0]["prompt"])
 

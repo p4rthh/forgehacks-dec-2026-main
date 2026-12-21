@@ -58,10 +58,10 @@ class _Logged:
             lambda: self.inner.complete_json(prompt, images=images, text=text, timeout=timeout),
         )
 
-    def choose_tool(self, system: str, user: str, tools: list, *, timeout: float) -> tuple[str, dict]:
+    def choose_tools(self, system: str, user: str, tools: list, *, timeout: float) -> list[tuple[str, dict]]:
         return self._record(
             "plan", json.loads(user),
-            lambda: self.inner.choose_tool(system, user, tools, timeout=timeout),
+            lambda: self.inner.choose_tools(system, user, tools, timeout=timeout),
         )
 
 
@@ -225,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--second", default="adaption:qwen3.5-397b")
     parser.add_argument("--budget", type=float, default=config.TIME_BUDGET_SECONDS)
     parser.add_argument("--label", default="run", help="Name for this agent run's output files.")
-    parser.add_argument("--pause", type=float, default=20.0, help="Seconds between cases, for rate limits.")
+    parser.add_argument("--pause", type=float, default=45.0, help="Seconds between cases: Adaption allows 25 requests a minute.")
     args = parser.parse_args(argv)
     if not args.live:
         parser.error("--live is required")

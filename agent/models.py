@@ -56,10 +56,10 @@ class Model(Protocol):
     ) -> str:
         """Return the model's raw JSON answer."""
 
-    def choose_tool(
+    def choose_tools(
         self, system: str, user: str, tools: list[dict[str, Any]], *, timeout: float,
-    ) -> tuple[str, dict[str, Any]]:
-        """Return the name and arguments of the tool the model called."""
+    ) -> list[tuple[str, dict[str, Any]]]:
+        """Return the name and arguments of each tool the model called."""
 
 
 def _post(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> dict[str, Any]:
@@ -136,23 +136,26 @@ class AdaptionModel:
             raise ModelUnavailable("empty answer")
         return answer
 
-    def choose_tool(
+    def choose_tools(
         self, system: str, user: str, tools: list[dict[str, Any]], *, timeout: float,
-    ) -> tuple[str, dict[str, Any]]:
+    ) -> list[tuple[str, dict[str, Any]]]:
         message = self._chat(
             {
-                "tools": tools, "tool_choice": "required",
+                "tools": tools, "tool_choice": "required", "parallel_tool_calls": True,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             },
             timeout,
         )
-        try:
-            function = message["tool_calls"][0]["function"]
-            name = str(function["name"])
-            arguments = json.loads(function.get("arguments") or "{}")
-        except (KeyError, IndexError, TypeError, ValueError, AttributeError):
-            return "", {}
-        return name, arguments if isinstance(arguments, dict) else {}
+        calls = []
+        requested = message.get("tool_calls")
+        for call in requested if isinstance(requested, list) else []:
+            try:
+                name = str(call["function"]["name"])
+                arguments = json.loads(call["function"].get("arguments") or "{}")
+            except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
+                name, arguments = "", {}
+            calls.append((name, arguments if isinstance(arguments, dict) else {}))
+        return calls
 
 
 class GeminiModel:
@@ -194,9 +197,9 @@ class GeminiModel:
             raise ModelUnavailable("empty answer")
         return answer
 
-    def choose_tool(
+    def choose_tools(
         self, system: str, user: str, tools: list[dict[str, Any]], *, timeout: float,
-    ) -> tuple[str, dict[str, Any]]:
+    ) -> list[tuple[str, dict[str, Any]]]:
         raise ModelUnavailable("tool calls are only wired for Adaption")
 
 

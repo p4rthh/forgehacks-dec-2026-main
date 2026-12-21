@@ -23,7 +23,9 @@ REASONS = {
     "nothing_left": "no further step is likely to settle it",
 }
 
-PLANNER_SYSTEM = """Two AI readers from different companies read an employment document and could not agree on one term. You choose the single next step by calling one tool.
+PLANNER_SYSTEM = """Two AI readers from different companies read an employment document and could not agree on some terms. You choose the next step for each open term by calling tools: exactly one tool call per open term, all in this one reply.
+
+A new look (reread_line or try_another_model) is made once and its answer counts for every open term, so asking for the same look for several terms costs nothing extra.
 
 You cannot set, change or approve any value. A program accepts a term only when readers from two different companies agree, neither of them ever answered differently, and no reader still answers differently (answering "not stated" for a whole page counts as differing).
 
@@ -41,8 +43,11 @@ def planner_user(payload: dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=False)
 
 
-def _tool(name: str, description: str, properties: dict[str, Any]) -> dict[str, Any]:
-    properties = {**properties, "reason": {"type": "string", "enum": list(REASONS)}}
+def _tool(name: str, description: str, terms: list[str], properties: dict[str, Any]) -> dict[str, Any]:
+    properties = {
+        "term": {"type": "string", "enum": terms}, **properties,
+        "reason": {"type": "string", "enum": list(REASONS)},
+    }
     return {
         "type": "function",
         "function": {
@@ -53,25 +58,27 @@ def _tool(name: str, description: str, properties: dict[str, Any]) -> dict[str, 
 
 
 def tools(
-    *, rereads: list[str], another: bool, translate: bool, page_count: int | None,
+    *, terms: list[str], rereads: list[str], another: bool, translate: bool, page_count: int | None,
 ) -> list[dict[str, Any]]:
     """Offer only the steps that are still possible."""
     offered = []
     if rereads:
         offered.append(_tool(
-            "reread_line", "Look again at a larger, higher-resolution view and ask one reader for this term.",
+            "reread_line", "Look again at a larger, higher-resolution view and ask one reader.", terms,
             {"reader": {"type": "string", "enum": rereads}},
         ))
     if another:
-        offered.append(_tool("try_another_model", "Ask a third model from a different company.", {}))
+        offered.append(_tool("try_another_model", "Ask a third model from a different company.", terms, {}))
     if translate:
-        offered.append(_tool("translate_back_and_compare", "Check whether the two quotes say the same thing.", {}))
+        offered.append(_tool(
+            "translate_back_and_compare", "Check whether a term's two quotes say the same thing.", terms, {},
+        ))
     if page_count is not None:
         offered.append(_tool(
-            "ask_for_new_photo", "Finish and ask the user for a clearer photo of one page.",
+            "ask_for_new_photo", "Finish a term and ask the user for a clearer photo of one page.", terms,
             {"page": {"type": "integer", "minimum": 1, "maximum": page_count}},
         ))
-    offered.append(_tool("stay_cannot_verify", "Finish: the term stays 'Cannot verify'.", {}))
+    offered.append(_tool("stay_cannot_verify", "Finish: the term stays 'Cannot verify'.", terms, {}))
     return offered
 
 

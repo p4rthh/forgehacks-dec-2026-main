@@ -5,7 +5,7 @@ is accepted only when:
 
 1. readings from two different companies agree under reader/verifier.py, each
    with a quote and each passing its checks, and, for the facts whose quote the
-   verifier cannot check, a quote that names the term;
+   verifier cannot check, a quote that names the term; numbers need a unit;
 2. neither of those two companies ever said something else for this fact; and
 3. no other reading still says something else, including "not stated" from a
    whole page.
@@ -69,6 +69,10 @@ class Checks:
         term = _TERM_WORDS.get(raw.fact)
         if term is not None and not term.search(raw.source_text):
             return False
+        # The verifier lets a missing unit match any unit for months and days.
+        number = raw.fact in NUMERIC_FACTS and not isinstance(raw.value, bool) and parse_number(raw.value) is not None
+        if number and normalize_unit(raw.unit) is None:
+            return False
         return self.pair(raw, raw).status == "read"
 
     def agree(self, a: Observation, b: Observation) -> bool:
@@ -82,8 +86,8 @@ def _claim_matches(raw: RawFactExtraction, accepted: Fact) -> bool:
     if raw.fact in NUMERIC_FACTS:
         if isinstance(raw.value, bool) or parse_number(raw.value) != accepted.value:
             return False
-        unit = normalize_unit(raw.unit)
-        return unit is None or unit == accepted.unit
+        # No unit is not agreement: its quote may name another currency or period.
+        return normalize_unit(raw.unit) == accepted.unit
     return str(raw.value).strip().casefold() == str(accepted.value).strip().casefold()
 
 
@@ -91,8 +95,12 @@ def _position(observations: list[Observation], checks: Checks) -> tuple[str, Obs
     """What one company currently says: read, not_stated, unstable or unknown.
 
     Passing readings of a larger crop replace what the company said from the
-    whole page. A crop that shows nothing replaces nothing.
+    whole page. One page's crop that shows nothing replaces nothing, but a
+    second look that finds nothing on any page means not stated.
     """
+    crops = [item for item in observations if item.view == "crop"]
+    if crops and all(item.raw.status == "not_stated" for item in crops):
+        return "not_stated", None
     passing = [item for item in observations if checks.passes(item.raw)]
     current = [item for item in passing if item.view == "crop"] or passing
     if current:
@@ -120,6 +128,12 @@ def decide(observations: list[Observation], checks: Checks) -> Fact | None:
         for name, items in companies.items():
             state, current = positions[name]
             if state in ("not_stated", "unstable"):
+                break
+            # A second look that names another value objects even if it fails the checks.
+            if any(
+                item.view == "crop" and not checks.passes(item.raw) and not _claim_matches(item.raw, value)
+                for item in items
+            ):
                 break
             if state == "read":
                 assert current is not None

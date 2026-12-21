@@ -5,11 +5,12 @@ from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
-from agent.capture import recording
-from agent.hook import AgentHook, demo_hook, live_hook
 from api.formats import FACT_NAMES, DocumentLanguage, DocumentReading, Fact, FactValue
+
+if TYPE_CHECKING:
+    from agent.hook import AgentHook
 
 REPO = Path(__file__).resolve().parents[1]
 TESTSET = REPO / "testset"
@@ -45,7 +46,7 @@ class CheckReaders:
     contract: Callable[[Path], DocumentReading]
     invented: bool = False
     model_key: str | None = None
-    agent: AgentHook | None = None
+    agent: "AgentHook | None" = None
 
 
 def _live_promise(text: str | None = None, path: Path | None = None) -> DocumentReading:
@@ -55,6 +56,8 @@ def _live_promise(text: str | None = None, path: Path | None = None) -> Document
         if exc.name != "reader.promise":
             raise
         raise ReaderUnavailable from exc
+    from agent.capture import recording
+
     direct, translated = recording(_live_adapters())
     return cast(DocumentReading, read_promise(
         text=text,
@@ -103,6 +106,7 @@ def _live_model_key(
 
 
 def _live_contract(path: Path) -> DocumentReading:
+    from agent.capture import recording
     from reader.pipeline import DocumentReaderPipeline
 
     pipeline = DocumentReaderPipeline(
@@ -166,14 +170,19 @@ def _invented_promise(text: str | None = None, path: Path | None = None) -> Docu
 
 
 def configured_readers(*, fake: bool, cache: bool = False, agent: bool = False) -> CheckReaders:
+    hook = None
+    if agent:
+        from agent.hook import demo_hook, live_hook
+
+        hook = demo_hook() if fake else live_hook()
     if fake:
         return CheckReaders(
             _invented_promise,
             lambda _path: _fixture_pair(TESTSET / "cases/case_001", "ar"),
             invented=True,
-            agent=demo_hook() if agent else None,
+            agent=hook,
         )
     return CheckReaders(
         _live_promise, _live_contract, model_key=_live_model_key() if cache else None,
-        agent=live_hook() if agent else None,
+        agent=hook,
     )

@@ -23,7 +23,6 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 
 from agent import config as agent_config
-from agent.capture import capture
 from api.checks import check_readings
 from api.formats import CheckResult, DocumentReading, Documents
 from api.job_market import (
@@ -344,7 +343,11 @@ def _run_check(
 
     def captured():
         # The agent needs each reader's own words; without it nothing is wrapped.
-        return capture() if readers.agent is not None else nullcontext({})
+        if readers.agent is None:
+            return nullcontext({})
+        from agent.capture import capture
+
+        return capture()
 
     with captured() as promise_readings:
         if promise is not None:

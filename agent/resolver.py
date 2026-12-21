@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 import json
-from queue import Empty, Queue
 from threading import Lock, Semaphore, Thread
 from time import monotonic
 from typing import Any, Callable, TypeVar
@@ -80,11 +79,15 @@ def parse_answer(answer: str, fact: str) -> RawFactExtraction | None:
         return None
     if not isinstance(unit, (str, type(None))) or not isinstance(quote, (str, type(None))):
         return None
+    # "false" as text would otherwise count as true.
+    header, conditional = entry.get("from_header"), entry.get("conditional_only")
+    if not isinstance(header, (bool, type(None))) or not isinstance(conditional, (bool, type(None))):
+        return None
     return RawFactExtraction(
         fact=fact, status=entry["status"], value=value, unit=unit, source_text=quote,
         page=page if isinstance(page, int) and not isinstance(page, bool) else None,
-        from_header=bool(entry.get("from_header", False)),
-        conditional_only=bool(entry.get("conditional_only", False)),
+        from_header=header is True,
+        conditional_only=conditional is True,
     )
 
 
@@ -125,25 +128,6 @@ class _Run:
         return min(config.CALL_TIMEOUT_SECONDS, left)
 
 
-class _Once:
-    """An answer asked for once and shared by every fact of a document."""
-
-    def __init__(self) -> None:
-        self.lock = Lock()
-        self.asked = False
-        self.answer: Any = None
-
-    def get(self, ask: Callable[[], Any]) -> Any:
-        with self.lock:
-            if not self.asked:
-                try:
-                    self.answer = ask()
-                except ModelUnavailable:
-                    self.answer = None
-                self.asked = True
-            return self.answer
-
-
 class _Document:
     def __init__(self, source: AgentDocument, disputed: list[str], agent: "Agent", run: _Run) -> None:
         self.source = source
@@ -159,11 +143,11 @@ class _Document:
             page_count=self.page_count,
         )
         self.steps = 0
-        self.lock = Lock()
+        self.translations = 0
+        self.looked: set[str] = set()  # slots that have reread
+        self.asked_third = False
         self._images_lock = Lock()
         self._images: dict[int, list[Any]] = {}
-        self._third = _Once()
-        self._rereads = {slot: _Once() for slot in SLOT_MODES}
 
         self.slots: dict[str, tuple[str | None, Model | None]] = {}
         for slot, key in (("first", "model_a"), ("second", "model_b")):
@@ -179,11 +163,10 @@ class _Document:
                     break
 
     def take_step(self) -> bool:
-        with self.lock:
-            if self.steps >= config.MAX_STEPS_PER_DOCUMENT:
-                return False
-            self.steps += 1
-            return True
+        if self.steps >= config.MAX_STEPS_PER_DOCUMENT:
+            return False
+        self.steps += 1
+        return True
 
     def images(self, dpi: int) -> list[Any]:
         with self._images_lock:
@@ -192,20 +175,16 @@ class _Document:
                 self._images[dpi] = render_pages(self.source.contents, self.source.extension, dpi=dpi)
             return self._images[dpi]
 
-    def third_reading(self) -> str | None:
+    def third_reading(self) -> str:
         """The third model's reading of the whole document."""
         model = self.slots["third"][1]
         assert model is not None
-
-        def ask() -> str:
-            pages = [full_page(image) for image in self.images(READ_PDF_DPI)] if self.has_images else []
-            prompt = prompts.reading_prompt(SLOT_MODES["third"], self.language, promise=self.promise)
-            text = None if self.has_images else self.source.text
-            return self.run.call(
-                model, lambda timeout: model.complete_json(prompt, images=pages, text=text, timeout=timeout),
-            )
-
-        return self._third.get(ask)
+        pages = [full_page(image) for image in self.images(READ_PDF_DPI)] if self.has_images else []
+        prompt = prompts.reading_prompt(SLOT_MODES["third"], self.language, promise=self.promise)
+        text = None if self.has_images else self.source.text
+        return self.run.call(
+            model, lambda timeout: model.complete_json(prompt, images=pages, text=text, timeout=timeout),
+        )
 
     def reread(self, slot: str) -> list[tuple[int, str]] | None:
         """One model's answers about the disputed facts, from larger sections of every page.
@@ -215,34 +194,27 @@ class _Document:
         """
         model = self.slots[slot][1]
         assert model is not None
+        pages = self.images(ZOOM_PDF_DPI)
+        prompt = prompts.reread_prompt(self.disputed, SLOT_MODES[slot], self.language, promise=self.promise)
+        answers: list[str | None] = [None] * len(pages)
 
-        def ask() -> list[tuple[int, str]] | None:
-            pages = self.images(ZOOM_PDF_DPI)
-            prompt = prompts.reread_prompt(
-                self.disputed, SLOT_MODES[slot], self.language, promise=self.promise,
-            )
-            answers: list[str | None] = [None] * len(pages)
+        def read_page(index: int) -> None:
+            try:
+                images = bands(pages[index])
+                answers[index] = self.run.call(
+                    model, lambda timeout: model.complete_json(prompt, images=images, text=None, timeout=timeout),
+                )
+            except Exception:
+                pass
 
-            def read_page(index: int) -> None:
-                try:
-                    images = bands(pages[index])
-                    answers[index] = self.run.call(
-                        model,
-                        lambda timeout: model.complete_json(prompt, images=images, text=None, timeout=timeout),
-                    )
-                except Exception:
-                    pass
-
-            threads = [Thread(target=read_page, args=(index,), daemon=True) for index in range(len(pages))]
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join(timeout=max(0.0, self.run.end - monotonic()))
-            if any(answer is None for answer in answers):
-                return None
-            return [(index + 1, answer) for index, answer in enumerate(answers) if answer is not None]
-
-        return self._rereads[slot].get(ask)
+        threads = [Thread(target=read_page, args=(index,), daemon=True) for index in range(len(pages))]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=max(0.0, self.run.end - monotonic()))
+        if any(answer is None for answer in answers):
+            return None
+        return [(index + 1, answer) for index, answer in enumerate(answers) if answer is not None]
 
 
 def _quote(raw: RawFactExtraction | None) -> str | None:
@@ -265,33 +237,27 @@ class _FactCase:
         for slot, mode in (("first", "direct_original"), ("second", "via_english")):
             raw = document.source.raw[mode].get(fact) or RawFactExtraction(fact=fact, status="not_stated")
             self.observations.append(Observation(slot, document.slots[slot][0], "page", raw))
-        self.rereads: set[str] = set()
-        self.asked_third = False
         self.compared = False
+        self.done = False
         self.trace: dict[str, Any] = {
             "document": document.source.kind, "fact": fact, "status": "cannot_verify", "steps": [],
         }
 
-    def note(self, action: str, reason: str, outcome: str, accepted: Fact | None = None) -> None:
-        """Record a step, and with it an accepted fact, unless the run is already over."""
+    def note(
+        self, action: str, reason: str, outcome: str, *, accepted: Fact | None = None, photo: int | None = None,
+    ) -> None:
+        """Record a step, and with it its result, unless the run is already over."""
         run = self.document.run
         with run.lock:
             if run.closed:
                 raise _Stopped
             _add_step(self.trace, action, reason, outcome)
+            if photo is not None:
+                self.trace["new_photo_page"] = photo
             if accepted is not None:
                 self.trace["status"] = "read"
                 run.accepted[(self.document.source.kind, self.fact)] = accepted
-
-    def rereadable(self) -> list[str]:
-        if not self.document.has_images:
-            return []
-        usable = [
-            slot for slot, (_, model) in self.document.slots.items()
-            if model is not None and slot not in self.rereads
-        ]
-        # A third model is only worth a closer look once it has read the whole document.
-        return [slot for slot in usable if slot != "third" or self.asked_third]
+                self.done = True
 
     def quotes(self) -> list[str]:
         found: list[str] = []
@@ -301,142 +267,240 @@ class _FactCase:
                 found.append(quote)
         return found
 
-    def tools(self) -> list[dict[str, Any]]:
-        return prompts.tools(
-            rereads=self.rereadable(),
-            another=self.document.slots["third"][1] is not None and not self.asked_third,
-            translate=len(self.quotes()) >= 2 and not self.compared,
-            page_count=self.document.page_count if self.document.has_images else None,
-        )
-
-    def question(self) -> str:
+    def view(self) -> dict[str, Any]:
+        """What the planner is told about this fact. Quotes are untrusted data."""
         checks = self.document.checks
         readings = []
         for item in self.observations:
             status = item.raw.status
             if status == "read" and not checks.passes(item.raw):
                 status = "cannot_verify"
+            value = item.raw.value
             readings.append({
                 "reader": item.slot, "view": item.view, "status": status,
-                "value": str(item.raw.value)[:MAX_QUOTE_CHARS] if isinstance(item.raw.value, str) else item.raw.value,
-                "unit": item.raw.unit and item.raw.unit[:40], "quote": _quote(item.raw),
-                "page": item.raw.page,
+                "value": value[:MAX_QUOTE_CHARS] if isinstance(value, str) else value,
+                "unit": item.raw.unit and item.raw.unit[:40], "quote": _quote(item.raw), "page": item.raw.page,
             })
-        return prompts.planner_user({
-            "document": self.document.source.kind,
+        return {
             "term": self.fact,
-            "pages_in_document": self.document.page_count,
             "readings_untrusted": readings,
-            "steps_taken": [
-                {"action": step["action"], "outcome": step["outcome"]} for step in self.trace["steps"]
-            ],
-            "steps_left": config.MAX_STEPS_PER_FACT - len(self.trace["steps"]),
-        })
+            "steps_taken": [{"action": step["action"], "outcome": step["outcome"]} for step in self.trace["steps"]],
+        }
 
-    def resolve(self) -> None:
-        document, run = self.document, self.document.run
-        invalid = 0
-        while len(self.trace["steps"]) < config.MAX_STEPS_PER_FACT:
-            if not document.take_step():
-                self.note("limit", "the step limit for this document was reached", "The term stays 'Cannot verify'.")
-                return
-            tools = self.tools()
-            planner, question = document.agent.planner, self.question()
-            try:
-                name, arguments = run.call(
-                    planner,
-                    lambda timeout: planner.choose_tool(prompts.PLANNER_SYSTEM, question, tools, timeout=timeout),
-                )
-            except ModelUnavailable:
-                self.note("limit", "the planner could not be reached", "The term stays 'Cannot verify'.")
-                return
-            if not self._allowed(name, arguments, tools):
-                self.note("invalid", "the planner asked for a step that is not available", "Nothing was done.")
-                invalid += 1
-                if invalid >= config.MAX_INVALID_REQUESTS:
-                    return
-                continue
-            # Only fixed wording is shown, whatever the planner sent.
-            key = arguments.get("reason")
-            reason = prompts.REASONS.get(key if isinstance(key, str) else "", prompts.REASONS["readings_differ"])
-            if name == "stay_cannot_verify":
-                self.note(name, reason, "The term stays 'Cannot verify'.")
-                return
-            if name == "ask_for_new_photo":
-                page = arguments["page"]
-                self.trace["new_photo_page"] = page
-                self.note(name, reason, f"Please take a clearer photo of page {page}. The term stays 'Cannot verify'.")
-                return
-            outcome = self._gather(name, arguments)
-            accepted = decide(self.observations, document.checks)
-            if accepted is not None:
-                self.note(
-                    name, reason, "Two readers from different companies now agree, so the term is read.", accepted,
-                )
-                return
-            self.note(name, reason, outcome)
-
-    def _allowed(self, name: str, arguments: dict[str, Any], tools: list[dict[str, Any]]) -> bool:
-        for tool in tools:
-            function = tool["function"]
-            if function["name"] != name:
-                continue
-            for key, schema in function["parameters"]["properties"].items():
-                if key == "reason":
-                    continue
-                value = arguments.get(key)
-                if "enum" in schema:
-                    if not isinstance(value, str) or value not in schema["enum"]:
-                        return False
-                elif not isinstance(value, int) or isinstance(value, bool):
-                    return False
-                elif not schema["minimum"] <= value <= schema["maximum"]:
-                    return False
-            return True
-        return False
-
-    def _gather(self, name: str, arguments: dict[str, Any]) -> str:
-        document = self.document
-        if name == "translate_back_and_compare":
-            return self._translate()
-        if name == "try_another_model":
-            self.asked_third = True
-            answer = document.third_reading()
-            raw = parse_answer(answer, self.fact) if answer is not None else None
-            if raw is None:
-                return "The third reader gave no reading, so nothing changed."
-            self.observations.append(Observation("third", document.slots["third"][0], "page", raw))
-            return self._describe("The third reader", [raw])
-        slot = arguments["reader"]
-        self.rereads.add(slot)
-        answers = document.reread(slot)
-        who = f"The {slot} reader"
-        if answers is None:
-            return f"{who} could not be reached for every page, so nothing changed."
-        found = []
-        for page, answer in answers:
-            raw = parse_answer(answer, self.fact)
-            if raw is None:
-                return f"{who} did not answer for every page, so nothing changed."
-            # The page is known here; models often report the printed page number instead.
-            found.append(replace(raw, page=page))
-        company = document.slots[slot][0]
-        self.observations.extend(Observation(slot, company, "crop", raw) for raw in found)
-        return self._describe(who, found)
-
-    def _describe(self, who: str, found: list[RawFactExtraction]) -> str:
+    def describe(self, who: str, found: list[RawFactExtraction]) -> str:
         if any(self.document.checks.passes(raw) for raw in found):
             return f"{who} found the term, but the readers still do not agree."
         if all(raw.status == "not_stated" for raw in found):
             return f"{who} did not find the term."
         return f"{who} could not support a reading with a quote that passes the checks."
 
-    def _translate(self) -> str:
-        self.compared = True
-        first, second = self.quotes()[:2]
-        translator, prompt = self.document.agent.translator, prompts.translate_prompt(first, second)
+
+class _Rounds:
+    """Ask the planner once per round for every open fact of one document."""
+
+    def __init__(self, document: _Document, cases: list[_FactCase]) -> None:
+        self.document = document
+        self.cases = cases
+
+    def open(self) -> list[_FactCase]:
+        return [case for case in self.cases if not case.done]
+
+    def stop(self, reason: str) -> None:
+        for case in self.open():
+            case.note("limit", reason, "The term stays 'Cannot verify'.")
+            case.done = True
+
+    def tools(self, cases: list[_FactCase]) -> list[dict[str, Any]]:
+        document = self.document
+        usable = [
+            slot for slot, (_, model) in document.slots.items()
+            if model is not None and slot not in document.looked
+            # A third model is only worth a closer look once it has read the whole document.
+            and (slot != "third" or document.asked_third)
+        ] if document.has_images else []
+        return prompts.tools(
+            terms=[case.fact for case in cases],
+            rereads=usable,
+            another=document.slots["third"][1] is not None and not document.asked_third,
+            translate=(
+                document.translations < config.MAX_TRANSLATIONS_PER_DOCUMENT
+                and any(len(case.quotes()) >= 2 and not case.compared for case in cases)
+            ),
+            page_count=document.page_count if document.has_images else None,
+        )
+
+    def run(self) -> None:
+        document, run = self.document, self.document.run
+        empty_rounds = 0
+        # One round gives each fact at most one step, so this is the per-fact limit.
+        for _ in range(config.MAX_STEPS_PER_FACT):
+            cases = self.open()
+            if not cases:
+                return
+            if document.steps >= config.MAX_STEPS_PER_DOCUMENT:
+                self.stop("the step limit for this document was reached")
+                return
+            tools = self.tools(cases)
+            planner = document.agent.planner
+            question = prompts.planner_user({
+                "document": document.source.kind,
+                "pages_in_document": document.page_count,
+                "open_terms": [case.view() for case in cases],
+            })
+            try:
+                calls = run.call(
+                    planner,
+                    lambda timeout: planner.choose_tools(prompts.PLANNER_SYSTEM, question, tools, timeout=timeout),
+                )
+            except ModelUnavailable:
+                self.stop("the planner could not be reached")
+                return
+            if not self._round(cases, calls, tools):
+                empty_rounds += 1
+                if empty_rounds >= config.MAX_INVALID_REQUESTS:
+                    self.stop("the planner asked for no step that is available")
+                    return
+
+    def _round(
+        self, cases: list[_FactCase], calls: list[tuple[str, dict[str, Any]]], tools: list[dict[str, Any]],
+    ) -> bool:
+        """Carry out one call per fact. Returns False when no call was usable."""
+        document = self.document
+        by_term = {case.fact: case for case in cases}
+        chosen: list[tuple[_FactCase, str, dict[str, Any]]] = []
+        seen: set[str] = set()
+        usable = False
+        for name, arguments in calls:
+            term = arguments.get("term")
+            case = by_term.get(term) if isinstance(term, str) else None
+            if case is None or case.fact in seen:
+                continue
+            seen.add(case.fact)
+            if not _allowed(name, arguments, tools):
+                case.note("invalid", "the planner asked for a step that is not available", "Nothing was done.")
+                continue
+            if not document.take_step():
+                case.note("limit", "the step limit for this document was reached", "The term stays 'Cannot verify'.")
+                case.done = True
+                continue
+            usable = True
+            chosen.append((case, name, arguments))
+
+        looks = self._look(chosen)
+        asked = {case.fact: (name, arguments) for case, name, arguments in chosen}
+        for case in cases:
+            if case.done:
+                continue
+            name, arguments = asked.get(case.fact, (None, {}))
+            # Only fixed wording is shown, whatever the planner sent.
+            key = arguments.get("reason")
+            reason = prompts.REASONS.get(key if isinstance(key, str) else "", prompts.REASONS["readings_differ"])
+            if name == "stay_cannot_verify":
+                case.note(name, reason, "The term stays 'Cannot verify'.")
+                case.done = True
+                continue
+            if name == "ask_for_new_photo":
+                page = arguments["page"]
+                outcome = f"Please take a clearer photo of page {page}. The term stays 'Cannot verify'."
+                case.note(name, reason, outcome, photo=page)
+                case.done = True
+                continue
+            # Every new answer counts for every open fact, whoever asked for it.
+            outcomes = {}
+            for look, (observations, failed) in looks.items():
+                if failed is not None:
+                    outcomes[look] = failed
+                    continue
+                found = observations.get(case.fact, [])
+                case.observations.extend(found)
+                who = f"The {look} reader" if look != "another" else "The third reader"
+                outcomes[look] = (
+                    case.describe(who, [item.raw for item in found]) if found
+                    else f"{who} gave no reading for this term, so nothing changed."
+                )
+            accepted = decide(case.observations, document.checks)
+            own = arguments["reader"] if name == "reread_line" else "another" if name == "try_another_model" else None
+            if accepted is not None:
+                if name is None:
+                    name = "try_another_model" if list(looks) == ["another"] else "reread_line"
+                    reason = "the same look was asked for another term"
+                case.note(
+                    name, reason, "Two readers from different companies now agree, so the term is read.",
+                    accepted=accepted,
+                )
+            elif name == "translate_back_and_compare":
+                case.note(name, reason, self._translate(case))
+            elif name is not None:
+                case.note(name, reason, outcomes.get(own, "Nothing was done."))
+        return usable
+
+    def _look(
+        self, chosen: list[tuple[_FactCase, str, dict[str, Any]]],
+    ) -> dict[str, tuple[dict[str, list[Observation]], str | None]]:
+        """Make each requested look once: per look, the observations per fact, or why none."""
+        document = self.document
+        wanted: list[str] = []
+        for _, name, arguments in chosen:
+            look = arguments["reader"] if name == "reread_line" else "another" if name == "try_another_model" else None
+            if look is not None and look not in wanted:
+                wanted.append(look)
+        results: dict[str, tuple[dict[str, list[Observation]], str | None]] = {}
+
+        def gather(look: str) -> None:
+            try:
+                results[look] = self._third() if look == "another" else self._reread(look)
+            except Exception:
+                who = "The third reader" if look == "another" else f"The {look} reader"
+                results[look] = ({}, f"{who} gave no reading, so nothing changed.")
+
+        for look in wanted:
+            if look == "another":
+                document.asked_third = True
+            else:
+                document.looked.add(look)
+        threads = [Thread(target=gather, args=(look,), daemon=True) for look in wanted]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=max(0.0, document.run.end - monotonic()))
+        return {look: results[look] for look in wanted if look in results}
+
+    def _third(self) -> tuple[dict[str, list[Observation]], str | None]:
+        answer = self.document.third_reading()
+        company = self.document.slots["third"][0]
+        found = {}
+        for case in self.cases:
+            raw = parse_answer(answer, case.fact)
+            if raw is not None:
+                found[case.fact] = [Observation("third", company, "page", raw)]
+        return found, None
+
+    def _reread(self, slot: str) -> tuple[dict[str, list[Observation]], str | None]:
+        answers = self.document.reread(slot)
+        if answers is None:
+            return {}, f"The {slot} reader could not be reached for every page, so nothing changed."
+        company = self.document.slots[slot][0]
+        found = {}
+        for case in self.cases:
+            readings = [(page, parse_answer(answer, case.fact)) for page, answer in answers]
+            if any(raw is None for _, raw in readings):
+                continue
+            # The page is known here; models often report the printed page number instead.
+            found[case.fact] = [
+                Observation(slot, company, "crop", replace(raw, page=page)) for page, raw in readings
+            ]
+        return found, None
+
+    def _translate(self, case: _FactCase) -> str:
+        document = self.document
+        quotes = case.quotes()
+        if case.compared or len(quotes) < 2 or document.translations >= config.MAX_TRANSLATIONS_PER_DOCUMENT:
+            return "The quotes were not compared."
+        case.compared = True
+        document.translations += 1
+        translator, prompt = document.agent.translator, prompts.translate_prompt(quotes[0], quotes[1])
         try:
-            answer = self.document.run.call(
+            answer = document.run.call(
                 translator,
                 lambda timeout: translator.complete_json(prompt, images=[], text=None, timeout=timeout),
             )
@@ -448,6 +512,26 @@ class _FactCase:
         if same == "no":
             return "The two quotes appear to say different things."
         return "It is unclear whether the two quotes say the same thing."
+
+
+def _allowed(name: str, arguments: dict[str, Any], tools: list[dict[str, Any]]) -> bool:
+    for tool in tools:
+        function = tool["function"]
+        if function["name"] != name:
+            continue
+        for key, schema in function["parameters"]["properties"].items():
+            if key == "reason":
+                continue
+            value = arguments.get(key)
+            if "enum" in schema:
+                if not isinstance(value, str) or value not in schema["enum"]:
+                    return False
+            elif not isinstance(value, int) or isinstance(value, bool):
+                return False
+            elif not schema["minimum"] <= value <= schema["maximum"]:
+                return False
+        return True
+    return False
 
 
 class Agent:
@@ -478,39 +562,29 @@ class Agent:
         """
         run = _Run(budget)
         cases: list[_FactCase] = []
+        rounds: list[_Rounds] = []
         if budget >= config.MIN_CALL_SECONDS:
             # The contract first: it holds the terms the worker is about to sign.
             for source in sorted(documents, key=lambda item: item.kind != "contract"):
                 names = eligible(source)
                 if names:
                     document = _Document(source, names, self, run)
-                    cases.extend(_FactCase(document, name) for name in names)
+                    own = [_FactCase(document, name) for name in names]
+                    cases.extend(own)
+                    rounds.append(_Rounds(document, own))
 
-        finished: Queue[None] = Queue()
-        slots = Semaphore(config.PARALLEL_FACTS)
-        waiting = list(cases)
-        waiting_lock = Lock()
-
-        def work() -> None:
-            with slots:
-                with waiting_lock:
-                    case = waiting.pop(0)
-                try:
-                    run.timeout()
-                    case.resolve()
-                except Exception:
-                    # Any failure leaves the fact as cannot_verify.
-                    pass
-                finally:
-                    finished.put(None)
-
-        for _ in cases:
-            Thread(target=work, daemon=True).start()
-        for _ in cases:
+        def work(one: _Rounds) -> None:
             try:
-                finished.get(timeout=max(0.0, run.end - monotonic()))
-            except Empty:
-                break
+                one.run()
+            except Exception:
+                # Any failure leaves the facts still open as cannot_verify.
+                pass
+
+        threads = [Thread(target=work, args=(one,), daemon=True) for one in rounds]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=max(0.0, run.end - monotonic()))
 
         with run.lock:
             run.closed = True
@@ -522,7 +596,10 @@ class Agent:
                 trace = {**case.trace, "steps": list(case.trace["steps"])}
                 last = trace["steps"][-1]["action"] if trace["steps"] else None
                 if key not in accepted and (last is None or (out_of_time and last not in (*FINISHING, "limit"))):
-                    why = "the time limit for this check was reached" if out_of_time else "this step failed"
+                    why = (
+                        "the time limit for this check was reached" if out_of_time
+                        else "no step settled this term"
+                    )
                     _add_step(trace, "limit", why, "The term stays 'Cannot verify'.")
                 traces.append(trace)
 

@@ -18,6 +18,8 @@ ZOOM_PDF_DPI = 300
 BANDS = ((0.0, 0.62), (0.38, 1.0))
 MAX_BAND_SIDE = 2200
 MAX_FULL_SIDE = 2400
+# A PDF page is never rendered larger than this: enough for any section sent.
+MAX_RENDER_SIDE = 3600
 MAX_ZOOM = 2.0
 
 
@@ -26,7 +28,8 @@ def render_pages(contents: bytes, extension: str, *, dpi: int = READ_PDF_DPI) ->
         with pymupdf.open(stream=contents, filetype="pdf") as document:
             pages = []
             for page in document:
-                pix = page.get_pixmap(dpi=dpi, alpha=False)
+                longest = max(page.rect.width, page.rect.height)
+                pix = page.get_pixmap(dpi=min(dpi, int(MAX_RENDER_SIDE * 72 / longest)), alpha=False)
                 pages.append(Image.frombytes("RGB", [pix.width, pix.height], pix.samples))
             return pages
     with Image.open(io.BytesIO(contents)) as raw:
