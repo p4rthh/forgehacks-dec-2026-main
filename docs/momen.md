@@ -53,7 +53,8 @@ Momen enforces this. The filters in the client only choose what to ask for. A pe
 | `account`, role tables | nothing | nothing | nothing |
 
 - Nobody can read the owner column. Momen still lets a `where` filter test it, so a support member who tries numbers can work out which shared cases belong to one account. That gives a number, not a name.
-- Nobody can update a fact or a share, or set a case's id, date or consent time. A new case starts as `new`.
+- Nobody can set a case's id, date or consent time. A new case starts as `new`.
+- There is no update permission on facts or shares, but Momen does not ask for one when an insert collides (`on_conflict`). So a worker can overwrite the facts and share of **their own** case, which they could also do by deleting and inserting again. So do not treat a shared case as frozen at the moment of consent. It does not reach anyone else's rows: the access check tries.
 - A case can be deleted only once its facts and share are gone, so none are orphaned. The client deletes all three in one transaction.
 - Nobody can give themselves a role.
 - No actionflow, API or AI permission is granted to any role.
@@ -115,8 +116,10 @@ The server cannot check:
 
 Platform behaviour we could not switch off. None of it returned case contents:
 
+- **An insert with `on_conflict` updates rows without update permission** (see above). Check this again before adding any table where a person may insert but must not change.
+
 - **Signed out**, `getTableCount` returns the exact number of rows in any table, so anyone can learn how many cases and shares exist.
-- **Signed out**, `imagePresignedUrlV2` hands out upload addresses (storage abuse).
+- **Signed out**, `filePresignedUrlV2` and `imagePresignedUrlV2` hand out upload addresses (storage abuse).
 - **Signed in**, `importFromCsvFile` accepts a task. In our tries every task failed inside Momen and wrote nothing. If Momen fixes that error, check again that a user cannot import rows they may not insert.
 - **Signed in**, `fz_testCondition` (evaluates a condition written in MVEL) can be called. We only sent a trivial one, which returned a server error, and did not probe what it can reach. Worth asking Momen about.
 - Deregistering leaves an empty account row, and the old token keeps working until it expires.

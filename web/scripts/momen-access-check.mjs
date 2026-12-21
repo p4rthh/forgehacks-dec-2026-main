@@ -209,6 +209,14 @@ const DELETE_PARTS = (id) => ({
   "its share": `mutation { delete_case_share(where: { saved_case_id: { _eq: ${id} } }) { affected_rows } }`,
 });
 const ALL_FACTS = "id saved_case_id fact promise_number contract_number";
+// Inserts that turn into updates when the row is already there.
+const UPSERTS = (id) => ({
+  "a fact": `mutation { insert_case_fact(objects: [{ saved_case_id: ${id}, fact: basic_pay, status: same,
+    promise_status: read, contract_status: read }],
+    on_conflict: { constraint: case_fact_one_per_fact, update_columns: [status] }) { affected_rows } }`,
+  "the share": `mutation { insert_case_share_one(object: { saved_case_id: ${id}, recruiter_name: "Other" },
+    on_conflict: { constraint: case_share_saved_case_id_key, update_columns: [recruiter_name] }) { id } }`,
+});
 
 async function signedOut(privateCase, sharedCase) {
   const who = "signed-out";
@@ -268,6 +276,9 @@ async function otherWorker(privateCase, sharedCase, ownCase) {
     await refused(who, `add a fact to A's ${label} case`, token, INSERT_FACT(id));
     await refused(who, `attach a share to A's ${label} case`, token, INSERT_SHARE(id));
     for (const [what, query] of Object.entries(DELETE_PARTS(id))) await refused(who, `delete ${what} (A's ${label})`, token, query);
+    for (const [what, query] of Object.entries(UPSERTS(id))) await refused(who, `overwrite ${what} of A's ${label} case by upsert`, token, query);
+    await refused(who, `save own case with A's ${label} case as its share`, token,
+      INSERT_CASE(B.id, `, share: { data: { saved_case_id: ${id} } }`));
     await returns(who, `open A's ${label} case`, () => B.api.getCase(id), (value) => value === null);
     await returns(who, `delete A's ${label} case`, () => B.api.deleteCase(id), (value) => value === false);
     await rejects(who, `set A's ${label} status`, () => B.api.setStatus(id, "closed"));
@@ -288,8 +299,9 @@ async function otherWorker(privateCase, sharedCase, ownCase) {
   await rejects(who, "list shared cases", () => B.api.listShared());
   await rejects(who, "look up recruiter matches", () => B.api.recruiterMatches(sharedCase));
   // B must get an answer holding B's own row, so silence does not count as a refusal.
-  const watched = await subscribe(token, "subscription { saved_case { id owner_account_id } }");
-  note(watched.includes(`"id":${ownCase},`) && ![privateCase, sharedCase].some((id) => watched.includes(`"id":${id},`)),
+  const watched = await subscribe(token, "subscription { saved_case { id } }");
+  const sees = (id) => watched.includes(`"id":${id}}`);
+  note(sees(ownCase) && !sees(privateCase) && !sees(sharedCase),
     who, "subscription", "watch cases: only my own", watched.slice(0, 160));
   const shares = await subscribe(token, "subscription { case_share { saved_case_id } }");
   note(shares.includes(`"saved_case_id":${ownCase}}`) && !shares.includes(`"saved_case_id":${sharedCase}}`),
@@ -317,12 +329,6 @@ async function ownCase(privateCase, sharedCase) {
   await refused(who, "add a fact to no case", token, `mutation { insert_case_fact(objects: [{ fact: total_pay, status: same,
     promise_status: read, contract_status: read }]) { affected_rows } }`);
   await refused(who, "share no case", token, 'mutation { insert_case_share_one(object: { recruiter_name: "Invented" }) { id } }');
-  await refused(who, "overwrite a fact by upsert", token, `mutation { insert_case_fact(objects: [{ saved_case_id: ${privateCase},
-    fact: basic_pay, status: same, promise_status: read, contract_status: read }],
-    on_conflict: { constraint: case_fact_one_per_fact, update_columns: [status] }) { affected_rows } }`);
-  await refused(who, "overwrite a share by upsert", token, `mutation { insert_case_share_one(
-    object: { saved_case_id: ${sharedCase}, recruiter_name: "Other" },
-    on_conflict: { constraint: case_share_saved_case_id_key, update_columns: [recruiter_name] }) { id } }`);
   await refused(who, "read own account number column", token, "{ saved_case { owner_account_id } }");
   await refused(who, "change a saved fact", token,
     `mutation { update_case_fact(where: { saved_case_id: { _eq: ${privateCase} } }, _set: { contract_number: 1 }) { affected_rows } }`);
@@ -331,6 +337,20 @@ async function ownCase(privateCase, sharedCase) {
   const columns = await gql(token, "{ case_share { id recruiter_name recruiter_licence } }");
   note(!columns.text.includes(run), who, "raw", "read back own recruiter columns", evidence(columns));
   await refused(who, "delete a case but leave its facts and share", token, DELETE_PARTS(sharedCase)["the case"]);
+}
+
+/**
+ * Momen does not ask for update permission when an insert collides. It only reaches rows the
+ * worker may insert, which they may also delete and insert again, so it is reported, not failed.
+ */
+async function ownUpsert() {
+  const id = await A.api.saveCase(result, "AE");
+  await A.api.setSharing(id, { shared: true, recruiter: { name: "Invented" } });
+  for (const [what, query] of Object.entries(UPSERTS(id))) {
+    const reply = await gql(A.token, query);
+    if (!nothing(reply)) gap("worker A", `can overwrite ${what} of their own case by upsert (update is otherwise denied)`, evidence(reply));
+  }
+  await A.api.deleteCase(id);
 }
 
 async function selfGrant(sharedCase) {
@@ -413,6 +433,7 @@ async function supportBeforeAndAfter(privateCase, sharedCase, otherShared) {
   await refused(who, "share a worker's case for them", token, INSERT_SHARE(privateCase));
   await refused(who, "save a case in A's name", token, INSERT_CASE(A.id));
   for (const [what, query] of Object.entries(DELETE_PARTS(sharedCase))) await refused(who, `delete ${what} of a shared case`, token, query);
+  for (const [what, query] of Object.entries(UPSERTS(sharedCase))) await refused(who, `overwrite ${what} of a shared case by upsert`, token, query);
   await returns(who, "delete a worker's shared case", () => S.api.deleteCase(sharedCase), (value) => value === false);
   await returns("worker A", "case is intact afterwards", () => A.api.getCase(sharedCase),
     (c) => !!c?.sharedAt && c.facts.length === result.facts.length);
@@ -527,6 +548,7 @@ try {
   await signedOut(privateCase, sharedCase);
   await otherWorker(privateCase, sharedCase, otherShared);
   await ownCase(privateCase, sharedCase);
+  await ownUpsert();
   await selfGrant(sharedCase);
   await accountData();
   await supportBeforeAndAfter(privateCase, sharedCase, otherShared);
