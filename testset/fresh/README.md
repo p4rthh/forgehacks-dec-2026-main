@@ -1,0 +1,55 @@
+# Fresh hard contracts (`testset/fresh`), issue #23
+
+**Do not look at results from these cases while changing prompts, models or rules.** They are run once, at the end, to report the accuracy of the final reader pair and the disagreement agent. No reader has been run on them.
+
+12 invented cases on official public contract forms, in the same `truth.json` shape as `testset/hard/`. Every name, number and filled value is made up. No real worker's contract is used.
+
+| Case | Slice | Country | What makes it hard | Job promise against contract |
+|---|---|---|---|---|
+| HF01 | typed_fill | Saudi Arabia | optional social-insurance deduction clause | equal |
+| HF02 | typed_fill | Qatar | English line disagrees on the food allowance; weekly hours split over two pages; conditional loan deduction | worse |
+| HF03 | typed_fill | Kuwait | job left blank on a domestic-worker contract; 12-hour day printed | worse |
+| HF04 | stamped | UAE | hours, rest day and fees not stated | worse |
+| HF05 | stamped, low contrast | Oman | only salary filled; most facts not stated | worse |
+| HF06 | stamped | Saudi Arabia | Arabic-Indic digits; only weekly hours filled | equal |
+| HF07 | phone_photo_1280 | Qatar | English line disagrees on probation | worse |
+| HF08 | phone_photo_1280 | UAE | job and allowance left blank | worse |
+| HF09 | phone_photo_1280 | Kuwait | pay written in digits and words | equal |
+| HF10 | handwriting_style | Saudi Arabia | handwriting-style entries | equal |
+| HF11 | handwriting_style | Oman | salary left blank | worse |
+| HF12 | handwriting_style | Qatar | Arabic-Indic digits | better |
+
+## Forms and sources
+
+**All five layouts were also used in `testset/hard/`, so the models have seen these printed pages before. Only the filled values, blanks and page treatment are new.** Report these numbers as "new values on known forms", not as unseen layouts.
+
+| Form (`template`) | Taken from | Original source |
+|---|---|---|
+| `saudi_estigdam` | `testset/public_contracts/saudi_estigdam_unified.pdf`, pages 2-4 | https://www.estigdam.com/attachments/6/ |
+| `uae_fahr_noncitizen` | `testset/public_contracts/uae_fahr_non_citizen.pdf` | https://www.fahr.gov.ae/portal/userfiles/assets/documents/b8de69d7.pdf |
+| `qatar_mec` | page images of case H03 | `qatar_mec.pdf`, see `testset/hard/method.md` |
+| `kuwait_visa20_scan` | page images of case H02 | `kuwait_visa20_scan.pdf`, see `testset/hard/method.md` |
+| `oman_housemaid` | page images of case H08, its values erased | `oman_housemaid.pdf`, see `testset/hard/method.md` |
+
+The pages were taken from this repository on 2026-12-22. No form was downloaded again.
+
+## How truth was decided
+
+Truth was written in `specs.py` from the values filled in and the clauses the forms print, before any model read a page. Rules follow `testset/hard/method.md`:
+
+- `total_pay` is basic pay plus cash allowances. Food or housing given in kind is not an allowance.
+- 48 weekly hours with one rest day count as `daily_hours` 8.
+- Qatar's deduction for repaying a loan is conditional, so `deductions_permitted` is `"not stated"`. Saudi's optional social-insurance deduction counts as `true`.
+- The added English lines in HF02 and HF07 are ours, not part of the form. Truth follows the Arabic, and `ar_en_disagree` names the facts. The scorer treats them like any other fact, so a reader that answers "cannot verify" there is counted as not correct.
+
+`truth.json` also carries `evidence` (words and page), `promise`, `promise_relation` and `promises/<case>.txt`. The scorer ignores them.
+
+## Limits
+
+- Handwriting-style entries are drawn by computer (Ink Free for Latin digits, a distorted Naskh for Arabic). Real handwriting is harder.
+- Phone photos, stamps and signatures are simulated.
+- The Gemini review of truth against page images is still pending.
+
+## Commands
+
+`python -m testset.fresh.build` redraws the pages from `specs.py`. It depends on installed fonts, so do not rebuild after the final run has started. `pytest testset/fresh` checks files, truth and scorer format without calling any model. To record readings at the end, pass `--hard-dir testset/fresh` to `testset.hard_record`.

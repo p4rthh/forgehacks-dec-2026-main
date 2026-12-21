@@ -1,0 +1,1292 @@
+{
+  "HF01": {
+    "case_id": "HF01",
+    "case_type": "typed_fill",
+    "country": "Saudi Arabia",
+    "template": "saudi_estigdam",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "2100 SAR",
+      "allowances": "400 SAR",
+      "total_pay": "2500 SAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "electrician",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": true
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 2,
+          "text": "أجراً أساسياً قدره: 2100",
+          "filled": true
+        }
+      ],
+      "allowances": [
+        {
+          "page": 2,
+          "text": "بدلات: بدل سكن 400 ريال سعودي شهرياً",
+          "filled": true
+        }
+      ],
+      "total_pay": [
+        {
+          "page": 2,
+          "text": "أجراً أساسياً قدره: 2100",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "بدلات: بدل سكن 400 ريال سعودي شهرياً",
+          "filled": true
+        }
+      ],
+      "daily_hours": [
+        {
+          "page": 1,
+          "text": "ساعات العمل يومياً: 8",
+          "filled": true
+        }
+      ],
+      "days_off": [
+        {
+          "page": 1,
+          "text": "أيام العمل في الأسبوع: 6",
+          "filled": true
+        }
+      ],
+      "job_title": [
+        {
+          "page": 1,
+          "text": "بوظيفة: كهربائي",
+          "filled": true
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "مدة هذا العقد: 24 شهراً",
+          "filled": true
+        }
+      ],
+      "probation_days": [
+        {
+          "page": 1,
+          "text": "فترة تجربة مدتها: 90",
+          "filled": true
+        }
+      ],
+      "recruitment_fees_paid_by": [
+        {
+          "page": 2,
+          "text": "يتحمل الطرف الأول رسوم (استقدام الطرف الثاني)/(نقل خدماته إليه)",
+          "filled": false
+        }
+      ],
+      "passport_kept_by_employer": null,
+      "deductions_permitted": [
+        {
+          "page": 3,
+          "text": "الموافقة على استقطاع الطرف الأول للنسبة المقررة عليه من الأجر الشهري للاشتراك في المؤسسة العامة للتأمينات الاجتماعية",
+          "filled": false
+        }
+      ]
+    },
+    "promise": {
+      "basic_pay": "2100 SAR",
+      "allowances": "400 SAR",
+      "total_pay": "2500 SAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "electrician",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF01.txt",
+    "promise_relation": "equal",
+    "ar_en_disagree": [],
+    "source": {
+      "link": "https://www.estigdam.com/attachments/6/",
+      "note": "Saudi Unified Employment Contract, pages 2-4; copy committed in testset/public_contracts",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF02": {
+    "case_id": "HF02",
+    "case_type": "typed_fill",
+    "country": "Qatar",
+    "template": "qatar_mec",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1500 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "1800 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "welder",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 1,
+          "text": "وبراتب شهري وقدره: 1500",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "أجرًا أساسيًا قدره: 1500",
+          "filled": true
+        }
+      ],
+      "allowances": [
+        {
+          "page": 3,
+          "text": "بدل طعام قدره ٣٠٠ ريال قطري",
+          "filled": false
+        }
+      ],
+      "total_pay": [
+        {
+          "page": 1,
+          "text": "وبراتب شهري وقدره: 1500",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "أجرًا أساسيًا قدره: 1500",
+          "filled": true
+        },
+        {
+          "page": 3,
+          "text": "بدل طعام قدره ٣٠٠ ريال قطري",
+          "filled": false
+        }
+      ],
+      "daily_hours": [
+        {
+          "page": 2,
+          "text": "عدد ساعات العمل الأساسية (٤٨ ساعة",
+          "filled": false
+        },
+        {
+          "page": 3,
+          "text": "أسبوعيًا)",
+          "filled": false
+        }
+      ],
+      "days_off": [
+        {
+          "page": 3,
+          "text": "ويحق للطرف الثاني الحصول على يوم راحة أسبوعية مدفوعة الأجر كل أسبوع",
+          "filled": false
+        }
+      ],
+      "job_title": [
+        {
+          "page": 1,
+          "text": "بوظيفة: لحّام",
+          "filled": true
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "مدة هذا العقد هي سنتان",
+          "filled": false
+        }
+      ],
+      "probation_days": [
+        {
+          "page": 1,
+          "text": "وتُعتبر الأشهر الثلاثة الأولى فترة تجربة",
+          "filled": false
+        }
+      ],
+      "recruitment_fees_paid_by": null,
+      "passport_kept_by_employer": null,
+      "deductions_permitted": null
+    },
+    "promise": {
+      "basic_pay": "1900 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "2200 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "welder",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": false
+    },
+    "promise_file": "promises/HF02.txt",
+    "promise_relation": "worse",
+    "ar_en_disagree": [
+      "allowances",
+      "total_pay"
+    ],
+    "source": {
+      "link": null,
+      "note": "qatar_mec.pdf as listed in testset/hard/method.md; reused from the unfilled case H03",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF03": {
+    "case_id": "HF03",
+    "case_type": "typed_fill",
+    "country": "Kuwait",
+    "template": "kuwait_visa20_scan",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "120 KWD",
+      "allowances": "not stated",
+      "total_pay": "120 KWD",
+      "daily_hours": 12,
+      "days_off": 1,
+      "job_title": "not stated",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": "not stated"
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 1,
+          "text": "على أن لا يقل عن: 120",
+          "filled": true
+        },
+        {
+          "page": 1,
+          "text": "دينار كويتي: مائة وعشرون",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "نظير أجر شهرياً مقداره: 120",
+          "filled": true
+        }
+      ],
+      "allowances": null,
+      "total_pay": [
+        {
+          "page": 1,
+          "text": "على أن لا يقل عن: 120",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "نظير أجر شهرياً مقداره: 120",
+          "filled": true
+        }
+      ],
+      "daily_hours": [
+        {
+          "page": 2,
+          "text": "لا يجوز تشغيل الطرف الثاني أكثر من 12 ساعة يومياً",
+          "filled": false
+        }
+      ],
+      "days_off": [
+        {
+          "page": 2,
+          "text": "أحقية الطرف الثاني في الحصول على يوم راحة أسبوعية مدفوع الأجر",
+          "filled": false
+        }
+      ],
+      "job_title": null,
+      "contract_length_months": [
+        {
+          "page": 2,
+          "text": "مدة هذه العقد سنتان",
+          "filled": false
+        }
+      ],
+      "probation_days": null,
+      "recruitment_fees_paid_by": [
+        {
+          "page": 1,
+          "text": "يتحمل مصاريف استقدام الطرف الثاني ولا يجوز له الرجوع بها عليه",
+          "filled": false
+        }
+      ],
+      "passport_kept_by_employer": [
+        {
+          "page": 2,
+          "text": "ويحظر على الطرف الأول الاحتفاظ بها إلا بناء على موافقة الطرف الثاني",
+          "filled": false
+        }
+      ],
+      "deductions_permitted": null
+    },
+    "promise": {
+      "basic_pay": "120 KWD",
+      "allowances": "not stated",
+      "total_pay": "120 KWD",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "housemaid",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF03.txt",
+    "promise_relation": "worse",
+    "ar_en_disagree": [],
+    "source": {
+      "link": null,
+      "note": "kuwait_visa20_scan.pdf as listed in testset/hard/method.md; reused from the unfilled case H02",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF04": {
+    "case_id": "HF04",
+    "case_type": "stamped",
+    "country": "UAE",
+    "template": "uae_fahr_noncitizen",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "4500 AED",
+      "allowances": "500 AED",
+      "total_pay": "5000 AED",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "electrical_technician",
+      "contract_length_months": 12,
+      "probation_days": 180,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 1,
+          "text": "براتب شهري أساسي قدره: 4500",
+          "filled": true
+        }
+      ],
+      "allowances": [
+        {
+          "page": 1,
+          "text": "العلاوة التكميلية قدرها: 500",
+          "filled": true
+        }
+      ],
+      "total_pay": [
+        {
+          "page": 1,
+          "text": "براتب شهري أساسي قدره: 4500",
+          "filled": true
+        },
+        {
+          "page": 1,
+          "text": "العلاوة التكميلية قدرها: 500",
+          "filled": true
+        }
+      ],
+      "daily_hours": null,
+      "days_off": null,
+      "job_title": [
+        {
+          "page": 1,
+          "text": "بوظيفة: فني كهرباء",
+          "filled": true
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "مدة هذا العقد ( سنة )",
+          "filled": false
+        }
+      ],
+      "probation_days": [
+        {
+          "page": 2,
+          "text": "يخضع \"الطرف الثاني\" لفترة اختبار مدتها ستة أشهر",
+          "filled": false
+        }
+      ],
+      "recruitment_fees_paid_by": null,
+      "passport_kept_by_employer": null,
+      "deductions_permitted": null
+    },
+    "promise": {
+      "basic_pay": "4500 AED",
+      "allowances": "1500 AED",
+      "total_pay": "6000 AED",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "electrical_technician",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF04.txt",
+    "promise_relation": "worse",
+    "ar_en_disagree": [],
+    "source": {
+      "link": "https://www.fahr.gov.ae/portal/userfiles/assets/documents/b8de69d7.pdf",
+      "note": "FAHR full-time contract for non-citizens; copy committed in testset/public_contracts",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF05": {
+    "case_id": "HF05",
+    "case_type": "stamped",
+    "country": "Oman",
+    "template": "oman_housemaid",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "90 OMR",
+      "allowances": "not stated",
+      "total_pay": "90 OMR",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "housemaid",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 1,
+          "text": "راتباً شهرياً وقدره: 90",
+          "filled": true
+        }
+      ],
+      "allowances": null,
+      "total_pay": [
+        {
+          "page": 1,
+          "text": "راتباً شهرياً وقدره: 90",
+          "filled": true
+        }
+      ],
+      "daily_hours": null,
+      "days_off": null,
+      "job_title": [
+        {
+          "page": 1,
+          "text": "في وظيفة عاملة منزل",
+          "filled": false
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "يكون هذا الاتفاق ساري المفعول لمدة سنتين",
+          "filled": false
+        }
+      ],
+      "probation_days": null,
+      "recruitment_fees_paid_by": null,
+      "passport_kept_by_employer": null,
+      "deductions_permitted": null
+    },
+    "promise": {
+      "basic_pay": "120 OMR",
+      "allowances": "not stated",
+      "total_pay": "120 OMR",
+      "daily_hours": "not stated",
+      "days_off": 1,
+      "job_title": "housemaid",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": false
+    },
+    "promise_file": "promises/HF05.txt",
+    "promise_relation": "worse",
+    "ar_en_disagree": [],
+    "source": {
+      "link": null,
+      "note": "oman_housemaid.pdf as listed in testset/hard/method.md; reused from case H08 with its values erased",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF06": {
+    "case_id": "HF06",
+    "case_type": "stamped",
+    "country": "Saudi Arabia",
+    "template": "saudi_estigdam",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1700 SAR",
+      "allowances": "200 SAR",
+      "total_pay": "1900 SAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "AC_technician",
+      "contract_length_months": 12,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": true
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 2,
+          "text": "أجراً أساسياً قدره: ١٧٠٠",
+          "filled": true
+        }
+      ],
+      "allowances": [
+        {
+          "page": 2,
+          "text": "بدلات: بدل نقل ٢٠٠ ريال سعودي شهرياً",
+          "filled": true
+        }
+      ],
+      "total_pay": [
+        {
+          "page": 2,
+          "text": "أجراً أساسياً قدره: ١٧٠٠",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "بدلات: بدل نقل ٢٠٠ ريال سعودي شهرياً",
+          "filled": true
+        }
+      ],
+      "daily_hours": [
+        {
+          "page": 1,
+          "text": "ساعة عمل أسبوعياً: ٤٨",
+          "filled": true
+        }
+      ],
+      "days_off": [
+        {
+          "page": 1,
+          "text": "أيام العمل في الأسبوع: ٦",
+          "filled": true
+        }
+      ],
+      "job_title": [
+        {
+          "page": 1,
+          "text": "بوظيفة: فني تكييف",
+          "filled": true
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "مدة هذا العقد: ١٢ شهراً",
+          "filled": true
+        }
+      ],
+      "probation_days": [
+        {
+          "page": 1,
+          "text": "فترة تجربة مدتها: ٩٠",
+          "filled": true
+        }
+      ],
+      "recruitment_fees_paid_by": [
+        {
+          "page": 2,
+          "text": "يتحمل الطرف الأول رسوم (استقدام الطرف الثاني)/(نقل خدماته إليه)",
+          "filled": false
+        }
+      ],
+      "passport_kept_by_employer": null,
+      "deductions_permitted": [
+        {
+          "page": 3,
+          "text": "الموافقة على استقطاع الطرف الأول للنسبة المقررة عليه من الأجر الشهري للاشتراك في المؤسسة العامة للتأمينات الاجتماعية",
+          "filled": false
+        }
+      ]
+    },
+    "promise": {
+      "basic_pay": "1700 SAR",
+      "allowances": "200 SAR",
+      "total_pay": "1900 SAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "AC_technician",
+      "contract_length_months": 12,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF06.txt",
+    "promise_relation": "equal",
+    "ar_en_disagree": [],
+    "source": {
+      "link": "https://www.estigdam.com/attachments/6/",
+      "note": "Saudi Unified Employment Contract, pages 2-4; copy committed in testset/public_contracts",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF07": {
+    "case_id": "HF07",
+    "case_type": "phone_photo_1280",
+    "country": "Qatar",
+    "template": "qatar_mec",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1200 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "1500 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "mason",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 1,
+          "text": "وبراتب شهري وقدره: 1200",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "أجرًا أساسيًا قدره: 1200",
+          "filled": true
+        }
+      ],
+      "allowances": [
+        {
+          "page": 3,
+          "text": "بدل طعام قدره ٣٠٠ ريال قطري",
+          "filled": false
+        }
+      ],
+      "total_pay": [
+        {
+          "page": 1,
+          "text": "وبراتب شهري وقدره: 1200",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "أجرًا أساسيًا قدره: 1200",
+          "filled": true
+        },
+        {
+          "page": 3,
+          "text": "بدل طعام قدره ٣٠٠ ريال قطري",
+          "filled": false
+        }
+      ],
+      "daily_hours": [
+        {
+          "page": 2,
+          "text": "عدد ساعات العمل الأساسية (٤٨ ساعة",
+          "filled": false
+        },
+        {
+          "page": 3,
+          "text": "أسبوعيًا)",
+          "filled": false
+        }
+      ],
+      "days_off": [
+        {
+          "page": 3,
+          "text": "ويحق للطرف الثاني الحصول على يوم راحة أسبوعية مدفوعة الأجر كل أسبوع",
+          "filled": false
+        }
+      ],
+      "job_title": [
+        {
+          "page": 1,
+          "text": "بوظيفة: بنّاء",
+          "filled": true
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "مدة هذا العقد هي سنتان",
+          "filled": false
+        }
+      ],
+      "probation_days": [
+        {
+          "page": 1,
+          "text": "وتُعتبر الأشهر الثلاثة الأولى فترة تجربة",
+          "filled": false
+        }
+      ],
+      "recruitment_fees_paid_by": null,
+      "passport_kept_by_employer": null,
+      "deductions_permitted": null
+    },
+    "promise": {
+      "basic_pay": "1400 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "1700 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "mason",
+      "contract_length_months": 24,
+      "probation_days": 180,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF07.txt",
+    "promise_relation": "worse",
+    "ar_en_disagree": [
+      "probation_days"
+    ],
+    "source": {
+      "link": null,
+      "note": "qatar_mec.pdf as listed in testset/hard/method.md; reused from the unfilled case H03",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF08": {
+    "case_id": "HF08",
+    "case_type": "phone_photo_1280",
+    "country": "UAE",
+    "template": "uae_fahr_noncitizen",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "3200 AED",
+      "allowances": "not stated",
+      "total_pay": "3200 AED",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "not stated",
+      "contract_length_months": 12,
+      "probation_days": 180,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 1,
+          "text": "براتب شهري أساسي قدره: 3200",
+          "filled": true
+        }
+      ],
+      "allowances": null,
+      "total_pay": [
+        {
+          "page": 1,
+          "text": "براتب شهري أساسي قدره: 3200",
+          "filled": true
+        }
+      ],
+      "daily_hours": null,
+      "days_off": null,
+      "job_title": null,
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "مدة هذا العقد ( سنة )",
+          "filled": false
+        }
+      ],
+      "probation_days": [
+        {
+          "page": 2,
+          "text": "يخضع \"الطرف الثاني\" لفترة اختبار مدتها ستة أشهر",
+          "filled": false
+        }
+      ],
+      "recruitment_fees_paid_by": null,
+      "passport_kept_by_employer": null,
+      "deductions_permitted": null
+    },
+    "promise": {
+      "basic_pay": "3200 AED",
+      "allowances": "400 AED",
+      "total_pay": "3600 AED",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "security_guard",
+      "contract_length_months": 12,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF08.txt",
+    "promise_relation": "worse",
+    "ar_en_disagree": [],
+    "source": {
+      "link": "https://www.fahr.gov.ae/portal/userfiles/assets/documents/b8de69d7.pdf",
+      "note": "FAHR full-time contract for non-citizens; copy committed in testset/public_contracts",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF09": {
+    "case_id": "HF09",
+    "case_type": "phone_photo_1280",
+    "country": "Kuwait",
+    "template": "kuwait_visa20_scan",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "150 KWD",
+      "allowances": "not stated",
+      "total_pay": "150 KWD",
+      "daily_hours": 12,
+      "days_off": 1,
+      "job_title": "cook",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": "not stated"
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 1,
+          "text": "على أن لا يقل عن: 150",
+          "filled": true
+        },
+        {
+          "page": 1,
+          "text": "دينار كويتي: مائة وخمسون",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "نظير أجر شهرياً مقداره: 150",
+          "filled": true
+        }
+      ],
+      "allowances": null,
+      "total_pay": [
+        {
+          "page": 1,
+          "text": "على أن لا يقل عن: 150",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "نظير أجر شهرياً مقداره: 150",
+          "filled": true
+        }
+      ],
+      "daily_hours": [
+        {
+          "page": 2,
+          "text": "لا يجوز تشغيل الطرف الثاني أكثر من 12 ساعة يومياً",
+          "filled": false
+        }
+      ],
+      "days_off": [
+        {
+          "page": 2,
+          "text": "أحقية الطرف الثاني في الحصول على يوم راحة أسبوعية مدفوع الأجر",
+          "filled": false
+        }
+      ],
+      "job_title": [
+        {
+          "page": 1,
+          "text": "المهنة: طباخ",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "بمهنة: طباخ",
+          "filled": true
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 2,
+          "text": "مدة هذه العقد سنتان",
+          "filled": false
+        }
+      ],
+      "probation_days": null,
+      "recruitment_fees_paid_by": [
+        {
+          "page": 1,
+          "text": "يتحمل مصاريف استقدام الطرف الثاني ولا يجوز له الرجوع بها عليه",
+          "filled": false
+        }
+      ],
+      "passport_kept_by_employer": [
+        {
+          "page": 2,
+          "text": "ويحظر على الطرف الأول الاحتفاظ بها إلا بناء على موافقة الطرف الثاني",
+          "filled": false
+        }
+      ],
+      "deductions_permitted": null
+    },
+    "promise": {
+      "basic_pay": "150 KWD",
+      "allowances": "not stated",
+      "total_pay": "150 KWD",
+      "daily_hours": "not stated",
+      "days_off": 1,
+      "job_title": "cook",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": false,
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF09.txt",
+    "promise_relation": "equal",
+    "ar_en_disagree": [],
+    "source": {
+      "link": null,
+      "note": "kuwait_visa20_scan.pdf as listed in testset/hard/method.md; reused from the unfilled case H02",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF10": {
+    "case_id": "HF10",
+    "case_type": "handwriting_style",
+    "country": "Saudi Arabia",
+    "template": "saudi_estigdam",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1600 SAR",
+      "allowances": "300 SAR",
+      "total_pay": "1900 SAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "plumber",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": true
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 2,
+          "text": "أجراً أساسياً قدره: 1600",
+          "filled": true
+        }
+      ],
+      "allowances": [
+        {
+          "page": 2,
+          "text": "بدلات: بدل سكن 300 ريال سعودي",
+          "filled": true
+        }
+      ],
+      "total_pay": [
+        {
+          "page": 2,
+          "text": "أجراً أساسياً قدره: 1600",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "بدلات: بدل سكن 300 ريال سعودي",
+          "filled": true
+        }
+      ],
+      "daily_hours": [
+        {
+          "page": 1,
+          "text": "ساعات العمل يومياً: 8",
+          "filled": true
+        }
+      ],
+      "days_off": [
+        {
+          "page": 1,
+          "text": "أيام العمل في الأسبوع: 6",
+          "filled": true
+        }
+      ],
+      "job_title": [
+        {
+          "page": 1,
+          "text": "بوظيفة: سباك",
+          "filled": true
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "مدة هذا العقد: 24",
+          "filled": true
+        }
+      ],
+      "probation_days": [
+        {
+          "page": 1,
+          "text": "فترة تجربة مدتها: 90",
+          "filled": true
+        }
+      ],
+      "recruitment_fees_paid_by": [
+        {
+          "page": 2,
+          "text": "يتحمل الطرف الأول رسوم (استقدام الطرف الثاني)/(نقل خدماته إليه)",
+          "filled": false
+        }
+      ],
+      "passport_kept_by_employer": null,
+      "deductions_permitted": [
+        {
+          "page": 3,
+          "text": "الموافقة على استقطاع الطرف الأول للنسبة المقررة عليه من الأجر الشهري للاشتراك في المؤسسة العامة للتأمينات الاجتماعية",
+          "filled": false
+        }
+      ]
+    },
+    "promise": {
+      "basic_pay": "1600 SAR",
+      "allowances": "300 SAR",
+      "total_pay": "1900 SAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "plumber",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "employer",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF10.txt",
+    "promise_relation": "equal",
+    "ar_en_disagree": [],
+    "source": {
+      "link": "https://www.estigdam.com/attachments/6/",
+      "note": "Saudi Unified Employment Contract, pages 2-4; copy committed in testset/public_contracts",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF11": {
+    "case_id": "HF11",
+    "case_type": "handwriting_style",
+    "country": "Oman",
+    "template": "oman_housemaid",
+    "num_pages": 2,
+    "truth": {
+      "basic_pay": "not stated",
+      "allowances": "not stated",
+      "total_pay": "not stated",
+      "daily_hours": "not stated",
+      "days_off": "not stated",
+      "job_title": "housemaid",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "evidence": {
+      "basic_pay": null,
+      "allowances": null,
+      "total_pay": null,
+      "daily_hours": null,
+      "days_off": null,
+      "job_title": [
+        {
+          "page": 1,
+          "text": "في وظيفة عاملة منزل",
+          "filled": false
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "يكون هذا الاتفاق ساري المفعول لمدة سنتين",
+          "filled": false
+        }
+      ],
+      "probation_days": null,
+      "recruitment_fees_paid_by": null,
+      "passport_kept_by_employer": null,
+      "deductions_permitted": null
+    },
+    "promise": {
+      "basic_pay": "100 OMR",
+      "allowances": "not stated",
+      "total_pay": "100 OMR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "housemaid",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF11.txt",
+    "promise_relation": "worse",
+    "ar_en_disagree": [],
+    "source": {
+      "link": null,
+      "note": "oman_housemaid.pdf as listed in testset/hard/method.md; reused from case H08 with its values erased",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  },
+  "HF12": {
+    "case_id": "HF12",
+    "case_type": "handwriting_style",
+    "country": "Qatar",
+    "template": "qatar_mec",
+    "num_pages": 3,
+    "truth": {
+      "basic_pay": "1400 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "1700 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "carpenter",
+      "contract_length_months": 24,
+      "probation_days": 90,
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "evidence": {
+      "basic_pay": [
+        {
+          "page": 1,
+          "text": "وبراتب شهري وقدره: ١٤٠٠",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "أجرًا أساسيًا قدره: ١٤٠٠",
+          "filled": true
+        }
+      ],
+      "allowances": [
+        {
+          "page": 3,
+          "text": "بدل طعام قدره ٣٠٠ ريال قطري",
+          "filled": false
+        }
+      ],
+      "total_pay": [
+        {
+          "page": 1,
+          "text": "وبراتب شهري وقدره: ١٤٠٠",
+          "filled": true
+        },
+        {
+          "page": 2,
+          "text": "أجرًا أساسيًا قدره: ١٤٠٠",
+          "filled": true
+        },
+        {
+          "page": 3,
+          "text": "بدل طعام قدره ٣٠٠ ريال قطري",
+          "filled": false
+        }
+      ],
+      "daily_hours": [
+        {
+          "page": 2,
+          "text": "عدد ساعات العمل الأساسية (٤٨ ساعة",
+          "filled": false
+        },
+        {
+          "page": 3,
+          "text": "أسبوعيًا)",
+          "filled": false
+        }
+      ],
+      "days_off": [
+        {
+          "page": 3,
+          "text": "ويحق للطرف الثاني الحصول على يوم راحة أسبوعية مدفوعة الأجر كل أسبوع",
+          "filled": false
+        }
+      ],
+      "job_title": [
+        {
+          "page": 1,
+          "text": "بوظيفة: نجار",
+          "filled": true
+        }
+      ],
+      "contract_length_months": [
+        {
+          "page": 1,
+          "text": "مدة هذا العقد هي سنتان",
+          "filled": false
+        }
+      ],
+      "probation_days": [
+        {
+          "page": 1,
+          "text": "وتُعتبر الأشهر الثلاثة الأولى فترة تجربة",
+          "filled": false
+        }
+      ],
+      "recruitment_fees_paid_by": null,
+      "passport_kept_by_employer": null,
+      "deductions_permitted": null
+    },
+    "promise": {
+      "basic_pay": "1300 QAR",
+      "allowances": "300 QAR",
+      "total_pay": "1600 QAR",
+      "daily_hours": 8,
+      "days_off": 1,
+      "job_title": "carpenter",
+      "contract_length_months": 24,
+      "probation_days": "not stated",
+      "recruitment_fees_paid_by": "not stated",
+      "passport_kept_by_employer": "not stated",
+      "deductions_permitted": "not stated"
+    },
+    "promise_file": "promises/HF12.txt",
+    "promise_relation": "better",
+    "ar_en_disagree": [],
+    "source": {
+      "link": null,
+      "note": "qatar_mec.pdf as listed in testset/hard/method.md; reused from the unfilled case H03",
+      "seen_in_hard_set": true,
+      "form_added": "2026-12-22"
+    }
+  }
+}
