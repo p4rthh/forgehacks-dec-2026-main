@@ -7,6 +7,7 @@ import json
 from threading import Thread
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from api.check_server import CheckServer, DEFAULT_ORIGIN
@@ -216,6 +217,20 @@ class ScamCheckTests(unittest.TestCase):
             "कॉपी नहीं, पासपोर्ट जमा करना होगा।",
             "Passport ki copy bhejo aur original passport agent ke paas jama karo.",
             "पासपोर्ट कंपनी के पास जमा करें, पैसे वापस नहीं मिलेंगे।",
+            "If you do not send your original passport, we will cancel the offer.",
+            "If you don't submit your original passport, you lose the job.",
+            "We will collect your original passport from the airport.",
+            "The agent will take your original passport from the hotel.",
+            "You must keep your passport in our office.",
+            "You must keep your passport with me.",
+            "Send a copy of your degree before submitting your original passport.",
+            "Send a copy of your ID then deposit your original passport.",
+            "We will hold valid passports until the visa ends.",
+            "We will hold a passport until the contract ends.",
+            "Passport jama karna hoga warna job nahi milegi.",
+            "Passport copy nahi, original jama karo.",
+            "Passport ki copy nahi chahiye, asli jama karna hoga.",
+            "Passport de do na.",
         ):
             with self.subTest(message=message):
                 self.assertTrue(self._demands(message))
@@ -246,6 +261,15 @@ class ScamCheckTests(unittest.TestCase):
             "Do not give your original passport, give a passport copy to our agent.",
             "We never keep your passport, just submit a passport copy to our agent.",
             "Please give your passport copy, not your original passport, to our agent.",
+            "Your passport will not be held, give a passport copy to our agent.",
+            "Do not send us your original passport, send a passport copy to our agent.",
+            "You keep your passport and send a passport copy to our agent.",
+            "Apna passport size photo agent ko de do.",
+            "अपना पासपोर्ट साइज फोटो एजेंट के पास जमा करें।",
+            "पासपोर्ट एजेंट के पास जमा न करें।",
+            "Passport agent ke paas jama na karein.",
+            "Passport ki copy bhejo, paise jama karo.",
+            "Candidates holding a valid passport can apply.",
         ):
             with self.subTest(message=message):
                 self.assertFalse(self._demands(message))
@@ -258,6 +282,8 @@ class ScamCheckTests(unittest.TestCase):
             "Salary 2500 (2000 basic + 500 food). Fee 9500. 2026 joining. Passport: 5000 rupees charge.",
             "1500-1750 AED, or 1250-1750 per month. 25000.00 per month, 30000.00 rupees, 50000.00/-, 25000.50 AED.",
             "Salary AED 1500-1750, fee Rs 25000-30000, total 1,50,000. Join by 12/12/2026.",
+            "15000-22500 per month, Rs 15000-22500, Salary 12500-17250, 12500-17250 rupees.",
+            "1500-1750 USD, 25000.00 BHD, 25000.50-30000.50 AED, package 15,00,000.",
         ):
             with self.subTest(message=message):
                 self.assertEqual(redact_for_kariaa(message), message)
@@ -284,6 +310,14 @@ class ScamCheckTests(unittest.TestCase):
             ("Passport no: 12345678 basic salary 2000", "12345678"), ("Visa no: 12345678 monthly", "12345678"),
             ("tg://resolve?domain=private_group", "private_group"), ("192.168.1.1/apply?token=secret", "secret"),
             ("my_site.example.com/apply?ref=secret", "secret"),
+            ("Pay 98765 (43210)", "43210"), ("Pay Rs 98765 (43210)", "43210"), ("Pay 98765(43210)", "43210"),
+            ("Pay Rs 98765 432 10", "98765"), ("Pay Rs 9876 543 210", "543"), ("Pay Rs 98765 432100", "432100"),
+            ("Pay Rs 987 654 3210", "987"), ("Call 9,876,543,210", "543"), ("Call 98,76,543,210", "543"),
+            ("Call 987,654,321", "654"), ("Aadhaar: 123,456,789", "456"), ("Aadhaar: 12,34,56,789,012", "789"),
+            ("Aadhaar: 1234,567,890", "890"), ("Passport: 1234,5678", "5678"), ("PAN: ABCDE 1234 F", "1234"),
+            ("PAN card no: ABCDE-1234-F", "1234"), ("Passport: AB 123456", "123456"),
+            ("Passport: 1234567 basic salary 2000", "1234567"), ("Visa: 1234567 monthly", "1234567"),
+            ("Aadhaar: 1234567 per month", "1234567"), ("Passport is 1234567 a month", "1234567"),
         ):
             with self.subTest(message=message):
                 self.assertNotIn(private, redact_for_kariaa(message))
@@ -297,11 +331,47 @@ class ScamCheckTests(unittest.TestCase):
                 self.assertEqual(check_message(message, consent=False)["state"], "could_not_check")
 
     def test_partly_untranslated_replies_are_could_not_check(self):
-        for reply in ("Urgent job offer Dubai, पैसे भेजें।", "aap jaldi paise bhejo, naukri pakki hai"):
+        for reply in ("Urgent job offer Dubai, पैसे भेजें।", "aap jaldi paise bhejo, naukri pakki hai",
+                      "Dubai job, 50 hazaar dena, khana rehna free, pagar 12 ghante."):
             for source in ({"original_text": "आज ही पैसे भेजें।"}, {"original_text": "", "image": b"x", "image_mime": "image/png"}):
                 with self.subTest(reply=reply, source=source), patch("api.scam_check._adaption_request", return_value=reply):
                     result = check_message(**source, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
                 self.assertEqual(result["state"], "could_not_check")
+
+    def test_an_echo_of_the_message_is_could_not_check(self):
+        for message in ("Urgent Dubai driver job, 50000 pehle send.", "Dubai driver job, 50000 bharo tomorrow."):
+            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value=message.lower()):
+                result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+            self.assertEqual(result["state"], "could_not_check")
+
+    def test_only_a_real_true_is_consent(self):
+        for consent in ("false", "true", 1):
+            result = check_message("Work as a cook.", consent=consent, kariaa=lambda _: self.fail("sent without consent"))
+            self.assertIs(result["consent_given"], False)
+
+    def test_endpoint_refuses_bad_consent_and_empty_text(self):
+        with self._server() as server:
+            for parts, code in (
+                ([("message_text", b"Work as a cook."), ("consent", b"true\xff")], "invalid_consent"),
+                ([("message_text", b"Work as a cook."), ("consent", b"yes")], "invalid_consent"),
+                ([("message_text", b"  "), ("consent", b"false")], "empty_message_text"),
+                ([("message_text", b"Work as a cook.")], "exactly_one_message_and_consent_required"),
+            ):
+                with self.subTest(code=code), self.assertRaises(HTTPError) as refused:
+                    self._message_request(server, parts)
+                self.assertEqual(json.loads(refused.exception.read())["error"], code)
+
+    def test_fixture_environment_switch_makes_no_upstream_call(self):
+        with patch.dict("os.environ", {"SAMEDEAL_FAKE_SCAM_CHECK": "1"}), self._server() as server, \
+                patch("api.scam_check._json_rpc", side_effect=AssertionError("network")):
+            _, payload, _ = self._message_request(server, [("message_text", b"Work as a cook."), ("consent", b"true")])
+        self.assertEqual(payload["kariaa_status"], "not_sent")
+
+    def test_a_typed_ellipsis_beside_a_cut_end_keeps_both_lines(self):
+        message = "Urgent offer for a kitchen helper.\nBefore the visa you must pay a registration fee of Rs 8,000\ntoday…"
+        evidence = "…e visa you must pay a registration fee of Rs 8,000 today…"
+        result = check_message(message, consent=True, kariaa=lambda _: [KariaaSignal("upfront_fee", "high", evidence)])
+        self.assertEqual(result["warnings"][0]["quote"], "\n".join(message.split("\n")[1:]))
 
     def test_a_kariaa_tool_error_is_not_a_clean_result(self):
         responses = iter([

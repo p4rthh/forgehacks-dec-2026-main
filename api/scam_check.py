@@ -50,34 +50,38 @@ _LABELLED_ID_RE = re.compile(
     r"(?i)(?<![^\W\d_])(?P<label>passport|aadhaa?r|visa|iqama|emirates[ \t]+id|civil[ \t]+id|national[ \t]+id"
     r"|identity(?:[ \t]+card)?|id(?:[ \t]+card)?|pan(?:[ \t]+card)?)"
     r"(?P<link>(?:[ \t]*(?:no\b\.?|number\b|num\b|#|is\b|:|-|=))*[ \t]*)"
-    r"(?P<value>[A-Z]{0,4}[\-/]?\d[A-Z0-9\-/]*(?:[ \t]\d{2,}[A-Z0-9\-/]*)*)"
+    r"(?P<value>(?:(?-i:[A-Z]{1,2}[ \t])|[A-Z]{0,4}[\-/]?)\d(?:[A-Z0-9\-/]|,(?=\d))*(?:[ \t]\d{2,}(?:[A-Z0-9\-/]|,(?=\d))*)*)"
 )
 # Passport-shaped and PAN-shaped values with no label. Currency-prefixed amounts are not IDs.
 _BARE_ID_RE = re.compile(
     r"(?i)(?<![A-Z0-9])(?:(?!(?:rs|inr|aed|sar|qar|omr|kwd|bhd|usd)\d)[A-Z]{1,3}-?\d{6,9}|[A-Z]{5}\d{4}[A-Z])(?![A-Z0-9])"
 )
+# A PAN written with gaps, such as "PAN: ABCDE 1234 F".
+_PAN_RE = re.compile(
+    r"(?i)(?P<label>(?<![^\W\d_])pan(?:[ \t]+card)?[ \t]*(?:(?:no\b\.?|number\b|#|is\b|:|-|=)[ \t]*)*)"
+    r"[A-Z]{5}[ \t\-]?\d{4}[ \t\-]?[A-Z](?![A-Z0-9])"
+)
 _CURRENCY = r"(?:₹|\$|रु\.?|रुपये|(?<![A-Za-z])(?:rs\.?|inr|aed|sar|qar|omr|kwd|bhd|usd)(?![A-Za-z]))"
-_CURRENCY_WORD = r"(?:rupees?|rupaye|riyals?|dirhams?|dinars?|inr\b|rs\b|aed\b|sar\b|qar\b|omr\b|kwd\b|रुपये|basic\b|per[ \t]+month\b|monthly\b|a[ \t]+month\b|/-)"
-_MONEY_WORD = r"(?<![A-Za-z])(?:salary|basic|wages?|pay|fees?|charges?|deposit)[ \t]*(?:is\b|of\b|:|=|-)?[ \t]*"
+_CURRENCY_UNIT = r"(?:rupees?|rupaye|riyals?|dirhams?|dinars?|dollars?|inr\b|rs\b|aed\b|sar\b|qar\b|omr\b|kwd\b|bhd\b|usd\b|रुपये)"
+_PAY_WORD_AFTER = rf"(?:{_CURRENCY_UNIT}|basic\b|per[ \t]+month\b|monthly\b|a[ \t]+month\b|/-)"
+_MONEY_WORD = r"(?<![A-Za-z])(?:salary|basic|wages?|pay|fees?|charges?|deposit)[ \t]*(?:is\b|of\b|:|=|-)?"
 _DASH = r"[ \t]*[\-–—][ \t]*"
 # What can split one phone or ID number. A full stop or comma before a space ends a phrase instead.
 _NUMBER_SEPARATOR = r"(?:[ \t\u00a0\u2000-\u200b\u2010-\u2015\u2212\u3000()\-_*/]|[.,](?![ \t]))"
-_MORE_DIGITS = r"[ \t\u00a0\u2000-\u200b\u2010-\u2015\u2212\u3000\-_*/.,]{0,3}"
-# Dates and pay amounts are matched first so that only the other long digit runs are removed.
-_NUMBER_RE = re.compile(
-    r"(?i)(?P<date>(?<!\d)\d{1,2}[/.\-]\d{1,2}[/.\-](?:19|20)\d\d(?!\d))"
-    r"|(?P<grouped>(?<![\d,])\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d|,\d))"
-    rf"|(?P<amount>{_CURRENCY}[ \t]*\d{{1,8}}(?!\d)(?!{_MORE_DIGITS}\d{{4,5}}(?!\d)))"
-    rf"|(?P<paid>{_MONEY_WORD}\d{{1,6}}(?!\d)(?!{_MORE_DIGITS}\d))"
-    rf"|(?P<money_range>(?:{_CURRENCY}[ \t]*|{_MONEY_WORD})\d{{3,4}}{_DASH}\d{{3,4}}(?!\d))"
-    rf"|(?P<range>(?<!\d)\d{{1,6}}00{_DASH}\d{{1,6}}00(?!\d))"
-    rf"|(?P<suffixed_range>(?<!\d)\d{{3,4}}{_DASH}\d{{3,4}}(?=[ \t]*{_CURRENCY_WORD}))"
-    rf"|(?P<suffixed>(?<!\d)\d{{1,7}}(?:\.\d{{1,2}})?(?=[ \t]*{_CURRENCY_WORD}))"
-    rf"|(?P<number>\+?\(?\d(?:{_NUMBER_SEPARATOR}{{0,3}}\d)*)"
+# Every run of digits is found first; "(2000 basic)" after a figure starts a new one.
+_NUMBER_RUN_RE = re.compile(
+    rf"(?i)\+?\(?\d(?:(?:(?![ \t]*\(\d{{1,6}}[ \t]*{_PAY_WORD_AFTER}){_NUMBER_SEPARATOR}){{0,3}}\d)*"
 )
+_AMOUNT = r"(?:\d{1,3}(?:,\d{2,3})*,\d{3}|\d{1,8})(?:\.\d{1,2})?"
+_AMOUNT_RE = re.compile(_AMOUNT)
+_GROUPED_RE = re.compile(r"\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d{1,2})?")
+_RANGE_RE = re.compile(rf"({_AMOUNT}){_DASH}({_AMOUNT})")
+_DATE_RE = re.compile(r"\d{1,2}[/.\-]\d{1,2}[/.\-](?:19|20)\d\d")
+_MONEY_BEFORE_RE = re.compile(rf"(?i)(?:{_CURRENCY}|{_MONEY_WORD})[ \t]*$")
+_MONEY_AFTER_RE = re.compile(rf"(?i)[ \t]*{_PAY_WORD_AFTER}")
 _PERSONAL_DOMAINS = frozenset({
     "gmail.com", "googlemail.com", "yahoo.com", "yahoo.in", "yahoo.co.in", "yahoo.co.uk", "ymail.com", "rediffmail.com",
-    "outlook.com", "outlook.in", "hotmail.com", "live.com", "icloud.com", "proton.me", "protonmail.com", "aol.com",
+    "outlook.com", "outlook.in", "hotmail.com", "hotmail.co.uk", "live.com", "live.in", "icloud.com", "proton.me", "protonmail.com", "aol.com",
 })
 
 _PASSPORT_RE = re.compile(r"(?i)\bpassports?\b|पासपोर्ट")
@@ -86,7 +90,8 @@ _COPY_WORD = r"(?:cop(?:y|ies)|scan(?:s|ned)?|photocopy|xerox|photo\w*|pictures?
 _COPY_RE = re.compile(
     rf"(?i)\bpassports?(?:'s)?[ \t\-]+(?:size[ \t]+)?{_COPY_WORD}\b"
     # "a copy of the front page of your valid passport", but not "a copy of your CV and your passport".
-    rf"|\b{_COPY_WORD}[ \t]+of[ \t]+(?:(?!(?:and|or|plus|with)\b)[\w\-']+[ \t]+){{0,6}}?passports?\b"
+    rf"|\b{_COPY_WORD}[ \t]+of[ \t]+(?:(?!(?:and|or|plus|with|before|then|after|when|to|submit\w*|deposit\w*|give\w*|send\w*|hand\w*|bring\w*|keep\w*)\b)"
+    r"[\w\-']+[ \t]+){0,6}?passports?\b"
 )
 _VERB = (
     r"(?:give[ns]?|giving|hand(?:ed|ing)?(?:[ \t\-]*over)?|submit(?:s|ted|ting)?|deposit(?:s|ed|ing)?"
@@ -95,23 +100,30 @@ _VERB = (
 )
 # The negation must govern the verb itself: "if you do not pay, we keep your passport" is still a demand.
 # The verb's passport object goes with it, so "do not give your original passport" leaves nothing behind.
+_PASSPORT_OBJECT = r"(?:(?:[ \t]+(?:us|me|them))?(?:[ \t]+(?:your|the|their|our|my))?(?:[ \t]+(?:original|actual))?[ \t]+passports?\b)?"
 _NEGATED_RE = re.compile(
-    r"(?i)(?:\b(?:never|not|cannot|nobody|no[ \t]+one|no[ \t]+need|no[ \t]+(?:agent|employer|company))\b|n't\b)"
+    # "Your passport will not be held": the subject goes too.
+    r"(?i)(?:(?:your|the)[ \t]+(?:(?:original|actual)[ \t]+)?passports?[ \t]+(?:(?:will|shall|would|should|must|can|may|is)[ \t]+)?"
+    rf"(?:not|never)[ \t]+(?:be[ \t]+)?{_VERB}\b)"
+    r"|(?:\b(?:never|not|cannot|nobody|no[ \t]+one|no[ \t]+need|no[ \t]+(?:agent|employer|company))\b|n't\b)"
     r"(?:[ \t]+(?:be|ever|to|going|need(?:ed)?|have|required|ask(?:ed)?|allowed|you|us|them|anyone|me|we|will|would|should|must|can|may|shall))*"
-    rf"[ \t]+{_VERB}\b(?:[ \t]*(?:,|or\b|and\b|nor\b)[ \t]*{_VERB}\b)*"
-    r"(?:(?:[ \t]+(?:your|the|their|our|my))?(?:[ \t]+(?:original|actual))?[ \t]+passports?\b)?"
+    rf"[ \t]+{_VERB}\b(?:[ \t]*(?:,|or\b|and\b|nor\b)[ \t]*{_VERB}\b)*{_PASSPORT_OBJECT}"
     r"|\bnot[ \t]+(?:your|the)[ \t]+(?:(?:original|actual)[ \t]+)?passports?\b"
 )
-_HOLDER = r"(?:us\b|(?:our|the|an|a|your)[ \t]+(?:agent|agency|company|office|employer|sponsor|recruiter|manager|supervisor)\b)"
+_HOLDER = r"(?:us\b|me\b|(?:our|the|an|a|your)[ \t]+(?:agent|agency|company|office|employer|sponsor|recruiter|manager|supervisor)\b)"
 # Wording where the worker keeps the passport, or "hold" and "collect" mean something else.
 _HARMLESS_RE = re.compile(
-    rf"(?i)\byou[ \t]+(?:(?:will|should|must|can|may|shall)[ \t]+)?(?:always[ \t]+)?(?:keep|hold|retain)s?\b(?![^.]*\b(?:with|at)[ \t]+{_HOLDER})"
-    rf"|(?:^|\bplease[ \t]+|\balways[ \t]+|\band[ \t]+)keep\b(?=[^.]*\b(?:safe|ready|handy|valid)\b)(?![^.]*\bwith[ \t]+{_HOLDER})"
+    rf"(?i)\byou[ \t]+(?:(?:will|should|must|can|may|shall)[ \t]+)?(?:always[ \t]+)?(?:keep|hold|retain)s?\b(?![^.]*\b(?:with|at|in)[ \t]+{_HOLDER}){_PASSPORT_OBJECT}"
+    rf"|(?:^|\bplease[ \t]+|\balways[ \t]+|\band[ \t]+)keep\b(?=[^.]*\b(?:safe|ready|handy|valid)\b)(?![^.]*\b(?:with|at|in)[ \t]+{_HOLDER})"
     r"|\bkeep\w*\b(?=[^.]{0,40}\bwith[ \t]+you(?:rself)?\b)"
     r"|\bkeep(?:s|ing)?[ \t]+you\b"
-    r"|\bhold(?:s|ing)?[ \t]+(?:a|an|valid|indian|ecr|ecnr)\b|\bhold\w*[ \t]+(?:walk[ \t\-]?in[ \t]+)?interviews?\b"
-    r"|\b(?:candidates?|applicants?|those|persons?|people)[ \t]+holding\b|\bholding[ \t]+passports?[ \t]+(?:can|may)\b"
-    r"|\b(?:collect|take)[ \t]+(?:your|the)[ \t]+(?:original[ \t]+)?passports?[ \t]+(?:back\b|from[ \t]+(?:our|the)\b)"
+    r"|\b(?:you|candidates?|applicants?|who)[ \t]+(?:(?:must|should|need[ \t]+to|have[ \t]+to)[ \t]+)?hold(?:s|ing)?[ \t]+(?:a|an|valid|indian|ecr|ecnr)\b"
+    r"|\b(?:must|should)[ \t]+hold[ \t]+(?:a|an|valid|indian|ecr|ecnr)\b|\bhold\w*[ \t]+(?:walk[ \t\-]?in[ \t]+)?interviews?\b"
+    r"|\b(?:candidates?|applicants?|those|persons?|people)[ \t]+holding\b"
+    r"|\bholding[ \t]+(?:a[ \t]+)?(?:(?:valid|indian|ecr|ecnr)[ \t]+)?passports?[ \t]+(?:can|may|are|preferred|required)\b"
+    r"|(?:^|\byou[ \t]+(?:(?:can|may|will|should|must)[ \t]+)?|\bplease[ \t]+)(?:collect|take)[ \t]+(?:your|the)[ \t]+(?:original[ \t]+)?passports?[ \t]+"
+    r"(?:back\b|from[ \t]+(?:our|the)\b)"
+    r"|\b(?:collect|take)[ \t]+(?:your|the)[ \t]+(?:original[ \t]+)?passports?[ \t]+back\b"
 )
 # Keeping or handing over a passport is about the original even when the word is absent.
 _STRONG_DEMAND_RE = re.compile(
@@ -129,13 +141,17 @@ _HINDI_DEMAND_RE = re.compile(
     r"|जमा|दे[ \t]*(?:दो|दीजिए|दें)|देना[ \t]+(?:होगा|पड़ेगा)|रख[ \t]*(?:लेंगे|लेगी|लेगा)|रखेंगे|रखेगी|रखेगा"
     r"|(?:हमारे|कंपनी[ \t]+के|एजेंट[ \t]+के)[ \t]+पास"
 )
-_HINDI_NEGATION_RE = re.compile(r"(?i)\b(?:nahi|nahin|nahee|mat)\b|नहीं|(?<![\u0900-\u097F])(?:मत|ना)(?![\u0900-\u097F])")
-_HINDI_COPY_RE = re.compile(r"(?i)\b(?:copy|photocopy|scan|xerox)\b|कॉपी|कापी|फोटोकॉपी|स्कैन")
-_HINDI_SEGMENT_RE = re.compile(r"(?i),|\baur\b|\bphir\b|(?<![\u0900-\u097F])(?:और|फिर)(?![\u0900-\u097F])")
+# "na" and "न" negate only just before the verb; "de do na" is still a demand.
+_HINDI_NEGATION_RE = re.compile(
+    r"(?i)\b(?:nahi|nahin|nahee|mat)\b|\bna[ \t]+(?=kar|de|rakh|jama)|नहीं|(?<![\u0900-\u097F])(?:मत(?![\u0900-\u097F])|(?:ना|न)[ \t]+(?=कर|दे|रख|जमा))"
+)
+_HINDI_COPY_RE = re.compile(r"(?i)\b(?:copy|photocopy|scan|xerox|photos?)\b|कॉपी|कापी|फोटो|स्कैन|तस्वीर")
+_HINDI_ORIGINAL_RE = re.compile(r"(?i)\b(?:original|asli)\b|असली|ओरिजिनल|मूल")
+_HINDI_SEGMENT_RE = re.compile(r"(?i),|\b(?:aur|phir|warna|varna)\b|(?<![\u0900-\u097F])(?:और|फिर|वरना)(?![\u0900-\u097F])")
 _HINGLISH_RE = re.compile(
     r"(?i)\b(?:hai|hain|nahi|nahin|karo|karna|karein|karenge|hoga|hogi|paise|paisa|jaldi|abhi|aap|aapka|aapko|apna|apne"
     r"|bhejo|bhejiye|bhejein|naukri|kaam|milega|milegi|chahiye|jama|dijiye|rupaye|turant"
-    r"|ka|ki|ke|ko|liye|pehle|bharo|bharna|bhai|wala|kijiye|lagega|mein)\b"
+    r"|ka|ki|ke|ko|liye|pehle|bharo|bharna|bhai|wala|kijiye|lagega|mein|bhej|bhejna|aaj|sirf|kal|warna|lekin|toh|pakka|pakki|kya|agar)\b"
 )
 _CLAUSE_RE = re.compile(r"(?i)(?<=[.!?।;])\s+|\bbut\b|\bhowever\b|\blekin\b|लेकिन")
 
@@ -188,18 +204,42 @@ def _redact_labelled_id(match: re.Match[str]) -> str:
     explicit = re.search(r"(?i)no|num|#", link)
     # "visa 50000" is more likely a fee than a visa number.
     ambiguous = match.group("label").lower().startswith(("visa", "pan")) and not link.strip()
-    # "Passport: 5000 rupees" is a charge; "Passport no: 12345678 basic salary" is still an ID.
-    money = not explicit and digits <= 7 and re.match(rf"(?i)[ \t]*{_CURRENCY_WORD}", match.string[match.end():])
+    # "Passport: 5000 rupees" is a charge. ID numbers are longer than five digits.
+    money = not explicit and digits <= 5 and re.match(rf"(?i)[ \t]*{_CURRENCY_UNIT}", match.string[match.end():])
     if digits < (8 if ambiguous else 4) or money:
         return match.group(0)
     return f"{match.group('label')}{link}[ID removed]"
 
 
-def _redact_number(match: re.Match[str]) -> str:
-    number = match.group("number")
-    if number is None or sum(char.isdecimal() for char in number) < 7:
-        return match.group(0)
+def _whole_digits(value: str) -> int:
+    return sum(char.isdecimal() for char in re.sub(r"\.\d{1,2}$", "", value))
+
+
+def _keep_or_remove(run: str, money_before: bool, money_after: bool) -> str:
+    """Remove any run of 7 or more digits unless it clearly reads as a date or a pay figure."""
+    if _whole_digits(run) < 7 or _DATE_RE.fullmatch(run):
+        return run
+    money = money_before or money_after
+    if _AMOUNT_RE.fullmatch(run) and _whole_digits(run) <= 8 and (money or _GROUPED_RE.fullmatch(run)):
+        return run
+    pay_range = _RANGE_RE.fullmatch(run)
+    if pay_range:
+        low, high = (float(value.replace(",", "")) for value in pay_range.groups())
+        if low <= high <= 3 * low and (money or (low % 50 == 0 and high % 50 == 0)):
+            return run
+    # "Rs 5000 9123456789": a fee followed by a whole phone number.
+    head, _, tail = run.partition(" ")
+    if money_before and _AMOUNT_RE.fullmatch(head) and _whole_digits(head) <= 6 and _whole_digits(tail) >= 10:
+        return f"{head} {_keep_or_remove(tail, False, money_after)}"
     return "[number removed]"
+
+
+def _redact_number(match: re.Match[str]) -> str:
+    return _keep_or_remove(
+        match.group(0),
+        bool(_MONEY_BEFORE_RE.search(match.string[:match.start()])),
+        bool(_MONEY_AFTER_RE.match(match.string, match.end())),
+    )
 
 
 def redact_for_kariaa(text: str) -> str:
@@ -207,9 +247,10 @@ def redact_for_kariaa(text: str) -> str:
     redacted = _URL_RE.sub(_redact_url, text)
     redacted = _EMAIL_RE.sub("[email removed]", redacted)
     redacted = _BARE_LINK_RE.sub(_redact_url, redacted)
+    redacted = _PAN_RE.sub(r"\g<label>[ID removed]", redacted)
     redacted = _LABELLED_ID_RE.sub(_redact_labelled_id, redacted)
     redacted = _BARE_ID_RE.sub("[ID removed]", redacted)
-    return _NUMBER_RE.sub(_redact_number, redacted)
+    return _NUMBER_RUN_RE.sub(_redact_number, redacted)
 
 
 def _personal_email_warnings(text: str, quote_source: Literal["original_message", "english_translation"]) -> list[ScamWarning]:
@@ -227,13 +268,16 @@ def _personal_email_warnings(text: str, quote_source: Literal["original_message"
 
 def _demands_in_hindi(clause: str) -> bool:
     """Judge each comma or "aur" segment, so "fees nahi, passport jama karo" is still a demand."""
-    named_before = False
+    named_earlier = named_plainly = False
     for segment in _HINDI_SEGMENT_RE.split(clause):
         excluded = _HINDI_NEGATION_RE.search(segment) or _HINDI_COPY_RE.search(segment)
         named = bool(_PASSPORT_RE.search(segment))
-        if not excluded and (named or named_before) and _HINDI_DEMAND_RE.search(segment):
+        # "Passport copy nahi, original jama karo" names the passport only in the first segment.
+        refers = named or named_plainly or (named_earlier and _HINDI_ORIGINAL_RE.search(segment))
+        if not excluded and refers and _HINDI_DEMAND_RE.search(segment):
             return True
-        named_before = named and not excluded
+        named_earlier = named_earlier or named
+        named_plainly = named_plainly or (named and not excluded)
     return False
 
 
@@ -243,7 +287,12 @@ def _demands_passport(clause: str) -> bool:
         return False
     if _demands_in_hindi(clause):
         return True
-    clause = _HARMLESS_RE.sub(" ", _NEGATED_RE.sub(" ", _COPY_RE.sub("document", clause)))
+
+    def negated(match: re.Match[str]) -> str:
+        # "If you do not send your original passport, we cancel" is a demand, not a reassurance.
+        return match.group(0) if re.search(r"(?i)\b(?:if|unless)\b", match.string[:match.start()]) else " "
+
+    clause = _HARMLESS_RE.sub(" ", _NEGATED_RE.sub(negated, _COPY_RE.sub("document", clause)))
     if not _PASSPORT_RE.search(clause):
         return False
     if _STRONG_DEMAND_RE.search(clause):
@@ -274,15 +323,20 @@ def _non_latin(text: str) -> bool:
     return any(char.isalpha() and not unicodedata.name(char, "").startswith("LATIN") for char in text)
 
 
-def _message_language(text: str) -> str:
-    """Return "en" only when the script, the wider Hinglish words and the promise reader all say so."""
-    if _non_latin(text) or _HINGLISH_RE.search(text):
-        return "hi"
+def _reader_reads_hinglish(text: str) -> bool:
+    """The promise reader's own word list, when its optional image stack is installed."""
     try:
         from reader.promise import detect_promise_language
     except ImportError:
-        return "en"
-    return detect_promise_language(text)
+        return False
+    return detect_promise_language(text) != "en"
+
+
+def _message_language(text: str) -> str:
+    """Return "en" only when the script, the wider Hinglish words and the promise reader all say so."""
+    if _non_latin(text) or _HINGLISH_RE.search(text) or _reader_reads_hinglish(text):
+        return "hi"
+    return "en"
 
 
 def _adaption_url() -> str:
@@ -318,10 +372,14 @@ def _adaption_request(content: list[dict[str, object]]) -> str:
     return answer.strip()
 
 
-def _read(answer: str) -> str:
+def _read(answer: str, source: str | None = None) -> str:
     """Accept a reply only if it is English: Kariaa would pass untranslated text as clean."""
-    still_hinglish = len({word.lower() for word in _HINGLISH_RE.findall(answer)}) >= 2
-    if "NO_MESSAGE" in answer or _non_latin(answer) or still_hinglish:
+    words = lambda value: re.findall(r"\w+", value.casefold())
+    if (
+        "NO_MESSAGE" in answer or _non_latin(answer) or _reader_reads_hinglish(answer)
+        or len({word.lower() for word in _HINGLISH_RE.findall(answer)}) >= 2
+        or (source is not None and words(answer) == words(source))
+    ):
         raise UpstreamUnavailable
     return answer
 
@@ -343,7 +401,7 @@ def translate_to_english(*, text: str | None = None, image: bytes | None = None,
     assert text is not None
     if _message_language(text) == "en":
         return text
-    return _read(_adaption_request([{"type": "text", "text": f"{instruction}\n\nMessage:\n{text}"}]))
+    return _read(_adaption_request([{"type": "text", "text": f"{instruction}\n\nMessage:\n{text}"}]), source=text)
 
 
 def _json_rpc(
@@ -427,16 +485,18 @@ def _evidence_lines(evidence: str, sent_lines: list[str]) -> list[int]:
                 text, owner = text + " ", owner + [None]
             text, owner = text + word, owner + [index] * len(word)
     excerpt = " ".join(evidence.split())
-    fragment = excerpt.strip("… ")
-    # An ellipsis the worker typed is found as written and marks no cut.
-    literal = re.search(re.escape(excerpt), text, re.IGNORECASE) if fragment else None
-    if literal:
-        return sorted({index for index in owner[literal.start():literal.end()] if index is not None})
-    found = re.search(re.escape(fragment), text, re.IGNORECASE) if fragment else None
-    if found is None:
+    # Try the excerpt as written first: an ellipsis the worker typed marks no cut.
+    for cut_before, cut_after in ((False, False), (True, False), (False, True), (True, True)):
+        if (cut_before and not excerpt.startswith("…")) or (cut_after and not excerpt.endswith("…")):
+            continue
+        fragment = excerpt[int(cut_before):len(excerpt) - int(cut_after)].strip()
+        found = re.search(re.escape(fragment), text, re.IGNORECASE) if fragment else None
+        if found:
+            break
+    else:
         return []
-    start = found.start() + (_EXCERPT_BEFORE if excerpt.startswith("…") else 0)
-    end = found.end() - (_EXCERPT_AFTER if excerpt.endswith("…") else 0)
+    start = found.start() + (_EXCERPT_BEFORE if cut_before else 0)
+    end = found.end() - (_EXCERPT_AFTER if cut_after else 0)
     if start >= end:
         start, end = found.span()
     return sorted({index for index in owner[start:end] if index is not None})
@@ -475,6 +535,7 @@ def check_message(
     fixture_mode: bool = False,
 ) -> MessageCheckResult:
     """Return local warnings plus Kariaa results only after explicit consent."""
+    consent = consent is True
     if fixture_mode or not consent:
         warnings = local_warnings(original_text, original_text)
         # An image or a non-English message was not read by these rules, so silence means nothing.
