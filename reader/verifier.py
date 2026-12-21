@@ -137,6 +137,13 @@ _ONE_REST_DAY_RE = re.compile(
 )
 _TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومان|يومي|يوما)\s+(?:راحة|إجازة|اجازة)|two\s+(?:days\s+off|rest\s+days))(?!\w)", re.IGNORECASE)
 _NO_REST_DAY_RE = re.compile(r"(?<!\w)(?:لا|بدون|دون|ليس|no|not|without)(?!\w)|नहीं|\bnahi", re.IGNORECASE)
+# "conditional" means other deductions are ruled out, so the quote has to rule them out. A loan
+# repayment clause on its own does not.
+_RESTRICTION_WORDS_RE = re.compile(
+    r"(?<!\w)(?:لا|لم)\s+(?:يجوز|تجوز|يحق|يخصم|تخصم|يتم)|يحظر|يمنع|(?<!\w)(?:إلا|الا|فقط)(?!\w)"
+    r"|\bonly\b|\bexcept\b|\bnot\b|\bno\s+(?:other\s+)?deductions?\b|केवल|सिर्फ|नहीं|\b(?:sirf|keval|nahi)\b",
+    re.IGNORECASE,
+)
 # A minimum rest period is not working time.
 _REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|आराम", re.IGNORECASE)
 # "صاحب العمل" (employer) and "عقد العمل" (employment contract) do not describe working time.
@@ -707,7 +714,10 @@ def _normalize_single_extraction(
     if raw.fact == "job_title" and (raw.from_header or _is_header_boilerplate(quote)):
         return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
 
-    if raw.fact == "deductions_permitted" and raw.conditional_only:
+    claims_conditional = raw.conditional_only or str(raw.value).strip().lower() == "conditional"
+    if raw.fact == "deductions_permitted" and claims_conditional:
+        if not _RESTRICTION_WORDS_RE.search(clean_quote(quote)):
+            return RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=quote, page=raw.page)
         return RawFactExtraction(
             fact=raw.fact,
             status="read",

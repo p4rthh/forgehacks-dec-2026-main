@@ -156,6 +156,21 @@ def test_rest_day_written_in_words_is_read_from_a_promise_too() -> None:
     assert {f.fact: f for f in facts}["days_off"].status == "read"
 
 
+@pytest.mark.parametrize(
+    "quote,expected",
+    [
+        ("يخصم من مستحقات الطرف الثاني على اقساط شهرية بواقع 10%", "cannot_verify"),
+        ("deducted from salary in monthly instalments", "cannot_verify"),
+        ("لا تجوز الاستقطاعات العامة إلا لسداد سلفة موثقة فقط", "read"),
+        ("Deductions only for documented advance repayment", "read"),
+    ],
+)
+def test_conditional_deductions_need_restricting_words(quote, expected) -> None:
+    fields = {"value": True, "source_text": quote, "conditional_only": True}
+    facts = verify_dual_readings(_reading("deductions_permitted", **fields), _reading("deductions_permitted", **fields))
+    assert {f.fact: f for f in facts}["deductions_permitted"].status == expected
+
+
 @pytest.mark.parametrize("flag", ["from_header", "conditional_only"])
 @pytest.mark.parametrize("raw,expected", [(True, True), ("true", True), (False, False), ("False", False), (None, False)])
 def test_boolean_flags_are_parsed_strictly(flag, raw, expected) -> None:
