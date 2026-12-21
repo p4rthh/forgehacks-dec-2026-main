@@ -67,11 +67,10 @@ class ScamCheckTests(unittest.TestCase):
             "See https://jobs.example.test/path?token=private."
         )
         redacted = redact(message)
-        self.assertIn("Rs 50,000", redacted)
-        self.assertIn("Rs 3,000", redacted)
-        self.assertIn("[number removed]", redacted)
+        self.assertNotIn("50,000", redacted)
+        self.assertIn("Fee Rs 3,000", redacted)
+        self.assertIn("[number]", redacted)
         self.assertIn("[email removed]", redacted)
-        self.assertIn("[ID removed]", redacted)
         self.assertIn("[link:jobs.example.test]", redacted)
         for private in ("gmail.com", "A1234567", "1234 5678 9012", "/path", "token=private"):
             self.assertNotIn(private, redacted)
@@ -183,10 +182,15 @@ class ScamCheckTests(unittest.TestCase):
         self.assertEqual(result["warnings"][0]["code"], "original_passport_demand")
 
     def test_no_signs_has_no_safety_claim(self):
-        result = check_message("Work as a cook. Salary Rs 30000 per month.", consent=False)
+        result = check_message("Work as a cook. Salary Rs 30000 per month.", consent=True, kariaa=lambda _: [])
         self.assertEqual(result["state"], "no_signs_found")
         self.assertIn("does not mean", result["no_signs_notice"])
         self.assertIn("safe", result["no_signs_notice"])
+
+    def test_local_rules_alone_never_report_no_signs_found(self):
+        message = "Pay Rs 50,000 registration fee before travel. Urgent, contact on WhatsApp only."
+        for result in (check_message(message, consent=False), check_message(message, consent=True, fixture_mode=True)):
+            self.assertEqual(result["state"], "could_not_check")
 
     def _demands(self, message: str) -> bool:
         return any(item["code"] == "original_passport_demand" for item in check_message(message, consent=False)["warnings"])
@@ -289,19 +293,35 @@ class ScamCheckTests(unittest.TestCase):
             "Passport copy bhejo, original degree jama karo.",
             "पासपोर्ट की कॉपी भेजें, असली डिग्री जमा करें।",
             "Passport mat dena, asli marksheet jama karo.",
+            "We will never keep, retain, or hold your passport.",
+            "You do not have to surrender, deposit, or hand over your passport.",
+            "Send a copy of the front and back pages of your passport to our agent.",
+            "Send your passport bio page scan to our office.",
+            "Send your passport softcopy to our agent.",
+            "Send a PDF of your passport to our agent.",
+            "No passport is kept by our company.",
+            "No agency will keep your passport.",
+            "Neither we nor our agent will keep your passport.",
+            "We never ask workers to surrender their passport.",
+            "We never hold any passport, we only keep a scan of it.",
+            "Passport ka front aur back ki copy bhejein, agent ke paas jama karein.",
         ):
             with self.subTest(message=message):
                 self.assertFalse(self._demands(message))
 
-    def test_redaction_keeps_sentences_and_figures_that_read_as_pay(self):
+    def test_amounts_are_removed_like_any_other_number(self):
+        for message in (
+            "Pay Rs 50000 now.", "Salary 25000-30000 per month.", "Fee INR 1,50,000 rupees.", "AED 1500 monthly",
+            "Deposit 12,500/-", "वेतन १५००० रुपये", "Rs50000", "5000rupees",
+        ):
+            with self.subTest(message=message):
+                self.assertIn("[number]", redact(message))
+                self.assertFalse(any(char.isnumeric() for char in redact(message)), redact(message))
+
+    def test_words_and_short_numbers_stay(self):
         for message in (
             "Give your original passport to our agent.",
-            "The visa fee is Rs 50000 and the passport process takes 2 weeks.",
-            "Pay INR 150000 now. Salary 25000-30000 per month, or 12,00,000 rupees a year.",
-            "Fee 9500 for 2 seats. 24x7 work, 10th pass, joining 2026. Passport: 5000 rupees charge.",
-            "Salary AED 1500-1750, fee Rs 25000-30000, total Rs 1,50,000.",
-            "1500-1750 AED, or 1250-1750 per month. 25000.00 per month, 30000.00 rupees, then 50000.00/- and 25000.50 AED.",
-            "Rs50000 or AED1500 or 5000rupees. वेतन १५०००० रुपये। salary २५००० रुपये",
+            "Pay a registration fee of 5000 rupees before the visa. 2 seats, joining in 2026 for a 12 hour shift.",
         ):
             with self.subTest(message=message):
                 self.assertEqual(redact(message), message)
@@ -309,41 +329,35 @@ class ScamCheckTests(unittest.TestCase):
     def test_no_separator_or_script_lets_a_number_through(self):
         random = Random(21)
         separators = (" ", "  ", "-", ".", ",", ", ", ". ", "(", ") ", " - ", "/", "_", "*", "|", ":", "~", "'", "+",
-                      "\u00a0", "\u200b", "\u200e", "\u2013", "\ufe0f\u20e3 ", "\n", " \U0001F4DE ")
+                      "\u00a0", "\u200b", "\u200e", "\u2013", "\ufe0f\u20e3 ", "\n", " \U0001F4DE ", " x ", "क")
         zeros = ("0", "०", "٠", "۰", "０", "০", "௦")
         prefixes = ("", "Call ", "Pay ", "Pay Rs ", "Fee: ", "Salary AED ", "Visa ", "Passport no ", "Google Pay ")
-        suffixes = ("", " now", " monthly", " rupees", "/-", " basic salary")
-        amount = r"(?:\d{1,2}(?:,\d\d)?,\d{3}|\d{1,3},\d{3},\d{3}|\d{1,6})(?:\.(?:00?|50?))?"
-        shaped_like_pay = re.compile(rf"{amount}(?:\s*[-\u2013]\s*{amount})?")
+        suffixes = ("", " now", " monthly", " rupees", "/-", " basic salary", "पर")
         for _ in range(20000):
             zero = ord(random.choice(zeros))
-            digits = [chr(zero + random.randrange(10)) for _ in range(random.randint(8, 18))]
+            digits = [chr(zero + random.randrange(10)) for _ in range(random.randint(5, 18))]
             written = digits[0]
             for digit in digits[1:]:
                 written += (random.choice(separators) if random.random() < 0.3 else "") + digit
             message = random.choice(prefixes) + written + random.choice(suffixes)
-            left = [char for char in redact(message) if char.isdecimal()]
-            # Only something shaped exactly like an amount or a round range may stay.
-            if left and not shaped_like_pay.fullmatch(written):
-                self.fail(f"{message!r} -> {redact(message)!r}")
-            self.assertEqual(redact(message).count("\n"), message.count("\n"))
-
-    def test_split_numbers_are_removed_whole(self):
-        for message in (
-            "Pay Rs 1234 5678 9012 3456", "Deposit 1234 5678 9012 3456", "Pay Rs 98765 43210 / 9123456789",
-            "Pay Rs 9876 543 210 / 91234 56789", "Google Pay 55123456", "Pay 55123456", "Fee 55123456",
-            "Deposit 12345678", "pay-55123456", "Pay 1234567", "Visa 1234567 monthly", "Visa 123456 monthly",
-            "passport: a 123456", "passport: ab 123456", "Account no 123456 rupees", "OTP 654321",
-            "Pay 62345-98765", "Call ९८७६५-४३२१०", "DOB 12/08/1994", "UPI 98765x43210", "No. ①②③④⑤⑥⑦⑧",
-        ):
-            with self.subTest(message=message):
-                self.assertFalse(any(char.isnumeric() for char in redact(message)), redact(message))
+            redacted = redact(message)
+            if any(char.isdecimal() for char in redacted):
+                self.fail(f"{message!r} -> {redacted!r}")
+            self.assertEqual(redacted.count("\n"), message.count("\n"))
 
     def test_codes_that_could_be_an_id_are_removed(self):
         for message, private in (
             ("PAN num: ABCDE 1234 F", "1234"), ("PAN num: ABCDE-1234-F", "1234"), ("ABCDE 1234 F", "1234"),
             ("pan: abcde 1234 f", "1234"), ("Ref X7K9Q2", "X7K9Q2"), ("Vehicle KL07AB1234", "1234"),
             ("Vehicle KL 07 AB 1234", "1234"), ("Token abc-12345", "12345"), ("ID AB 12345", "12345"),
+            ("Passport no: RS123456", "123456"), ("ID: RS 123456", "123456"), ("Passport no: INR 123456", "123456"),
+            ("ID: RS.123456", "123456"), ("Ref: AED12345", "12345"), ("Passport no: RS 12345", "12345"),
+            ("Passport: IND 12345", "12345"), ("Visa: DXB 12345", "12345"), ("ID: EMP 12345", "12345"),
+            ("PAN: ABCDE - 1234 - F", "1234"), ("PAN: ABCDE (1234) F", "1234"), ("ID: AB (12345)", "12345"),
+            ("PAN: ABCDE 12 - 34 F", "34"), ("ID: AB 12  345", "345"), ("ID: AB 12 (345)", "345"),
+            ("Ref: ab 12345", "12345"), ("DL: mh 12 3456", "3456"),
+            ("Ref: X7 K9 Q2 M4", "K9"), ("ID: AB12 C345", "345"), ("Passport: 12345 AB", "12345"),
+            ("ID: IND 1234 AB", "1234"), ("Vehicle: KL 07 AB 1234", "07"), ("ID: Ａ１２３４５", "１２３４５"),
         ):
             with self.subTest(message=message):
                 self.assertNotIn(private, redact(message))
@@ -364,6 +378,10 @@ class ScamCheckTests(unittest.TestCase):
             "Dubai driver job, 50000 aadyam ayakkuka, passport venam.",
             "Dubai job, 50000 mundu pampandi.",
             "Dubai driver, 50000 rupiya advance daal do.",
+            "Magpadala ng bayad at kopya sa opisina at maghintay sa tawag.",
+            "Trabajo en Dubai a 2000 por mes, a pagar antes de viajar a trabajar.",
+            "Urgent job in Dubai for driver. Send 50000 munnadi, appo dhaan visa kidaikum. Contact on WhatsApp.",
+            "Urgent job in Dubai for a driver. 50000 rupiya advance dal do aur visa pakado.",
         ):
             with self.subTest(message=message):
                 self.assertEqual(check_message(message, consent=False)["state"], "could_not_check")
@@ -372,15 +390,12 @@ class ScamCheckTests(unittest.TestCase):
                         result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
                     self.assertEqual(result["state"], "could_not_check")
 
-    def test_english_confirmed_by_the_translator_is_sent_as_written(self):
-        seen = []
-        with patch("api.scam_check._adaption_request", return_value="ENGLISH"):
-            result = check_message("Cook needed Dubai. Salary 2000 monthly.", consent=True,
-                                   kariaa=lambda sent: seen.append(sent) or [])
-        self.assertEqual((result["state"], seen), ("no_signs_found", ["Cook needed Dubai. Salary 2000 monthly."]))
-        with patch("api.scam_check._adaption_request", return_value="ENGLISH"):
-            result = check_message("Naukri pakki hai.", consent=True, kariaa=lambda _: self.fail("Hinglish sent"))
-        self.assertEqual(result["state"], "could_not_check")
+    def test_the_translators_word_that_text_is_english_is_not_taken(self):
+        for message, reply in (("Cook needed Dubai. Salary 2000 monthly.", "Cook needed Dubai. Salary 2000 monthly."),
+                               ("Dubai job, 50000 mundu pampandi.", "ENGLISH")):
+            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value=reply):
+                result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+            self.assertEqual(result["state"], "could_not_check")
 
     def test_redaction_catches_other_ways_of_writing_private_data(self):
         redacted = redact(
@@ -515,7 +530,7 @@ class ScamCheckTests(unittest.TestCase):
         result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"], kariaa=lambda sent: [
             KariaaSignal("upfront_fee", "high", "…visa you must pay a registration fee of Rs 8,000 to our office. Co…"),
             KariaaSignal("urgency_pressure", "low", "Urgent offer for a kitchen helpe…"),
-            KariaaSignal("im_only_contact", "elevated", "…[number removed] on WhatsApp only."),
+            KariaaSignal("im_only_contact", "elevated", "…[number] on WhatsApp only."),
             KariaaSignal("no_company_named", "low", "no company domain or registered name appears in the posting"),
         ])
         lines = message.split("\n")

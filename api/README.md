@@ -16,8 +16,9 @@ The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 
 
 - Without consent nothing leaves the machine. Local passport-retention and personal-email rules still run.
 - With consent, a picture goes to Adaption as it is, and a typed message that does not positively read as English goes there redacted, to be put into English. Kariaa then receives the redacted English text. A reply that is missing or does not read as English is not sent on.
-- Redaction removes emails, link paths/queries, codes that could be an ID, and every run of 6 or more digits (in any script, across any separator except letters) unless it is an amount or round range attached to a currency or pay word. Names may remain.
-- `state` is `could_not_check` when Kariaa or translation fails, times out or changes its format, and when nothing was found in a message the local rules could not read (an image, or a non-English message, without consent). Local warnings are kept.
+- Redaction removes emails, link paths/queries, every word mixing letters and digits, and every number of 5 or more digits (any script, any separator except whole words), pay and fees included: Kariaa no longer sees amounts. Names may remain. Known limits: `docs/message-check-limits.md`.
+- `passport_line_to_check` (severity `low`) is raised instead of `original_passport_demand` when the passport rule cannot tell.
+- `state` is `could_not_check` when Kariaa or translation fails, times out or changes its format, and whenever nothing was found without Kariaa (no consent, or fixture mode): the two local rules alone never report `no_signs_found`. Local warnings are kept.
 - `quote` is always the worker's own line or its translation (`quote_source`). A sign about something missing has an empty quote and `quote_source: "no_line"`.
 - `no_signs_found` carries the notice that this does not mean the job is genuine or safe. Every result carries `privacy_notice`.
 

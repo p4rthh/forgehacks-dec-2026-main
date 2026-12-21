@@ -1,0 +1,56 @@
+# Message check: known limits
+
+## What can still leave the server
+
+- **Pictures** go to Adaption exactly as they are. Only the text read from them is redacted, before Kariaa.
+- **Names, addresses, usernames and handles** are not removed.
+- **Emails written in words** ("name at gmail dot com") and **numbers written in words** are not removed.
+- **Numbers under five digits** stay, unless they sit in a word with letters or beside a single letter or a few capitals.
+- **A code typed with gaps in small letters** ("kl 07 ab 1234") stays.
+- **A number broken up by whole words** into pieces under five digits stays.
+
+## What the redaction costs
+
+- Kariaa no longer sees any amount of five digits or more, or money written against its currency ("Rs5000").
+  It has to flag a fee from the words alone.
+- Nearby figures join into one number ("2026, 12" is six digits), so some harmless ones are removed.
+- A translated quote shows `[number]` where a number was removed.
+
+## Language
+
+- Deciding what is already English uses a word list. Short or clipped English ("Dubai driver job. Urgent.")
+  is sent to the translator, comes back unchanged, and ends as "could not check".
+- A message mixing English with another language in Latin letters could pass as English if every clause
+  has English grammar words. It would then reach Kariaa untranslated.
+- The translator is a model. It can mistranslate, and a message can contain instructions aimed at it.
+
+## Without Kariaa
+
+Only two SameDeal rules run (original passport, personal email). When they find nothing the result is
+"could not check", never "no signs found".
+
+## Passport rule
+
+It is a word-pattern rule, not an understanding of the sentence. A trained model is being built separately.
+`api/passport_cases.py` holds 60 invented lines in English, Hinglish and Hindi (20 demands, 20 copy or
+ordinary requests, 20 assurances); `python -m api.passport_cases` prints the errors.
+
+| Label | Lines | Firm warning | "Check this line" | Nothing |
+| --- | --- | --- | --- | --- |
+| Demand, first run | 20 | 13 | 5 | 2 |
+| Demand, after plain fixes | 20 | 14 | 5 | 1 |
+| Copy or ordinary, first run | 20 | 1 | 0 | 19 |
+| Copy or ordinary, after plain fixes | 20 | 0 | 0 | 20 |
+| Assurance, first run | 20 | 5 | 0 | 15 |
+| Assurance, after plain fixes | 20 | 0 | 3 | 17 |
+
+The set was written before the first run and then used to fix clear errors, so the second figures are
+optimistic for new wording.
+
+Still wrong on the set:
+
+- **Missed:** "We need your original passport. It stays with us." (the demand spans two sentences).
+- **Soft only, though a demand:** "Submit your passport within three days", "our supervisor takes your
+  passport", "Original passport is compulsory", "Passport bhej do", "पासपोर्ट कूरियर से भेज दें".
+- **Soft, though an assurance:** "It is illegal for an employer to keep your passport", "The agent has no
+  right to retain your passport", "Refuse if anyone asks to keep your passport".
