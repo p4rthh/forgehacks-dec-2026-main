@@ -114,6 +114,8 @@ const en = {
     too_many_pages: "The contract PDF has too many pages. It can have 4 pages at most.",
     needs_retake:
       "A photo is not clear enough to read. Take the photo again, closer and in good light.",
+    rate_limited: "Too many checks from this connection. Wait a few minutes and try again.", // REVIEW
+    daily_limit_reached: "The checking service has reached its limit for today. Try again tomorrow.", // REVIEW
     reader_failed: "The service could not read the documents. Try again, or use clearer photos.",
     reader_not_connected: "The checking service is running but cannot read documents yet. Nothing was read.",
     service_busy: "The checking service is busy right now. Wait a minute and try again.",
@@ -391,6 +393,8 @@ const hi: Copy = {
     too_many_pages: "अनुबंध के PDF में बहुत ज़्यादा पेज हैं। ज़्यादा से ज़्यादा 4 पेज हो सकते हैं।", // REVIEW
     needs_retake:
       "फ़ोटो साफ़ नहीं है, इसलिए पढ़ी नहीं जा सकी। फ़ोटो फिर से लें, थोड़ा पास से और अच्छी रोशनी में।", // REVIEW
+    rate_limited: "इस कनेक्शन से बहुत ज़्यादा जाँच हुई हैं। कुछ मिनट रुककर फिर कोशिश करें।", // REVIEW
+    daily_limit_reached: "जाँच सेवा की आज की सीमा पूरी हो गई है। कल फिर कोशिश करें।", // REVIEW
     reader_failed: "सेवा दस्तावेज़ नहीं पढ़ सकी। फिर कोशिश करें, या ज़्यादा साफ़ फ़ोटो इस्तेमाल करें।", // REVIEW
     reader_not_connected: "जाँच सेवा चल रही है, पर अभी दस्तावेज़ नहीं पढ़ सकती। कुछ भी पढ़ा नहीं गया।", // REVIEW
     service_busy: "जाँच सेवा अभी व्यस्त है। एक मिनट रुककर फिर कोशिश करें।", // REVIEW
