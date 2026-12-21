@@ -1,1 +1,1 @@
-"""Draft case briefs for a support group helper (work in progress, issue #8)."""
+"""Draft case briefs for a support group helper. A person edits and approves every brief."""
