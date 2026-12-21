@@ -35,7 +35,10 @@ def test_every_page_is_present_and_large_enough() -> None:
         assert 2 <= len(pages) <= 4
         for page in pages:
             with Image.open(page) as image:
-                assert max(image.size) >= 1280
+                long_side = max(image.size)
+                assert long_side >= 1280
+                if case["case_type"] == "phone_photo_1280":
+                    assert long_side == 1280  # the same size as the hard set's slice, or the two cannot be compared
 
 
 def test_truth_is_what_was_filled_in() -> None:

@@ -21,7 +21,7 @@
 
 ## Forms and sources
 
-**All five layouts were also used in `testset/hard/`, so the models have seen these printed pages before. Only the filled values, blanks and page treatment are new.** Report these numbers as "new values on known forms", not as unseen layouts.
+**This tests new values and blanks, not new layouts.** All five forms were also used in `testset/hard/`, so the models have seen these printed pages before.
 
 | Form (`template`) | Taken from | Original source |
 |---|---|---|
@@ -47,7 +47,7 @@ Truth was written in `specs.py` from the values filled in and the clauses the fo
 ## Limits
 
 - Handwriting-style entries are drawn by computer (Ink Free for Latin digits, a distorted Naskh for Arabic). Real handwriting is harder.
-- Phone photos, stamps and signatures are simulated.
+- Phone photos, stamps and signatures are simulated. The photos follow the degradations listed for `phone_photo_1280` in `testset/hard/method.md` (1280 px long side, 4 to 7 degree tilt, fold shadow, glare, blur, warm light, JPEG quality 52 to 60), written again from that description, so they are not the hard set's exact code.
 - The Gemini review of truth against page images is still pending.
 
 ## Commands

@@ -150,12 +150,23 @@ def _solve(matrix, vector):
 
 
 def phone_photo(image, rng):
-    """The page lying on a table, photographed with a little tilt, shadow and glare."""
-    width, height = 1200, 1600
+    """The page photographed on a table, degraded as testset/hard/method.md describes its 1280 px slice:
+    keystone tilt of 4 to 7 degrees, fold shadow, glare, slight blur, warm light, JPEG quality 52 to 60."""
+    width, height = 960, 1280
     table = rng.choice([(82, 62, 46), (60, 64, 70), (96, 80, 62)])
-    jitter = lambda: rng.randint(-34, 34)
-    corners = [(80 + jitter(), 90 + jitter()), (width - 80 + jitter(), 90 + jitter()),
-               (width - 80 + jitter(), height - 90 + jitter()), (80 + jitter(), height - 90 + jitter())]
+    jitter = lambda: rng.randint(-16, 16)
+    corners = [(96 + jitter(), 96 + jitter()), (width - 96 + jitter(), 96 + jitter()),
+               (width - 96 + jitter(), height - 96 + jitter()), (96 + jitter(), height - 96 + jitter())]
+    angle = math.radians(rng.choice([-1, 1]) * rng.uniform(4, 7))
+    cos, sin = math.cos(angle), math.sin(angle)
+    corners = [(width / 2 + (x - width / 2) * cos - (y - height / 2) * sin,
+                height / 2 + (x - width / 2) * sin + (y - height / 2) * cos) for x, y in corners]
+    # A fold across the page: darker along the crease, fading out on both sides.
+    crease = Image.new("L", image.size, 0)
+    at = int(image.height * rng.uniform(0.38, 0.62))
+    ImageDraw.Draw(crease).rectangle((0, at - 14, image.width, at + 14), fill=90)
+    image = Image.composite(Image.new("RGB", image.size, (70, 66, 60)), image,
+                            crease.filter(ImageFilter.GaussianBlur(16)))
     source = [(0, 0), (image.width, 0), (image.width, image.height), (0, image.height)]
     matrix, vector = [], []
     for (x, y), (u, v) in zip(corners, source):
@@ -169,14 +180,15 @@ def phone_photo(image, rng):
     # Shadow falling from one side.
     ramp = Image.linear_gradient("L").rotate(rng.choice([90, -90])).resize(size)
     photo = Image.composite(Image.blend(photo, Image.new("RGB", size, (20, 18, 16)), 0.24), photo, ramp)
-    # A soft lamp reflection near a top corner, away from most of the writing.
+    # A lamp reflection on the upper part of the page.
     spot = Image.new("L", size, 0)
-    cx, cy = rng.choice([180, width - 180]), rng.randint(150, 320)
-    ImageDraw.Draw(spot).ellipse((cx - 130, cy - 90, cx + 130, cy + 90), fill=110)
-    photo = Image.composite(Image.new("RGB", size, (255, 252, 240)), photo, spot.filter(ImageFilter.GaussianBlur(60)))
-    photo = photo.filter(ImageFilter.GaussianBlur(0.6))
+    cx, cy = rng.choice([230, width - 230]), rng.randint(200, 360)
+    ImageDraw.Draw(spot).ellipse((cx - 110, cy - 76, cx + 110, cy + 76), fill=135)
+    photo = Image.composite(Image.new("RGB", size, (255, 252, 240)), photo, spot.filter(ImageFilter.GaussianBlur(40)))
+    photo = ImageChops.multiply(photo, Image.new("RGB", size, (255, 238, 214)))  # warm indoor light
+    photo = photo.filter(ImageFilter.GaussianBlur(0.5))
     buffer = io.BytesIO()
-    photo.save(buffer, "JPEG", quality=62)
+    photo.save(buffer, "JPEG", quality=rng.randint(52, 60))
     return Image.open(buffer).convert("RGB")
 
 
