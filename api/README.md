@@ -8,7 +8,7 @@ $env:SAMEDEAL_FAKE_READERS = '1'
 python -m api.check_server
 ```
 
-The service binds to loopback on port 8766. Set `NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766` in the web app. `SAMEDEAL_CHECK_PORT` changes the port. `SAMEDEAL_ALLOWED_ORIGINS` is a comma-separated list of exact origins and defaults to `http://localhost:3000`. Browser requests from any other origin are refused. Local command-line requests can omit the Origin header.
+The service binds to loopback on port 8766 unless `HOST` or `PORT` says otherwise (see Hosting below). Set `NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766` in the web app. `SAMEDEAL_CHECK_PORT` or `PORT` changes the port. `SAMEDEAL_ALLOWED_ORIGINS` is a comma-separated list of exact origins and defaults to `http://localhost:3000`. Browser requests from any other origin are refused. Local command-line requests can omit the Origin header.
 
 The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 field or `promise_file` PNG/JPEG, plus `contract_file` PNG/JPEG/PDF. Uploads may be at most 10 MiB each. PDFs may have at most four pages. Images and rendered PDF pages are capped at 20 megapixels. A photo with a longer side below 900 pixels returns HTTP 422 with error and needs_retake fields plus low_resolution details before either reader starts. The service checks the file contents, writes a temporary file only while its reader runs, and deletes it on both success and failure.
 
@@ -24,11 +24,11 @@ The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 
 
 Set `SAMEDEAL_FAKE_SCAM_CHECK=1` for the no-network demo/CI mode: local rules only, `kariaa_status: "not_sent"`.
 
-`POST /api/job-market` is separate from a contract check. It accepts JSON (`{"job_title","country","city"?,"monthly_pay"?,"currency"?}`, max 4 KiB; unknown fields are refused) and sends Kariaa only the English job title and place (`sent_to_kariaa`). Hindi/Arabic or blank titles send nothing and return `not_enough_data` (`no_english_job_title`). Pay is compared in plain code only when currency and period match and at least three matching listings are returned; otherwise status is `not_enough_data`. Up to five similar jobs are returned and labelled as found online, not checked by us. Failures or timeouts return `could_not_check`. Set `SAMEDEAL_FAKE_JOB_MARKET=1` (or `SAMEDEAL_FAKE_READERS=1`) for no-network fixture mode.
-
 Responses use `CheckResult` (with optional `rule_flags` from published India-to-Gulf corridor rules and optional `recruiter_facts` carrying `recruiting_agent_name`, `recruiting_agent_license`, `recruitment_fee_amount` as read plus `fee_comparison` when recruiter facts are included; live mode enables `include_recruiter_facts=True`). Document text is blank and comparison facts carry their source quotes. The endpoint keeps no case record, raw text or quotes from ordinary uploads on disk and sends `Cache-Control: no-store`. The local support-group store is a separate call and applies its own field allowlist.
 
 Fixture mode always returns an explicitly invented result from the stored test set. It makes zero provider calls and does not treat uploaded inputs as fixture evidence. For live mode, remove `SAMEDEAL_FAKE_READERS` from the environment. It requires the merged promise reader and backend Gemini and Anthropic configuration through `reader/env.py`. Until available, requests return `reader_not_connected` with HTTP 503. The original sample server still runs separately with `python -m api.sample_server`.
+
+`POST /api/job-market` is separate from a contract check. It accepts JSON (`{"job_title","country","city"?,"monthly_pay"?,"currency"?}`, max 4 KiB; unknown fields are refused) and sends Kariaa only the English job title and place (`sent_to_kariaa`). Hindi/Arabic or blank titles send nothing and return `not_enough_data` (`no_english_job_title`). Pay is compared in plain code only when currency and period match and at least three matching listings are returned; otherwise status is `not_enough_data`. Up to five similar jobs are returned and labelled as found online, not checked by us. Failures or timeouts return `could_not_check`. Set `SAMEDEAL_FAKE_JOB_MARKET=1` (or `SAMEDEAL_FAKE_READERS=1`) for no-network fixture mode.
 
 | HTTP | Error codes |
 | --- | --- |
@@ -40,9 +40,10 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | 413 | `payload_too_large`, `file_too_large`, `image_size_limit` |
 | 415 | `unsupported_media_type`, `unsupported_file_type` |
 | 422 | `invalid_image`, `invalid_pdf`, `too_many_pages`, `needs_retake` |
+| 429 | `rate_limited`, `daily_limit_reached` |
 | 502 / 503 / 504 | `reader_failed` / `reader_not_connected` or `service_busy` / `timeout` |
 
-Run the offline checks with `python -m unittest api.test_check_server api.test_scam_check api.test_job_market engine.test_compare -v`.
+Run the offline checks with `python -m unittest api.test_check_server api.test_scam_check api.test_job_market api.test_limits engine.test_compare -v`.
 
 
 ## Live timing, retakes and repeated demos
@@ -64,3 +65,35 @@ A team member authorized to use the configured live providers can run the follow
 ```powershell
 python -m api.live_smoke --live
 ```
+
+## Hosting
+
+`Dockerfile` (repository root) builds the service with pinned versions and runs it as a non-root user. CI builds it, starts it in fixture mode, calls `/healthz` and sends one sample check.
+
+```powershell
+docker build -t samedeal-check .
+```
+
+```powershell
+docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FAKE_SCAM_CHECK=1 samedeal-check
+```
+
+`GET /healthz` returns `{"status":"ok"}`. It reads nothing, calls no model and is not counted by any limit.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `HOST` | `127.0.0.1` (the container sets `0.0.0.0`) | Address to listen on |
+| `PORT` | `SAMEDEAL_CHECK_PORT`, else `8766` | Port; most hosts set it themselves |
+| `SAMEDEAL_ALLOWED_ORIGINS` | `http://localhost:3000` | Exact origins of the web app, comma-separated, no trailing slash |
+| `SAMEDEAL_VISITOR_LIMIT` | `60` | Requests one visitor may send in 10 minutes, over all three POST endpoints (`rate_limited`) |
+| `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups have the same number of places of their own (`service_busy`) |
+| `SAMEDEAL_DAILY_LIVE_LIMIT` | `200` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
+| `SAMEDEAL_CLIENT_IP_HEADER` | not set | The one header the host's proxy writes the visitor's address in |
+
+- **Set `SAMEDEAL_CLIENT_IP_HEADER` behind a proxy.** Without it every visitor appears to have the proxy's address and shares one limit. Name only a header the host's own documentation says its proxy writes (Railway: `X-Real-IP`). Only the last entry is read. Never set it when the service is reachable without that proxy, because a sender could then type any address.
+- **The daily limit counts** a contract check that reaches a reader, a message check with consent, and a job-market lookup that sends a title. It does not count refused uploads, cached readings or fixture mode. A check that fails at the provider still counts.
+- **Counts are kept in memory.** A restart or a sleep starts them again, and two instances count separately: run one instance, and also set a spending limit with each provider.
+- **The browser must send uploads straight to this service**, not through the web host. Build the web app with `NEXT_PUBLIC_SAMEDEAL_API_URL` set to the service's HTTPS address and list the web app's origin in `SAMEDEAL_ALLOWED_ORIGINS`.
+- **Allowed origins stop other websites, not scripts:** a request with no `Origin` header is accepted, so the limits above are what protects the credits.
+- Keys are set as the host's secret variables (`reader/env.py` reads them). Never put them in the image or the repository; `.dockerignore` leaves `.env` files out.
+
