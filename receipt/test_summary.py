@@ -285,6 +285,132 @@ class ReceiptSummaryTests(unittest.TestCase):
         self.assertEqual([r["fact"] for r in en_001["changed"]], [r["fact"] for r in hi_001["changed"]])
         self.assertGreater(len(en_001["changed"]), 0)
 
+    def test_string_booleans_numeric_formats_units_and_invented_false(self) -> None:
+        from decimal import Decimal
+
+        promise = _reading({
+            "passport_kept_by_employer": _fact("passport_kept_by_employer", "read", "False"),
+            "basic_pay": _fact("basic_pay", "read", "2000-2200", None),
+            "allowances": _fact("allowances", "read", Decimal("0.00"), "SAR/year"),
+            "total_pay": _fact("total_pay", "read", "١٢٠٠", "SAR/month"),
+            "days_off": _fact("days_off", "read", 1, "days/week"),
+            "contract_length_months": _fact("contract_length_months", "read", 1, "months"),
+            "probation_days": _fact("probation_days", "read", 1, "days"),
+            "job_title": _fact("job_title", "read", "Electrician\nShift A"),
+        })
+        contract = _reading({
+            "passport_kept_by_employer": _fact("passport_kept_by_employer", "read", "True"),
+            "basic_pay": _fact("basic_pay", "read", 0, None),
+            "allowances": _fact("allowances", "read", 500, "SAR/year"),
+            "total_pay": _fact("total_pay", "read", 1500, "SAR/month"),
+            "days_off": _fact("days_off", "read", 5, "working days/week"),
+            "contract_length_months": _fact("contract_length_months", "read", 24, "months"),
+            "probation_days": _fact("probation_days", "read", 90, "days"),
+            "job_title": _fact("job_title", "read", "Cleaner"),
+        })
+        res = _result(promise, contract)
+        res["invented"] = False
+        # Exercise changed_line_plain (direction=None) directly.
+        res["facts"] = [
+            {**row, "change_direction": None} if row["fact"] == "job_title" else row  # type: ignore[misc]
+            for row in res["facts"]
+        ]
+        en = build_receipt(res, "en")
+        hi = build_receipt(res, "hi")
+
+        self.assertIsNone(en["invented_notice"])
+        by_en = {row["fact"]: row for row in en["changed"]}
+        by_en_cv = {row["fact"]: row for row in en["could_not_verify"]}
+        by_hi = {row["fact"]: row for row in hi["changed"]}
+        self.assertEqual(by_en["passport_kept_by_employer"]["promised"], "No")
+        self.assertEqual(by_en["passport_kept_by_employer"]["contract"], "Yes")
+        self.assertEqual(by_hi["passport_kept_by_employer"]["promised"], "नहीं")
+        self.assertEqual(by_hi["passport_kept_by_employer"]["contract"], "हाँ")
+        self.assertEqual(by_en_cv["basic_pay"]["promised"], "2000-2200 (unit not recorded)")
+        self.assertEqual(by_en_cv["basic_pay"]["contract"], "0 (unit not recorded)")
+        self.assertEqual(by_en["allowances"]["promised"], "0 SAR/year")
+        self.assertEqual(by_en["total_pay"]["promised"], "1,200 SAR/month")
+        self.assertEqual(by_hi["total_pay"]["promised"], "1,200 SAR हर महीने")
+        self.assertEqual(by_en["days_off"]["promised"], "1 day/week")
+        self.assertEqual(by_en["days_off"]["contract"], "5 working days/week")
+        self.assertEqual(by_en["contract_length_months"]["promised"], "1 month")
+        self.assertEqual(by_en["probation_days"]["promised"], "1 day")
+        self.assertNotIn("\n", by_en["job_title"]["promised"])
+
+        # Non-http(s) URLs are rejected.
+        res["warnings"] = [{
+            "fact": "basic_pay",
+            "indicator": "deception",
+            "source": {"title": "Bad scheme", "url": "javascript:alert(1)", "quote": "q"},
+        }]
+        self.assertEqual(build_receipt(res, "en")["warning_signs"], [])
+
+    def test_rule_differences_sorted_and_whatsapp_overflow_and_sources(self) -> None:
+        base = _result(_reading(), _reading())
+        # 7 changed items (>6), 6 warnings (>5), 6 rules (>5), 5 missing (>4), 5 unverified (>4).
+        base["facts"] = [
+            {
+                "fact": name,
+                "status": "changed",
+                "promise": _fact(name, "read", 1, "days"),
+                "contract": _fact(name, "read", 2, "days"),
+                "change_direction": "worse",
+            }
+            for name in FACT_NAMES[:7]
+        ] + [
+            {
+                "fact": name,
+                "status": "missing",
+                "promise": _fact(name, "read", 1, "days"),
+                "contract": _fact(name, "not_stated"),
+            }
+            for name in FACT_NAMES[7:9]
+        ]
+        # Build 6 rule flags (unsorted; last should sort before first).
+        base["rule_flags"] = [
+            {
+                "rule_id": f"RULE_{i}",
+                "country": "SA",
+                "fact": "probation_days" if i == 0 else "passport_kept_by_employer",
+                "status": "differs_from_rule",
+                "contract_says": f"val {i}",
+                "rule_says": f"cap {i}.",
+                "summary": f"summary {i}",
+                "source": {
+                    "title": f"Official Source {i}",
+                    "url": f"https://example.org/rule/{i}",
+                    "quote": "q",
+                    "checked_date": "2026-12-19",
+                },
+            }
+            for i in range(6)
+        ]
+        base["warnings"] = [
+            {
+                "fact": name,
+                "indicator": "deception",
+                "source": {
+                    "title": f"ILO Source {i}",
+                    "url": f"https://example.org/ilo/{i}",
+                    "quote": "q",
+                },
+            }
+            for i, name in enumerate(FACT_NAMES[:6])
+        ]
+        en = build_receipt(base, "en")
+        hi = build_receipt(base, "hi")
+
+        # Seriousness order places passport rule before probation rule.
+        self.assertEqual(en["rule_differences"][-1]["rule_id"], "RULE_0")
+        # Hindi rule line strips trailing '.' before '।'.
+        self.assertNotIn(".।", hi["rule_differences"][0]["text"])
+        # WhatsApp includes source titles, rule_says, and overflow notes.
+        self.assertIn("Official Source 1", en["whatsapp_text"])
+        self.assertIn("cap 1", en["whatsapp_text"])
+        self.assertIn("ILO Source 0", en["whatsapp_text"])
+        self.assertIn("...and 1 more items in full summary.", en["whatsapp_text"])
+        self.assertIn("...और पूरे सारांश में 1 और बातें हैं।", hi["whatsapp_text"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -50,10 +50,13 @@ _HELPLINE_TOLL_FREE = "1800 11 3090"
 _HELPLINE_OVERSEAS = "+91 11 2688 5021"
 _MADAD_URL = "https://www.madad.gov.in/madad/"
 _EMIGRATE_URL = "https://emigrate.gov.in/"
-_CONTACTS_CHECKED_DATE = "2026-12-18"
-
 _MONEY_RE = re.compile(r"^([a-z]{3})\s*(?:/|per\s+)(month|year)$", re.IGNORECASE)
 _HTTP_URL_RE = re.compile(r"^https?://\S+$", re.IGNORECASE)
+_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫٬", "0123456789.,")
+_NUMERIC_FACTS = frozenset({
+    "basic_pay", "allowances", "total_pay", "daily_hours",
+    "days_off", "contract_length_months", "probation_days",
+})
 
 
 class ReceiptFactLine(TypedDict):
@@ -186,6 +189,8 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
             "as_labour_law_allows": "Allowed as labour law permits",
             "yes": "Yes",
             "no": "No",
+            "true": "Yes",
+            "false": "No",
         },
         "units": {
             "money_month": "{amount} {currency}/month",
@@ -193,9 +198,13 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
             "hours/day": "{amount} hours/day",
             "hours/week": "{amount} hours/week",
             "days/week": "{amount} days/week",
+            "days/week_one": "{amount} day/week",
             "working days/week": "{amount} working days/week",
+            "working days/week_one": "{amount} working day/week",
             "months": "{amount} months",
+            "months_one": "{amount} month",
             "days": "{amount} days",
+            "days_one": "{amount} day",
         },
         "indicators": {
             "deception": "Deception",
@@ -256,7 +265,7 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
         ),
         "sections": {
             "changed": "वादे से बदला हुआ",  # REVIEW
-            "missing_from_contract": "अनुबंध में गायब (वादा था, अनुबंध में नहीं)",  # REVIEW
+            "missing_from_contract": "अनुबंध से गायब (वादा था, अनुबंध में नहीं)",  # REVIEW
             "not_mentioned": "किसी भी दस्तावेज़ में नहीं लिखा",  # REVIEW
             "contract_only": "सिर्फ़ अनुबंध में (वादे में नहीं था)",  # REVIEW
             "could_not_verify": "पुष्टि नहीं हो सकी (हम अंदाज़ा नहीं लगाते)",  # REVIEW
@@ -269,7 +278,7 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
         "direction": {
             "worse": "वादे से बुरा",  # REVIEW
             "better": "वादे से बेहतर",  # REVIEW
-            "undetermined": "अलग है, दिशा साफ़ नहीं",  # REVIEW
+            "undetermined": "अलग है, पर कौन बेहतर है साफ़ नहीं",  # REVIEW
         },
         "not_written": "नहीं लिखा",  # REVIEW
         "could_not_verify_value": "पुष्टि नहीं हो सकी",  # REVIEW
@@ -310,6 +319,8 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
             "as_labour_law_allows": "श्रम कानून के अनुसार कटौती हो सकती है",  # REVIEW
             "yes": "हाँ",  # REVIEW
             "no": "नहीं",  # REVIEW
+            "true": "हाँ",  # REVIEW
+            "false": "नहीं",  # REVIEW
         },
         "units": {
             "money_month": "{amount} {currency} हर महीने",  # REVIEW
@@ -362,23 +373,33 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
         "mea_source_title": "विदेश रोजगार पर विदेश मंत्रालय की जानकारी (21-04-2026)",  # REVIEW
         "madad_source_title": "मदद (MADAD) पोर्टल (विदेश मंत्रालय)",  # REVIEW
         "emigrate_source_title": "ई-माइग्रेट (eMigrate) पोर्टल (विदेश मंत्रालय)",  # REVIEW
-        "wa_more": "...और पूरे सारांश में {count} और बिंदु हैं।",  # REVIEW
-        "wa_helpline": "विदेश मंत्रालय हेल्पलाइन (भारत टोल-फ़्री): {toll_free} | विदेश से: {overseas}",  # REVIEW
+        "wa_more": "...और पूरे सारांश में {count} और बातें हैं।",  # REVIEW
+        "wa_helpline": "विदेश मंत्रालय हेल्पलाइन (भारत से टोल-फ़्री): {toll_free} | विदेश से: {overseas}",  # REVIEW
         "wa_portals": "eMigrate: {emigrate} | MADAD: {madad}",  # REVIEW
         "wa_count_line": "{label}: {count}",  # REVIEW
     },
 }
 
 
-def _format_number(value: int | float | str) -> str:
-    raw = str(value).strip().replace(",", "")
+def _one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _format_number(value: int | float | Decimal | str) -> str:
+    raw = str(value).strip().translate(_ARABIC_DIGITS).replace(",", "")
     try:
         dec = Decimal(raw)
-    except InvalidOperation:
-        return str(value)
-    if dec == dec.to_integral_value():
-        return f"{int(dec):,}"
-    return f"{dec:,.2f}".rstrip("0").rstrip(".")
+        if not dec.is_finite():
+            return _one_line(str(value))
+        if dec == dec.to_integral_value():
+            return f"{int(dec):,}"
+        return f"{dec:,.2f}".rstrip("0").rstrip(".")
+    except (InvalidOperation, ValueError):
+        return _one_line(str(value))
+
+
+def _is_one(formatted: str) -> bool:
+    return formatted == "1"
 
 
 def _format_fact_value(fact: Fact, lang: ReceiptLanguage) -> str:
@@ -392,28 +413,31 @@ def _format_fact_value(fact: Fact, lang: ReceiptLanguage) -> str:
         return str(s["could_not_verify_value"])
 
     value = fact["value"]
-    unit = (fact["unit"] or "").strip()
+    unit = _one_line(fact["unit"] or "")
 
     if value is None:
         return str(s["could_not_verify_value"])
     if isinstance(value, bool):
         return values["yes"] if value else values["no"]
     if isinstance(value, str):
-        if is_free_housing(value):
+        cleaned = _one_line(value)
+        if is_free_housing(cleaned):
             return values["free_housing"]
-        key = value.strip().lower()
+        key = cleaned.lower()
         if key in values:
             return values[key]
+        amount = _format_number(cleaned)
         if not unit:
-            return value
-
-    if isinstance(value, (int, float)):
+            if fact["fact"] in _NUMERIC_FACTS:
+                return f"{amount} ({s['unit_not_recorded']})"
+            return cleaned
+    elif isinstance(value, (int, float, Decimal)):
         amount = _format_number(value)
     else:
-        amount = str(value).strip()
+        amount = _one_line(str(value))
 
     if not unit:
-        if fact["fact"] in ("basic_pay", "allowances", "total_pay", "daily_hours", "days_off", "contract_length_months", "probation_days"):
+        if fact["fact"] in _NUMERIC_FACTS:
             return f"{amount} ({s['unit_not_recorded']})"
         return amount
 
@@ -424,6 +448,8 @@ def _format_fact_value(fact: Fact, lang: ReceiptLanguage) -> str:
         return template.format(amount=amount, currency=currency)
 
     unit_key = unit.lower()
+    if _is_one(amount) and f"{unit_key}_one" in units:
+        return units[f"{unit_key}_one"].format(amount=amount)
     if unit_key in units:
         return units[unit_key].format(amount=amount)
 
@@ -481,7 +507,9 @@ def _build_whatsapp_text(
         lines.append("")
         lines.append(f"{sections['warning_signs']}:")
         for item in warning_signs[:5]:
-            lines.append(f"- {item['indicator_name']} ({item['fact_label']}): {item['source_url']}")
+            lines.append(
+                f"- {item['indicator_name']} ({item['fact_label']}): {item['source_title']} ({item['source_url']})"
+            )
         if len(warning_signs) > 5:
             lines.append(str(s["wa_more"]).format(count=len(warning_signs) - 5))
 
@@ -489,19 +517,28 @@ def _build_whatsapp_text(
         lines.append("")
         lines.append(f"{sections['rule_differences']}:")
         for item in rule_differences[:5]:
-            lines.append(f"- {item['rule_id']}: {item['contract_says']} ({item['source_url']})")
+            lines.append(
+                f"- {item['rule_id']}: {item['contract_says']} / {s['rule_label']}: {item['rule_says']} "
+                f"— {item['source_title']} ({item['source_url']})"
+            )
+        if len(rule_differences) > 5:
+            lines.append(str(s["wa_more"]).format(count=len(rule_differences) - 5))
 
     if missing_from_contract:
         lines.append("")
         lines.append(f"{sections['missing_from_contract']}: {len(missing_from_contract)}")
         for item in missing_from_contract[:4]:
             lines.append(f"- {item['label']}")
+        if len(missing_from_contract) > 4:
+            lines.append(str(s["wa_more"]).format(count=len(missing_from_contract) - 4))
 
     if could_not_verify:
         lines.append("")
         lines.append(f"{sections['could_not_verify']}: {len(could_not_verify)}")
         for item in could_not_verify[:4]:
             lines.append(f"- {item['label']}")
+        if len(could_not_verify) > 4:
+            lines.append(str(s["wa_more"]).format(count=len(could_not_verify) - 4))
 
     if not_mentioned:
         lines.append("")
@@ -640,7 +677,7 @@ def build_receipt(result: CheckResult, lang: ReceiptLanguage = "en") -> Receipt:
 
     rule_differences: list[ReceiptRuleLine] = []
     raw_rules: list[RuleFlag] = result.get("rule_flags", [])
-    for rule in raw_rules:
+    for rule in sorted(raw_rules, key=lambda item: _FACT_RANK.get(item.get("fact", ""), len(FACT_PRIORITY))):  # type: ignore[arg-type]
         if rule.get("status") != "differs_from_rule":
             continue
         src = rule.get("source")
@@ -650,15 +687,17 @@ def build_receipt(result: CheckResult, lang: ReceiptLanguage = "en") -> Receipt:
         if checked is None:
             continue
         src_title, src_url = checked
+        contract_says = _one_line(rule["contract_says"])
+        rule_says = _one_line(rule["rule_says"]).rstrip(".")
         rule_differences.append({
-            "rule_id": rule["rule_id"],
+            "rule_id": _one_line(rule["rule_id"]),
             "fact": rule["fact"],
-            "contract_says": rule["contract_says"],
-            "rule_says": rule["rule_says"],
+            "contract_says": contract_says,
+            "rule_says": rule_says,
             "text": str(s["rule_line"]).format(
-                rule_id=rule["rule_id"],
-                contract_says=rule["contract_says"],
-                rule_says=rule["rule_says"],
+                rule_id=_one_line(rule["rule_id"]),
+                contract_says=contract_says,
+                rule_says=rule_says,
                 source=src_title,
                 url=src_url,
             ),
