@@ -24,6 +24,8 @@ The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 
 
 Set `SAMEDEAL_FAKE_SCAM_CHECK=1` for the no-network demo/CI mode: local rules only, `kariaa_status: "not_sent"`.
 
+`POST /api/job-market` is separate from a contract check. It accepts JSON (`{"job_title","country","city"?,"monthly_pay"?,"currency"?}`, max 4 KiB; unknown fields are refused) and sends Kariaa only the English job title and place (`sent_to_kariaa`). Hindi/Arabic or blank titles send nothing and return `not_enough_data` (`no_english_job_title`). Pay is compared in plain code only when currency and period match and at least three matching listings are returned; otherwise status is `not_enough_data`. Up to five similar jobs are returned and labelled as found online, not checked by us. Failures or timeouts return `could_not_check`. Set `SAMEDEAL_FAKE_JOB_MARKET=1` (or `SAMEDEAL_FAKE_READERS=1`) for no-network fixture mode.
+
 Responses use `CheckResult` (with optional `rule_flags` from published India-to-Gulf corridor rules and optional `recruiter_facts` carrying `recruiting_agent_name`, `recruiting_agent_license`, `recruitment_fee_amount` as read plus `fee_comparison` when recruiter facts are included; live mode enables `include_recruiter_facts=True`). Document text is blank and comparison facts carry their source quotes. The endpoint keeps no case record, raw text or quotes from ordinary uploads on disk and sends `Cache-Control: no-store`. The local support-group store is a separate call and applies its own field allowlist.
 
 Fixture mode always returns an explicitly invented result from the stored test set. It makes zero provider calls and does not treat uploaded inputs as fixture evidence. For live mode, remove `SAMEDEAL_FAKE_READERS` from the environment. It requires the merged promise reader and backend Gemini and Anthropic configuration through `reader/env.py`. Until available, requests return `reader_not_connected` with HTTP 503. The original sample server still runs separately with `python -m api.sample_server`.
@@ -32,6 +34,7 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | --- | --- |
 | 400 | `invalid_request_length`, `invalid_multipart`, `empty_request`, `missing_contract_file`, `exactly_one_promise_required`, `empty_file`, `empty_promise_text`, `invalid_promise_text` |
 | 400 (message check) | `exactly_one_message_and_consent_required`, `invalid_consent`, `empty_message_text`, `invalid_message_text` |
+| 400 (job market) | `invalid_json`, `unexpected_field`, `unsupported_country`, `invalid_city`, `invalid_pay`, `invalid_currency`, `invalid_job_title` |
 | 403 | `origin_refused`, `cors_preflight_refused` |
 | 404 | `not_found` |
 | 413 | `payload_too_large`, `file_too_large`, `image_size_limit` |
@@ -39,7 +42,7 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | 422 | `invalid_image`, `invalid_pdf`, `too_many_pages`, `needs_retake` |
 | 502 / 503 / 504 | `reader_failed` / `reader_not_connected` or `service_busy` / `timeout` |
 
-Run the offline checks with `python -m unittest api.test_check_server engine.test_compare -v`.
+Run the offline checks with `python -m unittest api.test_check_server api.test_scam_check api.test_job_market engine.test_compare -v`.
 
 
 ## Live timing, retakes and repeated demos
