@@ -36,6 +36,7 @@ check_text("Your passport stays with us until you finish two years.", model, bui
 | `testset/` | 336 labelled items, the blind-label record, 40 Hindi items for a person to check |
 | `train/train.jsonl` | 2,400 prompt and completion rows |
 | `train/phrases_raw.json`, `train/curation.json`, `train/build.py` | the sentences a model wrote, the corrections, and the code that builds the rows |
+| `train/plan.py` | upload the rows and ask for recommended settings |
 | `run.py`, `score.py`, `results/` | run a model over the test set, score the saved replies |
 
 ```sh
@@ -69,7 +70,26 @@ RESULTS_PLACEHOLDER
 
 ## Training
 
-Not started. It spends shared credits and Adaption publishes no price per run.
+**Not started.** It spends the team's credits and we found no published price per
+run. `python -m warning_model.train.plan` uploads the rows and prints Adaption's
+recommended settings; it launches nothing.
+
+On 21 December AutoScientist listed `Qwen/Qwen3.5-2B` and `Qwen/Qwen3.5-4B` (LoRA),
+and not `Qwen3.5-0.8B` or `gemma-3-4b-it`. Recommended for both Qwen sizes:
+
+| Setting | Value |
+|---|---|
+| training type | LoRA, r 16, alpha 32, dropout 0, all linear layers |
+| epochs | 1 |
+| learning rate | 1e-5, cosine, floor 0.1, warm-up 0.03 |
+| batch size | `max` |
+| gradient clip, weight decay | 1.0, 0 |
+
+Leave the settings to AutoScientist, as its documentation advises, and launch with
+`max_iterations=1` (the default is 3) so the first run is the smallest one. Read the
+credit balance before and after: that is the price.
+
+MODEL_PLACEHOLDER
 
 ## Running a trained model for the demo
 
