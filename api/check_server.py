@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 from api.checks import check_readings
 from api.formats import CheckResult, DocumentReading, Documents
+from api.job_market import JOB_MARKET_PATH, MAX_REQUEST_BYTES, JobMarketInputError, job_market_from_env
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
 from api.reading_service import CheckReaders, ReaderUnavailable, configured_readers
 from api.scam_check import MessageCheckResult, check_message
@@ -334,6 +335,7 @@ class CheckServer(ThreadingHTTPServer):
         self.allowed_origins = allowed_origins
         self.check_timeout = check_timeout
         self.cache = cache
+        self.job_market = job_market_from_env()
         self.check_slots = BoundedSemaphore(MAX_CONCURRENT_CHECKS)
         self.pool = ThreadPoolExecutor(max_workers=MAX_CONCURRENT_CHECKS, thread_name_prefix="samedeal")
         super().__init__(address, CheckHandler)
@@ -362,6 +364,7 @@ class CheckServer(ThreadingHTTPServer):
     def server_close(self) -> None:
         super().server_close()
         self.pool.shutdown(wait=False, cancel_futures=True)
+        self.job_market.close()
 
 
 class CheckHandler(BaseHTTPRequestHandler):
@@ -429,7 +432,7 @@ class CheckHandler(BaseHTTPRequestHandler):
         ):
             self._drain_small_rejected_post()
             self._reply(HTTPStatus.FORBIDDEN, {"error": "origin_refused"})
-        elif self.path not in (PATH, MESSAGE_CHECK_PATH):
+        elif self.path not in (PATH, MESSAGE_CHECK_PATH, JOB_MARKET_PATH):
             self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
         else:
             return True
@@ -454,19 +457,24 @@ class CheckHandler(BaseHTTPRequestHandler):
             if self.headers.get("Transfer-Encoding") or len(length) != 1 or not re.fullmatch(r"[0-9]{1,12}", length[0]):
                 raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
             size = int(length[0])
-            if size > MAX_BODY_BYTES:
+            if size > (MAX_REQUEST_BYTES if self.path == JOB_MARKET_PATH else MAX_BODY_BYTES):
                 raise CheckError("payload_too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
             if size == 0:
                 raise CheckError("empty_request", HTTPStatus.BAD_REQUEST)
             body = self.rfile.read(size)
             if len(body) != size:
                 raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
+            if self.path == JOB_MARKET_PATH:
+                self._reply(HTTPStatus.OK, self.server.job_market.lookup(body, self.headers.get("Content-Type", "")))
+                return
             fields = MESSAGE_CHECK_FIELDS if self.path == MESSAGE_CHECK_PATH else FIELDS
             form = _parse_form(self.headers.get("Content-Type", ""), body, fields=fields)
             result = self.server.run_message_check(form) if self.path == MESSAGE_CHECK_PATH else self.server.run_check(form)
             self._reply(HTTPStatus.OK, result)
         except CheckError as exc:
             self._reply(exc.status, {"error": exc.code, **exc.details})
+        except JobMarketInputError as exc:
+            self._reply(exc.status, {"error": exc.code})
         except (BrokenPipeError, ConnectionResetError):
             return
         except ReaderUnavailable:
