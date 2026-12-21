@@ -352,7 +352,12 @@ class CheckServer(ThreadingHTTPServer):
         return pending.result(timeout=self.check_timeout)
 
     def run_message_check(self, parts: dict[str, bytes]) -> MessageCheckResult:
-        return _run_message_check(parts, fixture_mode=os.environ.get("SAMEDEAL_FAKE_SCAM_CHECK") == "1")
+        if not self.check_slots.acquire(blocking=False):
+            raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
+        try:
+            return _run_message_check(parts, fixture_mode=os.environ.get("SAMEDEAL_FAKE_SCAM_CHECK") == "1")
+        finally:
+            self.check_slots.release()
 
     def server_close(self) -> None:
         super().server_close()

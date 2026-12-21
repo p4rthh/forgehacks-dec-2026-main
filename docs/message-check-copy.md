@@ -4,18 +4,44 @@ Use these strings when the recruiter-message check screen is designed.
 
 ## Before sending
 
-**Check this message for warning signs?** SameDeal can translate Hindi or Hinglish to English with Adaption and check the message with Kariaa, external services. Before it is sent to Kariaa, we remove phone numbers, email addresses, passport/Aadhaar/visa and other ID numbers, plus the paths and queries from links. We keep the website name, pay and fee amounts. This process cannot reliably remove names or every personal detail.
+**Check this message for warning signs?** If you agree, SameDeal sends your message to two outside services.
 
-Buttons: **Translate and check message** / **Check only with SameDeal rules**
+- **Adaption** receives a Hindi or Hinglish message, or a picture, exactly as it is, to put it into English. Nothing is removed first.
+- **Kariaa** receives the English words to look for warning signs. Before that, we remove phone numbers, email addresses, passport, Aadhaar, visa and other ID numbers, and everything in a link except the website name. Pay and fee amounts stay.
+
+Names, addresses and other personal details may remain in what is sent.
+
+Buttons: **Send and check my message** / **Check only with SameDeal rules (nothing is sent)**
+
+Note under the second button: SameDeal's own rules look only for two signs: someone asking to hold your original passport, and a personal email address.
 
 ## Result headings
 
-- **Signs found in this message**
-- **No signs found in this message**
-- **Could not check with Kariaa**
+- `signs_found`: **Signs found in this message**
+- `no_signs_found`: **No signs found in this message**
+- `could_not_check`: **We could not check this message fully**
 
-For an empty result, always show: **No signs found does not mean this job is genuine or safe.**
+## Under every result
 
-For an unavailable Kariaa result, show: **SameDeal still checked its own rules below. Kariaa could not be reached, so this is not a complete check.**
+- Always show `privacy_notice`: **Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Kariaa.**
+- For an empty result, always show `no_signs_notice`: **No signs found does not mean this job is genuine or safe.**
+- When `kariaa_status` is `not_sent`, add: **Only SameDeal's own rules ran. Nothing was checked by Kariaa.** (`not_sent` also covers a failed translation, where the message may already have reached Adaption.)
+- When `kariaa_status` is `could_not_check`, add: **Kariaa could not check this message, so this is not a complete check. SameDeal's own rules are below.**
 
-For each item, use `SameDeal found this sign` or `Kariaa found this sign`, show the quoted message line and label translated quotes as **From the English translation**. Never call a recruiter or job a scam.
+## Each warning
+
+- Say **SameDeal found this sign** or **Kariaa found this sign**, by `origin`.
+- Show `quote` as written. For `english_translation`, label it **From the English translation**.
+- For `no_line`, show no quote. Say **This sign is about something missing from the message.**
+- Never call a recruiter or a job a scam. Describe the sign.
+
+| `code` | Suggested wording |
+| --- | --- |
+| `original_passport_demand` | Someone asks to take or keep your passport. |
+| `personal_email_address` | The message uses a personal email address. |
+| `upfront_fee` | You are asked to pay money first. |
+| `urgency_pressure` | You are being rushed. |
+| `no_company_named` | No company name or website was found. |
+| `im_only_contact` | The only contact given is a chat app. |
+| `hiring_without_interview` | A job is offered without an interview. |
+| any other | Kariaa noted a warning sign here. |

@@ -7,7 +7,8 @@ export interface ScamCheckWarning {
   code: string;
   severity: ScamCheckSeverity;
   quote: string;
-  quote_source: "original_message" | "english_translation";
+  /** "no_line": a missing-information sign with no line to quote; `quote` is empty. */
+  quote_source: "original_message" | "english_translation" | "no_line";
   source?: { title: string; url: string; quote: string };
 }
 
@@ -18,6 +19,8 @@ export interface MessageCheckResult {
   warnings: ScamCheckWarning[];
   /** Always show this beside an empty warning list; it is never a safety guarantee. */
   no_signs_notice: string;
+  /** Always show this with the result: names and other details may remain in what was sent. */
+  privacy_notice: string;
 }
 
 export class MessageCheckError extends Error {
@@ -33,7 +36,8 @@ function isResult(value: unknown): value is MessageCheckResult {
     (result.state === "signs_found" || result.state === "no_signs_found" || result.state === "could_not_check") &&
     typeof result.consent_given === "boolean" &&
     (result.kariaa_status === "not_sent" || result.kariaa_status === "checked" || result.kariaa_status === "could_not_check") &&
-    Array.isArray(result.warnings) && typeof result.no_signs_notice === "string"
+    Array.isArray(result.warnings) && typeof result.no_signs_notice === "string" &&
+    typeof result.privacy_notice === "string"
   );
 }
 
