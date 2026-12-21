@@ -17,6 +17,9 @@ from reader.adapters import DEFAULT_ADAPTION_BASE_URL
 from reader.env import get_backend_api_key
 
 TIMEOUT_SECONDS = 60
+# Stops that the same request at temperature 0 would hit again.
+FINAL_STOPS = {"length", "content_filter", "MAX_TOKENS", "SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST",
+               "RECITATION", "SPII"}
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
@@ -26,6 +29,11 @@ class Passing(RuntimeError):
 
 class RateLimited(Passing):
     """The provider asked us to wait; there is no answer."""
+
+
+def _unfinished(finish: object) -> RuntimeError:
+    kind = RuntimeError if finish in FINAL_STOPS else Passing
+    return kind(f"reply not finished: {finish}")
 
 
 def _post(url: str, body: dict, headers: dict[str, str]) -> dict:
@@ -60,7 +68,7 @@ def chat_completions(
         except (KeyError, IndexError, TypeError, AttributeError) as exc:
             raise Passing("no answer in response") from exc
         if finish != "stop":
-            raise Passing(f"reply not finished: {finish}")
+            raise _unfinished(finish)
         if not isinstance(answer, str) or not answer.strip():
             raise Passing("empty answer")
         return answer
@@ -75,15 +83,20 @@ def gemini(model: str) -> Callable[[str], str]:
              "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}},
             {"x-goog-api-key": get_backend_api_key("GEMINI_API_KEY")},
         )
+        blocked = (payload.get("promptFeedback") or {}).get("blockReason")
+        if blocked:
+            raise RuntimeError(f"request blocked: {blocked}")
         try:
             candidate = payload["candidates"][0]
             finish = candidate.get("finishReason")
+            if finish in FINAL_STOPS:
+                raise _unfinished(finish)
             parts = candidate["content"]["parts"]
             answer = "".join(part.get("text", "") for part in parts if not part.get("thought"))
         except (KeyError, IndexError, TypeError, AttributeError) as exc:
             raise Passing("no answer in response") from exc
         if finish != "STOP":
-            raise Passing(f"reply not finished: {finish}")
+            raise _unfinished(finish)
         if not answer.strip():
             raise Passing("empty answer")
         return answer

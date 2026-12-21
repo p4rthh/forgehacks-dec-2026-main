@@ -7,9 +7,9 @@ from unittest import mock
 
 from warning_model.check import apply_check, find_quote
 from warning_model.labels import LABELS
-from warning_model.models import RateLimited, chat_completions, patient
+from warning_model.models import Passing, RateLimited, chat_completions, gemini, patient
 from warning_model.run import TEST_SET, answer_item, load_jsonl, sample
-from warning_model.score import report, score
+from warning_model.score import _overlap, report, score
 from warning_model.train.build import as_jsonl, build
 from warning_model.train.overlap import TRAIN_SET, report as overlap_report, runs, too_close
 
@@ -49,6 +49,8 @@ class TestSetTest(unittest.TestCase):
                 self.assertEqual(item.get("review"), "REVIEW", item["id"])
 
     def test_the_sample_for_slow_models_is_fixed_and_even_across_languages(self):
+        with self.assertRaises(ValueError):
+            sample(self.items, 3)
         picked = sample(self.items, 60)
         self.assertEqual(picked, sample(self.items, 60))
         self.assertEqual(collections.Counter(item["lang"] for item in picked), {lang: 15 for lang in LANGUAGES})
@@ -99,6 +101,11 @@ class ScoringTest(unittest.TestCase):
         {"id": "c", "lang": "ar", "text": "سكن مجاني للعمال", "signs": []},
     ]
 
+    def test_a_quote_that_appears_twice_still_counts_where_it_overlaps(self):
+        text = "You must pay the fee. If you do not pay the fee, you are fined."
+        self.assertTrue(_overlap("not pay the fee", "pay the fee", text))
+        self.assertFalse(_overlap("You must", "you are fined", text))
+
     def test_misses_false_alarms_and_unanswered_items_are_counted_apart(self):
         rows = [
             {"id": "a", "answer": '{"signs": []}'},
@@ -143,6 +150,17 @@ class ScoringTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             patient(refused, sleep=self.fail)("p")
         self.assertEqual(calls, ["p"])
+
+    def test_a_blocked_or_cut_off_reply_is_not_asked_again(self):
+        for payload in (
+            {"promptFeedback": {"blockReason": "SAFETY"}},
+            {"candidates": [{"finishReason": "MAX_TOKENS"}]},
+        ):
+            with mock.patch("warning_model.models._post", return_value=payload):
+                with mock.patch("warning_model.models.get_backend_api_key", return_value="fake"):
+                    with self.assertRaises(RuntimeError) as caught:
+                        gemini("m")("p")
+            self.assertNotIsInstance(caught.exception, Passing)
 
     def test_a_cut_off_reply_is_not_an_answer(self):
         payload = {"choices": [{"finish_reason": "length", "message": {"content": '{"signs": []}'}}]}

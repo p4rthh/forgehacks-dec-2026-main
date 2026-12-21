@@ -90,29 +90,44 @@ def _after_conjunction(haystack: str, start: int) -> bool:
     return haystack[start - 1] in "\u0648\u0641" and (start == 1 or not _joins(haystack[start - 2]))
 
 
-def quote_span(quote: str, text: str) -> tuple[int, int] | None:
-    """Where the quote stands in the normalised text as whole words, or None."""
+def _inside_word(haystack: str, edge: int, beyond: int) -> bool:
+    """Whether the word or number at haystack[edge] carries on towards haystack[beyond] and past it."""
+    if not 0 <= beyond < len(haystack) or not _joins(haystack[edge]):
+        return False
+    if _joins(haystack[beyond]):
+        return True
+    further = beyond + (beyond - edge)
+    if not 0 <= further < len(haystack):
+        return False
+    pair = unicodedata.category(haystack[edge])[0], unicodedata.category(haystack[further])[0]
+    if haystack[beyond] in "'\u2019":
+        return pair[0] in "LM" and pair[1] in "LM"
+    return haystack[beyond] in ",.\u066b\u066c" and pair == ("N", "N")
+
+
+def quote_spans(quote: str, text: str) -> list[tuple[int, int]]:
+    """Every place where the quote stands in the normalised text as whole words."""
     needle = _normalise(quote)[0]
     if sum(map(_is_word, needle.split())) < MIN_QUOTE_WORDS:
-        return None
+        return []
     haystack = _normalise(text)[0]
+    spans = []
     start = haystack.find(needle)
     while start >= 0:
         end = start + len(needle)
-        cut_before = (start > 0 and _joins(needle[0]) and _joins(haystack[start - 1])
-                      and not _after_conjunction(haystack, start))
-        cut_after = end < len(haystack) and _joins(needle[-1]) and _joins(haystack[end])
-        if not cut_before and not cut_after:
-            return start, end
+        cut_before = _inside_word(haystack, start, start - 1) and not _after_conjunction(haystack, start)
+        if not cut_before and not _inside_word(haystack, end - 1, end):
+            spans.append((start, end))
         start = haystack.find(needle, start + 1)
-    return None
+    return spans
 
 
 def find_quote(quote: str, text: str) -> str | None:
     """The span of the text that the quote copies, allowing only spacing to differ."""
-    span = quote_span(quote, text)
-    if span is None:
+    spans = quote_spans(quote, text)
+    if not spans:
         return None
+    span = spans[0]
     origin = _normalise(text)[1]
     composed = unicodedata.normalize("NFC", text)
     return composed[origin[span[0]]:origin[span[1] - 1] + 1]
@@ -135,8 +150,12 @@ def _signs_list(answer: str) -> list[object] | None:
         try:
             value, end = decoder.raw_decode(body, position)
         except json.JSONDecodeError:
-            # An unfinished outer object: nothing inside it is a reply.
-            return None
+            placeholder = re.compile(r"\{[^{}\":]*\}").match(body, position)
+            if not placeholder:
+                # An unfinished outer object: nothing inside it is a reply.
+                return None
+            position = body.find("{", placeholder.end())
+            continue
         if isinstance(value, dict) and isinstance(value.get("signs"), list) and value["signs"] not in found:
             found.append(value["signs"])
         position = body.find("{", end)

@@ -59,7 +59,7 @@ Overlap with the test set: no exact match and no near-duplicate. The closest
 pair shares 36% of its five-letter runs; the highest share of one text's runs
 found inside the other, counted against the shorter of the two, is 64%.
 
-The rows are built from a limited number of sentences (940 different quoted
+The rows are built from a limited number of sentences (938 different quoted
 sentences, reused up to six times), so the model sees less variety than 2,400
 rows suggests. Hindi and Hinglish rows are marked `REVIEW`; no person has
 checked the Hindi or the Arabic.

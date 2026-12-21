@@ -48,6 +48,8 @@ def passport_rule() -> Callable[[str], str]:
 def sample(items: list[dict], size: int) -> list[dict]:
     """A fixed subset for slow models: the same number per language, spread over tier and sign or none."""
     languages = sorted({item["lang"] for item in items})
+    if size < len(languages):
+        raise ValueError(f"a sample needs at least one item per language, so {len(languages)} or more")
     picked: set[str] = set()
     for lang in languages:
         mine = sorted((item for item in items if item["lang"] == lang),

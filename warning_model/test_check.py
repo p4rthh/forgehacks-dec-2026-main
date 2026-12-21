@@ -80,8 +80,15 @@ class WholeWordsTest(unittest.TestCase):
             ("Your passport is never retained.", "s never"),
             ("Salary: 1,500 SAR - - Friday off.", "- -"),
             ("We keep your passports safe.", "keep your passport"),
+            ("Keep the Employee's original passport.", "s original passport"),
+            ("Salary: 1,500 SAR.", "500 SAR"),
+            ("Shift is 12.5 hours daily.", "5 hours daily"),
         ]:
             self.assertIsNone(find_quote(quote, text), quote)
+
+    def test_punctuation_that_does_not_join_leaves_the_quote_whole(self):
+        for text, quote in [("Pay is late, 500 SAR held.", "500 SAR held"), ("'No leave' is the rule.", "No leave")]:
+            self.assertEqual(find_quote(quote, text), quote)
 
     def test_arabic_and_written_onto_the_next_word_may_be_left_out(self):
         self.assertEqual(find_quote("لا يحق لك", "العمل عندنا، ولا يحق لك الرفض."), "لا يحق لك")
@@ -92,7 +99,7 @@ class ReplyReadingTest(unittest.TestCase):
     SIGN = '{"signs": [{"label": "retention_of_identity_documents", "quote": "keep your passport"}]}'
 
     def test_one_clear_object_is_read_with_or_without_prose_or_a_fence(self):
-        for answer in (self.SIGN, f"```json\n{self.SIGN}\n```", f"Here it is: {self.SIGN} Done."):
+        for answer in (self.SIGN, f"```json\n{self.SIGN}\n```", f"Here it is: {self.SIGN} Done.", f"Checking {{clause}}: {self.SIGN}"):
             self.assertEqual(len(apply_check(answer, self.TEXT)["signs"]), 1, answer)
 
     def test_unclear_replies_are_unavailable_and_never_no_sign(self):

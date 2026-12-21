@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from warning_model.check import apply_check, quote_span
+from warning_model.check import apply_check, quote_spans
 from warning_model.labels import LABELS
 from warning_model.run import RESULTS, TEST_SET, load_jsonl, sample
 
@@ -23,8 +23,7 @@ def _bucket() -> dict:
 
 def _overlap(a: str, b: str, text: str) -> bool:
     """Whether the two quotes cover some of the same words of the item."""
-    first, second = quote_span(a, text), quote_span(b, text)
-    return bool(first and second) and first[0] < second[1] and second[0] < first[1]
+    return any(x[0] < y[1] and y[0] < x[1] for x in quote_spans(a, text) for y in quote_spans(b, text))
 
 
 def score(items: list[dict], rows: list[dict]) -> dict:
