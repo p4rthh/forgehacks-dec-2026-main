@@ -97,7 +97,8 @@ def _validate_pdf(contents: bytes) -> None:
 
     # The library "repairs" a file that stopped partway and draws the lost pages blank, which
     # reads as a contract that leaves things out. A whole PDF ends with this marker.
-    if b"%%EOF" not in contents[-1024:]:
+    tail = contents.rstrip(b" \t\r\n\x0c\x00\x04")
+    if not tail.endswith(b"%%EOF") or len(tail) <= 5 or tail[-6:-5] not in b" \t\r\n\x0c":
         raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
     try:
         with pymupdf.open(stream=contents, filetype="pdf") as document:
