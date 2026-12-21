@@ -144,6 +144,8 @@ _RESTRICTION_WORDS_RE = re.compile(
     r"|\bonly\b|\bexcept\b|\bnot\b|\bno\s+(?:other\s+)?deductions?\b|केवल|सिर्फ|नहीं|\b(?:sirf|keval|nahi)\b",
     re.IGNORECASE,
 )
+_PROBATION_WORDS_RE = re.compile(r"تجربة|التجربه|اختبار|\bprobation|\btrial\b|परिवीक्षा", re.IGNORECASE)
+_TERM_WORDS_RE = re.compile(r"مدة\s+(?:هذا\s+)?العقد|\bcontract\b|अनुबंध", re.IGNORECASE)
 # A minimum rest period is not working time.
 _REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|आराम", re.IGNORECASE)
 # "صاحب العمل" (employer) and "عقد العمل" (employment contract) do not describe working time.
@@ -176,6 +178,10 @@ def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> 
         return False
     scale = {"month": 1, "year": 12} if fact_name == "contract_length_months" else {"day": 1, "month": 30}
     durations = extract_durations(quote)
+    # A clause stating both the term and the probation period: order does not say which is which.
+    other = _PROBATION_WORDS_RE if fact_name == "contract_length_months" else _TERM_WORDS_RE
+    if other.search(clean_quote(quote)) and len({(n, u) for n, u in durations if u in scale}) > 1:
+        return False
     if durations:
         # The first amount in a usable unit is the base period; later ones are usually extensions.
         for amount, unit in durations:

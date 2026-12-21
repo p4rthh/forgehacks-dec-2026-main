@@ -249,11 +249,14 @@ _INEXACT_DURATION_RE = re.compile(
     r"|(?<!\w)[وبلك]?(?:ال)?(?:نصف|ربع)(?!\w)|\bhalf\b|\bquarter\b|आधा|साढ़े|डेढ़|\bdedh\b|\bsadhe\b"
     # Ranges and alternatives: "1-2 years", "3 or 6 months", "سنة أو سنتين".
     rf"|(?<!\w){_NUMBER_OR_WORD}\s*(?:-|–|—|/|(?<!\w)(?:to|or|se)(?!\w)|(?<!\w)(?:إلى|الى|أو|او|या|से)(?!\w))\s*"
-    rf"{_NUMBER_OR_WORD}(?!\w)"
+    # A unit must follow, so that dates such as 01/01/2024 are not read as ranges.
+    rf"{_NUMBER_OR_WORD}\s*(?:{_ANY_UNIT})(?!\w)"
     rf"|(?<!\w)(?:{_ANY_UNIT})\s*(?<!\w)(?:to|or|إلى|الى|أو|او|या)(?!\w)\s*(?:{_NUMBER_OR_WORD}|{_ANY_UNIT})(?!\w)"
     # Two units added together: "1 year and 6 months", "سنة وستة أشهر".
     rf"|(?:{_DURATION_UNITS['year']}|{_DUAL_DURATIONS['year']})\s*(?:و|and|&|,|،|plus|aur|और)?\s*"
-    rf"{_NUMBER_OR_WORD}\s*(?:{_DURATION_UNITS['month']}|{_DURATION_UNITS['day']})"
+    rf"(?:{_NUMBER_OR_WORD}\s*(?:{_DURATION_UNITS['month']}|{_DURATION_UNITS['day']})"
+    # "سنتان وشهران", "سنة وشهر": the added part carries no number word.
+    rf"|(?:{_DUAL_DURATIONS['month']}|{_DUAL_DURATIONS['day']}|(?<=و)(?:شهر|يوم))(?!\w))"
     rf"|(?:{_DURATION_UNITS['month']}|{_DUAL_DURATIONS['month']})\s*(?:و|and|&|plus|aur|और)\s*"
     rf"{_NUMBER_OR_WORD}\s*{_DURATION_UNITS['day']}",
     re.IGNORECASE,
