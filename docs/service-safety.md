@@ -1,6 +1,6 @@
 # Trying to break the check service (issue #19)
 
-Tested on 2026-12-22 on one Windows machine, on loopback, with fake readers and invented files. No model was called, nothing was paid for, and no deployed or third-party service was attacked.
+Tested on 2026-12-22 IST (2026-12-21 UTC) on one Windows machine, on loopback, with fake readers and invented files. No model was called, nothing was paid for, and no deployed or third-party service was attacked.
 
 Findings are ordered by harm to a worker first, then cost, then everything else. A fix counts only once its PR is merged.
 
@@ -35,7 +35,7 @@ Findings are ordered by harm to a worker first, then cost, then everything else.
 - **Requests:** a foreign origin (403), repeated and unknown form fields (400), bad and deeply nested JSON (400), other methods (501). After three callers hung up halfway through an upload, the next check worked and no temporary folder was left.
 - **Disk and logs:** no temporary folder was left after the file tests. The optional cache accepts only the invented demo files (existing test). The server writes no request log, and error replies carried an error code, not document text.
 - **Time:** the server stops waiting for a check at 145 seconds and answers `timeout` (existing test). The upload itself comes before that.
-- **Model failures:** 429, 503, timeouts, a cut-off body and an unusable reply, from one reader or both, end as `reader_failed` or `timeout`, never a result (`api/test_model_failures.py`). With the translator, Kariaa or the network down, the message check answers `could_not_check`; so does the job list when its lookup fails.
+- **Model failures:** 429, 503, timeouts, a cut-off body and an unusable reply, raised from one reader or both via `CallableAdapter` (exercising `CheckServer` exception mapping, not live adapter response parsing), end as `reader_failed` or `timeout`, never a result (`api/test_model_failures.py`). With the translator, Kariaa or the network down, the message check answers `could_not_check`; so does the job list when its lookup fails.
 - **Dependencies:** OSV had no advisory for pillow 13.0.0 and pymupdf 2.3 (the container's pins, in #27), pytest 9.2.0, or the 75 packages in `web/package-lock.json`.
 
 ## Not tested
