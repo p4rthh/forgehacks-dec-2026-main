@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from reader.adapters import parse_model_json_response
+from reader.adapters import GeminiVisionAdapter, parse_model_json_response
 from reader.schema import FACT_NAMES, RawFactExtraction
 from reader.verifier import verify_dual_readings
 
@@ -101,3 +101,29 @@ def test_unreadable_boolean_flag_is_not_trusted(flag, raw) -> None:
     payload = {"facts": {"deductions_permitted": {"status": "read", "value": True, flag: raw}}}
     fact = parse_model_json_response(json.dumps(payload))["deductions_permitted"]
     assert fact.status == "cannot_verify"
+
+
+@pytest.mark.parametrize("level", [None, "low"])
+def test_gemini_thinking_level_is_sent_only_when_set(monkeypatch, level) -> None:
+    sent: list[dict] = []
+
+    class _Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            text = json.dumps({"facts": {}})
+            return json.dumps({"candidates": [{"content": {"parts": [{"text": text}]}}]}).encode()
+
+    def _urlopen(request, timeout):
+        sent.append(json.loads(request.data))
+        return _Reply()
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key-for-test")
+    monkeypatch.setattr("urllib.request.urlopen", _urlopen)
+    GeminiVisionAdapter(model_id="gemini-test", thinking_level=level).read_document([], "direct_original")
+    expected = None if level is None else {"thinkingLevel": level}
+    assert sent[0]["generationConfig"].get("thinkingConfig") == expected

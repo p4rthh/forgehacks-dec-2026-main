@@ -312,7 +312,9 @@ class GeminiVisionAdapter(ModelAdapter):
         family: str = "gemini",
         api_key_env: str = "GEMINI_API_KEY",
         timeout_s: float = 60.0,
+        thinking_level: str | None = None,
     ) -> None:
+        self.thinking_level = thinking_level
         self.model_id = model_id
         self.family = family
         self.api_key_env = api_key_env
@@ -345,14 +347,14 @@ class GeminiVisionAdapter(ModelAdapter):
                     }
                 )
 
+        generation_config: dict[str, Any] = {
+            "temperature": 0,
+            "responseMimeType": "application/json",
+        }
+        if self.thinking_level is not None:
+            generation_config["thinkingConfig"] = {"thinkingLevel": self.thinking_level}
         body = json.dumps(
-            {
-                "contents": [{"parts": parts}],
-                "generationConfig": {
-                    "temperature": 0,
-                    "responseMimeType": "application/json",
-                },
-            }
+            {"contents": [{"parts": parts}], "generationConfig": generation_config}
         ).encode("utf-8")
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_id}:generateContent"
