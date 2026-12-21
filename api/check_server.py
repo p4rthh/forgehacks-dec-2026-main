@@ -35,6 +35,11 @@ MAX_PDF_PAGES = 4
 MAX_PAGE_PIXELS = 20_000_000
 MIN_PHOTO_LONG_SIDE = 900
 UPLOAD_IDLE_SECONDS = 20
+# The idle limit alone lets a trickling upload hold its connection for ever. After the grace
+# period a body must average this rate, and none may take longer than the maximum.
+UPLOAD_GRACE_SECONDS = 30
+UPLOAD_MIN_BYTES_PER_SECOND = 8 * 1024
+UPLOAD_MAX_SECONDS = 300
 CHECK_TIMEOUT_SECONDS = 145
 REJECT_DRAIN_BYTES = 64 * 1024
 REJECT_DRAIN_SECONDS = 0.25
@@ -504,6 +509,24 @@ class CheckHandler(BaseHTTPRequestHandler):
         if not limits.visitors.allow(visitor_key(self.client_address[0], values)):
             raise CheckError("rate_limited", HTTPStatus.TOO_MANY_REQUESTS)
 
+    def _read_body(self, size: int) -> bytes:
+        started = monotonic()
+        body = bytearray()
+        try:
+            while len(body) < size:
+                allowed = min(UPLOAD_MAX_SECONDS, UPLOAD_GRACE_SECONDS + len(body) / UPLOAD_MIN_BYTES_PER_SECOND)
+                left = allowed - (monotonic() - started)
+                if left <= 0:
+                    raise TimeoutError
+                self.connection.settimeout(min(UPLOAD_IDLE_SECONDS, left))
+                chunk = self.rfile.read1(min(size - len(body), 65536))
+                if not chunk:
+                    break
+                body += chunk
+        finally:
+            self.connection.settimeout(UPLOAD_IDLE_SECONDS)
+        return bytes(body)
+
     def do_POST(self) -> None:
         if not self._route():
             return
@@ -516,7 +539,7 @@ class CheckHandler(BaseHTTPRequestHandler):
                 raise CheckError("payload_too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
             if size == 0:
                 raise CheckError("empty_request", HTTPStatus.BAD_REQUEST)
-            body = self.rfile.read(size)
+            body = self._read_body(size)
             if len(body) != size:
                 raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
             # Checked after the body is read, so the browser receives the code instead of a reset.
