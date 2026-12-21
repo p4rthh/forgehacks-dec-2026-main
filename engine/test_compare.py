@@ -10,6 +10,7 @@ from api.cases import SQLiteCaseStore
 from api.checks import check_readings, create_case
 from api.formats import FACT_NAMES, DocumentReading, Fact, FactName, FactValue, ReadStatus
 from engine.compare import compare
+from receipt.summary import build_receipt
 
 
 def fact(name: FactName, value: FactValue, unit: str | None = None, *,
@@ -155,6 +156,24 @@ class ComparisonTests(unittest.TestCase):
             )
         saved = {row["fact"]: row for row in record["result"]["facts"]}
         self.assertEqual(saved["allowances"]["promise"]["value"], "free food")
+
+    def test_housing_swap_with_equal_cash_never_reads_as_no_differences(self):
+        def side(basic, allowance, unit=None):
+            return reading(fact("basic_pay", basic, "QAR/month"), fact("allowances", allowance, unit),
+                           fact("total_pay", 2000, "QAR/month"))
+
+        promise = side(2000, "free housing")
+        for label, contract in (("for food", side(2000, "free food")),
+                                ("for cash", side(1800, 200, "QAR/month"))):
+            with self.subTest(label):
+                result = check_readings(promise, contract, samples.documents(), invented=True)
+                rows = {row["fact"]: row for row in result["facts"]}
+                self.assertEqual(rows["total_pay"]["status"], "same")
+                self.assertEqual(rows["allowances"]["status"], "changed")
+                for lang in ("en", "hi"):
+                    receipt = build_receipt(result, lang)
+                    self.assertIsNone(receipt["clean_note"])
+                    self.assertIn("allowances", [line["fact"] for line in receipt["changed"]])
 
     def test_follow_up_job_aliases_preserve_seniority_and_occupation(self):
         cases = [
