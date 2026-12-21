@@ -46,7 +46,6 @@ tables:
         - warning_count
         - invented
         - handling_status
-        - owner_account_id
       hasCustomCondition: true
       condition: Queried data/owner_account_id = Logged in user/id
     insert:

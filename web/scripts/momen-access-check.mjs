@@ -60,20 +60,44 @@ function evidence({ status, body }) {
   return redact(`HTTP ${status}${why ? `; ${why}` : ""}${data ? `; data=${data}` : ""}`).slice(0, 180);
 }
 
+// The ways Momen says no. Any other error (a typo here, a crash there) is not a refusal.
+const DENIALS = new Set([
+  "TABLE_ACCESS",
+  "PERMISSION_ERROR",
+  "UNAUTHENTICATED",
+  "ACCOUNT_NOT_AUTHENTICATED",
+  "NORMAL_USER_BATCH_DELETE",
+  "ENTITY_DOES_NOT_EXIST",
+]);
+const denial = (error) =>
+  DENIALS.has(error.extensions?.classification) || /cannot be accessed|无访问权限/.test(error.message ?? "");
+
+function empty(value) {
+  // false and 0 are answers of "nothing happened"; true and any other number are not.
+  if (value === null || value === false || value === 0) return true;
+  if (typeof value !== "object") return false;
+  if (Array.isArray(value)) return value.length === 0;
+  if (value.affected_rows === 0) return true;
+  if (Object.hasOwn(value, "aggregate")) return !value.aggregate?.count;
+  // A refused *_by_pk lookup answers with the fields asked for, all null.
+  return Object.values(value).every((field) => field === null);
+}
+
 /** True when the reply handed over no row and changed no row. */
 function nothing({ status, body }) {
-  if (status !== 200) return status >= 400;
-  if (!body.data) return (body.errors?.length ?? 0) > 0;
-  return Object.values(body.data).every(
-    (value) =>
-      value === null ||
-      value === 0 ||
-      (Array.isArray(value) && value.length === 0) ||
-      // A refused *_by_pk lookup answers with the fields asked for, all null.
-      (!Array.isArray(value) && Object.values(value).every((field) => field === null)) ||
-      value.affected_rows === 0 ||
-      (Object.hasOwn(value, "aggregate") && !value.aggregate?.count),
-  );
+  if (status === 401 || status === 403) return true;
+  if (status !== 200) return false;
+  const errors = body.errors ?? [];
+  if (!errors.every(denial)) return false;
+  if (!body.data) return errors.length > 0;
+  return Object.values(body.data).every(empty);
+}
+
+/** Expects Momen's schema not to offer this at all; `name` is what it must say it does not know. */
+async function absent(actor, what, token, query, name) {
+  const reply = await gql(token, query);
+  const error = reply.body.errors?.[0];
+  note(error?.extensions?.classification === "ValidationError" && error.message.includes(name), actor, "raw", what, evidence(reply));
 }
 
 /** Expects the request to get nothing at all. */
@@ -286,9 +310,20 @@ async function ownCase(privateCase, sharedCase) {
     await refused(who, `save ${field} = ${value}`, token,
       INSERT_CASE(A.id).replace(`${field}: 0`, `${field}: ${value}`));
   }
-  await refused(who, "choose the date of a case", token, INSERT_CASE(A.id, ', created_at: "2000-01-01T00:00:00Z"'));
-  await refused(who, "choose the time of consent", token,
-    `mutation { insert_case_share_one(object: { saved_case_id: ${privateCase}, created_at: "2000-01-01T00:00:00Z" }) { id } }`);
+  await absent(who, "choose the date of a case", token, INSERT_CASE(A.id, ', created_at: "2000-01-01T00:00:00Z"'), "created_at");
+  await absent(who, "choose the time of consent", token,
+    `mutation { insert_case_share_one(object: { saved_case_id: ${privateCase}, created_at: "2000-01-01T00:00:00Z" }) { id } }`,
+    "created_at");
+  await refused(who, "add a fact to no case", token, `mutation { insert_case_fact(objects: [{ fact: total_pay, status: same,
+    promise_status: read, contract_status: read }]) { affected_rows } }`);
+  await refused(who, "share no case", token, 'mutation { insert_case_share_one(object: { recruiter_name: "Invented" }) { id } }');
+  await refused(who, "overwrite a fact by upsert", token, `mutation { insert_case_fact(objects: [{ saved_case_id: ${privateCase},
+    fact: basic_pay, status: same, promise_status: read, contract_status: read }],
+    on_conflict: { constraint: case_fact_one_per_fact, update_columns: [status] }) { affected_rows } }`);
+  await refused(who, "overwrite a share by upsert", token, `mutation { insert_case_share_one(
+    object: { saved_case_id: ${sharedCase}, recruiter_name: "Other" },
+    on_conflict: { constraint: case_share_saved_case_id_key, update_columns: [recruiter_name] }) { id } }`);
+  await refused(who, "read own account number column", token, "{ saved_case { owner_account_id } }");
   await refused(who, "change a saved fact", token,
     `mutation { update_case_fact(where: { saved_case_id: { _eq: ${privateCase} } }, _set: { contract_number: 1 }) { affected_rows } }`);
   await refused(who, "change shared recruiter in place", token,
@@ -327,8 +362,8 @@ async function accountData() {
     await refused(name, "count accounts", who.token, "{ account_aggregate { aggregate { count } } }");
     await refused(name, "probe accounts through role filters", who.token,
       "{ account(where: { roles: { role: { users: { user: { username: { _is_null: false } } } } } }) { id } }");
-    await refused(name, "filter cases by owner account (there is no such link)", who.token,
-      "{ saved_case(where: { owner: { username: { _is_null: false } } }) { id } }");
+    await absent(name, "filter cases by owner account (there is no such link)", who.token,
+      "{ saved_case(where: { owner: { username: { _is_null: false } } }) { id } }", "owner");
     await refused(name, "rename A", who.token,
       `mutation { update_account_by_pk(pk_columns: { id: ${A.id} }, _set: { username: "taken-${run}" }) { id } }`);
     await refused(name, "delete A's account", who.token, `mutation { deregisterByAccountId(ids: [${A.id}]) }`);
@@ -361,6 +396,11 @@ async function supportBeforeAndAfter(privateCase, sharedCase, otherShared) {
   await returns(who, "(allowed) possible recruiter match", () => S.api.recruiterMatches(sharedCase),
     (list) => list.some((m) => m.caseId === otherShared && m.certainty === "possible match"));
 
+  await refused(who, "read whose a shared case is", token, `{ saved_case(where: { id: { _eq: ${sharedCase} } }) { owner_account_id } }`);
+  const before = await subscribe(token, "subscription { case_share { saved_case_id } }");
+  note(before.includes(`"saved_case_id":${sharedCase}}`) && !before.includes(`"saved_case_id":${privateCase}}`),
+    who, "subscription", "watch shares: shared ones only", before.slice(0, 160));
+
   for (const set of ["country: OM", "invented: false", "changed_count: 0", `owner_account_id: ${S.id}`]) {
     await refused(who, `change a shared case's ${set.split(":")[0]}`, token,
       `mutation { update_saved_case(where: { id: { _eq: ${sharedCase} } }, _set: { ${set} }) { affected_rows } }`);
@@ -391,6 +431,11 @@ async function sharingOff(sharedCase) {
   note(!all.text.includes(LICENCE_A), who, "raw", "find the deleted licence anywhere", evidence(all));
   await refused(who, "change status after sharing is off", token,
     `mutation { update_saved_case(where: { id: { _eq: ${sharedCase} } }, _set: { handling_status: closed }) { affected_rows } }`);
+  for (const [table, key] of [["case_share", "saved_case_id"], ["saved_case", "id"]]) {
+    const got = await subscribe(token, `subscription { ${table} { ${key} } }`);
+    note(got.includes('"next"') && !got.includes('"errors"') && !new RegExp(`"${key}":${sharedCase}[,}]`).test(got),
+      who, "subscription", `watch ${table} after sharing is off`, got.slice(0, 160));
+  }
   await returns(who, "open it after sharing is off", () => S.api.getCase(sharedCase), (value) => value === null);
   await returns(who, "match it after sharing is off", () => S.api.recruiterMatches(sharedCase), (list) => list.length === 0);
   const left = admin(`{ case_share(where: { saved_case_id: { _eq: ${sharedCase} } }) { id } }`).case_share;
@@ -420,10 +465,24 @@ async function importAndGaps() {
     if (reply.body.data?.importFromCsvFile) gap("worker B", "importFromCsvFile accepts a signed-in user (the task wrote nothing)", evidence(reply));
     gap("worker B", `left an uploaded file, id ${fileId}`, "Momen gives users no way to delete it");
   }
+  // The same import into a table users may insert into, but in another worker's name.
+  const forged = await upload(B.token,
+    `owner_account_id,country,contract_language,changed_count,warning_count,invented\n${A.id},KW,ar,0,0,true\n`);
+  if (forged !== null) {
+    const count = () => admin(`{ saved_case(where: { owner_account_id: { _eq: ${A.id} } }) { id } }`).saved_case.length;
+    const before = count();
+    const reply = await gql(B.token, `mutation ($f: Long!) { importFromCsvFile(mappings: [{ fileId: $f, tableName: "saved_case",
+      update: false }]) { id status } }`, { f: forged });
+    await new Promise((resolve) => setTimeout(resolve, 10_000));
+    note(count() === before, "worker B", "raw", "import a CSV case in A's name", `no case written; ${evidence(reply)}`);
+    gap("worker B", `left an uploaded file, id ${forged}`, "Momen gives users no way to delete it");
+  }
   for (const table of ["saved_case", "case_share", "account"]) {
     const reply = await gql(null, `{ getTableCount(tableName: "${table}") { value } }`);
     if (!nothing(reply)) gap("signed-out", `can count rows of ${table} (number only, no contents)`, evidence(reply));
   }
+  const file = await gql(null, `{ filePresignedUrlV2(md5Base64: "1B2M2Y8AsgTpgAmY7PhCfg==", format: CSV, name: "x.csv", suffix: "csv") { fileId } }`);
+  if (!nothing(file)) gap("signed-out", "can ask for a file upload address", evidence(file));
   const image = await gql(null, `{ imagePresignedUrlV2(imgMd5Base64: "1B2M2Y8AsgTpgAmY7PhCfg==", imageSuffix: PNG) { imageId } }`);
   if (!nothing(image)) gap("signed-out", "can ask for an image upload address", evidence(image));
   const condition = await gql(B.token, `{ fz_testCondition(context: {}, content: { language: "MVEL", content: "1 == 1" }) }`);

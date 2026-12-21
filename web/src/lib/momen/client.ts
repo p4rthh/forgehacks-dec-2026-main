@@ -148,7 +148,11 @@ export function createMomenClient(options: { url: string; store?: SessionStore; 
     } catch {
       throw new MomenError("failed");
     }
-    if (body.errors?.length) throw new MomenError(problemOf(body.errors));
+    if (body.errors?.length) {
+      const problem = problemOf(body.errors);
+      if (problem === "signed_out") store.removeItem(SESSION_KEY);
+      throw new MomenError(problem);
+    }
     if (!response.ok || !body.data) throw new MomenError("failed");
     return body.data as T;
   }

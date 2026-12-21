@@ -295,24 +295,42 @@ export function restoreComparison(rows: readonly FactRow[]): { facts: ComparedFa
   return { facts, warnings };
 }
 
-const PASSPORT = /\b[a-z][ -]?\d{7}\b/i;
-const PHONE = /\d(?:[ ().+-]*\d){6,}/;
+// One or two letters and then seven or eight digits, as most passports are numbered.
+const PASSPORT = /(?<![a-z])[a-z][ -]?\d{7,8}(?!\d)/i;
+/** Eight digits or more, however they are spaced or punctuated: Gulf numbers can be eight. */
+const PHONE_IN_NAME = /\d(?:[ ().+\-/]*\d){6,}/;
+const WHOLE_PHONE = /^[\d ().+\-/]*$/;
+/** A number written with its country code inside other words. */
+const DIALLED = /\+\s*\d(?:[ ().-]*\d){7,}/;
 
-function tidy(value: unknown, max: number): string {
+/** Arabic, Persian and Devanagari digits and every kind of dash, so one spelling is matched. */
+function forMatching(value: string): string {
+  return value
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+    .replace(/[\u0966-\u096f]/g, (d) => String(d.charCodeAt(0) - 0x966))
+    .replace(/\p{Pd}|\u2212/gu, "-");
+}
+
+function tidy(value: unknown): string {
   if (typeof value !== "string") return "";
-  return value.normalize("NFKC").replace(/\p{C}/gu, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
+  return value.normalize("NFKC").replace(/\p{C}/gu, " ").replace(/\s+/g, " ").trim();
 }
 
 /**
- * The recruiter details as they may be sent. A name holding a phone or passport number, or a
- * licence that is shaped like a passport number, is dropped. Momen cannot check this.
+ * The recruiter details as they may be sent. A name or licence that looks as if it holds a phone
+ * or passport number is dropped whole. This is a safety net: Momen cannot check it.
  */
 export function cleanRecruiter(details: Partial<RecruiterDetails>): RecruiterDetails {
-  const name = tidy(details.name, 120);
-  const licence = tidy(details.licence, 60);
+  // Checked before cutting to length, so a number cannot slip through half cut off.
+  const name = tidy(details.name);
+  const licence = tidy(details.licence);
+  const n = forMatching(name);
+  const l = forMatching(licence);
+  const phoneLicence = DIALLED.test(l) || (WHOLE_PHONE.test(l) && l.replace(/\D/g, "").length >= 8);
   return {
-    name: PHONE.test(name) || PASSPORT.test(name) ? "" : name,
-    licence: /^[a-z][ -]?\d{7}$/i.test(licence) ? "" : licence,
+    name: PHONE_IN_NAME.test(n) || PASSPORT.test(n) ? "" : name.slice(0, 120).trim(),
+    licence: phoneLicence || PASSPORT.test(l) ? "" : licence.slice(0, 60).trim(),
   };
 }
 

@@ -47,10 +47,12 @@ Momen enforces this. The filters in the client only choose what to ask for. A pe
 | | Signed out | Worker (`Logged-in User`) | Support group (`support_group`) |
 |---|---|---|---|
 | `saved_case` | nothing | read and delete own; create with own id as owner and counts 0 to 11 | read shared; change `handling_status` of shared only |
+| `saved_case.owner_account_id` | nothing | set on create (own id only), never read | nothing |
 | `case_fact` | nothing | read, create, delete on own cases | read on shared cases |
 | `case_share` | nothing | create and delete on own cases; read `id`, `created_at`, `saved_case_id` only | read all columns, recruiter included |
 | `account`, role tables | nothing | nothing | nothing |
 
+- Nobody can read the owner column. Momen still lets a `where` filter test it, so a support member who tries numbers can work out which shared cases belong to one account. That gives a number, not a name.
 - Nobody can update a fact or a share, or set a case's id, date or consent time. A new case starts as `new`.
 - A case can be deleted only once its facts and share are gone, so none are orphaned. The client deletes all three in one transaction.
 - Nobody can give themselves a role.
@@ -109,7 +111,7 @@ The server cannot check:
 
 - that the counts match the fact rows (only that each is 0 to 11);
 - that a saved value fits its fact, or is true, including the `invented` flag;
-- the content or length of the recruiter name and licence. The client drops phone and passport numbers from them, but someone calling the API directly is not bound by that. They can only write to their own share, and only the support group reads it.
+- the content or length of the recruiter name and licence. As a safety net the client drops a name or licence that looks as if it holds a phone or passport number (so a licence made only of eight or more digits is lost too). It is a pattern match, not a guarantee, and someone calling the API directly is not bound by it. They can only write to their own share, and only the support group reads it.
 
 Platform behaviour we could not switch off. None of it returned case contents:
 

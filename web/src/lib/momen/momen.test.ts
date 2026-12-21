@@ -174,7 +174,29 @@ test("recruiter details are offered for correction and cleaned before sending", 
   });
   assert.equal(cleanRecruiter({ name: "Agent +91 98765 43210" }).name, "");
   assert.equal(cleanRecruiter({ name: "Agent P1234567" }).name, "");
-  assert.equal(cleanRecruiter({ licence: "P1234567" }).licence, "");
+  for (const licence of [
+    "P1234567",
+    "Passport P1234567",
+    "P1234567 / EXP 2030",
+    "A12345678",
+    "+91 98765 43210",
+    "9876543210",
+    "5512 3456",
+    "call +974 5512 3456 today",
+  ]) {
+    assert.equal(cleanRecruiter({ licence }).licence, "", licence);
+  }
+  for (const name of [
+    "Agent +\u0669\u0661 \u0669\u0668\u0667\u0666\u0665 \u0664\u0663\u0662\u0661\u0660",
+    "Agent +\u096f\u0967 \u096f\u096e\u096d\u096c\u096b \u096a\u0969\u0968\u0967\u0966",
+    "Agent 98765\u201343210",
+    "Agent 050/123/4567",
+    "Agent P\u2013\u0661\u0662\u0663\u0664\u0665\u0666\u0667",
+    `${"Invented ".repeat(13)}98765 43210`,
+  ]) {
+    assert.equal(cleanRecruiter({ name }).name, "", name);
+  }
+  assert.equal(cleanRecruiter({ name: "Invented 24/7 Manpower" }).name, "Invented 24/7 Manpower");
   assert.equal(recruiterKey("  ＩＮＶＥＮＴＥＤ   Agency "), recruiterKey("invented agency"));
   assert.equal(recruiterKey("Straße"), recruiterKey("STRASSE"));
 });
@@ -292,6 +314,13 @@ test("my list asks for my own cases only", async () => {
 
 test("an expired token signs the person out", async () => {
   const { client, saved } = harness(() => new Response('{"error":"Forbidden"}', { status: 403 }));
+  await client.signIn("invented-worker", "invented-password");
+  await assert.rejects(client.listMine(), problem("signed_out"));
+  assert.equal(saved.size, 0);
+});
+
+test("a sign-in refusal inside a normal reply also forgets the token", async () => {
+  const { client, saved } = harness(() => ({ errors: [{ extensions: { classification: "UNAUTHENTICATED" } }] }));
   await client.signIn("invented-worker", "invented-password");
   await assert.rejects(client.listMine(), problem("signed_out"));
   assert.equal(saved.size, 0);
