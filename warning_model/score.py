@@ -1,15 +1,17 @@
 """Score saved replies against the test set: misses and false alarms per sign and language.
 
-    python -m warning_model.score            # every file in warning_model/results/
+    python -m warning_model.score               # every file in warning_model/results/
+    python -m warning_model.score --sample 60   # the same, on the fixed subset only
 """
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
-from warning_model.check import apply_check
+from warning_model.check import apply_check, quote_span
 from warning_model.labels import LABELS
-from warning_model.run import RESULTS, TEST_SET, load_jsonl
+from warning_model.run import RESULTS, TEST_SET, load_jsonl, sample
 
 LANGUAGES = ("en", "hi", "hinglish", "ar")
 TIERS = ("plain", "hard")
@@ -19,8 +21,10 @@ def _bucket() -> dict:
     return {"answered": 0, "exact": 0, "gold": 0, "missed": 0, "false": 0, "no_sign": 0, "no_sign_flagged": 0}
 
 
-def _overlap(a: str, b: str) -> bool:
-    return a in b or b in a or len(set(a.split()) & set(b.split())) >= 2
+def _overlap(a: str, b: str, text: str) -> bool:
+    """Whether the two quotes cover some of the same words of the item."""
+    first, second = quote_span(a, text), quote_span(b, text)
+    return bool(first and second) and first[0] < second[1] and second[0] < first[1]
 
 
 def score(items: list[dict], rows: list[dict]) -> dict:
@@ -63,7 +67,7 @@ def score(items: list[dict], rows: list[dict]) -> dict:
         for label in gold & said:
             total["found"] += 1
             total["found_right_words"] += any(
-                _overlap(a["quote"], b["quote"])
+                _overlap(a["quote"], b["quote"], item["text"])
                 for a in item["signs"] if a["label"] == label
                 for b in checked["signs"] if b["label"] == label
             )
@@ -108,7 +112,12 @@ def report(results: dict[str, dict]) -> str:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sample", type=int, help="score only the subset run.py --sample asks")
+    args = parser.parse_args()
     items = load_jsonl(TEST_SET)
+    if args.sample:
+        items = sample(items, args.sample)
     results = {path.stem: score(items, load_jsonl(path)) for path in sorted(Path(RESULTS).glob("*.jsonl"))}
     print(report(results))
 

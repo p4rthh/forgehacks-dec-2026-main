@@ -75,6 +75,7 @@ def make_row(lang: str, parts: list[tuple[str, list[str]]], rng: random.Random) 
         "lang": lang, "text": text, "signs": signs,
         "prompt": build_short_prompt(text),
         "completion": json.dumps({"signs": signs}, ensure_ascii=False, separators=(",", ":")),
+        **({"review": "REVIEW"} if lang in ("hi", "hinglish") else {}),
     }
 
 

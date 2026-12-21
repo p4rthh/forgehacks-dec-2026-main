@@ -20,7 +20,11 @@ TIMEOUT_SECONDS = 60
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
-class RateLimited(RuntimeError):
+class Passing(RuntimeError):
+    """A failure that may not happen again: an outage, a timeout, a cut-off reply."""
+
+
+class RateLimited(Passing):
     """The provider asked us to wait; there is no answer."""
 
 
@@ -33,9 +37,9 @@ def _post(url: str, body: dict, headers: dict[str, str]) -> dict:
     except HTTPError as exc:
         if exc.code == 429:
             raise RateLimited("HTTP 429") from exc
-        raise RuntimeError(f"HTTP {exc.code}") from exc
+        raise (Passing if exc.code >= 500 else RuntimeError)(f"HTTP {exc.code}") from exc
     except (URLError, OSError, HTTPException, ValueError) as exc:
-        raise RuntimeError(type(exc).__name__) from exc
+        raise Passing(type(exc).__name__) from exc
 
 
 def chat_completions(
@@ -51,11 +55,14 @@ def chat_completions(
             body["reasoning_effort"] = "none"
         payload = _post(f"{base_url.rstrip('/')}/chat/completions", body, headers)
         try:
-            answer = payload["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise RuntimeError("no answer in response") from exc
+            choice = payload["choices"][0]
+            answer, finish = choice["message"]["content"], choice.get("finish_reason")
+        except (KeyError, IndexError, TypeError, AttributeError) as exc:
+            raise Passing("no answer in response") from exc
+        if finish != "stop":
+            raise Passing(f"reply not finished: {finish}")
         if not isinstance(answer, str) or not answer.strip():
-            raise RuntimeError("empty answer")
+            raise Passing("empty answer")
         return answer
     return call
 
@@ -69,12 +76,16 @@ def gemini(model: str) -> Callable[[str], str]:
             {"x-goog-api-key": get_backend_api_key("GEMINI_API_KEY")},
         )
         try:
-            parts = payload["candidates"][0]["content"]["parts"]
+            candidate = payload["candidates"][0]
+            finish = candidate.get("finishReason")
+            parts = candidate["content"]["parts"]
             answer = "".join(part.get("text", "") for part in parts if not part.get("thought"))
         except (KeyError, IndexError, TypeError, AttributeError) as exc:
-            raise RuntimeError("no answer in response") from exc
+            raise Passing("no answer in response") from exc
+        if finish != "STOP":
+            raise Passing(f"reply not finished: {finish}")
         if not answer.strip():
-            raise RuntimeError("empty answer")
+            raise Passing("empty answer")
         return answer
     return call
 
@@ -85,7 +96,7 @@ def patient(call: Callable[[str], str], tries: int = 5, sleep=time.sleep) -> Cal
         for attempt in range(tries):
             try:
                 return call(prompt)
-            except RuntimeError as exc:
+            except Passing as exc:
                 print(f"try {attempt + 1} of {tries} failed: {exc}", flush=True)
                 if attempt == tries - 1:
                     raise

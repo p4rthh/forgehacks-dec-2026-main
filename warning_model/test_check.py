@@ -73,5 +73,36 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(seen[0].endswith(TEXT))
 
 
+class WholeWordsTest(unittest.TestCase):
+    def test_a_quote_cut_out_of_a_word_is_dropped(self):
+        for text, quote in [
+            ("This involves non-mandatory overtime.", "mandatory overtime"),
+            ("Your passport is never retained.", "s never"),
+            ("Salary: 1,500 SAR - - Friday off.", "- -"),
+            ("We keep your passports safe.", "keep your passport"),
+        ]:
+            self.assertIsNone(find_quote(quote, text), quote)
+
+    def test_arabic_and_written_onto_the_next_word_may_be_left_out(self):
+        self.assertEqual(find_quote("لا يحق لك", "العمل عندنا، ولا يحق لك الرفض."), "لا يحق لك")
+
+
+class ReplyReadingTest(unittest.TestCase):
+    TEXT = "We keep your passport with us."
+    SIGN = '{"signs": [{"label": "retention_of_identity_documents", "quote": "keep your passport"}]}'
+
+    def test_one_clear_object_is_read_with_or_without_prose_or_a_fence(self):
+        for answer in (self.SIGN, f"```json\n{self.SIGN}\n```", f"Here it is: {self.SIGN} Done."):
+            self.assertEqual(len(apply_check(answer, self.TEXT)["signs"]), 1, answer)
+
+    def test_unclear_replies_are_unavailable_and_never_no_sign(self):
+        for answer in (
+            f'Return {{"signs": []}} if none. Answer: {self.SIGN}',
+            '{"error": {"signs": []}, "detail": "busy"}',
+            '{"signs": [], "more": ',
+        ):
+            self.assertEqual(apply_check(answer, self.TEXT)["state"], "unavailable", answer)
+
+
 if __name__ == "__main__":
     unittest.main()

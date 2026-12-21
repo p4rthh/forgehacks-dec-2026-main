@@ -49,7 +49,7 @@ def build_prompt(text: str) -> str:
 
 
 def build_short_prompt(text: str) -> str:
-    """The instruction the fine-tuned model is trained on. The training rows carry the definitions."""
+    """The instruction the fine-tuned model is trained on: label names only, the examples teach the rest."""
     return (
         "List the forced-labour warning signs shown by this contract clause or recruiter message. "
         f"Signs: {', '.join(LABELS)}. Copy the words that show each sign exactly from the text. "
@@ -76,29 +76,71 @@ def _normalise(text: str) -> tuple[str, list[int]]:
     return "".join(out), origin
 
 
+def _joins(char: str) -> bool:
+    """A letter, mark, digit or hyphen: the word goes on through this character."""
+    return char in "-\u2010\u2011\u200c\u200d" or unicodedata.category(char)[0] in "LMN"
+
+
+def _is_word(token: str) -> bool:
+    return any(unicodedata.category(char)[0] in "LN" for char in token)
+
+
+def _after_conjunction(haystack: str, start: int) -> bool:
+    """Arabic writes "and" and "so" onto the next word; a quote may begin after them."""
+    return haystack[start - 1] in "\u0648\u0641" and (start == 1 or not _joins(haystack[start - 2]))
+
+
+def quote_span(quote: str, text: str) -> tuple[int, int] | None:
+    """Where the quote stands in the normalised text as whole words, or None."""
+    needle = _normalise(quote)[0]
+    if sum(map(_is_word, needle.split())) < MIN_QUOTE_WORDS:
+        return None
+    haystack = _normalise(text)[0]
+    start = haystack.find(needle)
+    while start >= 0:
+        end = start + len(needle)
+        cut_before = (start > 0 and _joins(needle[0]) and _joins(haystack[start - 1])
+                      and not _after_conjunction(haystack, start))
+        cut_after = end < len(haystack) and _joins(needle[-1]) and _joins(haystack[end])
+        if not cut_before and not cut_after:
+            return start, end
+        start = haystack.find(needle, start + 1)
+    return None
+
+
 def find_quote(quote: str, text: str) -> str | None:
     """The span of the text that the quote copies, allowing only spacing to differ."""
-    needle = _normalise(quote)[0]
-    if len(needle.split()) < MIN_QUOTE_WORDS:
+    span = quote_span(quote, text)
+    if span is None:
         return None
-    haystack, origin = _normalise(text)
-    start = haystack.find(needle)
-    if start < 0:
-        return None
+    origin = _normalise(text)[1]
     composed = unicodedata.normalize("NFC", text)
-    return composed[origin[start]:origin[start + len(needle) - 1] + 1]
+    return composed[origin[span[0]]:origin[span[1] - 1] + 1]
 
 
 def _signs_list(answer: str) -> list[object] | None:
+    """The "signs" list of the one object the reply holds; None when that is not clear."""
+    body = re.sub(r"^```[a-z]*\s*|\s*```$", "", answer.strip())
+    try:
+        whole = json.loads(body)
+    except json.JSONDecodeError:
+        pass
+    else:
+        signs = whole.get("signs") if isinstance(whole, dict) else None
+        return signs if isinstance(signs, list) else None
     decoder = json.JSONDecoder()
-    for match in re.finditer(r"\{", answer):
+    found: list[list[object]] = []
+    position = body.find("{")
+    while position >= 0:
         try:
-            value, _ = decoder.raw_decode(answer, match.start())
+            value, end = decoder.raw_decode(body, position)
         except json.JSONDecodeError:
-            continue
-        if isinstance(value, dict) and isinstance(value.get("signs"), list):
-            return value["signs"]
-    return None
+            # An unfinished outer object: nothing inside it is a reply.
+            return None
+        if isinstance(value, dict) and isinstance(value.get("signs"), list) and value["signs"] not in found:
+            found.append(value["signs"])
+        position = body.find("{", end)
+    return found[0] if len(found) == 1 else None
 
 
 def apply_check(answer: str, text: str) -> CheckedText:

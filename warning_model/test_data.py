@@ -3,11 +3,12 @@
 import collections
 import json
 import unittest
+from unittest import mock
 
 from warning_model.check import apply_check, find_quote
 from warning_model.labels import LABELS
-from warning_model.models import RateLimited, patient
-from warning_model.run import TEST_SET, answer_item, load_jsonl
+from warning_model.models import RateLimited, chat_completions, patient
+from warning_model.run import TEST_SET, answer_item, load_jsonl, sample
 from warning_model.score import report, score
 from warning_model.train.build import as_jsonl, build
 from warning_model.train.overlap import TRAIN_SET, report as overlap_report, runs, too_close
@@ -46,6 +47,11 @@ class TestSetTest(unittest.TestCase):
         for item in self.items:
             if item["lang"] in ("hi", "hinglish"):
                 self.assertEqual(item.get("review"), "REVIEW", item["id"])
+
+    def test_the_sample_for_slow_models_is_fixed_and_even_across_languages(self):
+        picked = sample(self.items, 60)
+        self.assertEqual(picked, sample(self.items, 60))
+        self.assertEqual(collections.Counter(item["lang"] for item in picked), {lang: 15 for lang in LANGUAGES})
 
 
 class TrainingRowsTest(unittest.TestCase):
@@ -126,6 +132,23 @@ class ScoringTest(unittest.TestCase):
 
         self.assertEqual(patient(once_limited, sleep=waits.append)("p"), "ok")
         self.assertEqual(waits, [60])
+
+    def test_a_permanent_failure_is_not_retried(self):
+        calls = []
+
+        def refused(prompt):
+            calls.append(prompt)
+            raise RuntimeError("HTTP 401")
+
+        with self.assertRaises(RuntimeError):
+            patient(refused, sleep=self.fail)("p")
+        self.assertEqual(calls, ["p"])
+
+    def test_a_cut_off_reply_is_not_an_answer(self):
+        payload = {"choices": [{"finish_reason": "length", "message": {"content": '{"signs": []}'}}]}
+        with mock.patch("warning_model.models._post", return_value=payload):
+            with self.assertRaises(RuntimeError):
+                chat_completions("m", "http://127.0.0.1:1/v1", api_key_env=None)("p")
 
 
 if __name__ == "__main__":

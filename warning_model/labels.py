@@ -39,20 +39,23 @@ DEFINITIONS = {
         "telling the worker to hide the truth from officials"
     ),
     "restriction_of_movement": (
-        "the worker needs permission to go out or go home, is locked in, has a curfew, or cannot leave before "
-        "the contract ends"
+        "the worker needs permission to go out or go home, is locked in, has a curfew, must be accompanied, has "
+        "an exit permit held back, or cannot leave before the contract ends"
     ),
-    "isolation": "phone or SIM taken or banned outside work, no contact with family or other people",
+    "isolation": (
+        "phone or SIM taken or banned outside working hours, no contact with family, neighbours, outsiders or other "
+        "workers, no visits to a place of worship or community, or a remote site with no phone signal or no way out"
+    ),
     "intimidation_and_threats": (
         "a threat of police, deportation, visa cancellation, blacklisting, violence, harm to family or other "
-        "punishment if the worker complains, refuses or leaves"
+        "punishment, or insults or humiliation, if the worker complains, refuses or leaves"
     ),
     "retention_of_identity_documents": (
         "someone else keeps the worker's original passport, residence card, ID or certificates"
     ),
     "withholding_of_wages": (
-        "pay held back, delayed, kept until later, paid in goods, or cut for fines, damage, food, lodging, tools "
-        "or recruitment costs"
+        "pay held back, delayed by more than a month, kept until later, paid in goods, the employer keeping the "
+        "bank card, or cut for fines, mistakes, damage, food, lodging, tools or recruitment costs"
     ),
     "debt_bondage": (
         "the worker pays a fee or cost to get the job, takes a loan or advance to be repaid from work, or must "

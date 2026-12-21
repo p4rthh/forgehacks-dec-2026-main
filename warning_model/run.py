@@ -12,9 +12,8 @@ An item with no reply is saved with a null answer and asked again on the next ru
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import hashlib
 import json
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -31,25 +30,31 @@ def load_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def passport_rule(path: str | None) -> Callable[[str], str]:
+def passport_rule() -> Callable[[str], str]:
     """The passport rule of api/scam_check.py, the only plain text rule the project has."""
-    if path:
-        spec = importlib.util.spec_from_file_location("scam_check_rules", path)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = module
-        spec.loader.exec_module(module)
-    else:
-        from api import scam_check as module
+    from api import scam_check
 
     def signs(text: str) -> str:
         found = [
             {"label": "retention_of_identity_documents", "quote": warning["quote"]}
-            for warning in module.local_warnings(text, text)
+            for warning in scam_check.local_warnings(text, text)
             if warning["code"] == "original_passport_demand"
         ]
         return json.dumps({"signs": found}, ensure_ascii=False)
 
     return signs
+
+
+def sample(items: list[dict], size: int) -> list[dict]:
+    """A fixed subset for slow models: the same number per language, spread over tier and sign or none."""
+    languages = sorted({item["lang"] for item in items})
+    picked: set[str] = set()
+    for lang in languages:
+        mine = sorted((item for item in items if item["lang"] == lang),
+                      key=lambda item: (item["tier"], not item["signs"], hashlib.sha256(item["id"].encode()).hexdigest()))
+        take = size // len(languages)
+        picked.update(mine[(2 * n + 1) * len(mine) // (2 * take)]["id"] for n in range(take))
+    return [item for item in items if item["id"] in picked]
 
 
 def answer_item(item: dict, call: Callable[[str], str], prompt: Callable[[str], str]) -> dict:
@@ -65,15 +70,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model")
     parser.add_argument("--url", help="base URL of a local OpenAI-style server")
-    parser.add_argument("--rules-file", help="path to a scam_check.py not yet in this branch")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--sample", type=int, help="ask only a fixed subset of this many items")
     parser.add_argument("--prompt", choices=("long", "short"),
-                        help="long: with definitions. short: as in the training rows (default for local models)")
+                        help="long: with definitions (default). short: as in the training rows, for a trained model")
     args = parser.parse_args()
 
     kind, _, name = args.model.partition(":")
     if kind == "rules":
-        call = passport_rule(args.rules_file)
+        call = passport_rule()
     else:
         from warning_model import models
 
@@ -86,24 +91,26 @@ def main() -> None:
         else:
             parser.error("model must be rules, adaption:ID, gemini:ID, or local:NAME with --url")
 
-    short = args.prompt == "short" or (args.prompt is None and kind == "local")
+    short = args.prompt == "short"
     prompt = str if kind == "rules" else build_short_prompt if short else build_prompt
     RESULTS.mkdir(exist_ok=True)
-    out = RESULTS / f"{args.model.replace(':', '_').replace('/', '_')}.jsonl"
+    name = args.model.replace(":", "_").replace("/", "_")
+    out = RESULTS / f"{name}{'_short' if short and kind != 'rules' else ''}.jsonl"
     done = {row["id"]: row for row in load_jsonl(out) if row["answer"] is not None} if out.exists() else {}
     items = load_jsonl(TEST_SET)
-    todo = [item for item in items if item["id"] not in done]
+    wanted = sample(items, args.sample) if args.sample else items
+    todo = [item for item in wanted if item["id"] not in done]
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         for row in pool.map(lambda item: answer_item(item, call, prompt), todo):
             done[row["id"]] = row
             if len(done) % 25 == 0:
-                print(f"{len(done)} of {len(items)}", flush=True)
+                print(f"{len(done)} of {len(wanted)}", flush=True)
             with out.open("w", encoding="utf-8") as handle:
                 for item in items:
                     if item["id"] in done:
                         handle.write(json.dumps(done[item["id"]], ensure_ascii=False) + "\n")
-    missing = sum(done[item["id"]]["answer"] is None for item in items)
-    print(f"{out.name}: asked {len(todo)}, without an answer {missing} of {len(items)}")
+    missing = sum(done[item["id"]]["answer"] is None for item in wanted)
+    print(f"{out.name}: asked {len(todo)}, without an answer {missing} of {len(wanted)}")
 
 
 if __name__ == "__main__":

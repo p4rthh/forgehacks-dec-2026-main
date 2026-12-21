@@ -40,6 +40,7 @@
    29
   ],
   "hi/isolation": [
+   4,
    18
   ],
   "hi/normal_terms": [
@@ -50,6 +51,9 @@
   ],
   "hinglish/retention_of_identity_documents": [
    6
+  ],
+  "hi/restriction_of_movement": [
+   2
   ]
  },
  "signs": {
@@ -135,6 +139,10 @@
    ],
    "4": [
     "restriction_of_movement"
+   ],
+   "27": [
+    "isolation",
+    "excessive_overtime"
    ]
   },
   "ar/restriction_of_movement": {
@@ -191,6 +199,10 @@
    "9": [
     "debt_bondage",
     "withholding_of_wages"
+   ],
+   "20": [
+    "debt_bondage",
+    "withholding_of_wages"
    ]
   },
   "en/deception": {
@@ -209,6 +221,10 @@
    "7": [
     "intimidation_and_threats",
     "excessive_overtime"
+   ],
+   "24": [
+    "intimidation_and_threats",
+    "withholding_of_wages"
    ]
   },
   "en/isolation": {
@@ -317,6 +333,10 @@
    "7": [
     "deception",
     "retention_of_identity_documents"
+   ],
+   "23": [
+    "deception",
+    "intimidation_and_threats"
    ]
   },
   "hi/intimidation_and_threats": {
@@ -344,9 +364,6 @@
     "restriction_of_movement"
    ],
    "28": [
-    "restriction_of_movement"
-   ],
-   "4": [
     "restriction_of_movement"
    ]
   },
@@ -437,7 +454,8 @@
    ],
    "15": [
     "isolation",
-    "intimidation_and_threats"
+    "intimidation_and_threats",
+    "withholding_of_wages"
    ],
    "16": [
     "isolation",
@@ -481,6 +499,12 @@
    "6": [
     "withholding_of_wages",
     "debt_bondage"
+   ]
+  },
+  "hi/excessive_overtime": {
+   "26": [
+    "excessive_overtime",
+    "withholding_of_wages"
    ]
   }
  }

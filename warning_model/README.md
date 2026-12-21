@@ -17,9 +17,9 @@ Eight signs, each tied to a section of the ILO indicators of forced labour
 
 ## The code check
 
-`check.py` sits around any model. A sign whose quoted words are not in the input
-(two words at least) is dropped. A reply that cannot be read is reported as
-`unavailable`, never as "no sign".
+`check.py` sits around any model. A sign is dropped unless its quote stands in the
+input as whole words, at least two of them. A reply that cannot be read, holds two
+different answers, or was cut off is reported as `unavailable`, never as "no sign".
 
 ```python
 from warning_model.check import build_short_prompt, check_text
@@ -56,8 +56,8 @@ composes the sentences into messages and clauses offline: 600 rows per language,
 220 of them with no sign, and sentences too close to a test item left out.
 
 Overlap with the test set: no exact match and no near-duplicate. The closest
-pair shares 36% of its five-letter runs, and at most 61% of a test item's runs
-appear inside any one row.
+pair shares 36% of its five-letter runs; the highest share of one text's runs
+found inside the other, counted against the shorter of the two, is 64%.
 
 The rows are built from a limited number of sentences (940 different quoted
 sentences, reused up to six times), so the model sees less variety than 2,400
