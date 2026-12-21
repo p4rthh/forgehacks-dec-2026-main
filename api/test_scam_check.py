@@ -656,6 +656,12 @@ class ScamCheckTests(unittest.TestCase):
                 self.assertEqual(result["kariaa_status"], "checked")
                 self.assertEqual(sent, [english])
 
+    def test_hindi_vowel_signs_do_not_make_a_translation_look_cut_short(self):
+        message = "इन्वेंटेड होटल को रसोइया चाहिए। किसी भी तरह की कोई फीस नहीं है। इंटरव्यू दिल्ली कार्यालय में होगा।"
+        english = "Invented Hotel needs a cook. There is no fee. The interview is in Delhi."
+        result, sent = self._checked(message, "TRANSLATION: " + english)
+        self.assertEqual((result["kariaa_status"], sent), ("checked", [english]))
+
     def test_a_translation_that_lost_or_kept_words_is_not_used(self):
         message = "Bhai Dubai mein pakki naukri hai, aaj hi 30000 rupaye bhejo warna seat chali jayegi."
         for reply in (
