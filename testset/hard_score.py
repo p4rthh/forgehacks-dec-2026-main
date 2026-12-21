@@ -37,6 +37,12 @@ HARD_SLICE_ORDER = (
     "phone_photo_1280",
     "phone_photo_640",
 )
+# Declared on 21 Dec 2026, before any reader change for the hard-set failures:
+# odd-numbered cases may be used to design changes; even-numbered cases are held
+# out and their numbers are the headline. Aggregate counts and the wrong-fact
+# lists published in PR #25 covered all cases, so held-out is not fully blind.
+HARD_TUNING_CASES = frozenset(f"H{n:02d}" for n in range(1, 25, 2))
+HARD_HELD_OUT_CASES = frozenset(f"H{n:02d}" for n in range(2, 25, 2))
 
 _MONEY_RE = re.compile(r"^(\d+(?:\.\d+)?)\s+([A-Z]{3})$")
 _MONEY_FACTS = frozenset({"basic_pay", "allowances", "total_pay"})
