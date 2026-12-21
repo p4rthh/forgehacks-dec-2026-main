@@ -163,14 +163,18 @@ _DOT_LEADER_RE = re.compile(r"\.{2,}|…+")
 _BRACKETED_NUMBER_RE = re.compile(r"[(\[]\s*(\d(?:[\d,.]*\d)?)\s*[)\]]")
 
 
+def strip_marks(text: str) -> str:
+    """Normalize digits and drop Arabic vowel marks, keeping every other character."""
+    return _ARABIC_MARKS_RE.sub("", normalize_arabic_digits(text))
+
+
 def clean_quote(text: str) -> str:
     """Remove layout noise from a quoted form line without changing what it says.
 
     Arabic vowel marks, dotted blank leaders and brackets around a filled-in number
     sit between a value and its unit on real forms: "( ١٥٠٠ ) درهم", "أسبوعيًا".
     """
-    text = _ARABIC_MARKS_RE.sub("", normalize_arabic_digits(text))
-    text = _DOT_LEADER_RE.sub(" ", text)
+    text = _DOT_LEADER_RE.sub(" ", strip_marks(text))
     return _BRACKETED_NUMBER_RE.sub(r" \1 ", text)
 
 

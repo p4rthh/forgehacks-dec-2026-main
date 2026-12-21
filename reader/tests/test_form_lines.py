@@ -38,6 +38,8 @@ def _verify_same(name: str, **fields):
         ("probation_days", 90, "days", "مدة العقد سنتان وتكون فترة التجربة ثلاثة أشهر"),
         ("contract_length_months", 24, "months", "بعد 90 يوماً تكون مدة العقد سنتان"),
         ("days_off", 2, "days/week", "يومان راحة أسبوعية"),
+        ("days_off", 1, "days/week", "أحقية الطرف الثاني في الحصول على يوم راحة أسبوعية مدفوع الأجر"),
+        ("days_off", 1, "days/week", "يوم راحة أسبوعياً"),
         ("contract_length_months", 48, "months", "مدة هذا العقد أربع سنوات"),
         ("probation_days", 120, "days", "فترة تجربة أربعة أشهر"),
         ("contract_length_months", 24, "months", "2-year contract"),
@@ -77,6 +79,9 @@ def test_form_line_quote_is_accepted(name, value, unit, quote) -> None:
         ("daily_hours", 24, "hours/week", "راحة لا تقل عن 24 ساعة أسبوعياً"),
         ("days_off", 1, "days/week", "لا يوجد يوم راحة أسبوعية"),
         ("days_off", 1, "days/week", "بدون يوم راحة أسبوعية"),
+        # A zero misread as punctuation must not become "one day".
+        ("days_off", 1, "days/week", "البند الخامس: الراحة الأسبوعية ، يوم إجازة أسبوعياً."),
+        ("days_off", 1, "days/week", "البند الخامس: الراحة الأسبوعية · يوم إجازة أسبوعياً."),
         ("daily_hours", 24, "hours/week", "يمنح صاحب العمل راحة لا تقل عن 24 ساعة أسبوعياً"),
         ("daily_hours", 8, "hours/day", "تلتزم جهة العمل بمنح راحة لا تقل عن 8 ساعات يومياً"),
         ("probation_days", 30, "days", "فترة تجربة خمسة وثلاثين يوماً"),

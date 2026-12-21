@@ -18,6 +18,7 @@ from reader.arabic import (
     parse_number,
     parse_promise_scalar,
     parse_range_value,
+    strip_marks,
 )
 from reader.schema import ALL_FACT_NAMES, FACT_NAMES, Fact, FactValue, RawFactExtraction
 
@@ -126,7 +127,14 @@ _DAYS_OFF_RE = re.compile(
 
 
 # A weekly rest day written without a digit: "يوم راحة أسبوعية" is one day, the dual is two.
-_ONE_REST_DAY_RE = re.compile(r"(?<!\w)(?:يوم\s+(?:راحة|إجازة|اجازة)|one\s+(?:day\s+off|rest\s+day))(?!\w)", re.IGNORECASE)
+# "يوم راحة" alone means one day only where nothing can have stood between it and the words
+# before it. A misread digit ("٠ يوم" returned as "، يوم") must not turn into "one day".
+_ONE_REST_DAY_RE = re.compile(
+    r"(?:^\s*|(?<!\w)(?:على|يستحق)\s+)يوم\s+(?:راحة|إجازة|اجازة)(?!\w)"
+    r"|(?<!\w)يوم\s+(?:راحة|إجازة|اجازة)\s+واحد[ةه]?(?!\w)"
+    r"|\bone\s+(?:day\s+off|rest\s+day)\b",
+    re.IGNORECASE,
+)
 _TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومان|يومي|يوما)\s+(?:راحة|إجازة|اجازة)|two\s+(?:days\s+off|rest\s+days))(?!\w)", re.IGNORECASE)
 _NO_REST_DAY_RE = re.compile(r"(?<!\w)(?:لا|بدون|دون|ليس|no|not|without)(?!\w)|नहीं|\bnahi", re.IGNORECASE)
 # A minimum rest period is not working time.
@@ -618,7 +626,8 @@ def _numeric_matches_quote(
             if any(0 <= wd <= 7 and (7 - wd) == parsed for wd in working_nums):
                 return True
             if not extract_numbers_in_text(norm_quote) and not _NO_REST_DAY_RE.search(norm_quote):
-                if parsed == 1 and _ONE_REST_DAY_RE.search(norm_quote):
+                # Matched before dot leaders are removed: a stray mark may be a misread digit.
+                if parsed == 1 and _ONE_REST_DAY_RE.search(_strip_clause_markers(strip_marks(quote))):
                     return True
                 if parsed == 2 and _TWO_REST_DAYS_RE.search(norm_quote):
                     return True
@@ -740,7 +749,7 @@ def _normalize_single_extraction(
         if promise_mode:
             norm_quote = _strip_clause_markers(normalize_arabic_digits(quote))
             quote_nums = extract_promise_numbers(norm_quote)
-            rest_day_in_words = _ONE_REST_DAY_RE.search(clean_quote(quote)) or _TWO_REST_DAYS_RE.search(
+            rest_day_in_words = _ONE_REST_DAY_RE.search(strip_marks(quote)) or _TWO_REST_DAYS_RE.search(
                 clean_quote(quote)
             )
             if not quote_nums and not extract_durations(quote) and not rest_day_in_words:
