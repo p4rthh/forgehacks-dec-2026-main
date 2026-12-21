@@ -58,7 +58,7 @@ def _tool(name: str, description: str, terms: list[str], properties: dict[str, A
 
 
 def tools(
-    *, terms: list[str], rereads: list[str], another: bool, translate: bool, page_count: int | None,
+    *, terms: list[str], rereads: list[str], another: bool, comparable: list[str], page_count: int | None,
 ) -> list[dict[str, Any]]:
     """Offer only the steps that are still possible."""
     offered = []
@@ -69,9 +69,9 @@ def tools(
         ))
     if another:
         offered.append(_tool("try_another_model", "Ask a third model from a different company.", terms, {}))
-    if translate:
+    if comparable:
         offered.append(_tool(
-            "translate_back_and_compare", "Check whether a term's two quotes say the same thing.", terms, {},
+            "translate_back_and_compare", "Check whether a term's two quotes say the same thing.", comparable, {},
         ))
     if page_count is not None:
         offered.append(_tool(

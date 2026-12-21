@@ -20,7 +20,7 @@ A planner model sees every open fact of a document, both readings with their quo
 
 Code in `rules.py`, never a model. A fact becomes `read` only when:
 
-1. readings from two different companies agree under `reader/verifier.py`, each with a quote and each passing its checks. Where the verifier cannot check a quote at all (who pays recruitment fees, the passport, deductions), the quote must also name the term. A number needs a unit;
+1. readings from two different companies agree under `reader/verifier.py`, each with a quote and each passing its checks. Where the verifier cannot check a quote at all (who pays recruitment fees, the passport, deductions), the quote must also name the term. A number needs a unit, and a reading that failed its checks still objects when the figures in its quote do not support the value;
 2. neither of those two companies ever answered differently for that fact; and
 3. no other reading still says something else. "Not stated" from a whole page counts as something else, and so does a second look that names another value or finds nothing on any page, even if it fails the checks.
 

@@ -16,7 +16,7 @@ a company that changed its answer can never be one of the two that agree.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 from typing import Literal
 
@@ -70,8 +70,9 @@ class Checks:
         if term is not None and not term.search(raw.source_text):
             return False
         # The verifier lets a missing unit match any unit for months and days.
-        number = raw.fact in NUMERIC_FACTS and not isinstance(raw.value, bool) and parse_number(raw.value) is not None
-        if number and normalize_unit(raw.unit) is None:
+        # Only an allowance in words, such as "free housing", has no unit.
+        in_words = raw.fact == "allowances" and isinstance(raw.value, str) and not _has_digit(raw.value)
+        if raw.fact in NUMERIC_FACTS and normalize_unit(raw.unit) is None and not in_words:
             return False
         return self.pair(raw, raw).status == "read"
 
@@ -79,7 +80,11 @@ class Checks:
         return self.pair(a.raw, b.raw).status == "read"
 
 
-def _claim_matches(raw: RawFactExtraction, accepted: Fact) -> bool:
+def _has_digit(text: str) -> bool:
+    return any(character.isdigit() for character in text)
+
+
+def _claim_matches(raw: RawFactExtraction, accepted: Fact, checks: Checks) -> bool:
     """True unless a reading that failed the checks still names another value."""
     if raw.status == "not_stated" or raw.value is None:
         return True
@@ -87,7 +92,13 @@ def _claim_matches(raw: RawFactExtraction, accepted: Fact) -> bool:
         if isinstance(raw.value, bool) or parse_number(raw.value) != accepted.value:
             return False
         # No unit is not agreement: its quote may name another currency or period.
-        return normalize_unit(raw.unit) == accepted.unit
+        if normalize_unit(raw.unit) != accepted.unit:
+            return False
+        if not _has_digit(raw.source_text or ""):
+            return True
+        # Its quote has figures: they must support the value, not name another.
+        claim = replace(raw, status="read", value=accepted.value, unit=accepted.unit)
+        return checks.pair(claim, claim).status == "read"
     return str(raw.value).strip().casefold() == str(accepted.value).strip().casefold()
 
 
@@ -131,7 +142,7 @@ def decide(observations: list[Observation], checks: Checks) -> Fact | None:
                 break
             # A second look that names another value objects even if it fails the checks.
             if any(
-                item.view == "crop" and not checks.passes(item.raw) and not _claim_matches(item.raw, value)
+                item.view == "crop" and not checks.passes(item.raw) and not _claim_matches(item.raw, value, checks)
                 for item in items
             ):
                 break
@@ -142,12 +153,12 @@ def decide(observations: list[Observation], checks: Checks) -> Fact | None:
                 never_said_otherwise = all(
                     checks.agree(candidate, item) if checks.passes(item.raw)
                     else (item.view == "crop" or item.raw.status != "not_stated")
-                    and _claim_matches(item.raw, value)
+                    and _claim_matches(item.raw, value, checks)
                     for item in items
                 )
                 if never_said_otherwise and current.company is not None:
                     supporters.append(current)
-            elif not all(_claim_matches(item.raw, value) for item in items):
+            elif not all(_claim_matches(item.raw, value, checks) for item in items):
                 break
         else:
             if len(supporters) >= 2:

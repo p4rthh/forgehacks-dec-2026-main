@@ -238,6 +238,7 @@ class _FactCase:
             raw = document.source.raw[mode].get(fact) or RawFactExtraction(fact=fact, status="not_stated")
             self.observations.append(Observation(slot, document.slots[slot][0], "page", raw))
         self.compared = False
+        self.invalid = 0
         self.done = False
         self.trace: dict[str, Any] = {
             "document": document.source.kind, "fact": fact, "status": "cannot_verify", "steps": [],
@@ -258,6 +259,12 @@ class _FactCase:
                 self.trace["status"] = "read"
                 run.accepted[(self.document.source.kind, self.fact)] = accepted
                 self.done = True
+
+    def wasted(self, reason: str) -> None:
+        """A round that gave this fact no usable step. Too many end the fact."""
+        self.note("invalid", reason, "Nothing was done.")
+        self.invalid += 1
+        self.done = self.invalid >= config.MAX_INVALID_REQUESTS
 
     def quotes(self) -> list[str]:
         found: list[str] = []
@@ -318,20 +325,17 @@ class _Rounds:
             # A third model is only worth a closer look once it has read the whole document.
             and (slot != "third" or document.asked_third)
         ] if document.has_images else []
+        comparable = [case.fact for case in cases if len(case.quotes()) >= 2 and not case.compared]
         return prompts.tools(
             terms=[case.fact for case in cases],
             rereads=usable,
             another=document.slots["third"][1] is not None and not document.asked_third,
-            translate=(
-                document.translations < config.MAX_TRANSLATIONS_PER_DOCUMENT
-                and any(len(case.quotes()) >= 2 and not case.compared for case in cases)
-            ),
+            comparable=comparable if document.translations < config.MAX_TRANSLATIONS_PER_DOCUMENT else [],
             page_count=document.page_count if document.has_images else None,
         )
 
     def run(self) -> None:
         document, run = self.document, self.document.run
-        empty_rounds = 0
         # One round gives each fact at most one step, so this is the per-fact limit.
         for _ in range(config.MAX_STEPS_PER_FACT):
             cases = self.open()
@@ -355,35 +359,35 @@ class _Rounds:
             except ModelUnavailable:
                 self.stop("the planner could not be reached")
                 return
-            if not self._round(cases, calls, tools):
-                empty_rounds += 1
-                if empty_rounds >= config.MAX_INVALID_REQUESTS:
-                    self.stop("the planner asked for no step that is available")
-                    return
+            self._round(cases, calls, tools)
 
     def _round(
         self, cases: list[_FactCase], calls: list[tuple[str, dict[str, Any]]], tools: list[dict[str, Any]],
-    ) -> bool:
-        """Carry out one call per fact. Returns False when no call was usable."""
+    ) -> None:
+        """Carry out one call per fact."""
         document = self.document
         by_term = {case.fact: case for case in cases}
         chosen: list[tuple[_FactCase, str, dict[str, Any]]] = []
         seen: set[str] = set()
-        usable = False
+        refused: set[str] = set()
+        translations = config.MAX_TRANSLATIONS_PER_DOCUMENT - document.translations
         for name, arguments in calls:
             term = arguments.get("term")
             case = by_term.get(term) if isinstance(term, str) else None
             if case is None or case.fact in seen:
                 continue
             seen.add(case.fact)
-            if not _allowed(name, arguments, tools):
-                case.note("invalid", "the planner asked for a step that is not available", "Nothing was done.")
+            allowed = _allowed(name, arguments, tools)
+            if allowed and name == "translate_back_and_compare":
+                allowed = translations > 0
+                translations -= 1
+            if not allowed:
+                refused.add(case.fact)
                 continue
             if not document.take_step():
                 case.note("limit", "the step limit for this document was reached", "The term stays 'Cannot verify'.")
                 case.done = True
                 continue
-            usable = True
             chosen.append((case, name, arguments))
 
         looks = self._look(chosen)
@@ -406,12 +410,14 @@ class _Rounds:
                 case.done = True
                 continue
             # Every new answer counts for every open fact, whoever asked for it.
+            added: dict[str, list[Observation]] = {}
             outcomes = {}
             for look, (observations, failed) in looks.items():
                 if failed is not None:
                     outcomes[look] = failed
                     continue
                 found = observations.get(case.fact, [])
+                added[look] = found
                 case.observations.extend(found)
                 who = f"The {look} reader" if look != "another" else "The third reader"
                 outcomes[look] = (
@@ -421,18 +427,27 @@ class _Rounds:
             accepted = decide(case.observations, document.checks)
             own = arguments["reader"] if name == "reread_line" else "another" if name == "try_another_model" else None
             if accepted is not None:
-                if name is None:
-                    name = "try_another_model" if list(looks) == ["another"] else "reread_line"
+                # Name the look that settled it, which may be one asked for another fact.
+                needed = [
+                    look for look, found in added.items()
+                    if decide([item for item in case.observations if item not in found], document.checks) is None
+                ] or list(added)
+                if own not in needed:
+                    name = "try_another_model" if needed[:1] == ["another"] else "reread_line"
                     reason = "the same look was asked for another term"
                 case.note(
                     name, reason, "Two readers from different companies now agree, so the term is read.",
                     accepted=accepted,
                 )
+            elif case.fact in refused:
+                case.wasted("the planner asked for a step that is not available")
+            elif name is None:
+                case.wasted("the planner chose no step for this term")
             elif name == "translate_back_and_compare":
                 case.note(name, reason, self._translate(case))
-            elif name is not None:
-                case.note(name, reason, outcomes.get(own, "Nothing was done."))
-        return usable
+            else:
+                case.note(name, reason, outcomes.get(own, "No answer came in time, so nothing changed."))
+
 
     def _look(
         self, chosen: list[tuple[_FactCase, str, dict[str, Any]]],

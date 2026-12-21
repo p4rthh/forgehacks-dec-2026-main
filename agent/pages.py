@@ -29,7 +29,7 @@ def render_pages(contents: bytes, extension: str, *, dpi: int = READ_PDF_DPI) ->
             pages = []
             for page in document:
                 longest = max(page.rect.width, page.rect.height)
-                pix = page.get_pixmap(dpi=min(dpi, int(MAX_RENDER_SIDE * 72 / longest)), alpha=False)
+                pix = page.get_pixmap(dpi=max(1, min(dpi, int(MAX_RENDER_SIDE * 72 / longest))), alpha=False)
                 pages.append(Image.frombytes("RGB", [pix.width, pix.height], pix.samples))
             return pages
     with Image.open(io.BytesIO(contents)) as raw:

@@ -194,6 +194,26 @@ class AcceptanceTest(unittest.TestCase):
             self.assertIsNone(parse_answer(json.dumps({"facts": {"deductions_permitted": entry}}),
                                            "deductions_permitted"))
 
+    def test_a_range_without_a_unit_cannot_join_two_readings_with_different_units(self):
+        def entry(unit):
+            return raw("probation_days", "approx 3", unit, "Probation approx 3 months")
+
+        for value in ("approx 3", "2-3"):
+            reading = raw("probation_days", value, None, f"Probation {value}")
+            self.assertFalse(Checks(promise_mode=True).passes(reading), value)
+        self.assertFalse(Checks(promise_mode=True).passes(entry(None)))
+        housing = raw("allowances", "free housing", None, "free housing provided")
+        self.assertTrue(Checks(promise_mode=True).passes(housing))
+
+    def test_an_unusable_reading_whose_quote_names_another_amount_or_currency_objects(self):
+        for quote in ("Basic salary 1500 USD per month", "Basic salary 1700 SAR per month"):
+            observations = [
+                Observation("first", "google", "page", raw(value=1500)),
+                Observation("second", "alibaba", "page", raw(value=1500, quote=quote)),
+                Observation("third", "zhipu", "page", raw(value=1500)),
+            ]
+            self.assertIsNone(decide(observations, Checks()), quote)
+
     def test_translating_cannot_make_different_values_agree(self):
         planner = Fake(steps=[TRANSLATE])
         fact, trace = run(agent(planner, translator=Fake('{"same": "yes"}')), disagreement())
@@ -347,7 +367,7 @@ class ToolAndLimitTest(unittest.TestCase):
         third = Fake(answer(raw(value=1500)))
         fact, trace = run(agent(planner, third=third), disagreement())
         self.assertEqual(fact["status"], "cannot_verify")
-        self.assertEqual([step["action"] for step in trace[0]["steps"]], ["invalid", "invalid", "limit"])
+        self.assertEqual([step["action"] for step in trace[0]["steps"]], ["invalid", "invalid"])
         self.assertEqual(third.calls, [])
 
     def test_steps_already_taken_are_not_offered_or_accepted_again(self):
@@ -390,6 +410,39 @@ class ToolAndLimitTest(unittest.TestCase):
         self.assertEqual((len(planner.offered), len(second.calls), len(third.calls)), (2, 1, 1))
         for name in facts:
             self.assertIn(name, second.calls[0]["prompt"])
+
+    def test_one_fact_cannot_collect_more_than_two_wasted_steps(self):
+        facts = ("basic_pay", "allowances")
+        source = document([raw(name, 100) for name in facts], [raw(name, 200) for name in facts])
+        useful = ("translate_back_and_compare", {"term": "allowances"})
+        planner = Fake(steps=[[("set_value", {"term": "basic_pay"}), useful], [], []])
+        _, trace = agent(planner).resolve([source], 30)
+        steps = {item["fact"]: [step["action"] for step in item["steps"]] for item in trace}
+        self.assertEqual(steps["basic_pay"], ["invalid", "invalid"])
+        self.assertEqual(steps["allowances"], ["translate_back_and_compare", "invalid", "invalid"])
+
+    def test_comparisons_are_capped_within_one_round(self):
+        facts = ("basic_pay", "allowances", "total_pay")
+        source = document([raw(name, 100) for name in facts], [raw(name, 200) for name in facts])
+        translator = Fake('{"same": "no"}')
+        planner = Fake(steps=[TRANSLATE])
+        _, trace = agent(planner, translator=translator).resolve([source], 30)
+        self.assertEqual(len(translator.calls), config.MAX_TRANSLATIONS_PER_DOCUMENT)
+        self.assertEqual(sorted(item["steps"][0]["action"] for item in trace),
+                         ["invalid", "translate_back_and_compare", "translate_back_and_compare"])
+
+    def test_the_trace_names_the_look_that_settled_a_fact(self):
+        other = raw("allowances", 100)
+        both = document(
+            [raw(value=1500), raw("allowances", 100)], [raw(value=None, status="cannot_verify"), raw("allowances", 200)],
+        )
+        planner = Fake(steps=[[
+            ("translate_back_and_compare", {"term": "allowances"}), ("try_another_model", {"term": "basic_pay"}),
+        ]])
+        third = Fake(answer(raw(value=1500), other))
+        _, trace = agent(planner, third=third).resolve([both], 30)
+        settled = next(item for item in trace if item["fact"] == "basic_pay")
+        self.assertEqual(settled["steps"][0]["action"], "try_another_model")
 
     def test_new_photo_is_reported_with_its_page(self):
         planner = Fake(steps=[
