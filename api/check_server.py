@@ -95,6 +95,10 @@ def _validate_pdf(contents: bytes) -> None:
 
     from reader.preprocess import DEFAULT_PDF_DPI
 
+    # The library "repairs" a file that stopped partway and draws the lost pages blank, which
+    # reads as a contract that leaves things out. A whole PDF ends with this marker.
+    if b"%%EOF" not in contents[-1024:]:
+        raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
     try:
         with pymupdf.open(stream=contents, filetype="pdf") as document:
             if document.needs_pass or document.page_count == 0:
