@@ -214,6 +214,37 @@ class AcceptanceTest(unittest.TestCase):
             ]
             self.assertIsNone(decide(observations, Checks()), quote)
 
+    def test_number_words_are_not_an_allowance_in_words(self):
+        for value, quote in (("dedh hazaar", "Allowance dedh hazaar INR"), ("do sau", "Allowance do sau SAR")):
+            reading = raw("allowances", value, None, quote)
+            self.assertFalse(Checks(promise_mode=True).passes(reading), value)
+
+    def test_a_failed_reading_that_words_another_amount_or_currency_objects(self):
+        for quote in ("Basic salary do hazaar SAR per month", "Basic salary dedh hazaar INR per month"):
+            observations = [
+                Observation("first", "google", "page", raw(value=1500)),
+                Observation("second", "alibaba", "page", raw(value=1500, quote=quote)),
+                Observation("third", "zhipu", "page", raw(value=1500)),
+            ]
+            self.assertIsNone(decide(observations, Checks(promise_mode=True)), quote)
+
+    def test_a_quote_that_denies_the_term_objects(self):
+        cases = (
+            ("deductions_permitted", "Deductions are permitted", "لا يجوز خصم أي مبلغ من الأجر."),
+            ("passport_kept_by_employer", "The employer keeps the passport", "لا يحتفظ صاحب العمل بجواز السفر."),
+        )
+        for fact, agreeing, denying in cases:
+            def reading(quote):
+                return raw(fact, True, None, quote)
+
+            observations = [
+                Observation("first", "google", "page", reading(agreeing)),
+                Observation("second", "alibaba", "page", reading(denying)),
+                Observation("third", "zhipu", "page", reading(agreeing)),
+            ]
+            self.assertFalse(Checks().passes(reading(denying)), fact)
+            self.assertIsNone(decide(observations, Checks()), fact)
+
     def test_translating_cannot_make_different_values_agree(self):
         planner = Fake(steps=[TRANSLATE])
         fact, trace = run(agent(planner, translator=Fake('{"same": "yes"}')), disagreement())
@@ -443,6 +474,27 @@ class ToolAndLimitTest(unittest.TestCase):
         _, trace = agent(planner, third=third).resolve([both], 30)
         settled = next(item for item in trace if item["fact"] == "basic_pay")
         self.assertEqual(settled["steps"][0]["action"], "try_another_model")
+
+    def test_a_fact_that_already_ended_gets_no_time_limit_step(self):
+        release = Event()
+
+        def slow():
+            release.wait(5)
+            return answer(raw("allowances", 100))
+
+        facts = ("basic_pay", "allowances")
+        source = document([raw(name, 100) for name in facts], [raw(name, 200) for name in facts])
+        refused = ("set_value", {"term": "basic_pay"})
+        planner = Fake(steps=[
+            [refused, ("translate_back_and_compare", {"term": "allowances"})],
+            [refused, ("try_another_model", {"term": "allowances"})],
+        ])
+        with patch.object(config, "MIN_CALL_SECONDS", 0.05):
+            _, trace = agent(planner, third=Fake(slow)).resolve([source], 0.6)
+            release.set()
+        steps = {item["fact"]: [step["action"] for step in item["steps"]] for item in trace}
+        self.assertEqual(steps["basic_pay"], ["invalid", "invalid"])
+        self.assertIn("limit", steps["allowances"])
 
     def test_new_photo_is_reported_with_its_page(self):
         planner = Fake(steps=[

@@ -70,22 +70,23 @@ class Checks:
         if term is not None and not term.search(raw.source_text):
             return False
         # The verifier lets a missing unit match any unit for months and days.
-        # Only an allowance in words, such as "free housing", has no unit.
-        in_words = raw.fact == "allowances" and isinstance(raw.value, str) and not _has_digit(raw.value)
-        if raw.fact in NUMERIC_FACTS and normalize_unit(raw.unit) is None and not in_words:
+        checked = self.pair(raw, raw)
+        if checked.status != "read":
             return False
-        return self.pair(raw, raw).status == "read"
+        # Only an allowance in words, such as "free housing", has no unit. The
+        # verifier turns number words into figures, so look at what it made of it.
+        in_words = (
+            raw.fact == "allowances" and isinstance(checked.value, str)
+            and not any(character.isdigit() for character in checked.value)
+        )
+        return raw.fact not in NUMERIC_FACTS or normalize_unit(raw.unit) is not None or in_words
 
     def agree(self, a: Observation, b: Observation) -> bool:
         return self.pair(a.raw, b.raw).status == "read"
 
 
-def _has_digit(text: str) -> bool:
-    return any(character.isdigit() for character in text)
-
-
 def _claim_matches(raw: RawFactExtraction, accepted: Fact, checks: Checks) -> bool:
-    """True unless a reading that failed the checks still names another value."""
+    """True unless a reading that failed the checks still says something else."""
     if raw.status == "not_stated" or raw.value is None:
         return True
     if raw.fact in NUMERIC_FACTS:
@@ -94,12 +95,13 @@ def _claim_matches(raw: RawFactExtraction, accepted: Fact, checks: Checks) -> bo
         # No unit is not agreement: its quote may name another currency or period.
         if normalize_unit(raw.unit) != accepted.unit:
             return False
-        if not _has_digit(raw.source_text or ""):
-            return True
-        # Its quote has figures: they must support the value, not name another.
-        claim = replace(raw, status="read", value=accepted.value, unit=accepted.unit)
-        return checks.pair(claim, claim).status == "read"
-    return str(raw.value).strip().casefold() == str(accepted.value).strip().casefold()
+    elif str(raw.value).strip().casefold() != str(accepted.value).strip().casefold():
+        return False
+    if not (raw.source_text or "").strip():
+        return True
+    # Its wording must support the value too, not name another or deny it.
+    claim = replace(raw, status="read", value=accepted.value, unit=accepted.unit)
+    return checks.pair(claim, claim).status == "read"
 
 
 def _position(observations: list[Observation], checks: Checks) -> tuple[str, Observation | None]:

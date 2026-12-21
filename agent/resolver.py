@@ -377,17 +377,15 @@ class _Rounds:
             if case is None or case.fact in seen:
                 continue
             seen.add(case.fact)
-            allowed = _allowed(name, arguments, tools)
-            if allowed and name == "translate_back_and_compare":
-                allowed = translations > 0
-                translations -= 1
-            if not allowed:
+            comparing = name == "translate_back_and_compare"
+            if not _allowed(name, arguments, tools) or (comparing and translations <= 0):
                 refused.add(case.fact)
                 continue
             if not document.take_step():
                 case.note("limit", "the step limit for this document was reached", "The term stays 'Cannot verify'.")
                 case.done = True
                 continue
+            translations -= comparing
             chosen.append((case, name, arguments))
 
         looks = self._look(chosen)
@@ -610,7 +608,9 @@ class Agent:
                 key = (case.document.source.kind, case.fact)
                 trace = {**case.trace, "steps": list(case.trace["steps"])}
                 last = trace["steps"][-1]["action"] if trace["steps"] else None
-                if key not in accepted and (last is None or (out_of_time and last not in (*FINISHING, "limit"))):
+                # A fact that already ended keeps its own last step.
+                cut_short = out_of_time and not case.done and last not in (*FINISHING, "limit")
+                if key not in accepted and (last is None or cut_short):
                     why = (
                         "the time limit for this check was reached" if out_of_time
                         else "no step settled this term"
