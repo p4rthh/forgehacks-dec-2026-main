@@ -18,6 +18,39 @@ from reader.schema import ALL_FACT_NAMES, FACT_NAMES, RawFactExtraction, ReadMod
 DEFAULT_ADAPTION_BASE_URL = "https://api.prod.adaptionlabs.ai/api/v1"
 
 
+def _strict_flag(raw: Any) -> bool | None:
+    """Read a JSON boolean flag. None means the model sent something else.
+
+    bool("false") is True, which would turn an unrestricted deduction clause into
+    a conditional one, so only real booleans and the words true/false count.
+    """
+    if raw is None or raw is False:
+        return False
+    if raw is True:
+        return True
+    if isinstance(raw, str):
+        return {"true": True, "false": False}.get(raw.strip().lower())
+    return None
+
+
+def _raw_fact(fact_name: str, entry: dict[str, Any]) -> RawFactExtraction:
+    from_header = _strict_flag(entry.get("from_header"))
+    conditional_only = _strict_flag(entry.get("conditional_only"))
+    status = entry.get("status", "not_stated")
+    if from_header is None or conditional_only is None:
+        status = "cannot_verify"
+    return RawFactExtraction(
+        fact=fact_name,
+        status=status,
+        value=entry.get("value"),
+        unit=entry.get("unit"),
+        source_text=entry.get("source_text"),
+        page=entry.get("page"),
+        from_header=bool(from_header),
+        conditional_only=bool(conditional_only),
+    )
+
+
 def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]:
     """Parse a model's JSON response into RawFactExtraction objects, tolerating prose/notes."""
     cleaned = payload_text.strip()
@@ -70,32 +103,13 @@ def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]
         if not isinstance(entry, dict):
             parsed[fact_name] = RawFactExtraction(fact=fact_name, status="not_stated")
             continue
-        parsed[fact_name] = RawFactExtraction(
-            fact=fact_name,
-            status=entry.get("status", "not_stated"),
-            value=entry.get("value"),
-            unit=entry.get("unit"),
-            source_text=entry.get("source_text"),
-            page=entry.get("page"),
-            from_header=bool(entry.get("from_header", False)),
-            conditional_only=bool(entry.get("conditional_only", False)),
-        )
+        parsed[fact_name] = _raw_fact(fact_name, entry)
     for fact_name in ALL_FACT_NAMES:
         if fact_name in parsed:
             continue
         entry = raw_facts.get(fact_name)
-        if not isinstance(entry, dict):
-            continue
-        parsed[fact_name] = RawFactExtraction(
-            fact=fact_name,
-            status=entry.get("status", "not_stated"),
-            value=entry.get("value"),
-            unit=entry.get("unit"),
-            source_text=entry.get("source_text"),
-            page=entry.get("page"),
-            from_header=bool(entry.get("from_header", False)),
-            conditional_only=bool(entry.get("conditional_only", False)),
-        )
+        if isinstance(entry, dict):
+            parsed[fact_name] = _raw_fact(fact_name, entry)
     return parsed
 
 
