@@ -1,0 +1,103 @@
+"""Reader checks found on multi-page filled forms (hard set). Offline, no model calls."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from reader.adapters import parse_model_json_response
+from reader.schema import FACT_NAMES, RawFactExtraction
+from reader.verifier import verify_dual_readings
+
+
+def _reading(name: str | None = None, **fields) -> dict[str, RawFactExtraction]:
+    facts = {n: RawFactExtraction(fact=n, status="not_stated") for n in FACT_NAMES}
+    if name:
+        facts[name] = RawFactExtraction(fact=name, status="read", **fields)
+    return facts
+
+
+def _verify_same(name: str, **fields):
+    facts = verify_dual_readings(_reading(name, **fields), _reading(name, **fields))
+    return {f.fact: f for f in facts}[name]
+
+
+@pytest.mark.parametrize(
+    "name,value,unit,quote",
+    [
+        ("basic_pay", 1500, "AED/month", "براتب شهري أساسي قدره ( ١٥٠٠ ) درهم"),
+        ("basic_pay", 2100, "SAR/month", "أجرًا أساسيًا قدره (2100) فقط .................... ريال سعودي"),
+        ("daily_hours", 48, "hours/week", "(٤٨ ساعة أسبوعيًا)"),
+        ("days_off", 1, "days/week", "يوم راحة أسبوعية مدفوعة الأجر كل أسبوع"),
+        ("days_off", 1, "working days/week", "لا يزيد عدد أيام العمل عن (1) أيام في الأسبوع"),
+        ("contract_length_months", 24, "months", "مدة هذا العقد هي سنتان"),
+        ("contract_length_months", 36, "months", "مدة هذا العقد ( ٣ سنوات )"),
+        ("probation_days", 180, "days", "لفترة اختبار مدتها ستة أشهر قابلة للتمديد لمدة ثلاثة أشهر"),
+        ("probation_days", 90, "days", "وتعتبر الأشهر الثلاثة الأولى فترة تجربة"),
+    ],
+)
+def test_form_line_quote_is_accepted(name, value, unit, quote) -> None:
+    fact = _verify_same(name, value=value, unit=unit, source_text=quote)
+    assert (fact.status, fact.value) == ("read", value)
+
+
+@pytest.mark.parametrize(
+    "name,value,unit,quote",
+    [
+        # A blank printed line holds no number, so a number from memory is refused.
+        ("probation_days", 90, "days", "لفترة تجربة مدتها (........) يوماً"),
+        ("contract_length_months", 24, "months", "مدة هذا العقد (سنوات) تبدأ من تاريخ"),
+        # Units must agree: two years is not two months, six months is not six days.
+        ("contract_length_months", 2, "months", "مدة هذا العقد 2 سنوات"),
+        ("probation_days", 6, "days", "لفترة اختبار مدتها 6 أشهر"),
+        # The extension is not the base period.
+        ("probation_days", 90, "days", "مدتها ستة أشهر قابلة للتمديد لمدة ثلاثة أشهر"),
+        ("basic_pay", 1500, "AED/month", "1500 فقط ريال سعودي"),
+        ("basic_pay", 5, "SAR/month", "5 (....) فقط 1800 ريال سعودي"),
+        ("daily_hours", 8, "hours/day", "راحة لا تقل عن 8 ساعات يومياً"),
+        ("recruitment_fees_paid_by", "employer", None, "تتحمل جهة العمل رسوم الاقامة للموظف"),
+        ("deductions_permitted", True, None, "يخصم القرض من مستحقات الطرف الثاني على أقساط شهرية"),
+    ],
+)
+def test_unsupported_value_is_refused(name, value, unit, quote) -> None:
+    assert _verify_same(name, value=value, unit=unit, source_text=quote).status == "cannot_verify"
+
+
+def test_contract_silence_on_a_form_line_is_not_a_missing_term() -> None:
+    facts = {f.fact: f for f in verify_dual_readings(_reading(), _reading())}
+    for name in ("basic_pay", "job_title", "contract_length_months", "total_pay"):
+        assert facts[name].status == "cannot_verify", name
+    assert facts["days_off"].status == "not_stated"
+    promise = {f.fact: f for f in verify_dual_readings(_reading(), _reading(), promise_mode=True)}
+    assert all(f.status == "not_stated" for f in promise.values())
+
+
+def test_stated_total_stands_without_a_basic_line() -> None:
+    fields = {"value": 2000, "unit": "SAR/month", "source_text": "2000 ريال سعودي"}
+    facts = {f.fact: f for f in verify_dual_readings(_reading("total_pay", **fields), _reading("total_pay", **fields))}
+    assert facts["total_pay"].status == "read"
+    assert facts["basic_pay"].status == "not_stated"
+
+
+def test_conditional_flag_disagreement_is_not_agreement() -> None:
+    a = _reading("deductions_permitted", value=True, source_text="deductions for damage", conditional_only=True)
+    b = _reading("deductions_permitted", value=False, source_text="no deductions", conditional_only=True)
+    facts = {f.fact: f for f in verify_dual_readings(a, b)}
+    assert facts["deductions_permitted"].status == "cannot_verify"
+
+
+@pytest.mark.parametrize("flag", ["from_header", "conditional_only"])
+@pytest.mark.parametrize("raw,expected", [(True, True), ("true", True), (False, False), ("False", False), (None, False)])
+def test_boolean_flags_are_parsed_strictly(flag, raw, expected) -> None:
+    payload = {"facts": {"deductions_permitted": {"status": "read", "value": True, flag: raw}}}
+    fact = parse_model_json_response(json.dumps(payload))["deductions_permitted"]
+    assert (fact.status, getattr(fact, flag)) == ("read", expected)
+
+
+@pytest.mark.parametrize("flag", ["from_header", "conditional_only"])
+@pytest.mark.parametrize("raw", ["no", 1, 0, [], {}])
+def test_unreadable_boolean_flag_is_not_trusted(flag, raw) -> None:
+    payload = {"facts": {"deductions_permitted": {"status": "read", "value": True, flag: raw}}}
+    fact = parse_model_json_response(json.dumps(payload))["deductions_permitted"]
+    assert fact.status == "cannot_verify"
