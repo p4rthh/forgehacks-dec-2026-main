@@ -316,7 +316,7 @@ class ScamCheckTests(unittest.TestCase):
         for message, excerpt, expected in (
             ("Before the visa you must pay a registration\nfee…", "Before the visa you must pay a registration fee…", [0, 1]),
             ("Before the visa,   pay   a   fee\nContact us on WhatsApp only for more details.",
-             "Before the visa, pay a fee Contact us on WhatsApp only for m…", [0]),
+             "Before the visa, pay a fee Contact us on WhatsApp only f…", [0]),
         ):
             result = check_message(message, consent=True, kariaa=lambda _: [KariaaSignal("upfront_fee", "high", excerpt)])
             lines = message.split("\n")
