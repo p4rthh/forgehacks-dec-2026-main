@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import Protocol, cast
 
+from agent.capture import recording
+from agent.hook import AgentHook, demo_hook, live_hook
 from api.formats import FACT_NAMES, DocumentLanguage, DocumentReading, Fact, FactValue
 
 REPO = Path(__file__).resolve().parents[1]
@@ -43,6 +45,7 @@ class CheckReaders:
     contract: Callable[[Path], DocumentReading]
     invented: bool = False
     model_key: str | None = None
+    agent: AgentHook | None = None
 
 
 def _live_promise(text: str | None = None, path: Path | None = None) -> DocumentReading:
@@ -52,7 +55,7 @@ def _live_promise(text: str | None = None, path: Path | None = None) -> Document
         if exc.name != "reader.promise":
             raise
         raise ReaderUnavailable from exc
-    direct, translated = _live_adapters()
+    direct, translated = recording(_live_adapters())
     return cast(DocumentReading, read_promise(
         text=text,
         path=path,
@@ -102,7 +105,9 @@ def _live_model_key(
 def _live_contract(path: Path) -> DocumentReading:
     from reader.pipeline import DocumentReaderPipeline
 
-    pipeline = DocumentReaderPipeline(*_live_adapters(), include_recruiter_facts=LIVE_INCLUDE_RECRUITER_FACTS)
+    pipeline = DocumentReaderPipeline(
+        *recording(_live_adapters()), include_recruiter_facts=LIVE_INCLUDE_RECRUITER_FACTS,
+    )
     return cast(DocumentReading, pipeline.read(path).to_dict())
 
 
@@ -160,11 +165,15 @@ def _invented_promise(text: str | None = None, path: Path | None = None) -> Docu
     return _fixture_reading(facts, "en")
 
 
-def configured_readers(*, fake: bool, cache: bool = False) -> CheckReaders:
+def configured_readers(*, fake: bool, cache: bool = False, agent: bool = False) -> CheckReaders:
     if fake:
         return CheckReaders(
             _invented_promise,
             lambda _path: _fixture_pair(TESTSET / "cases/case_001", "ar"),
             invented=True,
+            agent=demo_hook() if agent else None,
         )
-    return CheckReaders(_live_promise, _live_contract, model_key=_live_model_key() if cache else None)
+    return CheckReaders(
+        _live_promise, _live_contract, model_key=_live_model_key() if cache else None,
+        agent=live_hook() if agent else None,
+    )
