@@ -12,6 +12,7 @@ import math
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
@@ -37,6 +38,9 @@ MAX_PAGE_PIXELS = 20_000_000
 MIN_PHOTO_LONG_SIDE = 900
 UPLOAD_IDLE_SECONDS = 20
 CHECK_TIMEOUT_SECONDS = 145
+# A normal four-page contract opens and draws in about a second.
+PDF_CHECK_SECONDS = 20
+REPO_ROOT = Path(__file__).resolve().parent.parent
 REJECT_DRAIN_BYTES = 64 * 1024
 REJECT_DRAIN_SECONDS = 0.25
 PATH = "/api/checks"
@@ -59,6 +63,7 @@ class CheckError(Exception):
 class Upload:
     contents: bytes
     extension: str
+    pdf_issues: tuple[dict, ...] = ()
 
 
 def _parse_form(content_type: str, body: bytes, *, fields: set[str] = FIELDS) -> dict[str, bytes]:
@@ -135,8 +140,7 @@ def _upload(contents: bytes, *, allow_pdf: bool, document: str) -> Upload:
     if not contents:
         raise CheckError("empty_file", HTTPStatus.BAD_REQUEST)
     if contents.startswith(b"%PDF-") and allow_pdf:
-        _validate_pdf(contents)
-        return Upload(contents, ".pdf")
+        return Upload(contents, ".pdf", _check_pdf(contents, document))
     if contents.startswith(b"\x89PNG\r\n\x1a\n"):
         kind, suffix = "PNG", ".png"
     elif contents.startswith(b"\xff\xd8\xff"):
@@ -203,33 +207,63 @@ def _reading_retake_issues(document: str, reading: DocumentReading) -> list[dict
     return issues
 
 
-def _offline_retake_issues(upload: Upload, *, document: str) -> list[dict[str, object]]:
+def _check_pdf(contents: bytes, document: str) -> tuple[dict, ...]:
+    """Open and draw a PDF in a process that can be stopped, and return its page problems.
+
+    A PDF of a few kilobytes can take hours to draw, and a thread cannot be stopped.
+    """
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "api.pdf_check", document], input=contents,
+            capture_output=True, timeout=PDF_CHECK_SECONDS, cwd=REPO_ROOT,
+        )
+        result = json.loads(done.stdout)
+    except (subprocess.TimeoutExpired, ValueError):
+        # Too slow to draw, or the PDF library crashed on it.
+        raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY) from None
+    if "error" in result:
+        raise CheckError(result["error"], HTTPStatus(result["status"]))
+    return tuple(result["issues"])
+
+
+def _pdf_page_issues(contents: bytes, *, document: str) -> list[dict[str, object]]:
+    """Runs inside api.pdf_check."""
+    import pymupdf
+    from PIL import Image
+
     from reader.preprocess import DEFAULT_PDF_DPI, check_page_quality
 
-    check_completeness = document == "contract"
     raw_issues = []
-    if upload.extension == ".pdf":
-        import pymupdf
-        from PIL import Image
-
-        with pymupdf.open(stream=upload.contents, filetype="pdf") as doc:
-            total_pages = doc.page_count
-            for idx, page in enumerate(doc, start=1):
-                pix = page.get_pixmap(dpi=DEFAULT_PDF_DPI, alpha=False)
-                pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                pdf_text = (page.get_text("text").strip() or None) if total_pages == 1 else None
-                raw_issues.extend(check_page_quality(
-                    pil_img, idx, total_pages=total_pages,
-                    check_completeness=check_completeness, pdf_page_text=pdf_text,
-                ))
-    else:
-        from PIL import Image, ImageOps
-
-        with Image.open(io.BytesIO(upload.contents)) as raw_img:
-            pil_img = ImageOps.exif_transpose(raw_img)
+    with pymupdf.open(stream=contents, filetype="pdf") as doc:
+        total_pages = doc.page_count
+        for idx, page in enumerate(doc, start=1):
+            pix = page.get_pixmap(dpi=DEFAULT_PDF_DPI, alpha=False)
+            pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+            pdf_text = (page.get_text("text").strip() or None) if total_pages == 1 else None
             raw_issues.extend(check_page_quality(
-                pil_img, 1, total_pages=1, check_completeness=check_completeness,
+                pil_img, idx, total_pages=total_pages,
+                check_completeness=document == "contract", pdf_page_text=pdf_text,
             ))
+    return _as_issues(document, raw_issues)
+
+
+def _offline_retake_issues(upload: Upload, *, document: str) -> list[dict[str, object]]:
+    if upload.extension == ".pdf":
+        return list(upload.pdf_issues)
+
+    from PIL import Image, ImageOps
+
+    from reader.preprocess import check_page_quality
+
+    with Image.open(io.BytesIO(upload.contents)) as raw_img:
+        pil_img = ImageOps.exif_transpose(raw_img)
+        raw_issues = check_page_quality(
+            pil_img, 1, total_pages=1, check_completeness=document == "contract",
+        )
+    return _as_issues(document, raw_issues)
+
+
+def _as_issues(document: str, raw_issues: list) -> list[dict[str, object]]:
     return [
         _normalize_issue(
             document,
