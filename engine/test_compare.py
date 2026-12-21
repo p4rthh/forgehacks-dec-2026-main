@@ -99,6 +99,63 @@ class ComparisonTests(unittest.TestCase):
         total = next(item for item in compare(combined, free) if item["fact"] == "total_pay")
         self.assertEqual(total["status"], "same")
 
+    def test_swapping_a_benefit_for_cash_is_never_called_better_or_worse(self):
+        def pay(basic, allowance=None, unit=None):
+            facts = [fact("basic_pay", basic, "QAR/month")]
+            if allowance is not None:
+                facts.append(fact("allowances", allowance, unit))
+            return facts
+
+        def cash(basic, amount):
+            return pay(basic, amount, "QAR/month")
+
+        house, food = pay(2000, "free housing"), pay(2000, "free food")
+        changed = ("changed", "undetermined")
+        cases = [
+            # label, promise, contract, allowances row, total_pay row
+            ("housing became cash", house, cash(2000, 200), changed, changed),
+            # An unchanged cash figure stays "same"; the swap is reported on allowances.
+            ("housing became cash, same total", house, cash(1800, 200), changed, ("same", None)),
+            ("housing left out, same total", house, [fact("total_pay", 2000, "QAR/month")],
+             ("missing", None), ("same", None)),
+            ("cash became housing", cash(2000, 200), house, changed, changed),
+            ("cash became housing, more cash", cash(1800, 200), pay(2500, "free housing"), changed, changed),
+            ("food became cash", food, cash(2000, 200), changed, changed),
+            ("cash became transport", cash(2000, 200), pay(2000, "transport provided"), changed, changed),
+            ("food became housing", food, house, changed, ("same", None)),
+            ("food became housing, more cash", food, pay(2500, "free housing"), changed, changed),
+            ("same benefits reworded", pay(2000, "free food and accommodation"),
+             pay(2000, "Free housing and meals provided."), ("same", None), ("same", None)),
+            ("housing gone from the contract", house, [fact("total_pay", 2200, "QAR/month")],
+             ("missing", None), changed),
+            ("other currency", house, [fact("basic_pay", 2000, "SAR/month"),
+                                       fact("allowances", 300, "SAR/month")], changed, changed),
+            ("yearly cash", house, [fact("basic_pay", 24000, "QAR/year"),
+                                    fact("allowances", 2400, "QAR/year")], changed, changed),
+            # Less cash and nothing new in return is still a proven loss.
+            ("housing lost and cash cut", house, cash(1500, 200), changed, ("changed", "worse")),
+            # A benefit the promise never mentioned does not hide a cash cut.
+            ("contract adds housing, cash cut", [fact("total_pay", 2000, "QAR/month")],
+             pay(1500, "free housing"), ("missing", None), ("changed", "worse")),
+        ]
+        for label, promise, contract, allowances, total in cases:
+            with self.subTest(label):
+                rows = {row["fact"]: row for row in compare(reading(*promise), reading(*contract))}
+                for name, expected in (("allowances", allowances), ("total_pay", total)):
+                    found = (rows[name]["status"], rows[name].get("change_direction"))
+                    self.assertEqual(found, expected, name)
+
+        store_case = check_readings(
+            reading(*food), reading(*cash(2000, 200)), samples.documents(), invented=True,
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            record = create_case(
+                store_case, SQLiteCaseStore(Path(folder) / "cases.db"),
+                worker_name="Invented Worker", recruiter_name="Invented Agency",
+            )
+        saved = {row["fact"]: row for row in record["result"]["facts"]}
+        self.assertEqual(saved["allowances"]["promise"]["value"], "free food")
+
     def test_follow_up_job_aliases_preserve_seniority_and_occupation(self):
         cases = [
             ("Maid", "Housemaid", "same"),
