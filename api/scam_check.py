@@ -17,10 +17,6 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from reader.env import get_backend_api_key
-from reader.promise import detect_promise_language
-
-ADAPTION_URL = "https://api.prod.adaptionlabs.ai/api/v1/chat/completions"
 ADAPTION_MODEL = "qwen3.5-397b"
 KARIAA_URL = "https://agent.kariaa.com/mcp"
 KARIAA_TOOL = "check_job_post"
@@ -36,7 +32,7 @@ ILO_PASSPORT_SOURCE = {
 
 _DIGITS = "0-9\u0966-\u096f\u0660-\u0669"
 _PHONE_RE = re.compile(rf"(?<![\w@])(?:\+?\s*)?(?:[{_DIGITS}][ .()\-]*){{7,15}}(?![\w@])")
-_EMAIL_RE = re.compile(r"(?<![\w.+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![\w.-])")
+_EMAIL_RE = re.compile(r"(?<![\w.+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?![\w-])")
 _URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)[^\s<>\"']+")
 _ID_RE = re.compile(
     rf"(?i)\b(?:passport|aadhaar|aadhar|visa|identity|id)\s*(?:no\.?|number|#)?\s*[:\-]?\s*[A-Z0-9{_DIGITS}][A-Z0-9{_DIGITS}\- ]{{4,24}}"
@@ -86,7 +82,7 @@ def _digit_count(value: str) -> int:
 
 
 def _redact_url(match: re.Match[str]) -> str:
-    raw = match.group(0).rstrip(".,;:!?)\]}")
+    raw = match.group(0).rstrip(".,;:!?)]}")
     parsed = urlsplit(raw if "://" in raw else f"https://{raw}")
     return f"[link:{parsed.hostname}]" if parsed.hostname else "[link removed]"
 
@@ -141,7 +137,26 @@ def local_warnings(original_text: str, english_text: str) -> list[ScamWarning]:
     return warnings
 
 
+def _message_language(text: str) -> str:
+    """Use the promise reader's classifier when its optional image stack is installed."""
+    try:
+        from reader.promise import detect_promise_language
+    except ModuleNotFoundError:
+        if re.search(r"[\u0900-\u097F]", text) or re.search(r"\b(?:hazaar|hazar|dena|pagar|chutti|ghante|mahina)\b", text, re.I):
+            return "hi"
+        return "en"
+    return detect_promise_language(text)
+
+
+def _adaption_url() -> str:
+    # Keep this in sync by importing the reader-owned base URL, not a second copy.
+    from reader.adapters import DEFAULT_ADAPTION_BASE_URL
+    return f"{DEFAULT_ADAPTION_BASE_URL}/chat/completions"
+
+
 def _adaption_request(content: list[dict[str, object]]) -> str:
+    from reader.env import get_backend_api_key
+
     key = get_backend_api_key("ADAPTION_API_KEY", search_dirs=())
     body = json.dumps({
         "model": ADAPTION_MODEL,
@@ -149,7 +164,7 @@ def _adaption_request(content: list[dict[str, object]]) -> str:
         "temperature": 0,
         "messages": [{"role": "user", "content": content}],
     }).encode("utf-8")
-    request = Request(ADAPTION_URL, data=body, method="POST", headers={
+    request = Request(_adaption_url(), data=body, method="POST", headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json",
     })
     try:
@@ -179,12 +194,14 @@ def translate_to_english(*, text: str | None = None, image: bytes | None = None,
         data_url = f"data:{image_mime};base64,{base64.b64encode(image).decode('ascii')}"
         return _adaption_request([{"type": "text", "text": instruction}, {"type": "image_url", "image_url": {"url": data_url}}])
     assert text is not None
-    if detect_promise_language(text) == "en":
+    if _message_language(text) == "en":
         return text
     return _adaption_request([{"type": "text", "text": f"{instruction}\n\nMessage:\n{text}"}])
 
 
-def _json_rpc(payload: dict[str, object], *, session_id: str | None = None) -> tuple[dict[str, object], str | None]:
+def _json_rpc(
+    payload: dict[str, object], *, session_id: str | None = None, allow_empty: bool = False,
+) -> tuple[dict[str, object], str | None]:
     headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
     if session_id:
         headers["Mcp-Session-Id"] = session_id
@@ -195,6 +212,8 @@ def _json_rpc(payload: dict[str, object], *, session_id: str | None = None) -> t
             next_session = response.headers.get("Mcp-Session-Id")
     except (OSError, URLError, TimeoutError) as exc:
         raise UpstreamUnavailable from exc
+    if not raw.strip() and allow_empty:
+        return {}, next_session
     if raw.startswith("data:"):
         raw = next((line[5:].strip() for line in raw.splitlines() if line.startswith("data:")), "")
     try:
@@ -213,9 +232,12 @@ def check_kariaa(text: str) -> list[KariaaSignal]:
         "jsonrpc": "2.0", "id": 1, "method": "initialize",
         "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "SameDeal", "version": "1"}},
     })
-    if not session_id or not isinstance(initialized.get("result"), dict):
+    if not isinstance(initialized.get("result"), dict):
         raise UpstreamUnavailable
-    _json_rpc({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}, session_id=session_id)
+    _json_rpc(
+        {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
+        session_id=session_id, allow_empty=True,
+    )
     response, _ = _json_rpc({
         "jsonrpc": "2.0", "id": 2, "method": "tools/call",
         "params": {"name": KARIAA_TOOL, "arguments": {"text": text}},
@@ -260,7 +282,7 @@ def check_message(
     fixture_mode: bool = False,
 ) -> MessageCheckResult:
     """Return local warnings plus Kariaa results only after explicit consent."""
-    if fixture_mode:
+    if fixture_mode or not consent:
         english_text = original_text
     else:
         try:
@@ -269,12 +291,12 @@ def check_message(
             warnings = local_warnings(original_text, original_text)
             return {
                 "state": "could_not_check", "consent_given": consent, "kariaa_status": "not_sent",
-                "warnings": warnings, "no_signs_notice": "No signs found does not mean this job is genuine or safe.",
-            }
+            "warnings": warnings, "no_signs_notice": "No signs found does not mean this job is genuine or safe.",
+        }
     warnings = local_warnings(original_text, english_text)
-    if not consent:
+    if fixture_mode or not consent:
         return {
-            "state": "signs_found" if warnings else "no_signs_found", "consent_given": False,
+            "state": "signs_found" if warnings else "no_signs_found", "consent_given": consent,
             "kariaa_status": "not_sent", "warnings": warnings,
             "no_signs_notice": "No signs found does not mean this job is genuine or safe.",
         }
