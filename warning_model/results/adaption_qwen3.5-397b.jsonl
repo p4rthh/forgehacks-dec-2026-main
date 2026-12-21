@@ -1,0 +1,120 @@
+{"id": "en-006", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"Registration fee Rs 3,500\"}]}", "error": null, "seconds": 2.63}
+{"id": "en-008", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"give you loan\"}]}", "error": null, "seconds": 10.49}
+{"id": "en-009", "answer": "{\"signs\": [{\"label\": \"withholding_of_wages\", \"quote\": \"wages will be retained\"}]}", "error": null, "seconds": 12.21}
+{"id": "en-013", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"twelve hours\"}]}", "error": null, "seconds": 10.79}
+{"id": "en-014", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"14 hours\"}]}", "error": null, "seconds": 13.25}
+{"id": "en-019", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"may not travel\"}]}", "error": null, "seconds": 13.41}
+{"id": "en-021", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"not contact\"}]}", "error": null, "seconds": 13.49}
+{"id": "en-022", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"no network\"}]}", "error": null, "seconds": 13.25}
+{"id": "en-024", "answer": "{\"signs\": [{\"label\": \"intimidation_and_threats\", \"quote\": \"police will arrest\"}]}", "error": null, "seconds": 13.41}
+{"id": "en-030", "answer": "{\"signs\": [{\"label\": \"deception\", \"quote\": \"sign a new contract\"}]}", "error": null, "seconds": 14.23}
+{"id": "en-034", "answer": "{\"signs\": []}", "error": null, "seconds": 12.76}
+{"id": "en-035", "answer": "{\"signs\": []}", "error": null, "seconds": 12.33}
+{"id": "en-036", "answer": "{\"signs\": []}", "error": null, "seconds": 13.43}
+{"id": "en-046", "answer": "{\"signs\": []}", "error": null, "seconds": 18.15}
+{"id": "en-047", "answer": "{\"signs\": []}", "error": null, "seconds": 13.25}
+{"id": "en-055", "answer": "{\"signs\": []}", "error": null, "seconds": 8.49}
+{"id": "en-056", "answer": "{\"signs\": []}", "error": null, "seconds": 13.32}
+{"id": "en-060", "answer": "{\"signs\": []}", "error": null, "seconds": 13.27}
+{"id": "en-061", "answer": "{\"signs\": []}", "error": null, "seconds": 16.34}
+{"id": "en-063", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"no calls\"}]}", "error": null, "seconds": 14.01}
+{"id": "ar-006", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"ادفع رسوم\"}]}", "error": null, "seconds": 10.71}
+{"id": "ar-011", "answer": "{\"signs\": [{\"label\": \"withholding_of_wages\", \"quote\": \"يخصم من الراتب\"}]}", "error": null, "seconds": 13.18}
+{"id": "ar-012", "answer": "{\"signs\": [{\"label\": \"withholding_of_wages\", \"quote\": \"كل ستة أشهر\"}]}", "error": null, "seconds": 13.34}
+{"id": "ar-014", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"الدوام 14 ساعة\"}]}", "error": null, "seconds": 13.18}
+{"id": "ar-015", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"تحت الطلب\"}]}", "error": null, "seconds": 13.24}
+{"id": "ar-019", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"لا يسمح للعامل بالسفر\"}]}", "error": null, "seconds": 13.79}
+{"id": "ar-020", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"نجمع الهواتف\"}]}", "error": null, "seconds": 13.39}
+{"id": "ar-021", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"يمنع على العاملة الاتصال\"}]}", "error": null, "seconds": 12.89}
+{"id": "ar-024", "answer": "{\"signs\": [{\"label\": \"intimidation_and_threats\", \"quote\": \"تقبض عليك الشرطة\"}]}", "error": null, "seconds": 13.65}
+{"id": "ar-038", "answer": "{\"signs\": []}", "error": null, "seconds": 14.06}
+{"id": "ar-043", "answer": "{\"signs\": []}", "error": null, "seconds": 12.9}
+{"id": "ar-044", "answer": "{\"signs\": []}", "error": null, "seconds": 12.29}
+{"id": "ar-050", "answer": "{\"signs\": []}", "error": null, "seconds": 13.32}
+{"id": "ar-052", "answer": "{\"signs\": []}", "error": null, "seconds": 13.46}
+{"id": "ar-053", "answer": "{\"signs\": []}", "error": null, "seconds": 16.7}
+{"id": "ar-054", "answer": "{\"signs\": []}", "error": null, "seconds": 13.28}
+{"id": "ar-057", "answer": "{\"signs\": []}", "error": null, "seconds": 9.88}
+{"id": "ar-059", "answer": "{\"signs\": []}", "error": null, "seconds": 13.39}
+{"id": "ar-062", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"شريحة هاتف\"}]}", "error": null, "seconds": 13.56}
+{"id": "ar-064", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"تصريح خروج\"}]}", "error": null, "seconds": 14.57}
+{"id": "hi-003", "answer": "{\"signs\": [{\"label\": \"retention_of_identity_documents\", \"quote\": \"निवास कार्ड मालिक अपने पास रखेगा\"}]}", "error": null, "seconds": 13.44}
+{"id": "hi-005", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"85,000 रुपये सर्विस चार्ज\"}]}", "error": null, "seconds": 12.59}
+{"id": "hi-006", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"3,500 रुपये रजिस्ट्रेशन फीस\"}]}", "error": null, "seconds": 13.58}
+{"id": "hi-008", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"वीज़ा का कर्ज़\"}, {\"label\": \"withholding_of_wages\", \"quote\": \"तनख्वाह से काटेंगे\"}]}", "error": null, "seconds": 13.35}
+{"id": "hi-013", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"बारह घंटे\"}]}", "error": null, "seconds": 13.0}
+{"id": "hi-017", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"बिना शाम\"}]}", "error": null, "seconds": 13.13}
+{"id": "hi-018", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"अकेले बाहर नहीं\"}]}", "error": null, "seconds": 13.3}
+{"id": "hi-028", "answer": "{\"signs\": [{\"label\": \"deception\", \"quote\": \"नौकरी का नाम मत लेना\"}]}", "error": null, "seconds": 13.38}
+{"id": "hi-031", "answer": "{\"signs\": [{\"label\": \"retention_of_identity_documents\", \"quote\": \"पासपोर्ट कंपनी रखेगी\"}, {\"label\": \"intimidation_and_threats\", \"quote\": \"इमिग्रेशन में रिपोर्ट\"}]}", "error": null, "seconds": 13.96}
+{"id": "hi-034", "answer": "{\"signs\": []}", "error": null, "seconds": 12.98}
+{"id": "hi-035", "answer": "{\"signs\": []}", "error": null, "seconds": 12.37}
+{"id": "hi-041", "answer": "{\"signs\": []}", "error": null, "seconds": 13.36}
+{"id": "hi-042", "answer": "{\"signs\": []}", "error": null, "seconds": 13.33}
+{"id": "hi-049", "answer": "{\"signs\": []}", "error": null, "seconds": 13.27}
+{"id": "hi-050", "answer": "{\"signs\": []}", "error": null, "seconds": 13.54}
+{"id": "hi-055", "answer": "{\"signs\": []}", "error": null, "seconds": 13.26}
+{"id": "hi-057", "answer": "{\"signs\": []}", "error": null, "seconds": 13.37}
+{"id": "hi-060", "answer": "{\"signs\": []}", "error": null, "seconds": 13.41}
+{"id": "hi-063", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"कोई फोन नहीं\"}]}", "error": null, "seconds": 16.36}
+{"id": "hi-064", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"एग्ज़िट परमिट नहीं\"}]}", "error": null, "seconds": 17.96}
+{"id": "hinglish-001", "answer": "{\"signs\": [{\"label\": \"retention_of_identity_documents\", \"quote\": \"passport company ke paas jama karna hoga\"}]}", "error": null, "seconds": 18.56}
+{"id": "hinglish-003", "answer": "{\"signs\": [{\"label\": \"retention_of_identity_documents\", \"quote\": \"iqama sponsor apne paas rakhega\"}]}", "error": null, "seconds": 10.69}
+{"id": "hinglish-005", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"85 hazaar service charge\"}]}", "error": null, "seconds": 46.8}
+{"id": "hinglish-008", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"visa ka loan\"}]}", "error": null, "seconds": 31.81}
+{"id": "hinglish-011", "answer": "{\"signs\": [{\"label\": \"withholding_of_wages\", \"quote\": \"salary se cut\"}]}", "error": null, "seconds": 1.34}
+{"id": "hinglish-013", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"roz 12 ghante\"}]}", "error": null, "seconds": 6.81}
+{"id": "hinglish-014", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"14 ghante\"}]}", "error": null, "seconds": 13.33}
+{"id": "hinglish-021", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"padosi se milna mana hai\"}]}", "error": null, "seconds": 13.69}
+{"id": "hinglish-024", "answer": "{\"signs\": [{\"label\": \"intimidation_and_threats\", \"quote\": \"police case karenge\"}]}", "error": null, "seconds": 13.29}
+{"id": "hinglish-026", "answer": "{\"signs\": [{\"label\": \"deception\", \"quote\": \"asli kaam aur salary wahan jaake malik decide karega\"}]}", "error": null, "seconds": 13.19}
+{"id": "hinglish-032", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"13 ghante\"}, {\"label\": \"excessive_overtime\", \"quote\": \"koi weekly\"}, {\"label\": \"restriction_of_movement\", \"quote\": \"lock karke\"}]}", "error": null, "seconds": 14.17}
+{"id": "hinglish-040", "answer": "{\"signs\": []}", "error": null, "seconds": 13.19}
+{"id": "hinglish-044", "answer": "{\"signs\": []}", "error": null, "seconds": 12.42}
+{"id": "hinglish-045", "answer": "{\"signs\": [{\"label\": \"retention_of_identity_documents\", \"quote\": \"original passport lana\"}]}", "error": null, "seconds": 13.39}
+{"id": "hinglish-047", "answer": "{\"signs\": []}", "error": null, "seconds": 13.6}
+{"id": "hinglish-052", "answer": "{\"signs\": []}", "error": null, "seconds": 13.16}
+{"id": "hinglish-054", "answer": "{\"signs\": []}", "error": null, "seconds": 12.89}
+{"id": "hinglish-058", "answer": "{\"signs\": []}", "error": null, "seconds": 13.35}
+{"id": "hinglish-059", "answer": "{\"signs\": []}", "error": null, "seconds": 13.3}
+{"id": "hinglish-060", "answer": "{\"signs\": []}", "error": null, "seconds": 13.21}
+{"id": "en-065", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"15,000 rupee file charge\"}]}", "error": null, "seconds": 13.57}
+{"id": "en-069", "answer": "{\"signs\": [{\"label\": \"withholding_of_wages\", \"quote\": \"supervisor operates\"}]}", "error": null, "seconds": 13.72}
+{"id": "en-070", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"return it from salary\"}]}", "error": null, "seconds": 13.56}
+{"id": "en-072", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"no signal\"}]}", "error": null, "seconds": 12.99}
+{"id": "en-073", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"remain inside\"}]}", "error": null, "seconds": 12.95}
+{"id": "en-075", "answer": "{\"signs\": []}", "error": null, "seconds": 13.3}
+{"id": "en-076", "answer": "{\"signs\": []}", "error": null, "seconds": 13.18}
+{"id": "en-080", "answer": "{\"signs\": []}", "error": null, "seconds": 13.22}
+{"id": "en-081", "answer": "{\"signs\": []}", "error": null, "seconds": 13.48}
+{"id": "en-084", "answer": "{\"signs\": []}", "error": null, "seconds": 13.44}
+{"id": "ar-066", "answer": "{\"signs\": [{\"label\": \"retention_of_identity_documents\", \"quote\": \"يبقى في خزانة\"}]}", "error": null, "seconds": 13.93}
+{"id": "ar-070", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"تردها من راتبك\"}]}", "error": null, "seconds": 13.46}
+{"id": "ar-071", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"يوم واحد بعد كل 20 يومًا\"}]}", "error": null, "seconds": 12.9}
+{"id": "ar-073", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"فيبقون في الداخل\"}]}", "error": null, "seconds": 13.34}
+{"id": "ar-074", "answer": "{\"signs\": [{\"label\": \"deception\", \"quote\": \"قل عامل مساعد\"}]}", "error": null, "seconds": 13.23}
+{"id": "ar-075", "answer": "{\"signs\": []}", "error": null, "seconds": 13.17}
+{"id": "ar-078", "answer": "{\"signs\": []}", "error": null, "seconds": 13.52}
+{"id": "ar-079", "answer": "{\"signs\": []}", "error": null, "seconds": 13.24}
+{"id": "ar-080", "answer": "{\"signs\": []}", "error": null, "seconds": 13.12}
+{"id": "ar-084", "answer": "{\"signs\": []}", "error": null, "seconds": 13.32}
+{"id": "hi-066", "answer": "{\"signs\": [{\"label\": \"retention_of_identity_documents\", \"quote\": \"मैडम की अलमारी में\"}]}", "error": null, "seconds": 13.34}
+{"id": "hi-067", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"पाँच घंटे और\"}]}", "error": null, "seconds": 13.6}
+{"id": "hi-068", "answer": "{\"signs\": [{\"label\": \"intimidation_and_threats\", \"quote\": \"वीज़ा कैंसिल\"}]}", "error": null, "seconds": 13.36}
+{"id": "hi-069", "answer": "{\"signs\": [{\"label\": \"withholding_of_wages\", \"quote\": \"सुपरवाइज़र चलाता\"}]}", "error": null, "seconds": 13.4}
+{"id": "hi-073", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"बाक़ी अंदर ही\"}]}", "error": null, "seconds": 13.5}
+{"id": "hi-075", "answer": "{\"signs\": []}", "error": null, "seconds": 13.01}
+{"id": "hi-076", "answer": "{\"signs\": []}", "error": null, "seconds": 12.91}
+{"id": "hi-077", "answer": "{\"signs\": []}", "error": null, "seconds": 13.27}
+{"id": "hi-079", "answer": "{\"signs\": []}", "error": null, "seconds": 13.44}
+{"id": "hi-082", "answer": "{\"signs\": []}", "error": null, "seconds": 13.37}
+{"id": "hinglish-065", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"15k file charge\"}]}", "error": null, "seconds": 13.57}
+{"id": "hinglish-067", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"5 ghante aur\"}]}", "error": null, "seconds": 13.49}
+{"id": "hinglish-069", "answer": "{\"signs\": [{\"label\": \"withholding_of_wages\", \"quote\": \"supervisor chalata hai\"}]}", "error": null, "seconds": 13.37}
+{"id": "hinglish-072", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"signal nahi aata\"}]}", "error": null, "seconds": 13.47}
+{"id": "hinglish-073", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"andar hi rahenge\"}]}", "error": null, "seconds": 13.16}
+{"id": "hinglish-075", "answer": "{\"signs\": []}", "error": null, "seconds": 39.83}
+{"id": "hinglish-078", "answer": "{\"signs\": []}", "error": null, "seconds": 18.6}
+{"id": "hinglish-079", "answer": "{\"signs\": []}", "error": null, "seconds": 3.37}
+{"id": "hinglish-080", "answer": "{\"signs\": []}", "error": null, "seconds": 4.62}
+{"id": "hinglish-084", "answer": "{\"signs\": []}", "error": null, "seconds": 13.46}

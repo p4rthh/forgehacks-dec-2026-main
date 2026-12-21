@@ -7,6 +7,7 @@ as an answer. Keys come from the environment through reader/env.py.
 from __future__ import annotations
 
 import json
+import threading
 import time
 from http.client import HTTPException
 from typing import Callable
@@ -101,6 +102,24 @@ def gemini(model: str) -> Callable[[str], str]:
             raise Passing("empty answer")
         return answer
     return call
+
+
+def paced(
+    call: Callable[[str], str], per_minute: float, sleep=time.sleep, clock=time.monotonic,
+) -> Callable[[str], str]:
+    """Start calls no closer together than the rate allows, so a shared key is not used up."""
+    lock = threading.Lock()
+    free_at = 0.0
+
+    def slowed(prompt: str) -> str:
+        nonlocal free_at
+        with lock:
+            now = clock()
+            if free_at > now:
+                sleep(free_at - now)
+            free_at = max(now, free_at) + 60 / per_minute
+        return call(prompt)
+    return slowed
 
 
 def patient(call: Callable[[str], str], tries: int = 5, sleep=time.sleep) -> Callable[[str], str]:

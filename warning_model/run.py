@@ -83,6 +83,7 @@ def main() -> None:
     parser.add_argument("--url", help="base URL of a local OpenAI-style server")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--sample", type=int, help="ask only a fixed subset of this many items")
+    parser.add_argument("--per-minute", type=float, help="most requests to start a minute, retries included")
     parser.add_argument("--prompt", choices=("long", "short"),
                         help="long: with definitions (default). short: as in the training rows, for a trained model")
     args = parser.parse_args()
@@ -94,13 +95,17 @@ def main() -> None:
         from warning_model import models
 
         if kind == "adaption":
-            call = models.patient(models.chat_completions(name))
+            call = models.chat_completions(name)
         elif kind == "gemini":
-            call = models.patient(models.gemini(name))
+            call = models.gemini(name)
         elif kind == "local" and args.url:
             call = models.chat_completions(name, args.url, api_key_env=None)
         else:
             parser.error("model must be rules, adaption:ID, gemini:ID, or local:NAME with --url")
+        if args.per_minute:
+            call = models.paced(call, args.per_minute)
+        if kind != "local":
+            call = models.patient(call)
 
     short = args.prompt == "short"
     prompt = str if kind == "rules" else build_short_prompt if short else build_prompt
@@ -114,8 +119,9 @@ def main() -> None:
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         for row in pool.map(lambda item: answer_item(item, call, prompt), todo):
             done[row["id"]] = row
-            if len(done) % 25 == 0:
-                print(f"{len(done)} of {len(wanted)}", flush=True)
+            asked = sum(item["id"] in done for item in wanted)
+            if asked % 20 == 0:
+                print(f"{asked} of {len(wanted)}", flush=True)
             with out.open("w", encoding="utf-8") as handle:
                 for item in items:
                     if item["id"] in done:

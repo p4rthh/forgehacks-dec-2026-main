@@ -7,7 +7,7 @@ from unittest import mock
 
 from warning_model.check import apply_check, find_quote
 from warning_model.labels import LABELS
-from warning_model.models import Passing, RateLimited, chat_completions, gemini, patient
+from warning_model.models import Passing, RateLimited, chat_completions, gemini, paced, patient
 from warning_model.run import TEST_SET, answer_item, load_jsonl, sample
 from warning_model.score import _overlap, report, score
 from warning_model.train.build import as_jsonl, build
@@ -171,6 +171,17 @@ class ScoringTest(unittest.TestCase):
         with mock.patch("warning_model.models._post", return_value=payload):
             with self.assertRaises(RuntimeError):
                 chat_completions("m", "http://127.0.0.1:1/v1", api_key_env=None)("p")
+
+    def test_paced_calls_keep_to_the_rate(self):
+        now, waits = [100.0], []
+
+        def sleep(seconds):
+            waits.append(seconds)
+            now[0] += seconds
+
+        call = paced(str.upper, 10, sleep=sleep, clock=lambda: now[0])
+        self.assertEqual([call("a"), call("b"), call("c")], ["A", "B", "C"])
+        self.assertEqual(waits, [6.0, 6.0])
 
 
 if __name__ == "__main__":

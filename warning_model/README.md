@@ -37,14 +37,14 @@ check_text("Your passport stays with us until you finish two years.", model, bui
 | `train/train.jsonl` | 2,400 prompt and completion rows |
 | `train/phrases_raw.json`, `train/curation.json`, `train/build.py` | the sentences a model wrote, the corrections, and the code that builds the rows |
 | `train/plan.py` | upload the rows and ask for recommended settings |
-| `run.py`, `score.py`, `results/` | run a model over the test set, score the saved replies |
+| `run.py`, `score.py`, `results/`, `results.md` | run a model over the test set, score the saved replies |
 
 ```sh
 python -m unittest warning_model.test_check warning_model.test_data   # offline
 python -m warning_model.train.build && python -m warning_model.train.overlap
 python -m warning_model.run adaption:qwen3.5-397b                     # needs ADAPTION_API_KEY
 python -m warning_model.run gemini:gemini-3.5-flash-lite              # needs GEMINI_API_KEY
-python -m warning_model.score
+python -m warning_model.score --sample 120
 ```
 
 ## Training data
@@ -66,7 +66,35 @@ checked the Hindi or the Arabic.
 
 ## Results on the test set
 
-RESULTS_PLACEHOLDER
+Models that cannot take all 336 items are compared on one fixed sample of 120
+(30 per language, 40 of them hard; `--sample 120`). Full tables per sign and per
+language are in [`results.md`](results.md).
+
+| Model | Items answered | Exactly right set of signs | Signs missed | Signs wrongly added | No-sign items flagged | Hard items exactly right |
+|---|---|---|---|---|---|---|
+| `qwen3.5-397b` on Adaption | 120 | 111/120 (92%) | 8/73 (11%) | 1 | 1/56 (2%) | 35/40 (88%) |
+| `gemini-3.5-flash-lite` | 25 | 25/25 (100%) | 0/17 (0%) | 0 | 0/9 (0%) | none asked |
+| Qwen3.5-2B, untrained, on a laptop CPU | 118 | 50/118 (42%) | 51/73 (70%) | 46 | 22/54 (41%) | 8/40 (20%) |
+| Passport rule of `api/scam_check.py` | 120 | 54/120 (45%) | 71/73 (97%) | 3 | 3/56 (5%) | 18/40 (45%) |
+| Passport rule, all 336 items | 336 | 155/336 (46%) | 197/208 (95%) | 5 | 5/152 (3%) | 37/80 (46%) |
+
+- **The large model is strong, not perfect.** `qwen3.5-397b` got 95% of the plain
+  items exactly right and 88% of the hard ones. Its 8 missed signs include four
+  visa loans taken back from salary, where it marked the debt and not the pay.
+- **The untrained small model is not usable:** it misses most signs and flags 4 in
+  10 texts that show none. Training has a lot to add; nothing here shows how much
+  it will.
+- **`gemini-3.5-flash-lite` is unfinished:** it reached its daily free limit after
+  25 items of the sample, none of them hard, Hindi or Hinglish. Its row cannot be
+  compared with the others.
+- The passport rule is the only plain rule in the project and covers one sign of
+  eight. It is a floor, not a rival.
+
+These are invented texts, written and labelled by one model and checked by
+another. They do not show how real messages will go.
+
+To finish the flash-lite row once its limit resets:
+`python -m warning_model.run gemini:gemini-3.5-flash-lite --sample 120 --per-minute 10`.
 
 ## Training
 
@@ -89,7 +117,21 @@ Leave the settings to AutoScientist, as its documentation advises, and launch wi
 `max_iterations=1` (the default is 3) so the first run is the smallest one. Read the
 credit balance before and after: that is the price.
 
-MODEL_PLACEHOLDER
+**Which model.** `Qwen/Qwen3.5-4B` for accuracy. That is a judgement, not a
+measurement: no model has been trained, and the 4B was only timed. Take
+`Qwen/Qwen3.5-2B` if 20 seconds a message on a CPU is too slow for the demo.
+
+Measured on an i5-1340P laptop with llama.cpp on 2 threads, `Q4_K_M`, other jobs
+running; median seconds per message, stock untrained weights:
+
+| Model | File | Short prompt (what a trained model gets) | Long prompt (with definitions) |
+|---|---|---|---|
+| Qwen3.5-2B | 1.3 GB | 7 s (8 messages) | 13 s (154 messages) |
+| Qwen3.5-4B | 2.7 GB | 20 s (4 messages) | 38 s (4 messages) |
+
+The hosted `qwen3.5-397b` answered the same kind of message in about 1.4 s, so on
+this laptop a small model is not the faster choice. What it can offer is that the
+message never leaves the machine and costs nothing per call.
 
 ## Running a trained model for the demo
 
