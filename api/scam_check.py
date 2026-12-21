@@ -137,8 +137,8 @@ _ENGLISH_WORDS = frozenset(
     "after an and are as be before by can first for from has have if in is it may must not now of on only or our per "
     "that the their this to us was we will with you your".split()
 )
-# "in", "per", "on" or "as" alone also occur in Italian and other languages.
-_ONLY_ENGLISH_WORDS = frozenset("after and are before for from have month must our that the this will with work you your".split())
+# Words such as "in", "for", "are" or "will" also occur in other languages, so two different ones are needed.
+_ONLY_ENGLISH_WORDS = frozenset("after and are before for from have month must only our that the this today will with work you your".split())
 _CLAUSE_RE = re.compile(r"(?i)(?<=[.!?।;])\s+|\bbut\b|\bhowever\b|\blekin\b|लेकिन")
 
 
@@ -243,11 +243,12 @@ def _private_spans(text: str) -> list[tuple[int, int]]:
         (start, end) for start, end in words
         if any(map(_is_digit, text[start:end])) and any(map(_is_letter, text[start:end]))
     ]
-    # A code typed with gaps, such as "ABCDE 1234 F": a number beside a single letter or a few capitals.
+    # A code typed with gaps, such as "ABCDE 1234 F" or "A/C 4821": a number beside a single letter or a few
+    # capitals. Letter groups are read on their own here, so no joiner can hide one.
+    groups = [match.span() for match in re.finditer(r"[^\W\d_]+", text)]
     short = [
-        (start, end) for start, end in words
-        if text[start:end].isalpha() and text[start:end] != "a"
-        and (end - start == 1 or (end - start <= 5 and text[start:end].isupper()))
+        (start, end) for start, end in groups
+        if text[start:end] != "a" and (end - start == 1 or (end - start <= 5 and text[start:end].isupper()))
     ]
 
     def beside(start: int, end: int) -> bool:
@@ -400,7 +401,7 @@ def _looks_english(text: str) -> bool:
     clauses = [re.findall(r"[a-z']+", clause) for clause in re.split(r"[.!?;\n]+|,(?!\d)", cleaned)]
     words = [word for clause in clauses for word in clause]
     known = sum(word in _ENGLISH_WORDS for word in words)
-    return bool(_ONLY_ENGLISH_WORDS.intersection(words)) and known >= 0.15 * len(words) and all(
+    return len(_ONLY_ENGLISH_WORDS.intersection(words)) >= 2 and known >= 0.15 * len(words) and all(
         _ENGLISH_WORDS.intersection(clause) for clause in clauses if len(clause) >= 4
     )
 
@@ -430,10 +431,12 @@ def _adaption_request(content: list[dict[str, object]]) -> str:
     except (OSError, HTTPException, ValueError) as exc:
         raise UpstreamUnavailable from exc
     try:
-        answer = payload["choices"][0]["message"]["content"]
+        choice = payload["choices"][0]
+        answer, finished = choice["message"]["content"], choice["finish_reason"]
     except (KeyError, IndexError, TypeError) as exc:
         raise UpstreamUnavailable from exc
-    if not isinstance(answer, str) or not answer.strip():
+    # A cut-off or filtered reply can drop the line that mattered.
+    if finished != "stop" or not isinstance(answer, str) or not answer.strip():
         raise UpstreamUnavailable
     return answer.strip()
 

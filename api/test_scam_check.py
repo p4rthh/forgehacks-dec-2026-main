@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from io import BytesIO
 import json
 from random import Random
 import re
@@ -145,11 +146,11 @@ class ScamCheckTests(unittest.TestCase):
 
     def test_kariaa_evidence_is_mapped_to_worker_line_without_returning_free_text(self):
         result = check_message(
-            "Pay a fee before travel.\nCall +91 9876543210.", consent=True,
-            kariaa=lambda redacted: [KariaaSignal("upfront_fee", "high", "Pay a fee before travel.")],
+            "Pay a fee before your travel.\nCall +91 9876543210.", consent=True,
+            kariaa=lambda redacted: [KariaaSignal("upfront_fee", "high", "Pay a fee before your travel.")],
         )
         warning = result["warnings"][0]
-        self.assertEqual((warning["origin"], warning["quote"]), ("Kariaa", "Pay a fee before travel."))
+        self.assertEqual((warning["origin"], warning["quote"]), ("Kariaa", "Pay a fee before your travel."))
         self.assertNotIn("9876543210", redact("Call +91 9876543210."))
 
     def test_malformed_kariaa_reply_becomes_could_not_check(self):
@@ -471,6 +472,31 @@ class ScamCheckTests(unittest.TestCase):
                 with self.subTest(reply=reply, source=source), patch("api.scam_check._adaption_request", return_value=reply):
                     result = check_message(**source, consent=True, kariaa=lambda _: self.fail("sent to Kariaa"))
                 self.assertEqual(result["state"], "could_not_check")
+
+    def test_a_joined_label_does_not_hide_a_short_number(self):
+        for message in ("Please confirm your A/C 4821.", "Quote ref HR-IN 4821.", "Ref HR-DXB 4821", "Your EMP_ID 4821"):
+            with self.subTest(message=message):
+                self.assertNotIn("4821", redact(message))
+
+    def test_one_shared_word_does_not_make_another_language_english(self):
+        for message in (
+            "Wer in Dubai arbeiten will, schickt vorab Geld an unsere Agentur.",
+            "Ledig jobb for arbeider i Dubai, betal for visum i dag.",
+            "Agentia are un loc in Dubai, plata in avans pentru viza.",
+        ):
+            with self.subTest(message=message):
+                with patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + message):
+                    result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+                self.assertEqual(result["state"], "could_not_check")
+
+    def test_a_cut_off_translation_is_not_used(self):
+        for finished, state in (("stop", "no_signs_found"), ("length", "could_not_check"), ("content_filter", "could_not_check")):
+            body = json.dumps({"choices": [{"finish_reason": finished, "message": {
+                "content": "TRANSLATION: There is a driver job for you and your friend in Dubai."}}]}).encode()
+            with self.subTest(finished=finished), patch("reader.env.get_backend_api_key", return_value="invented"), \
+                    patch("api.scam_check.urlopen", return_value=BytesIO(body)):
+                result = check_message("आज ही आवेदन करें।", consent=True, kariaa=lambda _: [])
+            self.assertEqual(result["state"], state)
 
     def test_an_error_beside_a_result_is_not_a_clean_result(self):
         responses = iter([

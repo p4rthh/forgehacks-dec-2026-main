@@ -8,7 +8,8 @@
 - **Numbers under five digits** stay, unless they sit in a word with letters or beside a single letter or a few capitals.
 - **A code typed with gaps in small letters** ("kl 07 ab 1234") stays.
 - **A number broken up by whole words** into pieces under five digits stays.
-- **A short code joined with a full stop** ("ab.1234") stays.
+- **A short code joined with a full stop or a long dash** ("ab.1234", "ab–1234") stays, as can digits split between
+  a website name and its path.
 
 ## What the redaction costs
 
@@ -20,7 +21,8 @@
 
 ## Language
 
-- Deciding what is already English uses a word list. Short or clipped English ("Dubai driver job. Urgent.")
+- Deciding what is already English uses a word list that wants two different English grammar words. Short or
+  clipped English ("Dubai driver job. Urgent.")
   is sent to the translator, comes back unchanged, and ends as "could not check".
 - A message mixing English with another language in Latin letters could pass as English if every clause
   has English grammar words. It would then reach Kariaa untranslated.
