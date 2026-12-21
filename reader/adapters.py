@@ -168,12 +168,14 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
         base_url: str = DEFAULT_ADAPTION_BASE_URL,
         api_key_env: str = "ADAPTION_API_KEY",
         timeout_s: float = 60.0,
+        reasoning_effort: str | None = None,
     ) -> None:
         self.model_id = model_id
         self.family = family
         self.base_url = base_url.rstrip("/")
         self.api_key_env = api_key_env
         self.timeout_s = timeout_s
+        self.reasoning_effort = reasoning_effort
 
     def read_document(
         self,
@@ -199,14 +201,15 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
                     }
                 )
 
-        body = json.dumps(
-            {
-                "model": self.model_id,
-                "temperature": 0,
-                "response_format": {"type": "json_object"},
-                "messages": [{"role": "user", "content": content}],
-            }
-        ).encode("utf-8")
+        request_payload: dict[str, Any] = {
+            "model": self.model_id,
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "user", "content": content}],
+        }
+        if self.reasoning_effort is not None:
+            request_payload["reasoning_effort"] = self.reasoning_effort
+        body = json.dumps(request_payload).encode("utf-8")
 
         req = urllib.request.Request(
             url=f"{self.base_url}/chat/completions",

@@ -718,6 +718,7 @@ def test_adaption_default_url_request_shape_and_cli_wiring(monkeypatch: pytest.M
     assert body["model"] == "qwen3.5-397b"
     assert body["temperature"] == 0
     assert body["response_format"] == {"type": "json_object"}
+    assert "reasoning_effort" not in body
     messages = body["messages"]
     assert len(messages) == 1 and messages[0]["role"] == "user"
     parts = messages[0]["content"]
@@ -727,6 +728,15 @@ def test_adaption_default_url_request_shape_and_cli_wiring(monkeypatch: pytest.M
         "type": "image_url",
         "image_url": {"url": f"data:image/png;base64,{expected_b64}"},
     }
+
+    # Explicit reasoning_effort is forwarded to Adaption payload.
+    no_reasoning = _build_adapter("adaption:qwen3.5-397b", reasoning_effort="none")
+    assert isinstance(no_reasoning, OpenAICompatibleVisionAdapter)
+    assert no_reasoning.reasoning_effort == "none"
+    no_reasoning.read_document([page], mode="via_english", language_hint="ar")
+    body_with_effort = captured["body"]
+    assert isinstance(body_with_effort, dict)
+    assert body_with_effort["reasoning_effort"] == "none"
 
 
 def test_adaption_adapter_error_handling_no_retry(monkeypatch: pytest.MonkeyPatch) -> None:

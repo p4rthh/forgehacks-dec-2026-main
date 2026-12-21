@@ -16,7 +16,7 @@ from reader.adapters import (
 from reader.pipeline import DocumentReaderPipeline
 
 
-def _build_adapter(spec: str) -> ModelAdapter:
+def _build_adapter(spec: str, *, reasoning_effort: str | None = None) -> ModelAdapter:
     if ":" not in spec:
         raise ValueError(f"Adapter spec must be '<provider>:<model_id>', got {spec!r}")
     provider, model_id = spec.split(":", 1)
@@ -31,6 +31,7 @@ def _build_adapter(spec: str) -> ModelAdapter:
             family="adaption",
             base_url=DEFAULT_ADAPTION_BASE_URL,
             api_key_env="ADAPTION_API_KEY",
+            reasoning_effort=reasoning_effort,
         )
     if provider == "openai":
         return OpenAICompatibleVisionAdapter(
@@ -48,11 +49,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--lang", default="ar", help="Document language hint (ar, en, hi).")
     parser.add_argument("--model-a", default="gemini:gemini-3.8-flash", help="Direct-original model (<provider>:<id>).")
     parser.add_argument("--model-b", default="claude:claude-sonnet-5-5", help="Via-English model (<provider>:<id>).")
+    parser.add_argument(
+        "--reasoning-effort",
+        default=None,
+        help="Optional reasoning_effort setting forwarded to Adaption adapters (e.g. 'none').",
+    )
     args = parser.parse_args(argv)
 
     pipeline = DocumentReaderPipeline(
-        adapter_a=_build_adapter(args.model_a),
-        adapter_b=_build_adapter(args.model_b),
+        adapter_a=_build_adapter(args.model_a, reasoning_effort=args.reasoning_effort),
+        adapter_b=_build_adapter(args.model_b, reasoning_effort=args.reasoning_effort),
     )
     result = pipeline.read(args.path, language_hint=args.lang)
     print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
