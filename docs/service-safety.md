@@ -1,0 +1,47 @@
+# Trying to break the check service (issue #19)
+
+Tested on 2026-12-22 on one Windows machine, on loopback, with fake readers and invented files. No model was called, nothing was paid for, and no deployed or third-party service was attacked.
+
+Findings are ordered by harm to a worker first, then cost, then everything else. A fix counts only once its PR is merged.
+
+## Broke, with a fix up for review
+
+| # | What broke | Harm | Fix |
+|---|---|---|---|
+| 1 | An empty, refused or cut-off model reply was read as "not stated" on every fact. | A worker is told the contract leaves out what was promised. | #30 |
+| 2 | A PDF that stopped partway was "repaired", its lost pages drawn blank, and accepted. | Same as above. | #36 |
+| 3 | A caller hanging up during an error reply put the error's text, which can quote a document, in the server's error output. | Private text in host logs. | #33 |
+| 4 | A PDF under 1.5 KB took over a minute to draw and kept its check place. Four would stop all checks. | Service unusable. | #32 |
+| 5 | An upload sent a byte at a time was never cut off. | Connections and threads held for ever. | #34 |
+
+#32 and #34 are built on #27, so #27 merges first. None of the five has had its second-model review yet. #32 and #33 both add `import sys`, a one-line conflict for whichever lands second.
+
+## Found and still open
+
+1. **Instructions planted in a document.** If both readers obey one and quote it, the value is shown as read: for a photo there is no text to check the quote against. Shown with fake readers only, so whether real models obey is **unknown**. A quote that lacks the value is refused. This is in `reader/`.
+2. **A reply that lists only some facts** treats the rest as "not stated" (left open in #30, in `reader/`).
+3. **Memory.** Each request holds up to 20 MB before the rate limit and the check places are applied, and threads are not capped. Many large uploads at once could exhaust a small host. Read from the code, not load tested.
+4. **Trickling headers** are limited only by 20 seconds of silence.
+5. **A PDF just under the drawing limit** is drawn again by the reader, so it can hold a place for about 40 seconds.
+6. **A PDF refused for being slow** is described as damaged. If the drawing process could not start at all, every PDF would be.
+7. **A PDF damaged in the middle** with its ending intact is not caught.
+8. **A killed server** can leave the upload it was reading in the system's temporary folder.
+9. **After the 145 second limit** the caller gets `timeout`, but the model calls already started run on and keep their check place until they return.
+10. **A message written to steer the translating model** could get warning signs left out of the translation, which is all Kariaa sees. The rule-based warnings still read the original. Read from the code, not tried against a model.
+
+## Tried, and it held
+
+- **Files:** encrypted, zero-page, 5-page and oversized-page PDFs; images claiming 60,000 pixels a side or none; animated, truncated and non-image files; GIF, ZIP, empty and over 10 MB. Each was refused with an error, as were PDFs with 200,000 nested arrays or 100,000 nested dictionaries. A 20,000 pixel image inside a 1.2 MB PDF rendered with a 138 MB peak. A rotated page, a PDF with an attachment and a page tree 20,000 deep were accepted, the last in under a second.
+- **Requests:** a foreign origin (403), repeated and unknown form fields (400), bad and deeply nested JSON (400), other methods (501). After three callers hung up halfway through an upload, the next check worked and no temporary folder was left.
+- **Disk and logs:** no temporary folder was left after the file tests. The optional cache accepts only the invented demo files (existing test). The server writes no request log, and error replies carried an error code, not document text.
+- **Time:** the server stops waiting for a check at 145 seconds and answers `timeout` (existing test). The upload itself comes before that.
+- **Model failures:** 429, 503, timeouts, a cut-off body and an unusable reply, from one reader or both, end as `reader_failed` or `timeout`, never a result (`api/test_model_failures.py`). With the translator, Kariaa or the network down, the message check answers `could_not_check`; so does the job list when its lookup fails.
+- **Dependencies:** OSV had no advisory for pillow 13.0.0 and pymupdf 2.3 (the container's pins, in #27), pytest 9.2.0, or the 75 packages in `web/package-lock.json`.
+
+## Not tested
+
+- Real models, and so hidden instructions against them.
+- A deployed host, the Linux container, or load from many callers.
+- The operating-system packages in the container's base image.
+- Many callers at once against `/api/message-check` or `/api/job-market`, and a time limit for a whole message check (its calls have their own, of 20 and 5 seconds).
+- Momen, the support list and the web app.
