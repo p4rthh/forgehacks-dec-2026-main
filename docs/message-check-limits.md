@@ -48,9 +48,10 @@ The reply checks catch an unmarked, short, echoed, line-dropping or visibly untr
   lower-case word of the unchanged reply is in a short list of job-message words, so one unlisted word stops it.
 - A translator reply without its mark, or a `NO_MESSAGE` answer to a readable message. In the live runs one
   readable Hinglish message got `NO_MESSAGE` both times.
-- **Open bug: a picture in Hindi with a short amount.** Redaction blanks an amount of two to four digits that
-  follows a short Hindi word ("के 2000") but keeps it in the English. The translation then seems to have lost a
-  number and is rejected. It fails safely, and the fee rule still reads the Hindi.
+- **A picture whose translation writes a number in words**, or joins two numbers, has fewer numbers than were
+  read and is rejected.
+- Redaction treats a short Hindi word as a code letter, so an amount such as "के 2000" is blanked in typed text
+  although it is under five digits.
 
 ## Without Kariaa
 

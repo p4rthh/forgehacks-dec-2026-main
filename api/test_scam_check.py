@@ -852,6 +852,24 @@ class ScamCheckTests(unittest.TestCase):
         result, sent = self._checked("", reply, image=True)
         self.assertEqual((result["state"], sent), ("could_not_check", []))
 
+    def test_a_short_amount_in_a_hindi_picture_does_not_fail_the_check(self):
+        for amount in ("20", "500", "2000", "२०००", "2,000"):
+            english = "There is a helper job in Oman.\nSend 2000 rupees for registration."
+            reply = f"READ: ओमान में हेल्पर का काम है\nरजिस्ट्रेशन के {amount} रुपये भेजिए\nTRANSLATION: {english}"
+            with self.subTest(amount=amount):
+                result, sent = self._checked("", reply, image=True)
+                self.assertEqual((result["kariaa_status"], sent), ("checked", [english]))
+
+    def test_a_number_or_contact_lost_from_a_picture_is_could_not_check(self):
+        read = "ओमान में हेल्पर का काम है\nरजिस्ट्रेशन के 2000 रुपये jobs@gmail.com पर भेजिए"
+        for english in (
+            "There is a helper job in Oman.\nSend the registration money to jobs@gmail.com.",
+            "There is a helper job in Oman.\nSend 2000 rupees for registration to us.",
+        ):
+            with self.subTest(english=english):
+                result, sent = self._checked("", f"READ: {read}\nTRANSLATION: {english}", image=True)
+                self.assertEqual((result["state"], sent), ("could_not_check", []))
+
     def test_spaced_emails_and_backslash_links_are_redacted(self):
         redacted = redact("Email worker @ gmail.com or x\uff20yahoo.com. See https://example.com\\rahul.sharma")
         for private in ("gmail", "yahoo", "rahul"):

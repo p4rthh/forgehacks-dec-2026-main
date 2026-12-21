@@ -32,13 +32,14 @@ Written before this code was run on them. Nothing was changed afterwards.
 
 Why the two failed:
 
-- **109 is a bug, still open.** Redaction also blanks a short amount that follows a short Hindi word ("के 2000"),
-  but not "2000" in the English. The reply then seems to have lost a number and is rejected. Any Hindi
-  screenshot with such an amount will end this way.
+- **109 was a bug.** Redaction also blanks a short amount that follows a short Hindi word ("के 2000"), but not
+  "2000" in the English, so the reply seemed to have lost a number. **Fixed after this run**: a picture's
+  numbers are now counted before redaction. That one screenshot was run once more and was checked, with fee and
+  urgency both found. The table and the counts above are left as the headline run gave them.
 - **107** came back unchanged, correctly, and failed the strict English check. The word "kitchen" is not in the
   list that lets an unchanged reply through.
 
-## 20 messages, each run twice on the final code (a tuning number)
+## 20 messages, each run twice (a tuning number)
 
 The code was changed after seeing earlier results on these messages, so this is not evidence for new wording.
 Both runs gave the same state and the same signs for all 20.
@@ -77,7 +78,7 @@ pictures.
 
 ## Rate limits (HTTP 429)
 
-Across every live call tonight, **33 of 159 Adaption calls returned 429**. Two other jobs share this key
+Across every live call tonight, **33 of 160 Adaption calls returned 429**. Two other jobs share this key
 tonight, so this rate is a worst case. None of the 9 calls in the headline run or the 38 in the final runs of
 the 20 did.
 

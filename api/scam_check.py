@@ -786,9 +786,22 @@ def _is_translation(reply: str, source: str) -> bool:
     )
 
 
-def _keeps_removed_items(reply: str, sent: str) -> bool:
+_CONTACT_MARKS = ("[email removed]", "[link:", "[link removed]")
+
+
+def _keeps_removed_items(reply: str, sent: str, marks: tuple[str, ...] = ("[number]", *_CONTACT_MARKS)) -> bool:
     """What is marked as removed in the source must still be marked in the reply, or part of it is gone."""
-    return all(reply.count(mark) >= sent.count(mark) for mark in ("[number]", "[email removed]", "[link:", "[link removed]"))
+    return all(reply.count(mark) >= sent.count(mark) for mark in marks)
+
+
+def _keeps_picture_items(english: str, read: str) -> bool:
+    """A picture's reply holds as many numbers, emails and links as were read.
+
+    Numbers are counted before redaction, which blanks a short amount after a short Hindi word ("के 2000")
+    but keeps the same amount in the English.
+    """
+    figures = lambda text: len(re.findall(r"\d(?:[\d,]*\d)?", text))
+    return figures(english) >= figures(read) and _keeps_removed_items(redact(english), redact(read), _CONTACT_MARKS)
 
 
 def _read_text_reply(answer: str, sent: str) -> str:
@@ -811,7 +824,7 @@ def _read_picture_reply(answer: str) -> PictureText:
     # Words that are plainly English need no translation, so they go on exactly as written.
     if _looks_english(read):
         return PictureText(read, read)
-    if not (_keeps_removed_items(redact(english), redact(read)) and _is_translation(english, read)):
+    if not (_keeps_picture_items(english, read) and _is_translation(english, read)):
         raise UpstreamUnavailable(read)
     return PictureText(read, english)
 
