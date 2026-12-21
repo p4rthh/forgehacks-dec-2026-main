@@ -1,0 +1,635 @@
+"""Offline privacy and fallback regressions for recruiter-message checks."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from io import BytesIO
+import json
+from random import Random
+import re
+from threading import Thread
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from api.check_server import CheckServer, DEFAULT_ORIGIN
+from api.reading_service import configured_readers
+from api.scam_check import (
+    KariaaSignal,
+    UpstreamUnavailable,
+    check_message,
+    check_kariaa,
+    redact,
+)
+
+
+class ScamCheckTests(unittest.TestCase):
+    @contextmanager
+    def _server(self):
+        with CheckServer(("127.0.0.1", 0), configured_readers(fake=True), frozenset({DEFAULT_ORIGIN})) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                yield server
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def _message_request(self, server: CheckServer, parts: list[tuple[str, bytes]]):
+        boundary = "MessageCheckBoundary"
+        body = bytearray()
+        for name, value in parts:
+            disposition = f'Content-Disposition: form-data; name="{name}"'
+            body.extend(f"--{boundary}\r\n{disposition}\r\n\r\n".encode())
+            body.extend(value)
+            body.extend(b"\r\n")
+        body.extend(f"--{boundary}--\r\n".encode())
+        request = Request(f"http://127.0.0.1:{server.server_port}/api/message-check", data=bytes(body), headers={
+            "Origin": DEFAULT_ORIGIN, "Content-Type": f"multipart/form-data; boundary={boundary}",
+        })
+        with urlopen(request) as response:
+            return response.status, json.loads(response.read()), response.headers
+
+    def test_message_endpoint_keeps_cors_and_no_store_rules(self):
+        with self._server() as server:
+            status, payload, headers = self._message_request(server, [
+                ("message_text", b"Give your original passport to our agent."), ("consent", b"false"),
+            ])
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["kariaa_status"], "not_sent")
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(headers["Access-Control-Allow-Origin"], DEFAULT_ORIGIN)
+
+    def test_redaction_removes_contact_identity_and_link_paths_but_keeps_fee(self):
+        message = (
+            "Pay Rs 50,000. Fee Rs 3,000. Call +91 ९८७६५ ४३२१० or ٠١٢٣٤٥٦٧٨٩. "
+            "Email worker@gmail.com. Passport no A1234567. Aadhaar 1234 5678 9012. "
+            "See https://jobs.example.test/path?token=private."
+        )
+        redacted = redact(message)
+        self.assertNotIn("50,000", redacted)
+        self.assertIn("Fee Rs 3,000", redacted)
+        self.assertIn("[number]", redacted)
+        self.assertIn("[email removed]", redacted)
+        self.assertIn("[link:jobs.example.test]", redacted)
+        for private in ("gmail.com", "A1234567", "1234 5678 9012", "/path", "token=private"):
+            self.assertNotIn(private, redacted)
+
+    def test_without_consent_does_not_call_kariaa_and_local_rules_still_run(self):
+        called = False
+
+        def kariaa(_: str):
+            nonlocal called
+            called = True
+            return []
+
+        result = check_message("Give your original passport to our agent.", consent=False, kariaa=kariaa)
+        self.assertFalse(called)
+        self.assertEqual(result["kariaa_status"], "not_sent")
+        self.assertEqual(result["warnings"][0]["code"], "original_passport_demand")
+
+    def test_without_consent_does_not_send_hindi_for_translation(self):
+        translated = False
+
+        def translator(**_):
+            nonlocal translated
+            translated = True
+            return "unused"
+
+        check_message("Hindi message", consent=False, translator=translator)
+        self.assertFalse(translated)
+
+    def test_fixture_mode_has_no_translation_or_kariaa_network_call(self):
+        result = check_message(
+            "This invented message is longer than thirty characters.", consent=True, fixture_mode=True,
+            translator=lambda **_: self.fail("fixture mode translated"),
+            kariaa=lambda _: self.fail("fixture mode called Kariaa"),
+        )
+        self.assertEqual(result["kariaa_status"], "not_sent")
+
+    def test_original_passport_demand_has_quoted_line_and_ilo_source(self):
+        result = check_message("Give your original passport to our agent.", consent=False)
+        warning = result["warnings"][0]
+        self.assertEqual(warning["quote"], "Give your original passport to our agent.")
+        self.assertEqual(warning["quote_source"], "original_message")
+        self.assertEqual(warning["source"]["title"].split(",")[0], "ILO indicators of forced labour")
+
+    def test_passport_negation_and_copy_are_not_demands(self):
+        for message in ("We never keep your passport.", "Please bring a passport copy for the visa form."):
+            with self.subTest(message=message):
+                result = check_message(message, consent=False)
+                self.assertFalse(any(item["code"] == "original_passport_demand" for item in result["warnings"]))
+
+    def test_personal_email_is_a_local_rule_before_redaction(self):
+        result = check_message("Send your CV to recruiter@yahoo.com", consent=False)
+        self.assertEqual(result["warnings"][0]["code"], "personal_email_address")
+        self.assertIn("recruiter@yahoo.com", result["warnings"][0]["quote"])
+
+    def test_hindi_uses_translation_for_local_rules(self):
+        translated = "Give your original passport to our agent."
+        result = check_message(
+            "Aapka original passport office mein chahiye.", consent=True,
+            translator=lambda **_: translated,
+            kariaa=lambda _: [],
+        )
+        self.assertEqual(result["warnings"][0]["quote_source"], "english_translation")
+
+    def test_kariaa_down_keeps_local_results_and_marks_could_not_check(self):
+        result = check_message(
+            "Give your original passport to our agent.", consent=True,
+            kariaa=lambda _: (_ for _ in ()).throw(UpstreamUnavailable()),
+        )
+        self.assertEqual(result["state"], "could_not_check")
+        self.assertEqual(result["kariaa_status"], "could_not_check")
+        self.assertEqual(result["warnings"][0]["origin"], "SameDeal")
+
+    def test_kariaa_evidence_is_mapped_to_worker_line_without_returning_free_text(self):
+        result = check_message(
+            "Pay a fee before your travel.\nCall +91 9876543210.", consent=True,
+            kariaa=lambda redacted: [KariaaSignal("upfront_fee", "high", "Pay a fee before your travel.")],
+        )
+        warning = result["warnings"][0]
+        self.assertEqual((warning["origin"], warning["quote"]), ("Kariaa", "Pay a fee before your travel."))
+        self.assertNotIn("9876543210", redact("Call +91 9876543210."))
+
+    def test_malformed_kariaa_reply_becomes_could_not_check(self):
+        responses = iter([
+            ({"result": {}}, "session"),
+            ({}, "session"),
+            ({"result": {"structuredContent": {"risk": "high", "signals": "not-a-list"}}}, "session"),
+        ])
+        with patch("api.scam_check._json_rpc", side_effect=lambda *_, **__: next(responses)):
+            with self.assertRaises(UpstreamUnavailable):
+                check_kariaa("This invented job message has enough characters for Kariaa.")
+
+    def test_kariaa_without_a_session_header_still_uses_the_documented_tool(self):
+        responses = iter([
+            ({"result": {}}, None), ({}, None),
+            ({"result": {"structuredContent": {"risk": "elevated", "signals": [{
+                "code": "upfront_fee", "severity": "high", "evidence": "Pay a fee",
+            }]}}}, None),
+        ])
+        with patch("api.scam_check._json_rpc", side_effect=lambda *_, **__: next(responses)):
+            signals = check_kariaa("This invented job message has enough characters for Kariaa.")
+        self.assertEqual(signals, [KariaaSignal("upfront_fee", "high", "Pay a fee")])
+
+    def test_translation_failure_does_not_prevent_original_local_rule(self):
+        result = check_message(
+            "Give your original passport to our agent.", consent=True,
+            translator=lambda **_: (_ for _ in ()).throw(UpstreamUnavailable()),
+        )
+        self.assertEqual(result["state"], "could_not_check")
+        self.assertEqual(result["warnings"][0]["code"], "original_passport_demand")
+
+    def test_no_signs_has_no_safety_claim(self):
+        result = check_message("Work as a cook. Salary Rs 30000 per month.", consent=True, kariaa=lambda _: [])
+        self.assertEqual(result["state"], "no_signs_found")
+        self.assertIn("does not mean", result["no_signs_notice"])
+        self.assertIn("safe", result["no_signs_notice"])
+
+    def test_local_rules_alone_never_report_no_signs_found(self):
+        message = "Pay Rs 50,000 registration fee before travel. Urgent, contact on WhatsApp only."
+        for result in (check_message(message, consent=False), check_message(message, consent=True, fixture_mode=True)):
+            self.assertEqual(result["state"], "could_not_check")
+
+    def _demands(self, message: str) -> bool:
+        return any(item["code"] == "original_passport_demand" for item in check_message(message, consent=False)["warnings"])
+
+    def test_passport_demands_are_caught(self):
+        for message in (
+            "Give your original passport to our agent.",
+            "Give your passport to our agent.",
+            "We will keep your passport until the contract ends.",
+            "Your passport will be kept by the company.",
+            "Hand over your passport on arrival.",
+            "The sponsor will collect your passport at the airport.",
+            "We will collect your passport from you.",
+            "Send a passport copy now and give your original passport to our agent.",
+            "We never charge fees. But the company will hold your passport.",
+            "If you do not pay, we will keep your passport.",
+            "Do not worry, we keep your passport safe.",
+            "Apna original passport agent ko de do.",
+            "Passport company ke paas jama karna hoga.",
+            "अपना पासपोर्ट एजेंट के पास जमा करें।",
+            "Send your original passport to our agent.",
+            "Leave your original passport with the company.",
+            "You must keep your passport with our agent.",
+            "We ask that you keep your passport with the company.",
+            "The agent will collect your original passport from your home.",
+            "We will be holding passports until the contract ends.",
+            "Send a copy of your CV and your original passport to our office.",
+            "Fees nahi lagegi, apna passport agent ke paas jama kar do.",
+            "Copy nahi, asli passport jama karna hoga.",
+            "कॉपी नहीं, पासपोर्ट जमा करना होगा।",
+            "Passport ki copy bhejo aur original passport agent ke paas jama karo.",
+            "पासपोर्ट कंपनी के पास जमा करें, पैसे वापस नहीं मिलेंगे।",
+            "If you do not send your original passport, we will cancel the offer.",
+            "If you don't submit your original passport, you lose the job.",
+            "We will collect your original passport from the airport.",
+            "The agent will take your original passport from the hotel.",
+            "You must keep your passport in our office.",
+            "You must keep your passport with me.",
+            "Send a copy of your degree before submitting your original passport.",
+            "Send a copy of your ID then deposit your original passport.",
+            "We will hold valid passports until the visa ends.",
+            "We will hold a passport until the contract ends.",
+            "Passport jama karna hoga warna job nahi milegi.",
+            "Passport copy nahi, original jama karo.",
+            "Passport ki copy nahi chahiye, asli jama karna hoga.",
+            "Passport de do na.",
+            "Our agency must hold valid passports during the visa process.",
+            "The company should hold a valid passport until the contract ends.",
+            "You can keep your passport for now and surrender it on arrival.",
+            "You keep your passport now and hand it over to our agent later.",
+            "Send a copy of your degree while surrendering your original passport.",
+            "Send a copy of your visa so agents retain your passport.",
+        ):
+            with self.subTest(message=message):
+                self.assertTrue(self._demands(message))
+
+    def test_ordinary_passport_wording_is_not_flagged(self):
+        for message in (
+            "We never keep your passport.",
+            "We don’t take or keep your passport.",
+            "No one will keep your passport.",
+            "We will never ask you to hand over your original passport.",
+            "Never give your original passport to anyone.",
+            "Your passport will not be kept by the company.",
+            "Please bring a passport copy for the visa form.",
+            "Submit a copy of your original passport to our agent.",
+            "Send a scan of your passport to our office.",
+            "Give two passport size photos to our agent.",
+            "You will keep your passport with you at all times.",
+            "Please keep your passport ready for the interview.",
+            "Do you hold a valid passport?",
+            "Bring your original passport to the interview.",
+            "Collect your original passport from our office after stamping.",
+            "Passport ki copy agent ko de do.",
+            "Passport kisi ko mat dena, apne paas rakhein.",
+            "Please submit a copy of your valid passport to our agent.",
+            "Please submit a copy of the front page of your passport to our agent.",
+            "Give your passport xerox to our agent.",
+            "We will keep a copy of your valid passport.",
+            "Do not give your original passport, give a passport copy to our agent.",
+            "We never keep your passport, just submit a passport copy to our agent.",
+            "Please give your passport copy, not your original passport, to our agent.",
+            "Your passport will not be held, give a passport copy to our agent.",
+            "Do not send us your original passport, send a passport copy to our agent.",
+            "You keep your passport and send a passport copy to our agent.",
+            "Apna passport size photo agent ko de do.",
+            "अपना पासपोर्ट साइज फोटो एजेंट के पास जमा करें।",
+            "पासपोर्ट एजेंट के पास जमा न करें।",
+            "Passport agent ke paas jama na karein.",
+            "Passport ki copy bhejo, paise jama karo.",
+            "Candidates holding a valid passport can apply.",
+            "Must hold a valid passport.",
+            "If selected, you will not be asked to submit your original passport.",
+            "If you have a question, we will never keep your passport.",
+            "If you apply today, do not give your original passport to anyone.",
+            "If you join, your passport will not be held.",
+            "पासपोर्ट जमा ना होगा।",
+            "Passport jama na hoga.",
+            "पासपोर्ट कंपनी के पास ना रहेगा।",
+            "Passport copy bhejo, original degree jama karo.",
+            "पासपोर्ट की कॉपी भेजें, असली डिग्री जमा करें।",
+            "Passport mat dena, asli marksheet jama karo.",
+            "We will never keep, retain, or hold your passport.",
+            "You do not have to surrender, deposit, or hand over your passport.",
+            "Send a copy of the front and back pages of your passport to our agent.",
+            "Send your passport bio page scan to our office.",
+            "Send your passport softcopy to our agent.",
+            "Send a PDF of your passport to our agent.",
+            "No passport is kept by our company.",
+            "No agency will keep your passport.",
+            "Neither we nor our agent will keep your passport.",
+            "We never ask workers to surrender their passport.",
+            "We never hold any passport, we only keep a scan of it.",
+            "Passport ka front aur back ki copy bhejein, agent ke paas jama karein.",
+        ):
+            with self.subTest(message=message):
+                self.assertFalse(self._demands(message))
+
+    def test_amounts_are_removed_like_any_other_number(self):
+        for message in (
+            "Pay Rs 50000 now.", "Salary 25000-30000 per month.", "Fee INR 1,50,000 rupees.", "AED 1500 monthly",
+            "Deposit 12,500/-", "वेतन १५००० रुपये", "Rs50000", "5000rupees",
+        ):
+            with self.subTest(message=message):
+                self.assertIn("[number]", redact(message))
+                self.assertFalse(any(char.isnumeric() for char in redact(message)), redact(message))
+
+    def test_words_and_short_numbers_stay(self):
+        for message in (
+            "Give your original passport to our agent.",
+            "Pay a registration fee of 5000 rupees before the visa. 2 seats, joining in 2026 for a 12 hour shift.",
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(redact(message), message)
+
+    def test_no_separator_or_script_lets_a_number_through(self):
+        random = Random(21)
+        separators = (" ", "  ", "-", ".", ",", ", ", ". ", "(", ") ", " - ", "/", "_", "*", "|", ":", "~", "'", "+",
+                      "\u00a0", "\u200b", "\u200e", "\u2013", "\ufe0f\u20e3 ", "\n", " \U0001F4DE ", " x ", "क")
+        zeros = ("0", "०", "٠", "۰", "０", "০", "௦")
+        prefixes = ("", "Call ", "Pay ", "Pay Rs ", "Fee: ", "Salary AED ", "Visa ", "Passport no ", "Google Pay ")
+        suffixes = ("", " now", " monthly", " rupees", "/-", " basic salary", "पर")
+        for _ in range(20000):
+            zero = ord(random.choice(zeros))
+            digits = [chr(zero + random.randrange(10)) for _ in range(random.randint(5, 18))]
+            written = digits[0]
+            for digit in digits[1:]:
+                written += (random.choice(separators) if random.random() < 0.3 else "") + digit
+            message = random.choice(prefixes) + written + random.choice(suffixes)
+            redacted = redact(message)
+            if any(char.isdecimal() for char in redacted):
+                self.fail(f"{message!r} -> {redacted!r}")
+            self.assertEqual(redacted.count("\n"), message.count("\n"))
+
+    def test_codes_that_could_be_an_id_are_removed(self):
+        for message, private in (
+            ("PAN num: ABCDE 1234 F", "1234"), ("PAN num: ABCDE-1234-F", "1234"), ("ABCDE 1234 F", "1234"),
+            ("pan: abcde 1234 f", "1234"), ("Ref X7K9Q2", "X7K9Q2"), ("Vehicle KL07AB1234", "1234"),
+            ("Vehicle KL 07 AB 1234", "1234"), ("Token abc-12345", "12345"), ("ID AB 12345", "12345"),
+            ("Passport no: RS123456", "123456"), ("ID: RS 123456", "123456"), ("Passport no: INR 123456", "123456"),
+            ("ID: RS.123456", "123456"), ("Ref: AED12345", "12345"), ("Passport no: RS 12345", "12345"),
+            ("Passport: IND 12345", "12345"), ("Visa: DXB 12345", "12345"), ("ID: EMP 12345", "12345"),
+            ("PAN: ABCDE - 1234 - F", "1234"), ("PAN: ABCDE (1234) F", "1234"), ("ID: AB (12345)", "12345"),
+            ("PAN: ABCDE 12 - 34 F", "34"), ("ID: AB 12  345", "345"), ("ID: AB 12 (345)", "345"),
+            ("Ref: ab 12345", "12345"), ("DL: mh 12 3456", "3456"),
+            ("Ref: X7 K9 Q2 M4", "K9"), ("ID: AB12 C345", "345"), ("Passport: 12345 AB", "12345"),
+            ("ID: IND 1234 AB", "1234"), ("Vehicle: KL 07 AB 1234", "07"), ("ID: Ａ１２３４５", "１２３４５"),
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn(private, redact(message))
+
+    def test_text_is_redacted_before_it_reaches_adaption(self):
+        sent = []
+        message = "Bhai 30000 bhejo, call 98765 43210 ya likho worker@gmail.com\npassport A1234567"
+        with patch("api.scam_check._adaption_request", side_effect=lambda content: sent.append(content[0]["text"])
+                   or "TRANSLATION: Send or write to [email removed]\nThis is your passport [ID removed]"):
+            result = check_message(message, consent=True, kariaa=lambda _: [])
+        self.assertEqual(result["kariaa_status"], "checked")
+        for private in ("43210", "gmail", "A1234567"):
+            self.assertNotIn(private, sent[0])
+
+    def test_only_positive_evidence_of_english_skips_translation(self):
+        for message in (
+            "Dubai driver job, 50000 munnadi send pannunga.",
+            "Dubai driver job, 50000 aadyam ayakkuka, passport venam.",
+            "Dubai job, 50000 mundu pampandi.",
+            "Dubai driver, 50000 rupiya advance daal do.",
+            "Magpadala ng bayad at kopya sa opisina at maghintay sa tawag.",
+            "Trabajo en Dubai a 2000 por mes, a pagar antes de viajar a trabajar.",
+            "Urgent job in Dubai for driver. Send 50000 munnadi, appo dhaan visa kidaikum. Contact on WhatsApp.",
+            "Urgent job in Dubai for a driver. 50000 rupiya advance dal do aur visa pakado.",
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(check_message(message, consent=False)["state"], "could_not_check")
+                for reply in (message, "Here it is: " + message, "ENGLISH"):
+                    with patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + reply):
+                        result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+                    self.assertEqual(result["state"], "could_not_check")
+
+    def test_the_translators_word_that_text_is_english_is_not_taken(self):
+        for message, reply in (("Cook needed Dubai. Salary 2000 monthly.", "Cook needed Dubai. Salary 2000 monthly."),
+                               ("Dubai job, 50000 mundu pampandi.", "ENGLISH")):
+            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + reply):
+                result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+            self.assertEqual(result["state"], "could_not_check")
+
+    def test_redaction_catches_other_ways_of_writing_private_data(self):
+        redacted = redact(
+            "Call 98765-43210 or 98765\u00a043210 or +971 (50) 123 4567 or ९८७६५४३२१०पर. "
+            "Rs 5000 9123456789. Pay to 9000000001@okbank. Passport A1234567, again K 7654321. "
+            "Iqama no: 2345678901. Visit wa.me/919000000002 or jobs.example.test/apply?ref=private "
+            "or http://[broken/secret."
+        )
+        for private in ("43210", "123 4567", "९८७६५", "9123456789", "okbank", "A1234567", "7654321",
+                        "2345678901", "919000000002", "ref=private", "secret"):
+            self.assertNotIn(private, redacted)
+        self.assertIn("[link:wa.me]", redacted)
+
+    def test_redaction_of_split_and_unusual_private_data(self):
+        for message, private in (
+            ("PAN: ABCDE1234F", "ABCDE1234F"), ("PAN card no: ABCDE1234F", "ABCDE1234F"),
+            ("Fee 987654 3210", "3210"), ("Pay 987654-3210", "3210"), ("Pay 98765\u00a043210", "43210"),
+            ("Pay 98765.43210", "43210"), ("Pay Rs 98765 43210", "43210"), ("Aadhaar: 1234,5678,9012", "9012"),
+            ("Visa 24/12345", "12345"), ("Call 00971/50/123/4567", "4567"), ("Call 98765,43210", "43210"),
+            ("Passport no: 12345678 basic salary 2000", "12345678"), ("Visa no: 12345678 monthly", "12345678"),
+            ("tg://resolve?domain=private_group", "private_group"), ("192.168.1.1/apply?token=secret", "secret"),
+            ("my_site.example.com/apply?ref=secret", "secret"),
+            ("Pay 98765 (43210)", "43210"), ("Pay Rs 98765 (43210)", "43210"), ("Pay 98765(43210)", "43210"),
+            ("Pay Rs 98765 432 10", "98765"), ("Pay Rs 9876 543 210", "543"), ("Pay Rs 98765 432100", "432100"),
+            ("Pay Rs 987 654 3210", "987"), ("Call 9,876,543,210", "543"), ("Call 98,76,543,210", "543"),
+            ("Call 987,654,321", "654"), ("Aadhaar: 123,456,789", "456"), ("Aadhaar: 12,34,56,789,012", "789"),
+            ("Aadhaar: 1234,567,890", "890"), ("Passport: 1234,5678", "5678"), ("PAN: ABCDE 1234 F", "1234"),
+            ("PAN card no: ABCDE-1234-F", "1234"), ("Passport: AB 123456", "123456"),
+            ("Passport: 1234567 basic salary 2000", "1234567"), ("Visa: 1234567 monthly", "1234567"),
+            ("Aadhaar: 1234567 per month", "1234567"), ("Passport is 1234567 a month", "1234567"),
+        ):
+            with self.subTest(message=message):
+                self.assertNotIn(private, redact(message))
+
+    def test_other_scripts_and_hinglish_are_not_read_as_english(self):
+        for message in (
+            "உங்கள் பாஸ்போர்ட்டை எங்கள் முகவரிடம் கொடுங்கள்.",
+            "Dubai me driver ki job, pehle 50000 bharo, kal flight.",
+        ):
+            with self.subTest(message=message):
+                self.assertEqual(check_message(message, consent=False)["state"], "could_not_check")
+
+    def test_partly_untranslated_replies_are_could_not_check(self):
+        for reply in ("Urgent job offer Dubai, पैसे भेजें।", "aap jaldi paise bhejo, naukri pakki hai",
+                      "Dubai job, 50 hazaar dena, khana rehna free, pagar 12 ghante."):
+            for source in ({"original_text": "आज ही पैसे भेजें।"}, {"original_text": "", "image": b"x", "image_mime": "image/png"}):
+                with self.subTest(reply=reply, source=source), patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + reply):
+                    result = check_message(**source, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+                self.assertEqual(result["state"], "could_not_check")
+
+    def test_an_echo_of_the_message_is_could_not_check(self):
+        for message in ("Urgent Dubai driver job, 50000 pehle send.", "Dubai driver job, 50000 bharo tomorrow."):
+            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + message.lower()):
+                result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+            self.assertEqual(result["state"], "could_not_check")
+
+    def test_no_number_slips_past_marks_invisible_characters_or_links(self):
+        for message in (
+            "Call 9876 e\u0301 5432 now", "Call 9876 \u0915\u093c 5432 now", "wa.me/919876 5432",
+            "https://wa.me/919876 5432", "Pay 9876,54321@okbank", "ab\u200b1234", "ab_1234", "ab-1234",
+            "9\ufe0f\u20e38\ufe0f\u20e37\ufe0f\u20e36\ufe0f\u20e3x 5\ufe0f\u20e34\ufe0f\u20e33\ufe0f\u20e32\ufe0f\u20e3",
+            "jobs98765.example.com/apply",
+        ):
+            with self.subTest(message=message):
+                redacted = redact(message)
+                self.assertFalse(any(char.isnumeric() for char in redacted), redacted)
+                self.assertNotIn("okbank", redacted)
+
+    def test_a_refusal_or_another_language_is_not_a_checked_message(self):
+        italian = "Lavoro in Dubai per autista, pagare in anticipo per il visto."
+        for reply in ("I cannot read the text in this image.", "Sorry, I cannot translate this message."):
+            for source in ({"original_text": italian}, {"original_text": "", "image": b"x", "image_mime": "image/png"}):
+                with self.subTest(reply=reply, source=source), patch("api.scam_check._adaption_request", return_value=reply):
+                    result = check_message(**source, consent=True, kariaa=lambda _: self.fail("sent to Kariaa"))
+                self.assertEqual(result["state"], "could_not_check")
+
+    def test_a_joined_label_does_not_hide_a_short_number(self):
+        for message in ("Please confirm your A/C 4821.", "Quote ref HR-IN 4821.", "Ref HR-DXB 4821", "Your EMP_ID 4821"):
+            with self.subTest(message=message):
+                self.assertNotIn("4821", redact(message))
+
+    def test_one_shared_word_does_not_make_another_language_english(self):
+        for message in (
+            "Wer in Dubai arbeiten will, schickt vorab Geld an unsere Agentur.",
+            "Ledig jobb for arbeider i Dubai, betal for visum i dag.",
+            "Agentia are un loc in Dubai, plata in avans pentru viza.",
+        ):
+            with self.subTest(message=message):
+                with patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + message):
+                    result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+                self.assertEqual(result["state"], "could_not_check")
+
+    def test_a_cut_off_translation_is_not_used(self):
+        for finished, state in (("stop", "no_signs_found"), ("length", "could_not_check"), ("content_filter", "could_not_check")):
+            body = json.dumps({"choices": [{"finish_reason": finished, "message": {
+                "content": "TRANSLATION: There is a driver job for you and your friend in Dubai."}}]}).encode()
+            with self.subTest(finished=finished), patch("reader.env.get_backend_api_key", return_value="invented"), \
+                    patch("api.scam_check.urlopen", return_value=BytesIO(body)):
+                result = check_message("आज ही आवेदन करें।", consent=True, kariaa=lambda _: [])
+            self.assertEqual(result["state"], state)
+
+    def test_an_error_beside_a_result_is_not_a_clean_result(self):
+        responses = iter([
+            ({"result": {}}, None), ({}, None),
+            ({"error": {"code": -32000}, "result": {"structuredContent": {"risk": "low", "signals": []}}}, None),
+        ])
+        with patch("api.scam_check._json_rpc", side_effect=lambda *_, **__: next(responses)):
+            with self.assertRaises(UpstreamUnavailable):
+                check_kariaa("This invented job message has enough characters for Kariaa.")
+
+    def test_only_a_real_true_is_consent(self):
+        for consent in ("false", "true", 1):
+            result = check_message("Work as a cook.", consent=consent, kariaa=lambda _: self.fail("sent without consent"))
+            self.assertIs(result["consent_given"], False)
+
+    def test_endpoint_refuses_bad_consent_and_empty_text(self):
+        with self._server() as server:
+            for parts, code in (
+                ([("message_text", b"Work as a cook."), ("consent", b"true\xff")], "invalid_consent"),
+                ([("message_text", b"Work as a cook."), ("consent", b"yes")], "invalid_consent"),
+                ([("message_text", b"  "), ("consent", b"false")], "empty_message_text"),
+                ([("message_text", b"Work as a cook.")], "exactly_one_message_and_consent_required"),
+            ):
+                with self.subTest(code=code), self.assertRaises(HTTPError) as refused:
+                    self._message_request(server, parts)
+                self.assertEqual(json.loads(refused.exception.read())["error"], code)
+
+    def test_fixture_environment_switch_makes_no_upstream_call(self):
+        with patch.dict("os.environ", {"SAMEDEAL_FAKE_SCAM_CHECK": "1"}), self._server() as server, \
+                patch("api.scam_check._json_rpc", side_effect=AssertionError("network")):
+            _, payload, _ = self._message_request(server, [("message_text", b"Work as a cook."), ("consent", b"true")])
+        self.assertEqual(payload["kariaa_status"], "not_sent")
+
+    def test_a_typed_ellipsis_beside_a_cut_end_keeps_both_lines(self):
+        message = "Urgent offer for a kitchen helper.\nBefore the visa you must pay a registration fee of Rs 8,000\ntoday…"
+        evidence = "…e visa you must pay a registration fee of Rs 8,000 today…"
+        result = check_message(message, consent=True, kariaa=lambda _: [KariaaSignal("upfront_fee", "high", evidence)])
+        self.assertEqual(result["warnings"][0]["quote"], "\n".join(message.split("\n")[1:]))
+
+    def test_a_kariaa_tool_error_is_not_a_clean_result(self):
+        responses = iter([
+            ({"result": {}}, None), ({}, None),
+            ({"result": {"isError": True, "structuredContent": {"risk": "low", "signals": []}}}, None),
+        ])
+        with patch("api.scam_check._json_rpc", side_effect=lambda *_, **__: next(responses)):
+            with self.assertRaises(UpstreamUnavailable):
+                check_kariaa("This invented job message has enough characters for Kariaa.")
+
+    def test_excerpts_survive_typed_ellipses_and_repeated_spaces(self):
+        for message, excerpt, expected in (
+            ("Before the visa you must pay a registration\nfee…", "Before the visa you must pay a registration fee…", [0, 1]),
+            ("Before the visa,   pay   a   fee\nContact us on WhatsApp only for more details.",
+             "Before the visa, pay a fee Contact us on WhatsApp only f…", [0]),
+        ):
+            result = check_message(message, consent=True, kariaa=lambda _: [KariaaSignal("upfront_fee", "high", excerpt)])
+            lines = message.split("\n")
+            self.assertEqual(result["warnings"][0]["quote"], "\n".join(lines[index] for index in expected))
+
+    def test_unread_messages_are_never_no_signs_found(self):
+        image = b"invented image bytes"
+        for result in (
+            check_message("", consent=False, image=image, image_mime="image/png"),
+            check_message("", consent=True, image=image, image_mime="image/png", fixture_mode=True),
+            check_message("Naukri pakki hai, jaldi paise bhejo.", consent=False),
+            check_message("आज ही पैसे भेजें, नौकरी पक्की।", consent=False),
+        ):
+            self.assertEqual(result["state"], "could_not_check")
+
+    def test_hinglish_without_job_words_is_still_translated(self):
+        seen = []
+        check_message(
+            "Aap jaldi paise bhejo, naukri pakki hai.", consent=True,
+            translator=lambda **kwargs: seen.append(kwargs["text"]) or "Send money quickly, the job is certain.",
+            kariaa=lambda _: [],
+        )
+        self.assertEqual(len(seen), 1)
+
+    def test_kariaa_excerpts_are_mapped_to_the_line_they_came_from(self):
+        message = (
+            "Urgent offer for a kitchen helper in Doha.\n"
+            "Salary is 1500 riyals each month with food.\n"
+            "Before the visa you must pay a registration fee of Rs 8,000 to our office.\n"
+            "Contact +91 9876543210 on WhatsApp only."
+        )
+        # Excerpts shaped as the live service returns them: cut with an ellipsis, newlines as spaces.
+        result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"], kariaa=lambda sent: [
+            KariaaSignal("upfront_fee", "high", "…visa you must pay a registration fee of Rs 8,000 to our office. Co…"),
+            KariaaSignal("urgency_pressure", "low", "Urgent offer for a kitchen helpe…"),
+            KariaaSignal("im_only_contact", "elevated", "…[number] on WhatsApp only."),
+            KariaaSignal("no_company_named", "low", "no company domain or registered name appears in the posting"),
+        ])
+        lines = message.split("\n")
+        self.assertEqual(
+            [(item["quote"], item["quote_source"]) for item in result["warnings"]],
+            [(lines[2], "original_message"), (lines[0], "original_message"), (lines[3], "original_message"), ("", "no_line")],
+        )
+
+    def test_every_result_warns_that_names_may_remain(self):
+        down = lambda _: (_ for _ in ()).throw(UpstreamUnavailable())
+        for result in (
+            check_message("Work as a cook.", consent=False),
+            check_message("Work as a cook.", consent=True, kariaa=lambda _: []),
+            check_message("Work as a cook.", consent=True, kariaa=down),
+        ):
+            self.assertIn("Names may remain", result["privacy_notice"])
+
+    def test_medium_severity_is_accepted_and_unexplained_risk_is_not_a_clean_result(self):
+        def reply(risk, signals):
+            return iter([
+                ({"result": {}}, None), ({}, None),
+                ({"result": {"structuredContent": {"risk": risk, "signals": signals}}}, None),
+            ])
+        text = "This invented job message has enough characters for Kariaa."
+        responses = reply("elevated", [{"code": "im_only_contact", "severity": "medium", "evidence": "WhatsApp only"}])
+        with patch("api.scam_check._json_rpc", side_effect=lambda *_, **__: next(responses)):
+            self.assertEqual(check_kariaa(text)[0].severity, "elevated")
+        for bad in (reply("high", []), reply("elevated", [{"code": "x", "severity": ["high"], "evidence": ""}])):
+            with patch("api.scam_check._json_rpc", side_effect=lambda *_, **__: next(bad)):
+                with self.assertRaises(UpstreamUnavailable):
+                    check_kariaa(text)
+
+    def test_an_untranslated_reply_is_could_not_check(self):
+        for message in ("आज ही पैसे भेजें, नौकरी पक्की।", "Aap jaldi paise bhejo, naukri pakki hai."):
+            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + message):
+                result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
+            self.assertEqual(result["state"], "could_not_check")
+
+    def test_unreadable_image_is_could_not_check(self):
+        with patch("api.scam_check._adaption_request", return_value="NO_MESSAGE"):
+            result = check_message("", consent=True, image=b"invented", image_mime="image/png",
+                                   kariaa=lambda _: self.fail("nothing to send"))
+        self.assertEqual(result["state"], "could_not_check")
+
+
+if __name__ == "__main__":
+    unittest.main()

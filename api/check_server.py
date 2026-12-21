@@ -23,6 +23,7 @@ from api.checks import check_readings
 from api.formats import CheckResult, DocumentReading, Documents
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
 from api.reading_service import CheckReaders, ReaderUnavailable, configured_readers
+from api.scam_check import MessageCheckResult, check_message
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_BODY_BYTES = 2 * MAX_FILE_BYTES + 64 * 1024
@@ -35,8 +36,10 @@ MAX_CONCURRENT_CHECKS = 4
 REJECT_DRAIN_BYTES = 64 * 1024
 REJECT_DRAIN_SECONDS = 0.25
 PATH = "/api/checks"
+MESSAGE_CHECK_PATH = "/api/message-check"
 DEFAULT_ORIGIN = "http://localhost:3000"
 FIELDS = {"promise_text", "promise_file", "contract_file"}
+MESSAGE_CHECK_FIELDS = {"message_text", "message_file", "consent"}
 
 
 class CheckError(Exception):
@@ -53,7 +56,7 @@ class Upload:
     extension: str
 
 
-def _parse_form(content_type: str, body: bytes) -> dict[str, bytes]:
+def _parse_form(content_type: str, body: bytes, *, fields: set[str] = FIELDS) -> dict[str, bytes]:
     media = re.fullmatch(
         r'multipart/form-data\s*;\s*boundary=(?:"([A-Za-z0-9\x27()+_,./:=? -]{1,70})"|([A-Za-z0-9\x27()+_,./:=?-]{1,70}))',
         content_type,
@@ -72,7 +75,7 @@ def _parse_form(content_type: str, body: bytes) -> dict[str, bytes]:
         field = part.get_param("name", header="content-disposition")
         if (
             part.get_content_disposition() != "form-data"
-            or field not in FIELDS or field in parts or part.is_multipart()
+            or field not in fields or field in parts or part.is_multipart()
             or len(part.get_all("Content-Disposition", [])) != 1
             or part.get("Content-Transfer-Encoding") is not None
         ):
@@ -303,6 +306,25 @@ def _run_check(
     return check_readings(promise_reading, contract_reading, documents, invented=readers.invented)
 
 
+def _run_message_check(parts: dict[str, bytes], *, fixture_mode: bool = False) -> MessageCheckResult:
+    if ("message_text" in parts) == ("message_file" in parts) or "consent" not in parts:
+        raise CheckError("exactly_one_message_and_consent_required", HTTPStatus.BAD_REQUEST)
+    consent = parts["consent"].decode("ascii", "replace").strip().lower()
+    if consent not in ("true", "false"):
+        raise CheckError("invalid_consent", HTTPStatus.BAD_REQUEST)
+    if "message_text" in parts:
+        try:
+            text = parts["message_text"].decode("utf-8").replace("\r\n", "\n").replace("\r", "\n").strip()
+        except UnicodeDecodeError:
+            raise CheckError("invalid_message_text", HTTPStatus.BAD_REQUEST) from None
+        if not text:
+            raise CheckError("empty_message_text", HTTPStatus.BAD_REQUEST)
+        return check_message(text, consent=consent == "true", fixture_mode=fixture_mode)
+    upload = _upload(parts["message_file"], allow_pdf=False, document="message")
+    mime = "image/png" if upload.extension == ".png" else "image/jpeg"
+    return check_message("", consent=consent == "true", image=upload.contents, image_mime=mime, fixture_mode=fixture_mode)
+
+
 class CheckServer(ThreadingHTTPServer):
     def __init__(
         self, address: tuple[str, int], readers: CheckReaders, allowed_origins: frozenset[str],
@@ -328,6 +350,14 @@ class CheckServer(ThreadingHTTPServer):
             raise
         pending.add_done_callback(lambda _: self.check_slots.release())
         return pending.result(timeout=self.check_timeout)
+
+    def run_message_check(self, parts: dict[str, bytes]) -> MessageCheckResult:
+        if not self.check_slots.acquire(blocking=False):
+            raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
+        try:
+            return _run_message_check(parts, fixture_mode=os.environ.get("SAMEDEAL_FAKE_SCAM_CHECK") == "1")
+        finally:
+            self.check_slots.release()
 
     def server_close(self) -> None:
         super().server_close()
@@ -399,7 +429,7 @@ class CheckHandler(BaseHTTPRequestHandler):
         ):
             self._drain_small_rejected_post()
             self._reply(HTTPStatus.FORBIDDEN, {"error": "origin_refused"})
-        elif self.path != PATH:
+        elif self.path not in (PATH, MESSAGE_CHECK_PATH):
             self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
         else:
             return True
@@ -431,8 +461,9 @@ class CheckHandler(BaseHTTPRequestHandler):
             body = self.rfile.read(size)
             if len(body) != size:
                 raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
-            form = _parse_form(self.headers.get("Content-Type", ""), body)
-            result = self.server.run_check(form)
+            fields = MESSAGE_CHECK_FIELDS if self.path == MESSAGE_CHECK_PATH else FIELDS
+            form = _parse_form(self.headers.get("Content-Type", ""), body, fields=fields)
+            result = self.server.run_message_check(form) if self.path == MESSAGE_CHECK_PATH else self.server.run_check(form)
             self._reply(HTTPStatus.OK, result)
         except CheckError as exc:
             self._reply(exc.status, {"error": exc.code, **exc.details})
