@@ -7,6 +7,7 @@ import json
 import sys
 
 from reader.adapters import (
+    DEFAULT_ADAPTION_BASE_URL,
     AnthropicVisionAdapter,
     GeminiVisionAdapter,
     ModelAdapter,
@@ -28,7 +29,7 @@ def _build_adapter(spec: str) -> ModelAdapter:
         return OpenAICompatibleVisionAdapter(
             model_id=model_id,
             family="adaption",
-            base_url="https://api.adaptionlabs.ai/v1",
+            base_url=DEFAULT_ADAPTION_BASE_URL,
             api_key_env="ADAPTION_API_KEY",
         )
     if provider == "openai":

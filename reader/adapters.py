@@ -6,12 +6,15 @@ from abc import ABC, abstractmethod
 import base64
 import json
 from typing import Any, Callable
+import urllib.error
 import urllib.request
 
 from reader.env import get_backend_api_key
 from reader.preprocess import PageImage
 from reader.prompts import build_extraction_prompt, build_promise_extraction_prompt
 from reader.schema import ALL_FACT_NAMES, FACT_NAMES, RawFactExtraction, ReadMode
+
+DEFAULT_ADAPTION_BASE_URL = "https://api.prod.adaptionlabs.ai/api/v1"
 
 
 def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]:
@@ -156,13 +159,13 @@ class CallableAdapter(ModelAdapter):
 
 
 class OpenAICompatibleVisionAdapter(ModelAdapter):
-    """Adapter for OpenAI-compatible vision endpoints (including Adaption once credits arrive)."""
+    """Adapter for OpenAI-compatible vision endpoints (Adaption, OpenAI)."""
 
     def __init__(
         self,
         model_id: str,
         family: str = "adaption",
-        base_url: str = "https://api.adaptionlabs.ai/v1",
+        base_url: str = DEFAULT_ADAPTION_BASE_URL,
         api_key_env: str = "ADAPTION_API_KEY",
         timeout_s: float = 60.0,
     ) -> None:
@@ -214,10 +217,60 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
+        # Single request with no automatic retry loop on 429 rate limits.
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    raw_detail = exc.read().decode("utf-8", errors="replace").strip()
+                except Exception:
+                    raw_detail = ""
+                detail = raw_detail.replace(api_key, "[redacted]")[:300]
+                parts = [f"{self.family} API rate limited (HTTP 429) for model {self.model_id}"]
+                if retry_after:
+                    parts.append(f"retry_after={retry_after}")
+                if detail:
+                    parts.append(detail)
+                raise RuntimeError("; ".join(parts)) from exc
+            raise
 
-        text = payload["choices"][0]["message"]["content"]
+        if not isinstance(payload, dict):
+            raise ValueError(f"{self.family} response for model {self.model_id} was not a JSON object")
+
+        choices = payload.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ValueError(f"{self.family} response for model {self.model_id} contained no choices")
+
+        choice = choices[0]
+        finish_reason = choice.get("finish_reason")
+        if finish_reason == "length":
+            raise ValueError(
+                f"{self.family} response for model {self.model_id} was cut off (finish_reason='length')"
+            )
+
+        message = choice.get("message")
+        raw_content = message.get("content") if isinstance(message, dict) else None
+        if isinstance(raw_content, list):
+            text_chunks = [
+                part.get("text", "")
+                for part in raw_content
+                if isinstance(part, dict)
+                and part.get("type") == "text"
+                and isinstance(part.get("text"), str)
+            ]
+            text = "\n".join(chunk for chunk in text_chunks if chunk).strip()
+        elif isinstance(raw_content, str):
+            text = raw_content.strip()
+        else:
+            text = ""
+
+        if not text:
+            reason = f" (finish_reason={finish_reason!r})" if finish_reason else ""
+            raise ValueError(f"{self.family} response for model {self.model_id} was empty{reason}")
+
         return parse_model_json_response(text)
 
 
