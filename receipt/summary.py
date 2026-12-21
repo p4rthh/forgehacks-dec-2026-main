@@ -9,7 +9,6 @@ Every Hindi string is marked `# REVIEW` until checked by a native Hindi speaker.
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
 import re
 from typing import Literal, TypedDict
 
@@ -19,17 +18,23 @@ from api.formats import (
     Fact,
     FactName,
     Indicator,
+    RecruiterFact,
+    RecruiterFeeComparison,
     RuleFlag,
     WarningSign,
 )
-from engine.compare import is_free_housing
+from engine.compare import _boolean, _number, fee_payer, is_free_housing
+from engine.corridor_rules import _parse_fee_amount
 
 ReceiptLanguage = Literal["en", "hi"]
+# The fee amount is compared separately, under recruiter_facts.fee_comparison.
+ReceiptFactName = FactName | Literal["recruitment_fee_amount"]
 
 # Seriousness order: passport and fees first, then pay/deductions, hours, days off, then the rest.
-FACT_PRIORITY: tuple[FactName, ...] = (
+FACT_PRIORITY: tuple[ReceiptFactName, ...] = (
     "passport_kept_by_employer",
     "recruitment_fees_paid_by",
+    "recruitment_fee_amount",
     "basic_pay",
     "allowances",
     "total_pay",
@@ -40,7 +45,7 @@ FACT_PRIORITY: tuple[FactName, ...] = (
     "contract_length_months",
     "probation_days",
 )
-_FACT_RANK: dict[FactName, int] = {name: idx for idx, name in enumerate(FACT_PRIORITY)}
+_FACT_RANK: dict[ReceiptFactName, int] = {name: idx for idx, name in enumerate(FACT_PRIORITY)}
 
 # Official Government of India contacts copied verbatim from web/src/lib/next-steps.ts (checked 2026-12-18).
 _MEA_OVERVIEW_URL = (
@@ -52,15 +57,33 @@ _MADAD_URL = "https://www.madad.gov.in/madad/"
 _EMIGRATE_URL = "https://emigrate.gov.in/"
 _MONEY_RE = re.compile(r"^([a-z]{3})\s*(?:/|per\s+)(month|year)$", re.IGNORECASE)
 _HTTP_URL_RE = re.compile(r"^https?://\S+$", re.IGNORECASE)
-_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫٬", "0123456789.,")
 _NUMERIC_FACTS = frozenset({
     "basic_pay", "allowances", "total_pay", "daily_hours",
     "days_off", "contract_length_months", "probation_days",
 })
+# Other spellings the engine accepts, mapped to the unit template used here.
+_UNIT_ALIASES = {
+    "h/day": "hours/day",
+    "hours per day": "hours/day",
+    "h/week": "hours/week",
+    "hours per week": "hours/week",
+    "day/week": "days/week",
+    "days off/week": "days/week",
+    "day off/week": "days/week",
+    "workdays/week": "working days/week",
+    "working days per week": "working days/week",
+    "day": "days",
+    "week": "weeks",
+    "month": "months",
+    "year": "years",
+}
+_DURATION_RE = re.compile(r"^(\d+(?:\.\d+)?)\s+(days?|weeks?|months?|years?)$", re.IGNORECASE)
+_WAGE_SAYS_RE = re.compile(r"^([\d,.]+) ([A-Z]{3})/month \((.+)\)$")
+_SIDE_RE = re.compile(r"^(.*) \((contract|promise)\)$")
 
 
 class ReceiptFactLine(TypedDict):
-    fact: FactName
+    fact: ReceiptFactName
     label: str
     promised: str
     contract: str
@@ -165,7 +188,15 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
         "cannot_verify_line": "{label}: Could not verify",
         "warning_line": "{indicator} ({fact}): check this sign, it is not proof. Source: {source} ({url})",
         "rule_line": "{rule_id}: Contract says {contract_says}; published rule says {rule_says}. Source: {source} ({url})",
+        "rule_line_promise": "{rule_id}: Promise says {contract_says}; published rule says {rule_says}. Source: {source} ({url})",
+        "sides": {"contract": "contract", "promise": "promise"},
+        "approx": "approx {amount}",
+        "no_fee": "No fee",
+        "wage_says": "{amount} {currency}/month ({role})",
+        "rule_phrases": {},
+        "rules": {},
         "facts": {
+            "recruitment_fee_amount": "Recruitment fee amount",
             "basic_pay": "Basic pay",
             "allowances": "Allowances",
             "total_pay": "Total pay",
@@ -183,7 +214,8 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
             "worker": "Worker",
             "shared": "Shared between worker and employer",
             "recruiter": "Recruiter",
-            "none": "No one",
+            "none": "None",
+            "no_one": "No one",
             "conditional": "Only in some cases",
             "free_housing": "Free housing",
             "as_labour_law_allows": "Allowed as labour law permits",
@@ -201,8 +233,13 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
             "days/week_one": "{amount} day/week",
             "working days/week": "{amount} working days/week",
             "working days/week_one": "{amount} working day/week",
+            "hours": "{amount} hours",
+            "weeks": "{amount} weeks",
+            "weeks_one": "{amount} week",
             "months": "{amount} months",
             "months_one": "{amount} month",
+            "years": "{amount} years",
+            "years_one": "{amount} year",
             "days": "{amount} days",
             "days_one": "{amount} day",
         },
@@ -295,7 +332,35 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
         "cannot_verify_line": "{label}: पुष्टि नहीं हो सकी",  # REVIEW
         "warning_line": "{indicator} ({fact}): यह जाँचने लायक संकेत है, सबूत नहीं। स्रोत: {source} ({url})",  # REVIEW
         "rule_line": "{rule_id}: अनुबंध कहता है {contract_says}; प्रकाशित नियम कहता है {rule_says}। स्रोत: {source} ({url})",  # REVIEW
+        "rule_line_promise": "{rule_id}: वादा कहता है {contract_says}; प्रकाशित नियम कहता है {rule_says}। स्रोत: {source} ({url})",  # REVIEW
+        "sides": {"contract": "अनुबंध में", "promise": "वादे में"},  # REVIEW
+        "approx": "लगभग {amount}",  # REVIEW
+        "no_fee": "कोई फ़ीस नहीं",  # REVIEW
+        "wage_says": "{amount} {currency} हर महीने ({role})",  # REVIEW
+        "rule_phrases": {
+            "worker pays recruitment fees": "भर्ती की फ़ीस मज़दूर देगा",  # REVIEW
+            "worker and employer share fees": "मज़दूर और कंपनी दोनों फ़ीस देंगे",  # REVIEW
+            "employer keeps passport": "कंपनी पासपोर्ट रखेगी",  # REVIEW
+        },
+        # Keyed by the exact English rule, so an edited rule falls back to English, never to old Hindi.
+        "rules": {
+            "A registered Indian recruiting agent may charge at most 30,000 INR plus 18% GST (35,400 INR total) and must issue a receipt.":
+                "पंजीकृत भारतीय भर्ती एजेंट ज़्यादा से ज़्यादा 30,000 INR और 18% GST (कुल 35,400 INR) ले सकता है, और उसे रसीद देनी होगी",  # REVIEW
+            "Published 2025 minimum referral wage (in SAR/month) set by the Embassy of India, Riyadh for listed occupations.":
+                "रियाद में भारतीय दूतावास ने सूची में दिए कामों के लिए 2025 का न्यूनतम रेफ़रल वेतन (SAR हर महीने) तय किया है",  # REVIEW
+            "The employer bears the fees for recruitment of non-Saudi workers, residence permits (Iqama), and work permits.":
+                "ग़ैर-सऊदी कामगारों की भर्ती, निवास परमिट (इक़ामा) और वर्क परमिट की फ़ीस कंपनी देती है",  # REVIEW
+            "Charging recruitment fees to workers is forbidden under Qatar Labour Law No. 14 of 2004 and Ministerial Order No. 8 of 2005.":
+                "क़तर के श्रम कानून संख्या 14 (2004) और मंत्री के आदेश संख्या 8 (2005) के तहत कामगारों से भर्ती की फ़ीस लेना मना है",  # REVIEW
+            "The employer must hand back the worker's passport after residence procedures, unless the worker requests in writing to keep it there, and must return it on request.":
+                "निवास की कार्रवाई के बाद कंपनी को कामगार का पासपोर्ट लौटाना होगा, जब तक कामगार लिखकर उसे कंपनी के पास रखने को न कहे, और माँगने पर उसे वापस देना होगा",  # REVIEW
+            "Charging workers any amounts in return for employing them is prohibited under Oman Labour Law, Article 31.":
+                "ओमान के श्रम कानून के अनुच्छेद 31 के तहत नौकरी देने के बदले कामगारों से कोई भी रकम लेना मना है",  # REVIEW
+            "The employer may not keep the worker's passport or personal documents except with the worker's written consent.":
+                "कामगार की लिखित सहमति के बिना कंपनी उसका पासपोर्ट या निजी दस्तावेज़ नहीं रख सकती",  # REVIEW
+        },
         "facts": {
+            "recruitment_fee_amount": "भर्ती फ़ीस की रकम",  # REVIEW
             "basic_pay": "मूल वेतन",  # REVIEW
             "allowances": "भत्ते",  # REVIEW
             "total_pay": "कुल वेतन",  # REVIEW
@@ -313,7 +378,8 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
             "worker": "मज़दूर",  # REVIEW
             "shared": "मज़दूर और कंपनी दोनों",  # REVIEW
             "recruiter": "भर्ती एजेंट",  # REVIEW
-            "none": "कोई नहीं",  # REVIEW
+            "none": "कुछ नहीं",  # REVIEW
+            "no_one": "कोई नहीं",  # REVIEW
             "conditional": "सिर्फ़ कुछ हालात में",  # REVIEW
             "free_housing": "मुफ़्त रहने की जगह",  # REVIEW
             "as_labour_law_allows": "श्रम कानून के अनुसार कटौती हो सकती है",  # REVIEW
@@ -329,7 +395,12 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
             "hours/week": "हफ़्ते में {amount} घंटे",  # REVIEW
             "days/week": "हफ़्ते में {amount} दिन",  # REVIEW
             "working days/week": "हफ़्ते में {amount} काम के दिन",  # REVIEW
+            "hours": "{amount} घंटे",  # REVIEW
+            "weeks": "{amount} हफ़्ते",  # REVIEW
+            "weeks_one": "{amount} हफ़्ता",  # REVIEW
             "months": "{amount} महीने",  # REVIEW
+            "months_one": "{amount} महीना",  # REVIEW
+            "years": "{amount} साल",  # REVIEW
             "days": "{amount} दिन",  # REVIEW
         },
         "indicators": {
@@ -385,24 +456,35 @@ def _one_line(text: str) -> str:
     return " ".join(text.split())
 
 
-def _format_number(value: int | float | Decimal | str) -> str:
-    raw = str(value).strip().translate(_ARABIC_DIGITS).replace(",", "")
-    try:
-        dec = Decimal(raw)
-        if not dec.is_finite():
-            return _one_line(str(value))
-        if dec == dec.to_integral_value():
-            return f"{int(dec):,}"
-        return f"{dec:,.2f}".rstrip("0").rstrip(".")
-    except (InvalidOperation, ValueError):
+def _format_number(value: object) -> str:
+    """Add thousands separators without rounding: KWD, BHD and OMR use three decimals."""
+    number = _number(value)  # type: ignore[arg-type]
+    if number is None:
         return _one_line(str(value))
+    formatted = f"{number:,f}"
+    return formatted.rstrip("0").rstrip(".") if "." in formatted else formatted
 
 
 def _is_one(formatted: str) -> bool:
     return formatted == "1"
 
 
-def _format_fact_value(fact: Fact, lang: ReceiptLanguage) -> str:
+def _format_fee(fact: RecruiterFact, lang: ReceiptLanguage) -> str:
+    """Show only a parsed amount, never free text that could name a recruiter."""
+    s = _STRINGS[lang]
+    kind, low, high, currency, _ = _parse_fee_amount(fact)
+    if kind == "unparseable" or low is None or high is None:
+        return str(s["could_not_verify_value"])
+    if low == 0 and high == 0:
+        return str(s["no_fee"])
+    amount = _format_number(low)
+    if kind == "range":
+        amount = f"{amount}–{_format_number(high)}"
+    amount = f"{amount} {currency}" if currency else f"{amount} ({s['unit_not_recorded']})"
+    return str(s["approx"]).format(amount=amount) if kind == "approx" else amount
+
+
+def _format_fact_value(fact: Fact | RecruiterFact, lang: ReceiptLanguage) -> str:
     s = _STRINGS[lang]
     values = s["values"]  # type: ignore[assignment]
     units = s["units"]  # type: ignore[assignment]
@@ -412,11 +494,23 @@ def _format_fact_value(fact: Fact, lang: ReceiptLanguage) -> str:
     if fact["status"] == "cannot_verify":
         return str(s["could_not_verify_value"])
 
+    name = fact["fact"]
     value = fact["value"]
     unit = _one_line(fact["unit"] or "")
 
     if value is None:
         return str(s["could_not_verify_value"])
+    if name == "recruitment_fee_amount":
+        return _format_fee(fact, lang)  # type: ignore[arg-type]
+    # Read the wording the same way the comparison does, so both languages translate it.
+    if name == "recruitment_fees_paid_by":
+        payer = fee_payer(fact)  # type: ignore[arg-type]
+        if payer is not None:
+            return values["no_one" if payer == "none" else payer]
+    if name in ("passport_kept_by_employer", "deductions_permitted"):
+        flag = _boolean(fact, name)  # type: ignore[arg-type]
+        if flag is not None:
+            return values["yes" if flag else "no"]
     if isinstance(value, bool):
         return values["yes"] if value else values["no"]
     if isinstance(value, str):
@@ -426,18 +520,17 @@ def _format_fact_value(fact: Fact, lang: ReceiptLanguage) -> str:
         key = cleaned.lower()
         if key in values:
             return values[key]
+        duration = _DURATION_RE.fullmatch(cleaned)
+        if duration and not unit and name in _NUMERIC_FACTS:
+            cleaned, unit = duration[1], duration[2]
         amount = _format_number(cleaned)
-        if not unit:
-            if fact["fact"] in _NUMERIC_FACTS:
-                return f"{amount} ({s['unit_not_recorded']})"
+        if not unit and name not in _NUMERIC_FACTS:
             return cleaned
-    elif isinstance(value, (int, float, Decimal)):
-        amount = _format_number(value)
     else:
-        amount = _one_line(str(value))
+        amount = _format_number(value)
 
     if not unit:
-        if fact["fact"] in _NUMERIC_FACTS:
+        if name in _NUMERIC_FACTS:
             return f"{amount} ({s['unit_not_recorded']})"
         return amount
 
@@ -448,12 +541,35 @@ def _format_fact_value(fact: Fact, lang: ReceiptLanguage) -> str:
         return template.format(amount=amount, currency=currency)
 
     unit_key = unit.lower()
+    unit_key = _UNIT_ALIASES.get(unit_key, unit_key)
     if _is_one(amount) and f"{unit_key}_one" in units:
         return units[f"{unit_key}_one"].format(amount=amount)
     if unit_key in units:
         return units[unit_key].format(amount=amount)
 
     return f"{amount} {unit}"
+
+
+def _localize_says(fact: str, says: str, lang: ReceiptLanguage) -> tuple[str, str, str]:
+    """Translate the engine's short finding.
+
+    Returns it with its document named, without it, and which document it came from.
+    """
+    s = _STRINGS[lang]
+    phrases = s["rule_phrases"]  # type: ignore[assignment]
+    if says in phrases:
+        return phrases[says], phrases[says], "contract"
+    wage = _WAGE_SAYS_RE.fullmatch(says)
+    if wage:
+        text = str(s["wage_says"]).format(amount=wage[1], currency=wage[2], role=wage[3])
+        return text, text, "contract"
+    sided = _SIDE_RE.fullmatch(says) if fact == "recruitment_fee_amount" else None
+    if sided:
+        amount, side = sided[1], sided[2]
+        if amount.startswith("approx "):
+            amount = str(s["approx"]).format(amount=amount.removeprefix("approx "))
+        return f"{amount} ({s['sides'][side]})", amount, side  # type: ignore[index]
+    return says, says, "contract"
 
 
 def _valid_source(title: object, url: object) -> tuple[str, str] | None:
@@ -466,7 +582,9 @@ def _valid_source(title: object, url: object) -> tuple[str, str] | None:
     return clean_title, clean_url
 
 
-def _sorted_facts(facts: list[ComparedFact]) -> list[ComparedFact]:
+def _sorted_facts(
+    facts: list[ComparedFact | RecruiterFeeComparison],
+) -> list[ComparedFact | RecruiterFeeComparison]:
     return sorted(facts, key=lambda row: _FACT_RANK.get(row["fact"], len(FACT_PRIORITY)))
 
 
@@ -540,11 +658,17 @@ def _build_whatsapp_text(
         if len(could_not_verify) > 4:
             lines.append(str(s["wa_more"]).format(count=len(could_not_verify) - 4))
 
+    if contract_only:
+        lines.append("")
+        lines.append(f"{sections['contract_only']}: {len(contract_only)}")
+        for item in contract_only[:6]:
+            lines.append(f"- {item['text']}")
+        if len(contract_only) > 6:
+            lines.append(str(s["wa_more"]).format(count=len(contract_only) - 6))
+
     if not_mentioned:
         lines.append("")
         lines.append(str(s["wa_count_line"]).format(label=sections["not_mentioned"], count=len(not_mentioned)))
-    if contract_only:
-        lines.append(str(s["wa_count_line"]).format(label=sections["contract_only"], count=len(contract_only)))
 
     lines.append("")
     lines.append(
@@ -570,7 +694,12 @@ def build_receipt(result: CheckResult, lang: ReceiptLanguage = "en") -> Receipt:
     contract_only: list[ReceiptFactLine] = []
     could_not_verify: list[ReceiptFactLine] = []
 
-    for row in _sorted_facts(result.get("facts", [])):
+    rows: list[ComparedFact | RecruiterFeeComparison] = list(result.get("facts", []))
+    recruiter = result.get("recruiter_facts")
+    if recruiter is not None:
+        rows.append(recruiter["fee_comparison"])
+
+    for row in _sorted_facts(rows):
         name = row["fact"]
         label = fact_labels.get(name, name)
         promised = _format_fact_value(row["promise"], lang)
@@ -621,7 +750,7 @@ def build_receipt(result: CheckResult, lang: ReceiptLanguage = "en") -> Receipt:
                     "direction": None,
                     "text": str(s["contract_only_line"]).format(label=label, contract=contract),
                 })
-            else:
+            elif p_status == "not_stated" and c_status == "not_stated":
                 not_mentioned.append({
                     "fact": name,
                     "label": label,
@@ -629,6 +758,15 @@ def build_receipt(result: CheckResult, lang: ReceiptLanguage = "en") -> Receipt:
                     "contract": contract,
                     "direction": None,
                     "text": str(s["not_mentioned_line"]).format(label=label),
+                })
+            else:
+                could_not_verify.append({
+                    "fact": name,
+                    "label": label,
+                    "promised": promised,
+                    "contract": contract,
+                    "direction": None,
+                    "text": str(s["cannot_verify_line"]).format(label=label),
                 })
         elif status == "cannot_verify":
             could_not_verify.append({
@@ -687,16 +825,17 @@ def build_receipt(result: CheckResult, lang: ReceiptLanguage = "en") -> Receipt:
         if checked is None:
             continue
         src_title, src_url = checked
-        contract_says = _one_line(rule["contract_says"])
-        rule_says = _one_line(rule["rule_says"]).rstrip(".")
+        contract_says, says_alone, side = _localize_says(rule["fact"], _one_line(rule["contract_says"]), lang)
+        rule_english = _one_line(rule["rule_says"])
+        rule_says = s["rules"].get(rule_english, rule_english).rstrip(".।")  # type: ignore[union-attr]
         rule_differences.append({
             "rule_id": _one_line(rule["rule_id"]),
             "fact": rule["fact"],
             "contract_says": contract_says,
             "rule_says": rule_says,
-            "text": str(s["rule_line"]).format(
+            "text": str(s["rule_line_promise" if side == "promise" else "rule_line"]).format(
                 rule_id=_one_line(rule["rule_id"]),
-                contract_says=contract_says,
+                contract_says=says_alone,
                 rule_says=rule_says,
                 source=src_title,
                 url=src_url,
@@ -712,7 +851,11 @@ def build_receipt(result: CheckResult, lang: ReceiptLanguage = "en") -> Receipt:
 
     invented_notice = str(s["invented"]) if result.get("invented") else None
     disclaimers = list(s["disclaimers"])  # type: ignore[arg-type]
-    is_clean = not (changed or missing_from_contract or could_not_verify or warning_signs or rule_differences)
+    # "No differences" needs at least one term that was actually compared and matched.
+    is_clean = any(row["status"] == "same" for row in rows) and not (
+        changed or missing_from_contract or contract_only or could_not_verify
+        or warning_signs or rule_differences
+    )
     clean_note = str(s["clean_note"]) if is_clean else None
 
     contacts = [dict(c) for c in s["contacts"]]  # type: ignore[union-attr]
