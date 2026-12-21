@@ -96,11 +96,12 @@ interface GraphqlError {
 }
 
 function problemOf(errors: GraphqlError[]): MomenProblem {
+  const signedOut = ["UNAUTHENTICATED", "ACCOUNT_NOT_AUTHENTICATED"];
+  if (errors.some((error) => signedOut.includes(error.extensions?.classification ?? ""))) return "signed_out";
   const kind = errors[0]?.extensions?.classification;
   if (kind === "USERNAME_ALREADY_EXISTS") return "username_taken";
   if (kind === "PASSWORD_AUTHENTICATION_FAILED" || kind === "ACCOUNT_DOES_NOT_EXIST") return "bad_credentials";
-  if (kind === "UNAUTHENTICATED") return "signed_out";
-  if (kind === "TABLE_ACCESS" || /cannot be accessed|无访问权限/.test(errors[0]?.message ?? "")) return "refused";
+  if (kind === "TABLE_ACCESS" || kind === "PERMISSION_ERROR" || /cannot be accessed|无访问权限/.test(errors[0]?.message ?? "")) return "refused";
   return "failed";
 }
 

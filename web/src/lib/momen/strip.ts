@@ -296,12 +296,14 @@ export function restoreComparison(rows: readonly FactRow[]): { facts: ComparedFa
 }
 
 // One or two letters and then seven or eight digits, as most passports are numbered.
-const PASSPORT = /(?<![a-z])[a-z][ -]?\d{7,8}(?!\d)/i;
+const PASSPORT = /(?<![a-z])[a-z]{1,2}[ -]?\d{7,8}(?!\d)/i;
 /** Eight digits or more, however they are spaced or punctuated: Gulf numbers can be eight. */
 const PHONE_IN_NAME = /\d(?:[ ().+\-/]*\d){6,}/;
 const WHOLE_PHONE = /^[\d ().+\-/]*$/;
 /** A number written with its country code inside other words. */
-const DIALLED = /\+\s*\d(?:[ ().-]*\d){7,}/;
+const DIALLED = /\+\s*\d(?:[ ().\-/]*\d){7,}/;
+/** Eight digits run together inside other words. Licence numbers split their parts with "/". */
+const DIGIT_RUN = /\d(?:[ ().-]*\d){7,}/;
 
 /** Arabic, Persian and Devanagari digits and every kind of dash, so one spelling is matched. */
 function forMatching(value: string): string {
@@ -327,7 +329,7 @@ export function cleanRecruiter(details: Partial<RecruiterDetails>): RecruiterDet
   const licence = tidy(details.licence);
   const n = forMatching(name);
   const l = forMatching(licence);
-  const phoneLicence = DIALLED.test(l) || (WHOLE_PHONE.test(l) && l.replace(/\D/g, "").length >= 8);
+  const phoneLicence = DIALLED.test(l) || DIGIT_RUN.test(l) || (WHOLE_PHONE.test(l) && l.replace(/\D/g, "").length >= 8);
   return {
     name: PHONE_IN_NAME.test(n) || PASSPORT.test(n) ? "" : name.slice(0, 120).trim(),
     licence: phoneLicence || PASSPORT.test(l) ? "" : licence.slice(0, 60).trim(),

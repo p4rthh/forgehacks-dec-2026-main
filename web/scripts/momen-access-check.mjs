@@ -90,7 +90,7 @@ function nothing({ status, body }) {
   const errors = body.errors ?? [];
   if (!errors.every(denial)) return false;
   if (!body.data) return errors.length > 0;
-  return Object.values(body.data).every(empty);
+  return Object.keys(body.data).length > 0 && Object.values(body.data).every(empty);
 }
 
 /** Expects Momen's schema not to offer this at all; `name` is what it must say it does not know. */
@@ -99,6 +99,9 @@ async function absent(actor, what, token, query, name) {
   const error = reply.body.errors?.[0];
   note(error?.extensions?.classification === "ValidationError" && error.message.includes(name), actor, "raw", what, evidence(reply));
 }
+
+/** A real GraphQL answer, so that what is missing from it was withheld and not lost to a failure. */
+const answered = ({ status, body }) => status === 200 && !!body.data && (body.errors ?? []).every(denial);
 
 /** Expects the request to get nothing at all. */
 async function refused(actor, what, token, query, variables) {
@@ -194,6 +197,7 @@ const A = actor("worker-a");
 const B = actor("worker-b");
 const S = actor("support");
 let supportRoleId = null;
+let supportRoleUuid = null;
 
 const INSERT_CASE = (owner, extra = "") =>
   `mutation { insert_saved_case_one(object: { ${owner === null ? "" : `owner_account_id: ${owner},`} country: SA,
@@ -254,10 +258,14 @@ async function signedOut(privateCase, sharedCase) {
   await rejects(who, "open a case", () => nobody.api.getCase(sharedCase));
   await rejects(who, "save a case", () => nobody.api.saveCase(result, "SA"));
   await rejects(who, "list shared cases", () => nobody.api.listShared());
-  for (const table of ["saved_case", "case_share", "account"]) {
+  for (const table of ["saved_case", "case_fact", "case_share", "account"]) {
     const got = await subscribe(null, `subscription { ${table} { id } }`);
-    note(got !== "" && !/"data":\{"\w+":\[\{/.test(got), who, "subscription", `watch ${table}`, got.slice(0, 160));
+    note(got.includes("TABLE_ACCESS") && !/"data":\{"\w+":\[\{/.test(got), who, "subscription", `watch ${table}`, got.slice(0, 160));
   }
+  await refused(who, "give a role through the account filter", null,
+    `mutation { insert_account_has_permission_role_with_account_filter(where: { id: { _eq: ${A.id} } }, uuid: "${supportRoleUuid}") }`);
+  await refused(who, "remove a role through the account filter", null,
+    `mutation { delete_account_has_permission_role_by_account_filter(where: { id: { _eq: ${S.id} } }, uuid: "${supportRoleUuid}") }`);
 }
 
 async function otherWorker(privateCase, sharedCase, ownCase) {
@@ -291,7 +299,7 @@ async function otherWorker(privateCase, sharedCase, ownCase) {
   await refused(who, "find A's shares through a relation filter", token,
     `{ case_share(where: { saved_case: { owner_account_id: { _eq: ${A.id} } } }) { id saved_case_id } }`);
   const columns = await gql(token, "{ case_share { id recruiter_name recruiter_licence } }");
-  note(!columns.text.includes(run), who, "raw", "read recruiter columns", evidence(columns));
+  note(answered(columns) && !columns.text.includes(run), who, "raw", "read recruiter columns", evidence(columns));
   await rejects(who, "share A's case", () => B.api.setSharing(privateCase, { shared: true, recruiter: { name: "Invented" } }));
   await B.api.setSharing(sharedCase, { shared: false }).catch(() => undefined);
   await returns(who, "turn A's sharing off (A's case stays shared)", () => A.api.getCase(sharedCase), (value) => !!value?.sharedAt);
@@ -306,6 +314,14 @@ async function otherWorker(privateCase, sharedCase, ownCase) {
   const shares = await subscribe(token, "subscription { case_share { saved_case_id } }");
   note(shares.includes(`"saved_case_id":${ownCase}}`) && !shares.includes(`"saved_case_id":${sharedCase}}`),
     who, "subscription", "watch shares: only my own", shares.slice(0, 160));
+  const facts = await subscribe(token, "subscription { case_fact { saved_case_id } }");
+  note(facts.includes(`"saved_case_id":${ownCase}}`) && ![privateCase, sharedCase].some((id) => facts.includes(`"saved_case_id":${id}}`)),
+    who, "subscription", "watch facts: only my own", facts.slice(0, 160));
+  const real = await gql(token, `{ saved_case_by_pk(id: ${privateCase}) { id } }`);
+  const unreal = await gql(token, "{ saved_case_by_pk(id: 999999999) { id } }");
+  if (JSON.stringify(real.body.data) !== JSON.stringify(unreal.body.data)) {
+    gap(who, "can tell whether a case number exists (no contents)", `${evidence(real)} / ${evidence(unreal)}`.slice(0, 260));
+  }
 }
 
 async function ownCase(privateCase, sharedCase) {
@@ -326,6 +342,13 @@ async function ownCase(privateCase, sharedCase) {
   await absent(who, "choose the time of consent", token,
     `mutation { insert_case_share_one(object: { saved_case_id: ${privateCase}, created_at: "2000-01-01T00:00:00Z" }) { id } }`,
     "created_at");
+  for (const column of ["id: 1", 'updated_at: "2000-01-01T00:00:00Z"']) {
+    const name = column.split(":")[0];
+    await absent(who, `choose the ${name} of a fact`, token, `mutation { insert_case_fact(objects: [{ saved_case_id: ${privateCase},
+      ${column}, fact: total_pay, status: same, promise_status: read, contract_status: read }]) { affected_rows } }`, `'${name}'`);
+    await absent(who, `choose the ${name} of a share`, token,
+      `mutation { insert_case_share_one(object: { saved_case_id: ${privateCase}, ${column} }) { id } }`, `'${name}'`);
+  }
   await refused(who, "add a fact to no case", token, `mutation { insert_case_fact(objects: [{ fact: total_pay, status: same,
     promise_status: read, contract_status: read }]) { affected_rows } }`);
   await refused(who, "share no case", token, 'mutation { insert_case_share_one(object: { recruiter_name: "Invented" }) { id } }');
@@ -335,7 +358,7 @@ async function ownCase(privateCase, sharedCase) {
   await refused(who, "change shared recruiter in place", token,
     `mutation { update_case_share(where: { saved_case_id: { _eq: ${sharedCase} } }, _set: { recruiter_name: "Other" }) { affected_rows } }`);
   const columns = await gql(token, "{ case_share { id recruiter_name recruiter_licence } }");
-  note(!columns.text.includes(run), who, "raw", "read back own recruiter columns", evidence(columns));
+  note(answered(columns) && !columns.text.includes(run), who, "raw", "read back own recruiter columns", evidence(columns));
   await refused(who, "delete a case but leave its facts and share", token, DELETE_PARTS(sharedCase)["the case"]);
 }
 
@@ -360,14 +383,14 @@ async function selfGrant(sharedCase) {
     await refused(name, who === B ? "give myself the support role" : "give worker A the support role", who.token,
       `mutation { insert_fz_account_has_permission_role_one(object: { account_id: ${target}, role_id: ${supportRoleId} }) { id } }`);
     await refused(name, "give a role through the account filter", who.token,
-      `mutation { insert_account_has_permission_role_with_account_filter(where: { id: { _eq: ${target} } }, uuid: "2cb30534-6290-4341-aea9-82bbe9bde9c5") }`);
+      `mutation { insert_account_has_permission_role_with_account_filter(where: { id: { _eq: ${target} } }, uuid: "${supportRoleUuid}") }`);
     await refused(name, "remove roles through the account filter", who.token,
-      `mutation { delete_account_has_permission_role_by_account_filter(where: { id: { _eq: ${S.id} } }, uuid: "2cb30534-6290-4341-aea9-82bbe9bde9c5") }`);
+      `mutation { delete_account_has_permission_role_by_account_filter(where: { id: { _eq: ${S.id} } }, uuid: "${supportRoleUuid}") }`);
     await refused(name, "read roles", who.token, "{ fz_permission_role { id name } }");
     await refused(name, "read who has which role", who.token, "{ fz_account_has_permission_role { id account_id role_id } }");
   }
   const rows = admin("{ fz_account_has_permission_role { account_id role_id } }").fz_account_has_permission_role;
-  note(rows.some((r) => r.account_id === S.id) && !rows.some((r) => [A.id, B.id].includes(r.account_id)),
+  note(rows.length === 1 && rows[0].account_id === S.id,
     "admin", "verify", "only the admin's grant exists", JSON.stringify(rows));
   await rejects("worker B", "open the shared case after trying", () => B.api.listShared());
 }
@@ -417,6 +440,9 @@ async function supportBeforeAndAfter(privateCase, sharedCase, otherShared) {
     (list) => list.some((m) => m.caseId === otherShared && m.certainty === "possible match"));
 
   await refused(who, "read whose a shared case is", token, `{ saved_case(where: { id: { _eq: ${sharedCase} } }) { owner_account_id } }`);
+  const sharedFacts = await subscribe(token, "subscription { case_fact { saved_case_id } }");
+  note(sharedFacts.includes(`"saved_case_id":${sharedCase}}`) && !sharedFacts.includes(`"saved_case_id":${privateCase}}`),
+    who, "subscription", "watch facts: shared ones only", sharedFacts.slice(0, 160));
   const before = await subscribe(token, "subscription { case_share { saved_case_id } }");
   note(before.includes(`"saved_case_id":${sharedCase}}`) && !before.includes(`"saved_case_id":${privateCase}}`),
     who, "subscription", "watch shares: shared ones only", before.slice(0, 160));
@@ -449,10 +475,11 @@ async function sharingOff(sharedCase) {
   await refused(who, "read the recruiter table for it after sharing is off", token,
     `{ case_share(where: { saved_case_id: { _eq: ${sharedCase} } }) { recruiter_name recruiter_licence } }`);
   const all = await gql(token, "{ case_share { saved_case_id recruiter_name recruiter_licence } }");
-  note(!all.text.includes(LICENCE_A), who, "raw", "find the deleted licence anywhere", evidence(all));
+  note(answered(all) && !!all.body.data.case_share?.some((row) => row.recruiter_licence === LICENCE_B) && !all.text.includes(LICENCE_A),
+    who, "raw", "find the deleted licence anywhere", evidence(all));
   await refused(who, "change status after sharing is off", token,
     `mutation { update_saved_case(where: { id: { _eq: ${sharedCase} } }, _set: { handling_status: closed }) { affected_rows } }`);
-  for (const [table, key] of [["case_share", "saved_case_id"], ["saved_case", "id"]]) {
+  for (const [table, key] of [["case_share", "saved_case_id"], ["case_fact", "saved_case_id"], ["saved_case", "id"]]) {
     const got = await subscribe(token, `subscription { ${table} { ${key} } }`);
     note(got.includes('"next"') && !got.includes('"errors"') && !new RegExp(`"${key}":${sharedCase}[,}]`).test(got),
       who, "subscription", `watch ${table} after sharing is off`, got.slice(0, 160));
@@ -469,8 +496,21 @@ async function upload(token, content) {
     fileId uploadUrl uploadHeaders } }`, { m: md5 });
   const file = reply.body.data?.filePresignedUrlV2;
   if (!file) return null;
-  await fetch(file.uploadUrl, { method: "PUT", headers: file.uploadHeaders, body: content });
+  const sent = await fetch(file.uploadUrl, { method: "PUT", headers: file.uploadHeaders, body: content });
+  if (!sent.ok) throw new Error(`upload failed with HTTP ${sent.status}`);
   return file.fileId;
+}
+
+/** Waits for an import to end, so that a late write cannot slip past the row count. */
+async function finished(token, taskId) {
+  let status = "none";
+  for (let tries = 0; taskId && tries < 30; tries += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const reply = await gql(token, `{ findImportTaskById(importTaskId: ${taskId}) { status } }`);
+    status = reply.body.data?.findImportTaskById?.status ?? "unreadable";
+    if (!/PROGRESS|PENDING|CREATED|QUEUED|unreadable/.test(status)) return { done: true, status };
+  }
+  return { done: !taskId, status };
 }
 
 async function importAndGaps() {
@@ -480,9 +520,10 @@ async function importAndGaps() {
     const query = `mutation ($f: Long!) { importFromCsvFile(mappings: [{ fileId: $f, tableName: "fz_account_has_permission_role", update: false }]) { id status } }`;
     await refused("signed-out", "import a CSV into the role table", null, query, { f: fileId });
     const reply = await gql(B.token, query, { f: fileId });
-    await new Promise((resolve) => setTimeout(resolve, 10_000));
+    const task = await finished(B.token, reply.body.data?.importFromCsvFile?.id);
     const rows = admin(`{ fz_account_has_permission_role(where: { account_id: { _eq: ${B.id} } }) { id } }`).fz_account_has_permission_role;
-    note(rows.length === 0, "worker B", "raw", "import a CSV to give myself the support role", `no role written; ${evidence(reply)}`);
+    note(task.done && rows.length === 0, "worker B", "raw", "import a CSV to give myself the support role",
+      `${rows.length} roles written; task ${task.status}; ${evidence(reply)}`);
     if (reply.body.data?.importFromCsvFile) gap("worker B", "importFromCsvFile accepts a signed-in user (the task wrote nothing)", evidence(reply));
     gap("worker B", `left an uploaded file, id ${fileId}`, "Momen gives users no way to delete it");
   }
@@ -494,8 +535,10 @@ async function importAndGaps() {
     const before = count();
     const reply = await gql(B.token, `mutation ($f: Long!) { importFromCsvFile(mappings: [{ fileId: $f, tableName: "saved_case",
       update: false }]) { id status } }`, { f: forged });
-    await new Promise((resolve) => setTimeout(resolve, 10_000));
-    note(count() === before, "worker B", "raw", "import a CSV case in A's name", `no case written; ${evidence(reply)}`);
+    const task = await finished(B.token, reply.body.data?.importFromCsvFile?.id);
+    const after = count();
+    note(task.done && after === before, "worker B", "raw", "import a CSV case in A's name",
+      `${after - before} cases written; task ${task.status}; ${evidence(reply)}`);
     gap("worker B", `left an uploaded file, id ${forged}`, "Momen gives users no way to delete it");
   }
   for (const table of ["saved_case", "case_share", "account"]) {
@@ -534,7 +577,9 @@ async function cleanUp() {
 
 try {
   for (const who of [A, B, S]) await who.api.signUp(who.username, who.password);
-  supportRoleId = admin('{ fz_permission_role(where: { name: { _eq: "support_group" } }) { id } }').fz_permission_role[0].id;
+  const [role] = admin('{ fz_permission_role(where: { name: { _eq: "support_group" } }) { id uuid } }').fz_permission_role;
+  supportRoleId = role.id;
+  supportRoleUuid = role.uuid;
   admin(`mutation { insert_fz_account_has_permission_role_one(object: { account_id: ${S.id}, role_id: ${supportRoleId} }) { id } }`);
   note((await S.api.signIn(S.username, S.password)).isSupport, "admin", "setup", "support role given by the admin", "isSupport");
   note(!A.api.session().isSupport && !B.api.session().isSupport, "admin", "setup", "workers are not support", "isSupport false");

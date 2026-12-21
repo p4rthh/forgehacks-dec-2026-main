@@ -112,7 +112,7 @@ The server cannot check:
 
 - that the counts match the fact rows (only that each is 0 to 11);
 - that a saved value fits its fact, or is true, including the `invented` flag;
-- the content or length of the recruiter name and licence. As a safety net the client drops a name or licence that looks as if it holds a phone or passport number (so a licence made only of eight or more digits is lost too). It is a pattern match, not a guarantee, and someone calling the API directly is not bound by it. They can only write to their own share, and only the support group reads it.
+- the content or length of the recruiter name and licence. As a safety net the client drops a name or licence that looks as if it holds a phone or passport number (so a licence with eight or more digits in a row is lost too). It is a pattern match, not a guarantee, and someone calling the API directly is not bound by it. They can only write to their own share, and only the support group reads it.
 
 Platform behaviour we could not switch off. None of it returned case contents:
 

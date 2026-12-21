@@ -183,6 +183,12 @@ test("recruiter details are offered for correction and cleaned before sending", 
     "9876543210",
     "5512 3456",
     "call +974 5512 3456 today",
+    "call +974/5512/3456",
+    "tel 9876543210",
+    "Mob 050 123 4567",
+    "WA 0091 98765 43210",
+    "AB1234567",
+    "EA 12345678",
   ]) {
     assert.equal(cleanRecruiter({ licence }).licence, "", licence);
   }
@@ -191,6 +197,7 @@ test("recruiter details are offered for correction and cleaned before sending", 
     "Agent +\u096f\u0967 \u096f\u096e\u096d\u096c\u096b \u096a\u0969\u0968\u0967\u0966",
     "Agent 98765\u201343210",
     "Agent 050/123/4567",
+    "Agent AB1234567",
     "Agent P\u2013\u0661\u0662\u0663\u0664\u0665\u0666\u0667",
     `${"Invented ".repeat(13)}98765 43210`,
   ]) {
@@ -321,6 +328,14 @@ test("an expired token signs the person out", async () => {
 
 test("a sign-in refusal inside a normal reply also forgets the token", async () => {
   const { client, saved } = harness(() => ({ errors: [{ extensions: { classification: "UNAUTHENTICATED" } }] }));
+  await client.signIn("invented-worker", "invented-password");
+  await assert.rejects(client.listMine(), problem("signed_out"));
+  assert.equal(saved.size, 0);
+});
+
+test("any form of signed-out reply forgets the token", async () => {
+  const errors = [{ extensions: { classification: "OTHER" } }, { extensions: { classification: "ACCOUNT_NOT_AUTHENTICATED" } }];
+  const { client, saved } = harness(() => ({ errors }));
   await client.signIn("invented-worker", "invented-password");
   await assert.rejects(client.listMine(), problem("signed_out"));
   assert.equal(saved.size, 0);
