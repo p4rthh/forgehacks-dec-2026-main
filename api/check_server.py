@@ -12,6 +12,7 @@ import math
 import os
 from pathlib import Path
 import re
+import sys
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
 from time import monotonic
@@ -327,6 +328,12 @@ def _run_message_check(parts: dict[str, bytes], *, fixture_mode: bool = False) -
 
 
 class CheckServer(ThreadingHTTPServer):
+    def handle_error(self, request: object, client_address: object) -> None:
+        # The default prints the whole traceback, and an error's text can quote a document or a
+        # model reply. A caller that hangs up during an error reply is enough to get here.
+        error = sys.exc_info()[0]
+        print(f"request failed: {error.__name__ if error else 'unknown error'}", file=sys.stderr)
+
     def __init__(
         self, address: tuple[str, int], readers: CheckReaders, allowed_origins: frozenset[str],
         *, check_timeout: float = CHECK_TIMEOUT_SECONDS, cache: ReadingsCache | None = None,
