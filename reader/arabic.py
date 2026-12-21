@@ -230,6 +230,29 @@ def extract_durations(text: str) -> list[tuple[float, str]]:
     return [(amount, unit) for _, amount, unit in sorted(found)]
 
 
+_UNIT_NUMERALS = (
+    r"(?:أحد|احد|إحدى|احدى|اثنا|اثني|اثنتا|ثلاث|ثلاثة|أربع|اربع|أربعة|اربعة|خمس|خمسة|"
+    r"ست|ستة|سبع|سبعة|ثمان|ثماني|ثمانية|تسع|تسعة)"
+)
+_INEXACT_DURATION_RE = re.compile(
+    # Compound numbers ("fifteen", "twenty four"): only the last word would be matched.
+    rf"(?<!\w){_UNIT_NUMERALS}\s+(?:عشر|عشرة)(?!\w)"
+    r"|\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[\s\-]+"
+    r"(?:one|two|three|four|five|six|seven|eight|nine)\b"
+    # Halves and quarters.
+    r"|نصف|ربع|\bhalf\b|\bquarter\b|आधा|साढ़े|डेढ़|\bdedh\b|\bsadhe\b"
+    # Ranges and alternatives: "1-2 years", "3 أو 6 أشهر".
+    r"|\d+\s*(?:-|–|—|\bto\b|إلى|الى|أو|\bor\b|\bse\b|से)\s*\d+\s*"
+    r"(?:سن|عام|أعوام|شهر|أشهر|اشهر|شهور|أسبوع|أسابيع|يوم|أيام|year|yr|month|week|day|saal|साल|mahin|महीन|din|दिन)",
+    re.IGNORECASE,
+)
+
+
+def duration_is_inexact(text: str) -> bool:
+    """True when the quote writes a duration this code cannot turn into one number."""
+    return bool(_INEXACT_DURATION_RE.search(clean_quote(text)))
+
+
 def mentions_duration_unit(text: str, *units: str) -> bool:
     """True when the quote names one of these units, with or without an amount."""
     cleaned = clean_quote(text).casefold()

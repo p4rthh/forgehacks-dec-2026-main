@@ -35,6 +35,11 @@ def _verify_same(name: str, **fields):
         ("contract_length_months", 36, "months", "مدة هذا العقد ( ٣ سنوات )"),
         ("probation_days", 180, "days", "لفترة اختبار مدتها ستة أشهر قابلة للتمديد لمدة ثلاثة أشهر"),
         ("probation_days", 90, "days", "وتعتبر الأشهر الثلاثة الأولى فترة تجربة"),
+        ("probation_days", 90, "days", "مدة العقد سنتان وتكون فترة التجربة ثلاثة أشهر"),
+        ("contract_length_months", 24, "months", "بعد 90 يوماً تكون مدة العقد سنتان"),
+        ("days_off", 2, "days/week", "يومان راحة أسبوعية"),
+        ("daily_hours", 10, "hours/day", "10 hours shift per day including 1 hour break"),
+        ("deductions_permitted", True, None, "يجوز الخصم من الأجر إذا وافق العامل سلفاً"),
     ],
 )
 def test_form_line_quote_is_accepted(name, value, unit, quote) -> None:
@@ -58,6 +63,16 @@ def test_form_line_quote_is_accepted(name, value, unit, quote) -> None:
         ("daily_hours", 8, "hours/day", "راحة لا تقل عن 8 ساعات يومياً"),
         ("recruitment_fees_paid_by", "employer", None, "تتحمل جهة العمل رسوم الاقامة للموظف"),
         ("deductions_permitted", True, None, "يخصم القرض من مستحقات الطرف الثاني على أقساط شهرية"),
+        # Compound numbers, halves and ranges are not one exact number.
+        ("probation_days", 10, "days", "فترة تجربة خمسة عشر يوما"),
+        ("contract_length_months", 4, "months", "twenty four months"),
+        ("contract_length_months", 24, "months", "مدة هذا العقد سنتان ونصف"),
+        ("contract_length_months", 24, "months", "contract length 1-2 years"),
+        ("probation_days", 180, "days", "probation 3 to 6 months"),
+        ("recruitment_fees_paid_by", "employer", None, "تتحمل جهة العمل رسوم الإقامة الصادرة من مكتب العمل"),
+        ("daily_hours", 24, "hours/week", "راحة لا تقل عن 24 ساعة أسبوعياً"),
+        ("days_off", 1, "days/week", "لا يوجد يوم راحة أسبوعية"),
+        ("days_off", 1, "days/week", "بدون يوم راحة أسبوعية"),
     ],
 )
 def test_unsupported_value_is_refused(name, value, unit, quote) -> None:
@@ -85,6 +100,23 @@ def test_conditional_flag_disagreement_is_not_agreement() -> None:
     b = _reading("deductions_permitted", value=False, source_text="no deductions", conditional_only=True)
     facts = {f.fact: f for f in verify_dual_readings(a, b)}
     assert facts["deductions_permitted"].status == "cannot_verify"
+
+
+@pytest.mark.parametrize("yes,no", [("true", "false"), ("yes", "no"), ("deductions permitted", "deductions prohibited")])
+def test_conditional_flag_disagreement_in_words(yes, no) -> None:
+    a = _reading("deductions_permitted", value=yes, source_text="deductions for damage", conditional_only=True)
+    b = _reading("deductions_permitted", value=no, source_text="no deductions", conditional_only=True)
+    facts = {f.fact: f for f in verify_dual_readings(a, b)}
+    assert facts["deductions_permitted"].status == "cannot_verify"
+
+
+@pytest.mark.parametrize("quote", ["approx 2 years contract", "contract about 2 years", "2 साल लगभग"])
+def test_approximate_promise_duration_is_not_made_exact(quote) -> None:
+    fields = {"value": 24, "unit": "months", "source_text": quote}
+    facts = verify_dual_readings(
+        _reading("contract_length_months", **fields), _reading("contract_length_months", **fields), promise_mode=True
+    )
+    assert {f.fact: f for f in facts}["contract_length_months"].status == "cannot_verify"
 
 
 @pytest.mark.parametrize("flag", ["from_header", "conditional_only"])

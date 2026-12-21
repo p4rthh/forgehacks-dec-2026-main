@@ -6,6 +6,7 @@ import re
 
 from reader.arabic import (
     clean_quote,
+    duration_is_inexact,
     extract_durations,
     extract_english_word_numbers,
     extract_numbers_in_text,
@@ -126,18 +127,21 @@ _DAYS_OFF_RE = re.compile(
 
 # A weekly rest day written without a digit: "يوم راحة أسبوعية" is one day, the dual is two.
 _ONE_REST_DAY_RE = re.compile(r"(?<!\w)(?:يوم\s+(?:راحة|إجازة|اجازة)|one\s+(?:day\s+off|rest\s+day))(?!\w)", re.IGNORECASE)
-_TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومي)\s+(?:راحة|إجازة|اجازة)|two\s+(?:days\s+off|rest\s+days))(?!\w)", re.IGNORECASE)
+_TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومان|يومي|يوما)\s+(?:راحة|إجازة|اجازة)|two\s+(?:days\s+off|rest\s+days))(?!\w)", re.IGNORECASE)
+_NO_REST_DAY_RE = re.compile(r"(?<!\w)(?:لا|بدون|دون|ليس|no|not|without)(?!\w)|नहीं|\bnahi", re.IGNORECASE)
 # A minimum rest period is not working time.
 _REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|आराम", re.IGNORECASE)
-_WORK_WORDS_RE = re.compile(r"عمل|دوام|\bwork(?:ing)?\b|\bduty\b|काम|ड्यूटी", re.IGNORECASE)
+_WORK_WORDS_RE = re.compile(
+    r"عمل|دوام|وردية|نوبة|\bwork(?:ing)?\b|\bduty\b|\bshift\b|काम|ड्यूटी|शिफ्ट", re.IGNORECASE
+)
 # Only words about hiring the worker count as naming who pays the recruitment fee.
 _RECRUITMENT_WORDS_RE = re.compile(
-    r"استقدام|توظيف|وكالة|وكاله|مكتب|recruit|\bagen(?:t|cy)\b|\bhiring\b|भर्ती|एजेंट",
+    r"استقدام|توظيف|وكالة|وكاله|recruit|\bagen(?:t|cy)\b|\bhiring\b|भर्ती|एजेंट",
     re.IGNORECASE,
 )
 # Taking back a loan or advance, usually in instalments, is not a general permission to deduct pay.
 _LOAN_WORDS_RE = re.compile(
-    r"قرض|سلفة|سلف|[أا]قساط|\bloan\b|\binstall?ments?\b|\badvance\s+(?:pay|salary|payment)|कर्ज|उधार|किस्त",
+    r"قرض|(?<!\w)(?:ال)?سلف(?:ة|ه)?(?!\w)|[أا]قساط|\bloan\b|\binstall?ments?\b|\badvance\s+(?:pay|salary|payment)|कर्ज|उधार|किस्त",
     re.IGNORECASE,
 )
 # Every employment contract form has a line for these, so silence from both readers
@@ -151,17 +155,18 @@ def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> 
     Returns None when the quote writes no amount with a unit, so the plain
     number check applies.
     """
+    if duration_is_inexact(quote):
+        return False
+    scale = {"month": 1, "year": 12} if fact_name == "contract_length_months" else {"day": 1, "month": 30}
     durations = extract_durations(quote)
-    if fact_name == "contract_length_months":
-        if durations:
-            amount, unit = durations[0]
-            return (unit == "month" and parsed == amount) or (unit == "year" and parsed == 12 * amount)
-        return False if mentions_duration_unit(quote, "year") else None
     if durations:
-        # The first amount is the base period; later ones are usually extensions.
-        amount, unit = durations[0]
-        return (unit == "day" and parsed == amount) or (unit == "month" and parsed == 30 * amount)
-    return False if mentions_duration_unit(quote, "month", "year", "week") else None
+        # The first amount in a usable unit is the base period; later ones are usually extensions.
+        for amount, unit in durations:
+            if unit in scale:
+                return parsed == scale[unit] * amount
+        return False
+    unstated = ("year",) if fact_name == "contract_length_months" else ("month", "year", "week")
+    return False if mentions_duration_unit(quote, *unstated) else None
 
 
 def _strip_clause_markers(text: str) -> str:
@@ -348,6 +353,10 @@ _QUOTE_RANGE_RE = re.compile(
 )
 _QUOTE_APPROX_RE = re.compile(
     r"\b(?:approx\.?|approximately|around|about|roughly|nearly|lagbhag|लगभग|करीब)\s+(?:\w+\s+){0,2}?(\d+(?:\.\d+)?(?:\s*k|\s+(?:hazaar|hazar|sau))?)\b|~\s*(\d+(?:\.\d+)?(?:\s*k)?)",
+    re.IGNORECASE,
+)
+_APPROX_WORDS_RE = re.compile(
+    r"\b(?:approx\.?|approximately|around|about|roughly|nearly|lagbhag|takriban)\b|~|लगभग|करीब|تقريبا|حوالي|نحو",
     re.IGNORECASE,
 )
 _VAGUE_CLAIM_RE = re.compile(
@@ -566,6 +575,8 @@ def _numeric_matches_quote(
         has_daily = bool(_DAILY_SCOPE_RE.search(norm_quote))
         has_weekly = bool(_WEEKLY_SCOPE_RE.search(norm_quote))
         has_non_daily_period = bool(_NON_WEEKLY_PERIOD_RE.search(norm_quote))
+        if _REST_WORDS_RE.search(norm_quote) and not _WORK_WORDS_RE.search(norm_quote):
+            return False
         if norm_unit == "hours/week":
             if not (0 < parsed <= 168) or not has_weekly or (has_daily and not has_weekly):
                 return False
@@ -573,8 +584,6 @@ def _numeric_matches_quote(
             return parsed in hour_nums
         if norm_unit in (None, "hours/day"):
             if not (0 < parsed <= 24) or (has_weekly and not has_daily):
-                return False
-            if _REST_WORDS_RE.search(norm_quote) and not _WORK_WORDS_RE.search(norm_quote):
                 return False
             if promise_mode and not has_non_daily_period:
                 duty_nums = _matched_numbers(_PROMISE_DUTY_HOUR_RE, norm_quote)
@@ -602,7 +611,7 @@ def _numeric_matches_quote(
                 return True
             if any(0 <= wd <= 7 and (7 - wd) == parsed for wd in working_nums):
                 return True
-            if not extract_numbers_in_text(norm_quote):
+            if not extract_numbers_in_text(norm_quote) and not _NO_REST_DAY_RE.search(norm_quote):
                 if parsed == 1 and _ONE_REST_DAY_RE.search(norm_quote):
                     return True
                 if parsed == 2 and _TWO_REST_DAYS_RE.search(norm_quote):
@@ -630,6 +639,22 @@ def _numeric_matches_quote(
 
     quote_nums = extract_promise_numbers(norm_quote) if promise_mode else extract_numbers_in_text(norm_quote)
     return parsed in quote_nums
+
+
+def _boolean_reading(fact_name: str, value: FactValue) -> bool | None:
+    """The true/false a model sent, in any of the spellings the verifier accepts."""
+    if isinstance(value, bool):
+        return value
+    if not isinstance(value, str):
+        return None
+    low = re.sub(r"\s+", " ", value.strip().lower()).rstrip(".")
+    if low in _BOOLEAN_PHRASES.get(fact_name, {}):
+        return _BOOLEAN_PHRASES[fact_name][low]
+    if low in {"true", "yes", "1", "permitted", "kept"}:
+        return True
+    if low in {"false", "no", "0", "prohibited", "not permitted", "not kept"}:
+        return False
+    return None
 
 
 def _normalize_single_extraction(
@@ -769,6 +794,14 @@ def _normalize_single_extraction(
                         fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
                     )
 
+            # A converted duration ("about 2 years" -> 24) must not lose its qualifier either.
+            if raw.fact in {"contract_length_months", "probation_days"} and (
+                _QUOTE_APPROX_RE.search(norm_quote) or _APPROX_WORDS_RE.search(norm_quote)
+            ):
+                return RawFactExtraction(
+                    fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                )
+
             # Refuse stripping "approx"/"around" from an approximate number.
             for a_match in _QUOTE_APPROX_RE.finditer(norm_quote):
                 raw_approx_tok = next((g for g in a_match.groups() if g is not None), None)
@@ -819,7 +852,7 @@ def _normalize_single_extraction(
         neg_guard = _ARABIC_NEGATIVE_GUARDS.get(raw.fact)
         if value is True and neg_guard is not None and neg_guard.search(quote):
             value = None
-        if value is True and raw.fact == "deductions_permitted" and _LOAN_WORDS_RE.search(quote):
+        if value is True and raw.fact == "deductions_permitted" and _LOAN_WORDS_RE.search(clean_quote(quote)):
             value = None
         if not isinstance(value, bool) and value != "conditional":
             return RawFactExtraction(
@@ -929,12 +962,10 @@ def verify_dual_readings(
             )
             continue
 
-        conditional_disagreement = (
-            fact_name == "deductions_permitted"
-            and isinstance(raw_a.value, bool)
-            and isinstance(raw_b.value, bool)
-            and raw_a.value != raw_b.value
-        )
+        conditional_disagreement = fact_name == "deductions_permitted" and {
+            _boolean_reading(fact_name, raw_a.value),
+            _boolean_reading(fact_name, raw_b.value),
+        } == {True, False}
         if not conditional_disagreement and _values_match(
             fact_name, norm_a.value, norm_a.unit, norm_b.value, norm_b.unit
         ):
