@@ -11,12 +11,22 @@ import unittest
 from PIL import Image
 import pymupdf
 
-from reader.preprocess import DEFAULT_PDF_DPI
-from reader.schema import FACT_NAMES
+from reader.adapters import ModelAdapter
+from reader.preprocess import DEFAULT_PDF_DPI, PageImage
+from reader.schema import FACT_NAMES, RawFactExtraction
+from testset.hard_record import (
+    estimate_credits,
+    model_company,
+    record_hard_slot,
+    run_slug,
+    total_credits_in_dir,
+)
 from testset.hard_score import (
     _bundle_pages_to_pdf,
     convert_hard_value,
+    evaluate_hard_live_pair,
     evaluate_hard_testset,
+    format_hard_live_markdown,
     validate_app_check_result,
     validate_app_retake_reply,
 )
@@ -177,6 +187,209 @@ class HardScoreUnitTests(unittest.TestCase):
                 self.assertEqual(setup.new_wrong_vs_reader, [])
                 self.assertEqual(setup.wrong_cases[0].case_id, "H02")
                 self.assertEqual(setup.wrong_cases[0].fact, "deductions_permitted")
+
+
+class _StubAdapter(ModelAdapter):
+    def __init__(self, family: str, model_id: str, behaviors: list[object]) -> None:
+        self.family = family
+        self.model_id = model_id
+        self._behaviors = list(behaviors)
+        self.calls: list[tuple[str, str]] = []
+        self.last_call_meta: dict[str, object] | None = None
+
+    def read_document(self, pages, mode, language_hint="ar", document_kind="contract"):
+        self.calls.append((mode, language_hint))
+        self.last_call_meta = None
+        if not self._behaviors:
+            raise RuntimeError("No stub behavior left")
+        action = self._behaviors.pop(0)
+        if isinstance(action, Exception):
+            raise action
+        facts, meta = action  # type: ignore[misc]
+        self.last_call_meta = meta
+        return facts
+
+
+def _raw_not_stated_map() -> dict[str, RawFactExtraction]:
+    return {name: RawFactExtraction(fact=name, status="not_stated") for name in FACT_NAMES}
+
+
+class HardRecordAndLiveScoreTests(unittest.TestCase):
+    def test_helpers_pricing_company_and_slug(self):
+        self.assertEqual(model_company("gemini:gemini-3.5-flash-lite"), "google")
+        self.assertEqual(model_company("adaption:qwen3.5-397b"), "alibaba")
+        self.assertEqual(model_company("adaption:glm-5.3-flash"), "zhipu")
+        self.assertEqual(model_company("adaption:deepseek-v4.1-flash-1017"), "deepseek")
+        self.assertEqual(run_slug("adaption:qwen3.5-397b", "reading_b", "none"), "reading_b__adaption__qwen3.5-397b__re-none")
+        self.assertEqual(run_slug("gemini:gemini-3.5-flash-lite", "reading_a", None), "reading_a__gemini__gemini-3.5-flash-lite__re-default")
+        est = estimate_credits("qwen3.5-397b", {"prompt_tokens": 1000, "completion_tokens": 2000})
+        self.assertAlmostEqual(est or 0.0, (1000 * 0.55 + 2000 * 3.50) / 1_000_000, places=9)
+        self.assertIsNone(estimate_credits("gemini-3.5-flash-lite", {"prompt_tokens": 1000, "completion_tokens": 100}))
+
+    def _make_mini_hard_dir(self, root: Path) -> None:
+        truth = {}
+        for cid, ctype in (("H01", "printed"), ("H21", "phone_photo_640")):
+            cdir = root / "cases" / cid
+            cdir.mkdir(parents=True)
+            _blank_png(cdir / "page_1.png", (463, 640) if ctype == "phone_photo_640" else (1000, 1400))
+            truth[cid] = {
+                "case_id": cid,
+                "case_type": ctype,
+                "template": "tpl_test",
+                "num_pages": 1,
+                "truth": _all_not_stated(),
+            }
+        (root / "truth.json").write_text(json.dumps(truth), encoding="utf-8")
+
+    def test_record_hard_slot_resume_429_retry_no_save_on_failure_and_budget_cap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "hard"
+            out_dir = Path(tmp) / "live"
+            self._make_mini_hard_dir(root)
+
+            sleeps: list[float] = []
+            clock = [100.0]
+
+            def fake_sleep(s: float) -> None:
+                sleeps.append(s)
+                clock[0] += s
+
+            adapter = _StubAdapter(
+                "adaption",
+                "qwen3.5-397b",
+                [
+                    RuntimeError("adaption API rate limited (HTTP 429) for model qwen3.5-397b; retry_after=12"),
+                    (_raw_not_stated_map(), {"elapsed_s": 5.5, "finish_reason": "stop", "usage": {"prompt_tokens": 1000, "completion_tokens": 500}}),
+                    RuntimeError("HTTP Error 503: Service Unavailable"),
+                ],
+            )
+            summary = record_hard_slot(
+                slot="reading_b",
+                model_spec="adaption:qwen3.5-397b",
+                hard_dir=root,
+                out_dir=out_dir,
+                reasoning_effort="none",
+                min_interval_s=10.0,
+                max_429_retries=2,
+                adapter=adapter,
+                sleep_fn=fake_sleep,
+                clock_fn=lambda: clock[0],
+                page_loader=lambda _p: [PageImage(page_number=1, png_bytes=b"png", width=100, height=100)],
+            )
+            self.assertEqual(summary.succeeded, 1)
+            self.assertEqual(summary.failed, 1)
+            self.assertTrue((summary.run_dir / "H01.json").exists())
+            self.assertFalse((summary.run_dir / "H21.json").exists())
+            self.assertIn(12.0, sleeps)
+
+            # Resume run skips H01 and succeeds on H21 only.
+            adapter2 = _StubAdapter(
+                "adaption",
+                "qwen3.5-397b",
+                [
+                    (_raw_not_stated_map(), {"elapsed_s": 4.0, "finish_reason": "stop", "usage": {"prompt_tokens": 1000, "completion_tokens": 500}}),
+                ],
+            )
+            summary2 = record_hard_slot(
+                slot="reading_b",
+                model_spec="adaption:qwen3.5-397b",
+                hard_dir=root,
+                out_dir=out_dir,
+                reasoning_effort="none",
+                min_interval_s=0.0,
+                adapter=adapter2,
+                sleep_fn=fake_sleep,
+                clock_fn=lambda: clock[0],
+                page_loader=lambda _p: [PageImage(page_number=1, png_bytes=b"png", width=100, height=100)],
+            )
+            self.assertEqual(summary2.skipped, 1)
+            self.assertEqual(summary2.succeeded, 1)
+            self.assertEqual(len(adapter2.calls), 1)
+            self.assertTrue((summary2.run_dir / "H21.json").exists())
+            self.assertGreater(total_credits_in_dir(out_dir), 0.0)
+
+            # Budget cap stops before calling adapter.
+            adapter3 = _StubAdapter("adaption", "glm-5.3-flash", [])
+            summary3 = record_hard_slot(
+                slot="reading_a",
+                model_spec="adaption:glm-5.3-flash",
+                hard_dir=root,
+                out_dir=out_dir,
+                max_credits=0.0001,
+                adapter=adapter3,
+                sleep_fn=fake_sleep,
+                clock_fn=lambda: clock[0],
+                page_loader=lambda _p: [PageImage(page_number=1, png_bytes=b"png", width=100, height=100)],
+            )
+            self.assertTrue(summary3.stopped_budget)
+            self.assertEqual(adapter3.calls, [])
+
+    def test_evaluate_hard_live_pair_scores_splits_and_enforces_different_companies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "hard"
+            out_dir = Path(tmp) / "live"
+            self._make_mini_hard_dir(root)
+
+            wrong_map = _raw_not_stated_map()
+            wrong_map["deductions_permitted"] = RawFactExtraction(
+                fact="deductions_permitted",
+                status="read",
+                value=True,
+                source_text="deductions permitted",
+                page=1,
+            )
+            ok_map = _raw_not_stated_map()
+
+            sum_a = record_hard_slot(
+                slot="reading_a",
+                model_spec="adaption:glm-5.3-flash",
+                hard_dir=root,
+                out_dir=out_dir,
+                reasoning_effort="none",
+                min_interval_s=0.0,
+                adapter=_StubAdapter(
+                    "adaption",
+                    "glm-5.3-flash",
+                    [
+                        (wrong_map, {"elapsed_s": 6.0, "finish_reason": "stop", "usage": {"prompt_tokens": 500, "completion_tokens": 200}}),
+                        (ok_map, {"elapsed_s": 4.0, "finish_reason": "stop", "usage": {"prompt_tokens": 500, "completion_tokens": 200}}),
+                    ],
+                ),
+                page_loader=lambda _p: [PageImage(page_number=1, png_bytes=b"png", width=100, height=100)],
+            )
+            sum_b = record_hard_slot(
+                slot="reading_b",
+                model_spec="adaption:qwen3.5-397b",
+                hard_dir=root,
+                out_dir=out_dir,
+                reasoning_effort="none",
+                min_interval_s=0.0,
+                adapter=_StubAdapter(
+                    "adaption",
+                    "qwen3.5-397b",
+                    [
+                        (wrong_map, {"elapsed_s": 8.0, "finish_reason": "stop", "usage": {"prompt_tokens": 500, "completion_tokens": 200}}),
+                        (ok_map, {"elapsed_s": 7.0, "finish_reason": "stop", "usage": {"prompt_tokens": 500, "completion_tokens": 200}}),
+                    ],
+                ),
+                page_loader=lambda _p: [PageImage(page_number=1, png_bytes=b"png", width=100, height=100)],
+            )
+
+            res = evaluate_hard_live_pair(sum_a.run_dir, sum_b.run_dir, hard_dir=root)
+            self.assertEqual(res.cases_scored, 2)
+            self.assertEqual(res.excl_640.facts, 11)
+            self.assertEqual(res.only_640.facts, 11)
+            self.assertEqual(res.excl_640.wrong_without_warning, 1)
+            self.assertEqual(res.only_640.wrong_without_warning, 0)
+            self.assertEqual(res.wrong_cases_excl_640[0].case_id, "H01")
+            self.assertEqual(res.wrong_cases_excl_640[0].fact, "deductions_permitted")
+            self.assertFalse(res.passes_wrong_bar)
+            self.assertTrue(res.passes_time_bar)
+            self.assertIn("H01–H20", format_hard_live_markdown([res]))
+
+            # Same company must be rejected even if slot differs.
+            with self.assertRaises(ValueError):
+                evaluate_hard_live_pair(sum_b.run_dir, sum_b.run_dir, hard_dir=root)
 
 
 if __name__ == "__main__":

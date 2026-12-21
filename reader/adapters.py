@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 import base64
 import json
+import time
 from typing import Any, Callable
 import urllib.error
 import urllib.request
@@ -176,6 +177,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
         self.api_key_env = api_key_env
         self.timeout_s = timeout_s
         self.reasoning_effort = reasoning_effort
+        self.last_call_meta: dict[str, Any] | None = None
 
     def read_document(
         self,
@@ -184,6 +186,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
         language_hint: str = "ar",
         document_kind: str = "contract",
     ) -> dict[str, RawFactExtraction]:
+        self.last_call_meta = None
         api_key = get_backend_api_key(self.api_key_env)
 
         prompt = _prompt_for_kind(mode=mode, language_hint=language_hint, document_kind=document_kind)
@@ -221,6 +224,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
             method="POST",
         )
         # Single request with no automatic retry loop on 429 rate limits.
+        t0 = time.perf_counter()
         try:
             with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
@@ -239,6 +243,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
                     parts.append(detail)
                 raise RuntimeError("; ".join(parts)) from exc
             raise
+        elapsed_s = time.perf_counter() - t0
 
         if not isinstance(payload, dict):
             raise ValueError(f"{self.family} response for model {self.model_id} was not a JSON object")
@@ -274,6 +279,13 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
             reason = f" (finish_reason={finish_reason!r})" if finish_reason else ""
             raise ValueError(f"{self.family} response for model {self.model_id} was empty{reason}")
 
+        self.last_call_meta = {
+            "elapsed_s": round(elapsed_s, 3),
+            "finish_reason": finish_reason,
+            "usage": payload.get("usage"),
+            "model": payload.get("model", self.model_id),
+            "reasoning_effort": self.reasoning_effort,
+        }
         return parse_model_json_response(text)
 
 
@@ -291,6 +303,7 @@ class GeminiVisionAdapter(ModelAdapter):
         self.family = family
         self.api_key_env = api_key_env
         self.timeout_s = timeout_s
+        self.last_call_meta: dict[str, Any] | None = None
 
     def read_document(
         self,
@@ -299,6 +312,7 @@ class GeminiVisionAdapter(ModelAdapter):
         language_hint: str = "ar",
         document_kind: str = "contract",
     ) -> dict[str, RawFactExtraction]:
+        self.last_call_meta = None
         api_key = get_backend_api_key(self.api_key_env)
 
         prompt = _prompt_for_kind(mode=mode, language_hint=language_hint, document_kind=document_kind)
@@ -338,8 +352,10 @@ class GeminiVisionAdapter(ModelAdapter):
             method="POST",
         )
         # Single request with no automatic retry loop on 429 rate limits.
+        t0 = time.perf_counter()
         with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
+        elapsed_s = time.perf_counter() - t0
 
         candidates = payload.get("candidates") or []
         if not candidates:
@@ -353,6 +369,12 @@ class GeminiVisionAdapter(ModelAdapter):
         text = "\n".join(chunk for chunk in text_chunks if chunk).strip()
         if not text:
             raise ValueError("Gemini response contained no text parts")
+        self.last_call_meta = {
+            "elapsed_s": round(elapsed_s, 3),
+            "finish_reason": candidates[0].get("finishReason"),
+            "usage": payload.get("usageMetadata"),
+            "model": payload.get("modelVersion", self.model_id),
+        }
         return parse_model_json_response(text)
 
 

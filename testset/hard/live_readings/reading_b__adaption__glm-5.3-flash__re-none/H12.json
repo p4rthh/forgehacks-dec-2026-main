@@ -1,0 +1,137 @@
+{
+  "case_id": "H12",
+  "model": "adaption:glm-5.3-flash",
+  "slot": "reading_b",
+  "mode": "via_english",
+  "reasoning_effort": "none",
+  "page_count": 3,
+  "elapsed_s": 15.093,
+  "wall_s": 15.096,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 9740,
+    "completion_tokens": 1007,
+    "total_tokens": 10747,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.0019645,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 1950,
+      "unit": "SAR/month",
+      "source_text": "3- طبقا للقوانين السارية في البلدين معا اتفق العامل المنزلي وصاحب العمل على راتب شهري قدره 1950 ريال سعودي.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "5- يُمنح العامل المنزلي راحة متواصلة لا تقل عن 8 ساعات في اليوم. وتكون ساعات عمل العامل المنزلي بحسب انظمة العمل المطبقة محلياً.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "6- يستحق العامل المنزلي راحة يوم واحد في الأسبوع.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Domestic Worker",
+      "unit": null,
+      "source_text": "ويسمى فيما بعد \"العامل\" ويمتله في الهند وكالة التوظيف الهندية اذا استخدمت من قبل العامل:",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "2- مدة العقد: يسري العقد لمدة سنتين تبدأ من تاريخ وصول العامل المنزلي الى المملكة العربية السعودية. و يبدأ حساب الراتب الشهري من ذلك التاريخ.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "4- على صاحب العمل مساعدة العامل المنزلي في فتح حساب بنكي في المملكة العربية السعودية وفقا للوائح السارية لمؤسسة النقد العربي السعودي. ويتم ايداع الأجور شهرية بانتظام في نهاية كل شهر في الحساب المذكور. ويسلم دفتر التشيكات او قسيمة الايداع او ما يعادلها الى العامل المنزلي ويحظل بحوزته/بحوزتها. و على صاحب العمل مساعدة العامل المنزلي في تحويل راتبه/ راتبها/ راتبها عبر القنوات المصرفية المناسبة.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T19:12:22.914155+00:00"
+}

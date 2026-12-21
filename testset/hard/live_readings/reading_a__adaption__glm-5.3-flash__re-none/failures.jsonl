@@ -1,0 +1,1 @@
+{"case_id": "H05", "model": "adaption:glm-5.3-flash", "slot": "reading_a", "mode": "direct_original", "reasoning_effort": "none", "elapsed_s": 336.689, "http_status": null, "error_type": "ConnectionResetError", "error": "[WinError 10054] An existing connection was forcibly closed by the remote host", "will_retry": false, "ts": "2026-12-21T19:35:25.499587+00:00"}

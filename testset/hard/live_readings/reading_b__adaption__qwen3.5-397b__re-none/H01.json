@@ -1,0 +1,137 @@
+{
+  "case_id": "H01",
+  "model": "adaption:qwen3.5-397b",
+  "slot": "reading_b",
+  "mode": "via_english",
+  "reasoning_effort": "none",
+  "page_count": 4,
+  "elapsed_s": 13.287,
+  "wall_s": 13.296,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 10086,
+    "completion_tokens": 1057,
+    "total_tokens": 11143,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.0092468,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 1500,
+      "unit": "SAR/month",
+      "source_text": "ريال سعودي",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "read",
+      "value": 0,
+      "unit": "SAR/month",
+      "source_text": "السكن المجاني المناسب مع المفروشات للطرف الثاني",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "read",
+      "value": 1500,
+      "unit": "SAR/month",
+      "source_text": "ريال سعودي",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "سنتين",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "ثلاثة أشهر",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "يتحمل الطرف الأول كافة الرسوم الخاصة بالاقامة والجوازات وتأشيرات الدخول والخروج وكما يتحمل تكاليف انتقال الطرف الثاني ذهاباً وإياباً بالدرجة السياحية جواً من إلى مع حيث يقضي الطرف الثاني إجازته السنوية مرة واحدة بعد كل سنة / سنتان من الخدمة المتصلة.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "يتحمل الطرف الثاني كافة أنواع الضرائب التي تفرض عليه بموجب النصوص القانونية المعمول بها في المملكة العربية السعودية.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T18:58:34.620048+00:00"
+}
