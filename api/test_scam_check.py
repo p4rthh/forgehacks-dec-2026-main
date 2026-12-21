@@ -366,7 +366,7 @@ class ScamCheckTests(unittest.TestCase):
         sent = []
         message = "Bhai 30000 bhejo, call 98765 43210 ya likho worker@gmail.com\npassport A1234567"
         with patch("api.scam_check._adaption_request", side_effect=lambda content: sent.append(content[0]["text"])
-                   or "Send 30000 to the office, call [number removed] or write to [email removed]\nThis is your passport [ID removed]"):
+                   or "TRANSLATION: Send or write to [email removed]\nThis is your passport [ID removed]"):
             result = check_message(message, consent=True, kariaa=lambda _: [])
         self.assertEqual(result["kariaa_status"], "checked")
         for private in ("43210", "gmail", "A1234567"):
@@ -385,15 +385,15 @@ class ScamCheckTests(unittest.TestCase):
         ):
             with self.subTest(message=message):
                 self.assertEqual(check_message(message, consent=False)["state"], "could_not_check")
-                for reply in (message, "Translation: " + message, "ENGLISH?"):
-                    with patch("api.scam_check._adaption_request", return_value=reply):
+                for reply in (message, "Here it is: " + message, "ENGLISH"):
+                    with patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + reply):
                         result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
                     self.assertEqual(result["state"], "could_not_check")
 
     def test_the_translators_word_that_text_is_english_is_not_taken(self):
         for message, reply in (("Cook needed Dubai. Salary 2000 monthly.", "Cook needed Dubai. Salary 2000 monthly."),
                                ("Dubai job, 50000 mundu pampandi.", "ENGLISH")):
-            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value=reply):
+            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + reply):
                 result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
             self.assertEqual(result["state"], "could_not_check")
 
@@ -442,15 +442,44 @@ class ScamCheckTests(unittest.TestCase):
         for reply in ("Urgent job offer Dubai, पैसे भेजें।", "aap jaldi paise bhejo, naukri pakki hai",
                       "Dubai job, 50 hazaar dena, khana rehna free, pagar 12 ghante."):
             for source in ({"original_text": "आज ही पैसे भेजें।"}, {"original_text": "", "image": b"x", "image_mime": "image/png"}):
-                with self.subTest(reply=reply, source=source), patch("api.scam_check._adaption_request", return_value=reply):
+                with self.subTest(reply=reply, source=source), patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + reply):
                     result = check_message(**source, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
                 self.assertEqual(result["state"], "could_not_check")
 
     def test_an_echo_of_the_message_is_could_not_check(self):
         for message in ("Urgent Dubai driver job, 50000 pehle send.", "Dubai driver job, 50000 bharo tomorrow."):
-            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value=message.lower()):
+            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + message.lower()):
                 result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
             self.assertEqual(result["state"], "could_not_check")
+
+    def test_no_number_slips_past_marks_invisible_characters_or_links(self):
+        for message in (
+            "Call 9876 e\u0301 5432 now", "Call 9876 \u0915\u093c 5432 now", "wa.me/919876 5432",
+            "https://wa.me/919876 5432", "Pay 9876,54321@okbank", "ab\u200b1234", "ab_1234", "ab-1234",
+            "9\ufe0f\u20e38\ufe0f\u20e37\ufe0f\u20e36\ufe0f\u20e3x 5\ufe0f\u20e34\ufe0f\u20e33\ufe0f\u20e32\ufe0f\u20e3",
+            "jobs98765.example.com/apply",
+        ):
+            with self.subTest(message=message):
+                redacted = redact(message)
+                self.assertFalse(any(char.isnumeric() for char in redacted), redacted)
+                self.assertNotIn("okbank", redacted)
+
+    def test_a_refusal_or_another_language_is_not_a_checked_message(self):
+        italian = "Lavoro in Dubai per autista, pagare in anticipo per il visto."
+        for reply in ("I cannot read the text in this image.", "Sorry, I cannot translate this message."):
+            for source in ({"original_text": italian}, {"original_text": "", "image": b"x", "image_mime": "image/png"}):
+                with self.subTest(reply=reply, source=source), patch("api.scam_check._adaption_request", return_value=reply):
+                    result = check_message(**source, consent=True, kariaa=lambda _: self.fail("sent to Kariaa"))
+                self.assertEqual(result["state"], "could_not_check")
+
+    def test_an_error_beside_a_result_is_not_a_clean_result(self):
+        responses = iter([
+            ({"result": {}}, None), ({}, None),
+            ({"error": {"code": -32000}, "result": {"structuredContent": {"risk": "low", "signals": []}}}, None),
+        ])
+        with patch("api.scam_check._json_rpc", side_effect=lambda *_, **__: next(responses)):
+            with self.assertRaises(UpstreamUnavailable):
+                check_kariaa("This invented job message has enough characters for Kariaa.")
 
     def test_only_a_real_true_is_consent(self):
         for consent in ("false", "true", 1):
@@ -565,7 +594,7 @@ class ScamCheckTests(unittest.TestCase):
 
     def test_an_untranslated_reply_is_could_not_check(self):
         for message in ("आज ही पैसे भेजें, नौकरी पक्की।", "Aap jaldi paise bhejo, naukri pakki hai."):
-            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value=message):
+            with self.subTest(message=message), patch("api.scam_check._adaption_request", return_value="TRANSLATION: " + message):
                 result = check_message(message, consent=True, kariaa=lambda _: self.fail("untranslated text sent"))
             self.assertEqual(result["state"], "could_not_check")
 

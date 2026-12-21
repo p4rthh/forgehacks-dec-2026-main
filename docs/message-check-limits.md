@@ -8,11 +8,13 @@
 - **Numbers under five digits** stay, unless they sit in a word with letters or beside a single letter or a few capitals.
 - **A code typed with gaps in small letters** ("kl 07 ab 1234") stays.
 - **A number broken up by whole words** into pieces under five digits stays.
+- **A short code joined with a full stop** ("ab.1234") stays.
 
 ## What the redaction costs
 
 - Kariaa no longer sees any amount of five digits or more, or money written against its currency ("Rs5000").
   It has to flag a fee from the words alone.
+- Words such as "12-hour" or "24x7" mix letters and digits, so they are removed.
 - Nearby figures join into one number ("2026, 12" is six digits), so some harmless ones are removed.
 - A translated quote shows `[number]` where a number was removed.
 
@@ -22,6 +24,8 @@
   is sent to the translator, comes back unchanged, and ends as "could not check".
 - A message mixing English with another language in Latin letters could pass as English if every clause
   has English grammar words. It would then reach Kariaa untranslated.
+- A translator reply is accepted only when it is marked as a translation and reads as English. A refusal
+  that carried the mark would still be accepted.
 - The translator is a model. It can mistranslate, and a message can contain instructions aimed at it.
 
 ## Without Kariaa
