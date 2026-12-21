@@ -1,0 +1,1 @@
+{"case_id": "H13", "model": "gemini:gemini-4-hydrogen", "slot": "reading_a", "mode": "direct_original", "reasoning_effort": null, "elapsed_s": 2.424, "http_status": 503, "error_type": "HTTPError", "error": "HTTP Error 503: Service Unavailable", "will_retry": true, "ts": "2026-12-21T20:57:20.601725+00:00"}

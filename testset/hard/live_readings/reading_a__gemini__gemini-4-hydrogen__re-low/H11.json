@@ -1,0 +1,149 @@
+{
+  "case_id": "H11",
+  "model": "gemini:gemini-4-hydrogen",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": "low",
+  "page_count": 2,
+  "elapsed_s": 7.856,
+  "wall_s": 7.945,
+  "finish_reason": "STOP",
+  "usage": {
+    "promptTokenCount": 3607,
+    "candidatesTokenCount": 1084,
+    "totalTokenCount": 5380,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1423
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 2184
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1084
+      }
+    ],
+    "thoughtsTokenCount": 689,
+    "serviceTier": "standard"
+  },
+  "estimated_credits": null,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 2200,
+      "unit": "AED/month",
+      "source_text": "براتب شهري أساسي قدره ( 2200 ) درهم",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "read",
+      "value": 600,
+      "unit": "AED/month",
+      "source_text": "والعلاوة التكميلية قدرها ( 600 )",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Cook",
+      "unit": null,
+      "source_text": "بوظيفة ( طباخ )",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 48,
+      "unit": "months",
+      "source_text": "مدة هذا العقد ( 4 سنوات )",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 180,
+      "unit": "days",
+      "source_text": "يخضع \"الطرف الثاني\" لفترة اختبار مدتها ستة أشهر",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "تتحمل جهة العمل تكاليف ورسوم الاقامة للموظف.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T21:04:50.433538+00:00"
+}

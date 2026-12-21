@@ -1,0 +1,149 @@
+{
+  "case_id": "H08",
+  "model": "gemini:gemini-4-hydrogen",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": "low",
+  "page_count": 2,
+  "elapsed_s": 10.332,
+  "wall_s": 10.438,
+  "finish_reason": "STOP",
+  "usage": {
+    "promptTokenCount": 3627,
+    "candidatesTokenCount": 1056,
+    "totalTokenCount": 5304,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1423
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 2204
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1056
+      }
+    ],
+    "thoughtsTokenCount": 621,
+    "serviceTier": "standard"
+  },
+  "estimated_credits": null,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 130,
+      "unit": "OMR/month",
+      "source_text": "وافق الطرف الأول أن يدفع للطرف الثاني راتبا شهريا وقدره (130 ريالا عمانيا فقط).",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Housemaid",
+      "unit": null,
+      "source_text": "سوف يعمل الطرف الثاني لدى الطرف الأول في وظيفة عاملة منزل.",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "يكون هذا الاتفاق ساري المفعول لفترة 24 شهرا من تاريخ الالتحاق.",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T21:04:01.744867+00:00"
+}

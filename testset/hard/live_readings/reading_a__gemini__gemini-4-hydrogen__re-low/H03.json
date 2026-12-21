@@ -1,0 +1,149 @@
+{
+  "case_id": "H03",
+  "model": "gemini:gemini-4-hydrogen",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": "low",
+  "page_count": 3,
+  "elapsed_s": 15.128,
+  "wall_s": 15.275,
+  "finish_reason": "STOP",
+  "usage": {
+    "promptTokenCount": 4731,
+    "candidatesTokenCount": 1149,
+    "totalTokenCount": 7091,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1425
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 3306
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1149
+      }
+    ],
+    "thoughtsTokenCount": 1211,
+    "serviceTier": "standard"
+  },
+  "estimated_credits": null,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "read",
+      "value": 300,
+      "unit": "QAR/month",
+      "source_text": "يتعهد الطرف الأول بتوفير بدل طعام قدره ٣٠٠ ريال قطري",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 48,
+      "unit": "hours/week",
+      "source_text": "عدد ساعات العمل الأساسية (٤٨ ساعة أسبوعيًا)",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "ويحق للطرف الثاني الحصول على يوم راحة أسبوعية مدفوعة الأجر كل أسبوع.",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "مدة هذا العقد هي سنتان",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "وتُعتبر الأشهر الثلاثة الأولى فترة تجربة",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "يدفع الطرف الاول للطرف الثاني قرضا شخصيا قيمته ..xxxxx.بدون. xxxxxxx بالعملة ..xxxxx. قبل سفره اذا رغب في ذلك (حدود اجر شهر واحد) يخصم من مستحقات الطرف الثاني علي اقساط شهرية بواقع 10% (عشرة في المائة) من الراتب الاساسي الشهري.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": true
+    }
+  },
+  "recorded_at": "2026-12-21T21:03:02.675706+00:00"
+}
