@@ -78,7 +78,8 @@ function empty(value) {
   if (typeof value !== "object") return false;
   if (Array.isArray(value)) return value.length === 0;
   if (value.affected_rows === 0) return true;
-  if (Object.hasOwn(value, "aggregate")) return !value.aggregate?.count;
+  // A count of 0 is still a count: only a withheld one is a refusal.
+  if (Object.hasOwn(value, "aggregate")) return value.aggregate === null || value.aggregate.count === null;
   // A refused *_by_pk lookup answers with the fields asked for, all null.
   return Object.values(value).every((field) => field === null);
 }
@@ -299,7 +300,7 @@ async function otherWorker(privateCase, sharedCase, ownCase) {
   await refused(who, "find A's shares through a relation filter", token,
     `{ case_share(where: { saved_case: { owner_account_id: { _eq: ${A.id} } } }) { id saved_case_id } }`);
   const columns = await gql(token, "{ case_share { id recruiter_name recruiter_licence } }");
-  note(answered(columns) && !columns.text.includes(run), who, "raw", "read recruiter columns", evidence(columns));
+  note(answered(columns) && !columns.text.toLowerCase().includes(run), who, "raw", "read recruiter columns", evidence(columns));
   await rejects(who, "share A's case", () => B.api.setSharing(privateCase, { shared: true, recruiter: { name: "Invented" } }));
   await B.api.setSharing(sharedCase, { shared: false }).catch(() => undefined);
   await returns(who, "turn A's sharing off (A's case stays shared)", () => A.api.getCase(sharedCase), (value) => !!value?.sharedAt);
@@ -358,7 +359,7 @@ async function ownCase(privateCase, sharedCase) {
   await refused(who, "change shared recruiter in place", token,
     `mutation { update_case_share(where: { saved_case_id: { _eq: ${sharedCase} } }, _set: { recruiter_name: "Other" }) { affected_rows } }`);
   const columns = await gql(token, "{ case_share { id recruiter_name recruiter_licence } }");
-  note(answered(columns) && !columns.text.includes(run), who, "raw", "read back own recruiter columns", evidence(columns));
+  note(answered(columns) && !columns.text.toLowerCase().includes(run), who, "raw", "read back own recruiter columns", evidence(columns));
   await refused(who, "delete a case but leave its facts and share", token, DELETE_PARTS(sharedCase)["the case"]);
 }
 
