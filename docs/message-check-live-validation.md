@@ -78,9 +78,12 @@ pictures.
 
 ## Checks tightened after these runs
 
-A later review found replies that were accepted although incomplete, and the checks were made stricter. No new
-live run was made. The recorded Adaption replies of the final runs were played back through the new code: every
-reply accepted above is still accepted, and 109 is the only one whose result changes, to checked.
+Later reviews found replies that were accepted although incomplete, and the checks were made stricter. No new
+live run was made. The recorded Adaption replies of the final runs were played back through the new code:
+
+- **20 messages: 3 of 20 could not check**, not 1. Messages 11 and 14, honest English that names a company, came
+  back unchanged, and company names are no longer allowed for.
+- **10 new messages:** only 109 changes, to checked. The headline above stays as it was run.
 
 ## Rate limits (HTTP 429)
 

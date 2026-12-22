@@ -181,24 +181,21 @@ _VOCABULARY = _ENGLISH_WORDS | _ONLY_ENGLISH_WORDS | frozenset("""
     farm garden gardener maid nanny cashier security guard steel tile pipe welding civil foreman rigger helpers
     zero three four five six seven eight nine ten twelve
 """.split())
-_COMPANY_WORDS = frozenset(
-    "llc ltd limited company services trading group contracting catering enterprises est wll fze international "
-    "restaurant hotel hospital".split()
-)
 _PLACE_NAMES = frozenset("""
     abu dhabi dubai sharjah ajman doha riyadh jeddah dammam muscat salalah manama india nepal mumbai delhi pune kochi
     chennai hyderabad lucknow kolkata bengaluru bangalore kerala punjab bihar
 """.split())
 # A note that part of a picture was not made out, written where its words should be.
 _UNCLEAR_RE = re.compile(
-    r"(?i)\b(?:blurry|blurred|illegible|unreadable|unclear|cut[ \t-]off|cropped|(?:cannot|can['’]t|could not)[ \t]+(?:see|make out)"
+    r"(?i)\b(?:blurry|blurred|illegible|unreadable|unclear|cut[ \t-]off|cropped"
+    r"|(?:cannot|can['’]t|could not|couldn['’]?t|(?:not|n['’]t|un)[ \t]?able to)[ \t]+(?:see|make out)"
     r"|not[ \t]+(?:be[ \t]+)?(?:clear|legible|readable|visible))\b"
     r"|अस्पष्ट|धुंधला"  # REVIEW
 )
 _PLACEHOLDER_RE = re.compile(r"\[(?:number|email removed|link removed|link:[^\]\s]*)\]")
 _REFUSAL_RE = re.compile(
-    r"(?i)^\W*(?:(?:i['’]?m |i am )?sorry\b|unfortunately\b|i (?:cannot|can['’]?t|am unable|am not able)\b)"
-    r"|\b(?:cannot|can['’]?t|could not|unable to)[ \t]+(?:be[ \t]+)?(?:translated?|read)\b"
+    r"(?i)^\W*(?:(?:i['’]?m |i am )?sorry\b|unfortunately\b|i (?:cannot|can['’]?t|could not|couldn['’]?t|am unable|am not able|was unable|was not able)\b)"
+    r"|\b(?:cannot|can['’]?t|could not|couldn['’]?t|unable to|not able to)[ \t]+(?:be[ \t]+)?(?:translated?|read|make out)\b"
 )
 _CLAUSE_RE = re.compile(r"(?i)(?<=[.!?।;])\s+|\bbut\b|\bhowever\b|\blekin\b|लेकिन")
 
@@ -471,8 +468,7 @@ _AMOUNT = (
     rf"|{_FIGURE}[ \t]*(?:/-|(?:rs|inr|rupees?|rupaye|rupay|aed|sar|qar|omr|kwd|bhd|usd|dollars?|dirhams?|riyals?|hazaar|hazar|hajar|thousand|lakhs?|k)\b"
     r"|रुपये|रुपए|रूपये|रियाल|दिरहम|हज़ार|हजार|लाख)"  # REVIEW
     r"|\b(?:send|transfer|remit|deposit|pay|gpay|upi|paytm|phonepe)[ \t]+(?:\d{3,}|\d{1,3}(?:,\d{2,3})+|\[number\])"
-    r"|\bbring[ \t]+(?:\d{1,3}(?:,\d{2,3})+|\d{3,}|\[number\])(?=[ \t]+(?:cash\b|for[ \t]+(?:the[ \t]+|your[ \t]+)?"
-    r"(?:visa|ticket|medical|processing|registration|joining|training|security|work|job|seat|booking)\b))"
+    r"|\bbring[ \t]+(?:\d{1,3}(?:,\d{2,3})+|\d{3,}|\[number\])(?=[ \t]+(?:cash|for)\b)"
     r"|(?:\b\d{3,}|\[number\])[ \t]+(?:for|ke[ \t]+liye)[ \t]+(?:the[ \t]+|your[ \t]+)?(?:visa|ticket|medical|processing|registration)\b"
     rf"|(?:\b(?:visa|ticket|medical|processing|registration|security)|वीज़ा|वीजा|टिकट|मेडिकल)[ \t]+(?:ke[ \t]+liye|ka|ke|ki|के[ \t]+लिए|के|का|की)"  # REVIEW
     rf"[ \t]+{_FIGURE}(?![\d,]|[ \t]*(?:din|saal|mahine|दिन|साल|महीने)))"  # REVIEW
@@ -516,7 +512,7 @@ _REQUIREMENT_JOIN_RE = re.compile(
 )
 # A requirement that ends its own statement, not an adjective such as "mandatory visa fee".
 _STATED_REQUIREMENT_RE = re.compile(
-    r"(?i)\b(?:required|compulsory|mandatory|zaruri|zaroori)[ \t]+hai\b"
+    r"(?i)\b(?:required|compulsory|mandatory|zaruri|zaroori)[ \t]+(?:hai|and)\b"
     r"|(?:अनिवार्य|ज़रूरी|जरूरी)[ \t]+है"  # REVIEW
 )
 _DEDUCTION_RE = re.compile(
@@ -618,10 +614,7 @@ def _negates_paying(segment: str) -> bool:
         if re.search(_MONEY_WORD, after, re.IGNORECASE) or _HAND_RE.search(after) or _PAY_RE.search(after):
             return True
         ahead = " ".join(segment[match.end():match.end() + 60].split()[:6])
-        # "Nahi lagega zyada, bas 5000" names a sum, so it denies nothing.
-        if _WILL_COST_RE.search(after) and not re.search(r"\d|\[number\]", segment[match.end():]) and (
-            re.search(_MONEY_WORD, ahead, re.IGNORECASE) or _FEE_TOPIC_RE.search(ahead)
-        ):
+        if _WILL_COST_RE.search(after) and (re.search(_MONEY_WORD, ahead, re.IGNORECASE) or _FEE_TOPIC_RE.search(ahead)):
             return True
     return False
 
@@ -779,21 +772,15 @@ def _without_contacts(text: str) -> str:
 
 
 def _every_word_is_english(text: str) -> bool:
-    """For a reply that changed nothing: each word must be English we know, a place, or part of a company's name."""
+    """For a reply that changed nothing: each word must be English we know, or a place.
+
+    No allowance for names: a capital letter does not tell a company's name from untranslated words.
+    """
     cleaned = _without_contacts(text).replace("’", "'")
     plain = re.sub(r"(?i)n't\b", " not", re.sub(r"(?i)'(?:s|re|ve|ll|d|m)\b", "", cleaned))
-    words = re.findall(r"[^\W\d_]+", re.sub(r"\d(?:st|nd|rd|th)\b", " ", plain))
-    named = False
-    # Read backwards: capitalised words just before "LLC", "Services" and the like are that company's name.
-    for word in reversed(words):
-        lower = word.lower()
-        if lower in _COMPANY_WORDS:
-            named = True
-        elif lower not in _VOCABULARY and lower not in _PLACE_NAMES and not (named and word[0].isupper()):
-            return False
-        elif lower in _VOCABULARY:
-            named = False
-    return not _non_english(cleaned) and len(words) >= 4
+    words = [word.lower() for word in re.findall(r"[^\W\d_]+", re.sub(r"\d(?:st|nd|rd|th)\b", " ", plain))]
+    known = all(word in _VOCABULARY or word in _PLACE_NAMES for word in words)
+    return known and not _non_english(cleaned) and len(words) >= 4
 
 
 def _sentences(text: str) -> int:
@@ -866,7 +853,9 @@ def _keeps_picture_items(english: str, read: str) -> bool:
     Digits are compared before redaction, which blanks a short amount after a short Hindi word ("के 2000")
     but keeps the same amount in the English.
     """
-    return _keeps_digits(english, read) and _keeps_removed_items(redact(english), redact(read), _CONTACT_MARKS)
+    # A marker written into the translation can stand in for a line that was dropped.
+    written = all(english.count(mark) == read.count(mark) for mark in ("[number]", *_CONTACT_MARKS))
+    return written and _keeps_digits(english, read) and _keeps_removed_items(redact(english), redact(read), _CONTACT_MARKS)
 
 
 def _read_text_reply(answer: str, sent: str) -> str:

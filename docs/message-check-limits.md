@@ -47,9 +47,14 @@ one missing a digit or a removal marker, and one that says part was not read, bu
 - **Adaption is busy** (HTTP 429) or down. The worker sees "We could not check this message fully", SameDeal's own
   findings for typed text, and that nothing was checked by Kariaa. There is no automatic retry.
 - **English that the strict check does not recognise** is sent to the translator. An unchanged reply goes on only if
-  every word is in a short list of job-message and place words, so one unlisted word, or a person's or company's
-  name, stops it. A company name is read as one only before a word such as "LLC", "Services" or "Restaurant".
-- A translation that joins two sentences, or writes a number in words.
+  every word is in a short list of job-message and place words, so one unlisted word stops it. Names of people and
+  companies are not allowed for: "Invented Coral Trading LLC is hiring two welders in Muscat." ends this way.
+- **Full stops in short forms are counted as sentence ends.** "Duty 9 a.m. to 5 p.m." translated as "Duty 9 am to
+  5 pm" looks as if sentences were lost. The same happens with "रु. 2500" turned into "Rs. 2500".
+- **A translation that joins two sentences** is rejected, for example "Jaldi karo. Seat kam hai." as "Hurry, few seats."
+- **Times and amounts written against letters** are unknown words in an unchanged reply: "9am to 9pm", "24x7", "5k".
+- **A translation that writes a number another way** loses digits: "08 ghante" as "8 hours", "25,000" as
+  "25 thousand", or "2000" as "two thousand".
 - A translator reply without its mark, or a `NO_MESSAGE` answer to a readable message. In the live runs one
   readable Hinglish message got `NO_MESSAGE` both times.
 - Redaction treats a short Hindi word as a code letter, so an amount such as "के 2000" is blanked in typed text
@@ -68,6 +73,13 @@ the result is "could not check", never "no signs found". Without consent a pictu
 - Advice and threats in Hindi word orders it does not know can be read the wrong way round.
 - "Visa is paid by the company after the visa fee is approved" gives a soft flag, and "All visa fees are paid by
   the company if any charges are applicable" a firm one.
+- **Missed after "no fee":** a second demand joined by "and" whose verb the rule does not expect is taken as part
+  of the denial: "No fee is payable for visa and ticket charges should be paid."
+- **Missed: "nahi lagega" before a sum:** "Nahi lagega zyada kharcha bas 5000 visa fee deni hai."
+- **Flagged though the company pays:** "Visa fee is mandatory and paid by the company."
+- **Flagged though nothing is asked:** "No visa fee and medical fee are required."
+- **Flagged because one statement is read as two:** "All fees applicable and medical are paid by the company."
+- **Flagged though it is the worker's own shopping:** "Please bring 1500 for your own bus and food."
 - A demand spread over two sentences, or one that names no money ("bring what we discussed"), is missed.
 
 `api/message_cases.py` holds 80 invented messages, written before the rule, half for tuning and half held out.
