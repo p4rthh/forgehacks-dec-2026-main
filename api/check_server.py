@@ -111,8 +111,16 @@ def _validate_pdf(contents: bytes) -> None:
 
     from reader.preprocess import DEFAULT_PDF_DPI
 
+    # The library "repairs" a damaged file and draws whatever was lost as blank pages, which
+    # reads as a contract that leaves things out. So a file that needs repair is refused. A file
+    # that stopped partway can still open without one, so it must also end with this marker.
+    tail = contents.rstrip(b" \t\r\n\x0c\x00\x04")
+    if not tail.endswith(b"%%EOF") or len(tail) <= 5 or tail[-6:-5] not in b" \t\r\n\x0c":
+        raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
     try:
-        with pymupdf.open(stream=contents, filetype="pdf") as document:
+        pymupdf.TOOLS.reset_mupdf_warnings()
+        # Without the padding some senders add, which alone would make the library repair.
+        with pymupdf.open(stream=tail + b"\n", filetype="pdf") as document:
             if document.needs_pass or document.page_count == 0:
                 raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
             if document.page_count > MAX_PDF_PAGES:
@@ -122,7 +130,12 @@ def _validate_pdf(contents: bytes) -> None:
                 pixels = math.ceil(page.rect.width * scale) * math.ceil(page.rect.height * scale)
                 if not 0 < pixels <= MAX_PAGE_PIXELS:
                     raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-    except (RuntimeError, ValueError, OSError, OverflowError):
+                page.read_contents()  # some damage only shows once the page itself is read
+            # A garbled page is not "repaired": the library only warns that it stopped reading it.
+            if document.is_repaired or "treating as end of file" in pymupdf.TOOLS.mupdf_warnings():
+                raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
+    # FzErrorBase is the library's own family of errors, and is not a RuntimeError.
+    except (RuntimeError, ValueError, OSError, OverflowError, pymupdf.mupdf.FzErrorBase):
         raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY) from None
 
 
