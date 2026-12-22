@@ -197,6 +197,8 @@ export const SERVICE_CODES = [
   "invalid_pdf",
   "too_many_pages",
   "needs_retake",
+  "rate_limited",
+  "daily_limit_reached",
   "reader_failed",
   "reader_not_connected",
   "service_busy",
