@@ -162,15 +162,22 @@ class ServerLimitTests(unittest.TestCase):
             self.assertEqual(send(server, b"true"), 429)
 
     def test_job_market_counts_only_when_a_title_would_be_sent(self):
-        def send(server, title):
-            body = json.dumps({"job_title": title, "country": "AE"}).encode("utf-8")
+        def send(server, title, consent=None):
+            payload = {"job_title": title, "country": "AE"}
+            if consent is not None:
+                payload["consent"] = consent
+            body = json.dumps(payload).encode("utf-8")
             return call(server, JOB_MARKET_PATH, body=body, headers={"Content-Type": "application/json"})[0]
 
         with running(self.live, limits=Limits(daily=DailyCap(0))) as server:
             server.job_market.close()
             server.job_market = JobMarket(_fixture_call, lambda _text: [])
-            self.assertEqual(send(server, "ड्राइवर"), 200)
-            self.assertEqual(send(server, "Driver"), 429)
+            self.assertEqual(send(server, "ड्राइवर", True), 200)
+            self.assertEqual(send(server, "Driver"), 200)
+            self.assertEqual(send(server, "Driver", False), 200)
+            self.assertEqual(send(server, "Driver", "true"), 200)
+            self.assertEqual(send(server, "Driver", 1), 200)
+            self.assertEqual(send(server, "Driver", True), 429)
 
 
 if __name__ == "__main__":

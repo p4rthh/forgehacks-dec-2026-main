@@ -35,7 +35,7 @@ MIN_LISTINGS = 3
 CACHE_SECONDS = 600
 CACHE_ENTRIES = 128
 
-_FIELDS = frozenset({"job_title", "country", "city", "monthly_pay", "currency"})
+_FIELDS = frozenset({"job_title", "country", "city", "monthly_pay", "currency", "consent"})
 
 # code -> (name sent to Kariaa, spellings accepted in input and in listing places)
 _COUNTRIES: dict[str, tuple[str, frozenset[str]]] = {
@@ -70,6 +70,10 @@ _NOTICES: dict[str, tuple[str, str]] = {
         "Nothing was sent to Kariaa.",
         "Kariaa को कुछ नहीं भेजा गया।",  # REVIEW
     ),
+    "consent_needed": (
+        "To check advertised pay and similar jobs, first agree to send the job title and place to Kariaa.",
+        "विज्ञापित वेतन और ऐसी ही नौकरियाँ देखने के लिए, पहले काम का नाम और जगह Kariaa को भेजने की सहमति दें।",  # REVIEW
+    ),
     "advertised_pay": (
         "These figures are what employers advertise in job listings. They are not a minimum that anyone has to pay.",
         "ये आँकड़े वही हैं जो नियोक्ता नौकरी के विज्ञापनों में लिखते हैं। यह कोई ऐसी न्यूनतम रकम नहीं है जो देना ज़रूरी हो।",  # REVIEW
@@ -99,6 +103,7 @@ class Query:
     city: str | None
     monthly_pay: float | None
     currency: str | None
+    consent: bool = False
 
     @property
     def location(self) -> str:
@@ -163,7 +168,7 @@ def parse_request(body: bytes, content_type: str) -> Query:
         currency = currency.strip().upper()
     if pay is not None and currency is None:
         raise JobMarketInputError("invalid_currency")
-    return Query(_english_title(data.get("job_title")), country, city, pay, currency)
+    return Query(_english_title(data.get("job_title")), country, city, pay, currency, data.get("consent") is True)
 
 
 def _words(text: str) -> list[str]:
@@ -442,6 +447,11 @@ class JobMarket:
             pay = compare_pay(query, None)
             pay.update({"status": "not_enough_data", "reason": "no_english_job_title"})
             sent, notices = None, ["nothing_sent"]
+            jobs = {"status": "not_enough_data", "items": [], "dropped": None, "more_pending": False}
+        elif not query.consent and not self.invented:
+            pay = compare_pay(query, None)
+            pay.update({"status": "not_enough_data", "reason": "consent_needed"})
+            sent, notices = None, ["nothing_sent", "consent_needed"]
             jobs = {"status": "not_enough_data", "items": [], "dropped": None, "more_pending": False}
         else:
             data = self._fetch(query)
