@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
-from ssl import SSLError
+from ssl import SSLCertVerificationError, SSLError
 import tempfile
 from threading import Event, Lock
 from time import monotonic, sleep
@@ -304,29 +304,70 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(models.calls.count((GEMINI, "direct_original")), 2)
         self.assertEqual(models.calls.count((GLM, "via_english")), 2)
 
-    def test_the_retry_shares_the_time_of_the_first_try(self):
+    def slow_fault(self, *, seconds, limit, pause):
+        """One call whose every try takes `seconds` and fails: (tries made, error, seconds waited)."""
+
         class SlowFault:
-            def __init__(self, seconds):
-                self.seconds, self.tries = seconds, 0
+            tries = 0
 
             def read_document(self, **_request):
                 self.tries += 1
-                sleep(self.seconds)
+                sleep(seconds)
                 raise status(503)
 
-        model = PRIMARY_READERS[1]
-        for seconds, limit, tries in ((0.6, 0.5, 1), (0.3, 0.5, 2), (0.3, 0.35, 1)):
-            with self.subTest(seconds=seconds, limit=limit), patch(
-                "api.reading_service.MODEL_TIMEOUT_SECONDS", limit,
-            ), patch("api.reading_service.RETRY_PAUSE_SECONDS", 0.1):
-                adapter = SlowFault(seconds)
-                started = monotonic()
-                call = reading_service._ModelCall(model, adapter, {})
-                with self.assertRaises((TimeoutError, HTTPError)):
-                    call.result()
-                self.assertLess(monotonic() - started, limit + 0.25)
-                sleep(2 * seconds)  # let a wrongly started retry show itself
-                self.assertEqual(adapter.tries, tries)
+        adapter = SlowFault()
+        with patch("api.reading_service.MODEL_TIMEOUT_SECONDS", limit), patch(
+            "api.reading_service.RETRY_PAUSE_SECONDS", pause,
+        ):
+            started = monotonic()
+            call = reading_service._ModelCall(PRIMARY_READERS[1], adapter, {})
+            try:
+                call.result()
+            except (TimeoutError, HTTPError) as error:
+                return adapter, type(error), monotonic() - started
+        self.fail("the call did not fail")
+
+    def test_the_retry_shares_the_time_of_the_first_try(self):
+        adapter, error, _ = self.slow_fault(seconds=0.05, limit=5, pause=0.05)
+        self.assertEqual((adapter.tries, error), (2, HTTPError))
+
+        # The pause would not fit in what is left, so the first failure is the answer at once.
+        adapter, error, waited = self.slow_fault(seconds=0.05, limit=5, pause=20)
+        self.assertEqual((adapter.tries, error), (1, HTTPError))
+        self.assertLess(waited, 3)
+
+        # A second try that runs past the limit is cut off there.
+        adapter, error, waited = self.slow_fault(seconds=2, limit=3, pause=0.05)
+        self.assertEqual((adapter.tries, error), (2, TimeoutError))
+        self.assertLess(waited, 3.8)
+
+    def test_it_waits_a_second_before_the_second_try(self):
+        self.assertEqual(reading_service.RETRY_PAUSE_SECONDS, 1.0)
+        with fake_models({DEEPSEEK: [status(503)]}, backup=False) as models:
+            paused_after = []
+            with patch("api.reading_service.RETRY_PAUSE_SECONDS", 1.0), patch(
+                "api.reading_service.sleep",
+                lambda seconds: paused_after.append((seconds, models.calls.count((DEEPSEEK, "via_english")))),
+            ):
+                contract_reading()
+        self.assertEqual(paused_after, [(1.0, 1)])
+        self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 2)
+
+    def test_a_call_nobody_waits_for_is_not_retried(self):
+        # Gemini is turned away at once, while the other call of the pair is still in its pause.
+        behaviour = {GEMINI: status(429), DEEPSEEK: [status(503)]}
+        with fake_models(behaviour, backup=False) as models, patch("api.reading_service.RETRY_PAUSE_SECONDS", 0.5):
+            with self.assertRaises(HTTPError):
+                contract_reading()
+            sleep(1.0)
+        self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 1)
+
+    def test_a_certificate_failure_is_not_retried(self):
+        for error in (SSLCertVerificationError("invented"), URLError(SSLCertVerificationError("invented"))):
+            with self.subTest(error=repr(error)), fake_models({DEEPSEEK: [error]}, backup=False) as models:
+                with self.assertRaises(type(error)):
+                    contract_reading()
+                self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 1)
 
     def test_no_retry_once_the_check_has_expired(self):
         token = reading_service.check_deadline.set(monotonic() - 1)
@@ -337,9 +378,6 @@ class RetryTests(unittest.TestCase):
         finally:
             reading_service.check_deadline.reset(token)
         self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 1)
-
-    def test_the_pause_is_about_a_second(self):
-        self.assertEqual(reading_service.RETRY_PAUSE_SECONDS, 1.0)
 
     def test_the_default_daily_cap_fits_the_free_gemini_requests_with_every_call_retried(self):
         calls_per_check, tries = 2, 2

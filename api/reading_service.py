@@ -8,7 +8,7 @@ from http.client import HTTPException
 import json
 import os
 from pathlib import Path
-from ssl import SSLError
+from ssl import SSLCertVerificationError, SSLError
 import sys
 from threading import Event, Thread
 from time import monotonic, sleep
@@ -112,9 +112,11 @@ def _worth_retrying(error: BaseException | None) -> bool:
     """A server fault or a broken connection. Never a rate limit, a timeout or a bad reply."""
     if isinstance(error, HTTPError):
         return error.code in RETRY_STATUSES
-    if isinstance(error, URLError):
-        return not isinstance(error.reason, TimeoutError)
-    return isinstance(error, (ConnectionError, HTTPException, SSLError))
+    # A certificate that fails the check will fail it again.
+    cause = error.reason if isinstance(error, URLError) else error
+    if isinstance(cause, (TimeoutError, SSLCertVerificationError)):
+        return False
+    return isinstance(error, (URLError, ConnectionError, HTTPException, SSLError))
 
 
 class _ModelCall:
@@ -136,12 +138,17 @@ class _ModelCall:
         self._retry_before = self._deadline if check_ends is None else min(self._deadline, check_ends)
         Thread(target=self._run, args=(adapter, request), name=MODEL_CALL_THREAD, daemon=True).start()
 
+    def give_up(self) -> None:
+        """Nobody will use this call's answer, so it is not to be retried."""
+        self._retry_before = 0.0
+
     def _run(self, adapter: Any, request: dict[str, Any]) -> None:
         try:
             self._attempt(adapter, request)
             if _worth_retrying(self._error) and monotonic() + RETRY_PAUSE_SECONDS < self._retry_before:
                 sleep(RETRY_PAUSE_SECONDS)
-                self._attempt(adapter, request)
+                if monotonic() < self._retry_before:  # the pause may have overrun, or nobody is waiting
+                    self._attempt(adapter, request)
         finally:
             self._done.set()
 
@@ -200,7 +207,11 @@ class _FirstReading:
     def read_document(self, **request: Any) -> Any:
         second = self.second
         second.pending = _ModelCall(second.model, second.adapter, {**request, "mode": "via_english"})
-        return _ModelCall(self.model, self.adapter, request).result()
+        try:
+            return _ModelCall(self.model, self.adapter, request).result()
+        except BaseException:
+            second.pending.give_up()
+            raise
 
 
 def _live_promise(text: str | None = None, path: Path | None = None) -> DocumentReading:
