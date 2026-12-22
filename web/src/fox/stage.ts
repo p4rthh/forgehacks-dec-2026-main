@@ -70,6 +70,8 @@ export type StageOptions = {
   /** What happens as the page scrolls, and the part of the page it covers. Not used while `still`. */
   story?: { within: HTMLElement; begin(host: StoryHost): Story };
   onReady(): void;
+  /** It could not be drawn after all, and is gone. */
+  onFail(): void;
 };
 
 /** One canvas over the whole window with the fox in it. Throws if WebGL is not available. */
@@ -465,6 +467,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     if (disposed) return;
     console.error("The fox could not be drawn", error);
     dispose();
+    options.onFail();
   });
 
   function dispose() {
