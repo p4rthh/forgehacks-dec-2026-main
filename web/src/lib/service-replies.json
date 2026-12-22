@@ -1,0 +1,709 @@
+{
+  "message_check": {
+    "signs_found_without_consent": {
+      "state": "signs_found",
+      "consent_given": false,
+      "kariaa_status": "not_sent",
+      "model_status": "not_sent",
+      "partial": true,
+      "warnings": [
+        {
+          "origin": "SameDeal",
+          "code": "original_passport_demand",
+          "severity": "high",
+          "kind": "warning_sign",
+          "quote": "Give your original passport to our agent.",
+          "quote_source": "original_message",
+          "source": {
+            "title": "ILO indicators of forced labour, 2025 revised edition, section 3.7",
+            "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=10",
+            "quote": "at any time, without needing prior approval"
+          }
+        },
+        {
+          "origin": "SameDeal",
+          "code": "upfront_fee_demand",
+          "severity": "high",
+          "kind": "warning_sign",
+          "quote": "You must pay a registration fee of Rs 5000 first.",
+          "quote_source": "original_message"
+        },
+        {
+          "origin": "SameDeal",
+          "code": "personal_email_address",
+          "severity": "low",
+          "kind": "warning_sign",
+          "quote": "Write to invented.recruiter@gmail.com",
+          "quote_source": "original_message"
+        }
+      ],
+      "privacy_notice": "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
+      "no_signs_notice": "No signs found does not mean this job is genuine or safe."
+    },
+    "could_not_check_in_fixture_mode": {
+      "state": "could_not_check",
+      "consent_given": true,
+      "kariaa_status": "not_sent",
+      "model_status": "not_sent",
+      "partial": true,
+      "warnings": [],
+      "privacy_notice": "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
+      "no_signs_notice": "No signs found does not mean this job is genuine or safe."
+    },
+    "no_signs_found": {
+      "state": "no_signs_found",
+      "consent_given": true,
+      "kariaa_status": "checked",
+      "model_status": "checked",
+      "partial": false,
+      "warnings": [],
+      "privacy_notice": "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
+      "no_signs_notice": "No signs found does not mean this job is genuine or safe."
+    },
+    "no_signs_in_translation": {
+      "state": "no_signs_in_translation",
+      "consent_given": true,
+      "kariaa_status": "checked",
+      "model_status": "checked",
+      "partial": false,
+      "warnings": [],
+      "privacy_notice": "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
+      "no_signs_notice": "We spotted no signs in the translation, but parts may be missing. No signs found does not mean this job is genuine or safe."
+    },
+    "signs_found_in_translation": {
+      "state": "signs_found",
+      "consent_given": true,
+      "kariaa_status": "checked",
+      "model_status": "checked",
+      "partial": false,
+      "warnings": [
+        {
+          "origin": "Kariaa",
+          "code": "urgency_pressure",
+          "severity": "low",
+          "kind": "warning_sign",
+          "quote": "There is a driver job in Dubai.",
+          "quote_source": "english_translation"
+        }
+      ],
+      "privacy_notice": "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
+      "no_signs_notice": "No signs found does not mean this job is genuine or safe."
+    },
+    "signs_found_by_all": {
+      "state": "signs_found",
+      "consent_given": true,
+      "kariaa_status": "checked",
+      "model_status": "checked",
+      "partial": false,
+      "warnings": [
+        {
+          "origin": "SameDeal",
+          "code": "original_passport_demand",
+          "severity": "high",
+          "kind": "warning_sign",
+          "quote": "Give your original passport to our agent.",
+          "quote_source": "original_message",
+          "source": {
+            "title": "ILO indicators of forced labour, 2025 revised edition, section 3.7",
+            "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=10",
+            "quote": "at any time, without needing prior approval"
+          }
+        },
+        {
+          "origin": "SameDeal",
+          "code": "upfront_fee_demand",
+          "severity": "high",
+          "kind": "warning_sign",
+          "quote": "You must pay a registration fee of Rs 5000 first.",
+          "quote_source": "original_message"
+        },
+        {
+          "origin": "SameDeal",
+          "code": "personal_email_address",
+          "severity": "low",
+          "kind": "warning_sign",
+          "quote": "Write to invented.recruiter@gmail.com",
+          "quote_source": "original_message"
+        },
+        {
+          "origin": "SameDeal",
+          "code": "intimidation_and_threats",
+          "severity": "high",
+          "kind": "warning_sign",
+          "quote": "You must pay a registration fee of Rs 5000 first.",
+          "quote_source": "original_message"
+        },
+        {
+          "origin": "SameDeal",
+          "code": "deception",
+          "severity": "elevated",
+          "kind": "warning_sign",
+          "quote": "We are hiring drivers in Dubai.",
+          "quote_source": "original_message",
+          "source": {
+            "title": "ILO indicators of forced labour, 2025 revised edition, section 3.2",
+            "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5",
+            "quote": "False promises may concern not only wages and working conditions"
+          }
+        },
+        {
+          "origin": "Kariaa",
+          "code": "urgency_pressure",
+          "severity": "elevated",
+          "kind": "warning_sign",
+          "quote": "We are hiring drivers in Dubai.",
+          "quote_source": "original_message"
+        },
+        {
+          "origin": "Kariaa",
+          "code": "no_company_named",
+          "severity": "low",
+          "kind": "missing_information",
+          "quote": "",
+          "quote_source": "no_line"
+        },
+        {
+          "origin": "Kariaa",
+          "code": "a_code_kariaa_adds_later",
+          "severity": "low",
+          "kind": "warning_sign",
+          "quote": "We are hiring drivers in Dubai.",
+          "quote_source": "original_message"
+        }
+      ],
+      "privacy_notice": "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
+      "no_signs_notice": "No signs found does not mean this job is genuine or safe."
+    },
+    "model_could_not_check": {
+      "state": "could_not_check",
+      "consent_given": true,
+      "kariaa_status": "checked",
+      "model_status": "could_not_check",
+      "partial": true,
+      "warnings": [],
+      "privacy_notice": "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
+      "no_signs_notice": "No signs found does not mean this job is genuine or safe."
+    },
+    "kariaa_could_not_check": {
+      "state": "could_not_check",
+      "consent_given": true,
+      "kariaa_status": "could_not_check",
+      "model_status": "checked",
+      "partial": true,
+      "warnings": [],
+      "privacy_notice": "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
+      "no_signs_notice": "No signs found does not mean this job is genuine or safe."
+    }
+  },
+  "job_market": {
+    "without_consent": {
+      "invented": false,
+      "sent_to_kariaa": null,
+      "pay": {
+        "status": "not_enough_data",
+        "reason": "consent_needed",
+        "your_monthly_pay": 2000,
+        "your_currency": "AED",
+        "listings_found": null,
+        "links": [],
+        "range": null,
+        "scope": null
+      },
+      "jobs": {
+        "status": "not_enough_data",
+        "items": [],
+        "dropped": null,
+        "more_pending": false
+      },
+      "notices": [
+        {
+          "code": "nothing_sent",
+          "en": "Nothing was sent to Kariaa.",
+          "hi": "Kariaa को कुछ नहीं भेजा गया।"
+        },
+        {
+          "code": "consent_needed",
+          "en": "To check advertised pay and similar jobs, first agree to send the job title and place to Kariaa.",
+          "hi": "विज्ञापित वेतन और ऐसी ही नौकरियाँ देखने के लिए, पहले काम का नाम और जगह Kariaa को भेजने की सहमति दें।"
+        }
+      ]
+    },
+    "no_english_job_title": {
+      "invented": false,
+      "sent_to_kariaa": null,
+      "pay": {
+        "status": "not_enough_data",
+        "reason": "no_english_job_title",
+        "your_monthly_pay": 2000,
+        "your_currency": "AED",
+        "listings_found": null,
+        "links": [],
+        "range": null,
+        "scope": null
+      },
+      "jobs": {
+        "status": "not_enough_data",
+        "items": [],
+        "dropped": null,
+        "more_pending": false
+      },
+      "notices": [
+        {
+          "code": "nothing_sent",
+          "en": "Nothing was sent to Kariaa.",
+          "hi": "Kariaa को कुछ नहीं भेजा गया।"
+        }
+      ]
+    },
+    "could_not_check": {
+      "invented": false,
+      "sent_to_kariaa": {
+        "role": "Electrician",
+        "location": "United Arab Emirates"
+      },
+      "pay": {
+        "status": "could_not_check",
+        "reason": null,
+        "your_monthly_pay": 2000,
+        "your_currency": "AED",
+        "listings_found": null,
+        "links": [],
+        "range": null,
+        "scope": null
+      },
+      "jobs": {
+        "status": "could_not_check",
+        "items": [],
+        "dropped": null,
+        "more_pending": false
+      },
+      "notices": [
+        {
+          "code": "sent",
+          "en": "Only the job title and place were sent to Kariaa. Your pay, names and documents were not sent.",
+          "hi": "Kariaa को केवल काम का नाम और जगह भेजी गई। आपका वेतन, नाम और दस्तावेज़ नहीं भेजे गए।"
+        },
+        {
+          "code": "advertised_pay",
+          "en": "These figures are what employers advertise in job listings. They are not a minimum that anyone has to pay.",
+          "hi": "ये आँकड़े वही हैं जो नियोक्ता नौकरी के विज्ञापनों में लिखते हैं। यह कोई ऐसी न्यूनतम रकम नहीं है जो देना ज़रूरी हो।"
+        },
+        {
+          "code": "jobs_not_checked",
+          "en": "These jobs were found online, not checked by us.",
+          "hi": "ये नौकरियाँ ऑनलाइन मिली हैं, हमने इनकी जाँच नहीं की है।"
+        },
+        {
+          "code": "no_signs_is_not_proof",
+          "en": "If no warning signs are listed, that does not tell you the job is genuine.",
+          "hi": "कोई चेतावनी का संकेत न दिखने का मतलब यह नहीं कि नौकरी असली है।"
+        }
+      ]
+    },
+    "found": {
+      "invented": true,
+      "sent_to_kariaa": null,
+      "pay": {
+        "status": "below_typical_range",
+        "reason": null,
+        "your_monthly_pay": 2000,
+        "your_currency": "AED",
+        "listings_found": 3,
+        "links": [
+          {
+            "title": "Electrician",
+            "company": "Invented Employer 1",
+            "place": "United Arab Emirates",
+            "pay": "AED 2,500/month",
+            "url": "https://example.com/invented-job-1"
+          },
+          {
+            "title": "Electrician",
+            "company": "Invented Employer 2",
+            "place": "United Arab Emirates",
+            "pay": "AED 3,000/month",
+            "url": "https://example.com/invented-job-2"
+          },
+          {
+            "title": "Electrician",
+            "company": "Invented Employer 3",
+            "place": "United Arab Emirates",
+            "pay": "AED 3,500/month",
+            "url": "https://example.com/invented-job-3"
+          }
+        ],
+        "range": {
+          "low": 2500,
+          "high": 3500,
+          "currency": "AED",
+          "period": "month"
+        },
+        "scope": "United Arab Emirates"
+      },
+      "jobs": {
+        "status": "found",
+        "items": [
+          {
+            "title": "Electrician",
+            "company": "Invented Employer 1",
+            "place": "United Arab Emirates",
+            "posted": "2026-12-01",
+            "url": "https://example.com/invented-job-1",
+            "pay": "AED 2,500/month",
+            "post_check": {
+              "status": "no_signs_found",
+              "signs": []
+            }
+          },
+          {
+            "title": "Electrician",
+            "company": "Invented Employer 2",
+            "place": "United Arab Emirates",
+            "posted": "2026-12-01",
+            "url": "https://example.com/invented-job-2",
+            "pay": "AED 3,000/month",
+            "post_check": {
+              "status": "no_signs_found",
+              "signs": []
+            }
+          },
+          {
+            "title": "Electrician",
+            "company": "Invented Employer 3",
+            "place": "United Arab Emirates",
+            "posted": "2026-12-01",
+            "url": "https://example.com/invented-job-3",
+            "pay": "AED 3,500/month",
+            "post_check": {
+              "status": "no_signs_found",
+              "signs": []
+            }
+          }
+        ],
+        "dropped": 0,
+        "more_pending": false
+      },
+      "notices": [
+        {
+          "code": "nothing_sent",
+          "en": "Nothing was sent to Kariaa.",
+          "hi": "Kariaa को कुछ नहीं भेजा गया।"
+        },
+        {
+          "code": "advertised_pay",
+          "en": "These figures are what employers advertise in job listings. They are not a minimum that anyone has to pay.",
+          "hi": "ये आँकड़े वही हैं जो नियोक्ता नौकरी के विज्ञापनों में लिखते हैं। यह कोई ऐसी न्यूनतम रकम नहीं है जो देना ज़रूरी हो।"
+        },
+        {
+          "code": "jobs_not_checked",
+          "en": "These jobs were found online, not checked by us.",
+          "hi": "ये नौकरियाँ ऑनलाइन मिली हैं, हमने इनकी जाँच नहीं की है।"
+        },
+        {
+          "code": "no_signs_is_not_proof",
+          "en": "If no warning signs are listed, that does not tell you the job is genuine.",
+          "hi": "कोई चेतावनी का संकेत न दिखने का मतलब यह नहीं कि नौकरी असली है।"
+        }
+      ]
+    }
+  },
+  "contract_check": {
+    "id": "worked-out-total",
+    "invented": true,
+    "documents": {
+      "promise": {
+        "language": "en",
+        "text": ""
+      },
+      "contract": {
+        "language": "en",
+        "text": ""
+      }
+    },
+    "facts": [
+      {
+        "fact": "basic_pay",
+        "status": "same",
+        "promise": {
+          "fact": "basic_pay",
+          "status": "read",
+          "value": 1200,
+          "unit": "AED/month",
+          "source_text": "Basic 1200",
+          "page": 1,
+          "reading_a": 1200,
+          "reading_b": 1200
+        },
+        "contract": {
+          "fact": "basic_pay",
+          "status": "read",
+          "value": 1200,
+          "unit": "AED/month",
+          "source_text": "Basic 1200",
+          "page": 1,
+          "reading_a": 1200,
+          "reading_b": 1200
+        }
+      },
+      {
+        "fact": "allowances",
+        "status": "same",
+        "promise": {
+          "fact": "allowances",
+          "status": "read",
+          "value": 300,
+          "unit": "AED/month",
+          "source_text": "Food 300",
+          "page": 1,
+          "reading_a": 300,
+          "reading_b": 300
+        },
+        "contract": {
+          "fact": "allowances",
+          "status": "read",
+          "value": 300,
+          "unit": "AED/month",
+          "source_text": "Food 300",
+          "page": 1,
+          "reading_a": 300,
+          "reading_b": 300
+        }
+      },
+      {
+        "fact": "total_pay",
+        "status": "same",
+        "promise": {
+          "fact": "total_pay",
+          "status": "read",
+          "value": 1500.0,
+          "unit": "AED/month",
+          "source_text": "Basic 1200\nFood 300",
+          "page": 1,
+          "reading_a": null,
+          "reading_b": null,
+          "worked_out": true
+        },
+        "contract": {
+          "fact": "total_pay",
+          "status": "read",
+          "value": 1500,
+          "unit": "AED/month",
+          "source_text": "Total 1500",
+          "page": 1,
+          "reading_a": 1500,
+          "reading_b": 1500
+        }
+      },
+      {
+        "fact": "daily_hours",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "daily_hours",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "daily_hours",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "days_off",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "days_off",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "days_off",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "job_title",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "job_title",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "job_title",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "contract_length_months",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "contract_length_months",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "contract_length_months",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "probation_days",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "probation_days",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "probation_days",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "recruitment_fees_paid_by",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "recruitment_fees_paid_by",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "recruitment_fees_paid_by",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "passport_kept_by_employer",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "passport_kept_by_employer",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "passport_kept_by_employer",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      },
+      {
+        "fact": "deductions_permitted",
+        "status": "cannot_verify",
+        "promise": {
+          "fact": "deductions_permitted",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "deductions_permitted",
+          "status": "cannot_verify",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        }
+      }
+    ],
+    "warnings": [],
+    "rule_flags": [
+      {
+        "rule_id": "IN_RA_FEE_CAP",
+        "country": "IN",
+        "fact": "recruitment_fee_amount",
+        "status": "cannot_check",
+        "contract_says": "not stated",
+        "rule_says": "A registered Indian recruiting agent may charge at most 30,000 INR plus 18% GST (35,400 INR total) and must issue a receipt.",
+        "summary": "Cannot check against the published rule because the fee amount is not stated.",
+        "source": {
+          "title": "Press Information Bureau / Ministry of External Affairs, Government of India",
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1985025",
+          "quote": "service charges more than Rs. 30,000 + GST (18%), in respect of services provided by it to that emigrant and the recruiting agent shall issue a receipt to the emigrant for the amount collected by it in this regard.",
+          "checked_date": "2026-12-19"
+        }
+      }
+    ]
+  }
+}

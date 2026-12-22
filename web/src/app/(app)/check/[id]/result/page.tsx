@@ -24,7 +24,7 @@ export default function ResultPage() {
       <Comparison result={result.data} />
       <NextSteps />
       <p className="footnote">{t.notAdvice}</p>
-      <Link className="button" href="/">
+      <Link className="button" href="/check">
         {t.result.startOver}
       </Link>
     </div>

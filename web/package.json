@@ -13,18 +13,22 @@
     "demo-data:check": "python3 scripts/build-demo-data.py --check",
     "error-codes:check": "node scripts/check-error-codes.mjs",
     "test:momen": "tsc -p tsconfig.momen-test.json && node --test .momen-test/momen/momen.test.js",
+    "service-replies": "python3 scripts/build-service-replies.py",
+    "test:service": "python3 scripts/build-service-replies.py --check && tsc -p tsconfig.service-test.json && node --test .service-test/service-replies.test.js",
     "momen:access-check": "tsc -p tsconfig.momen-test.json && node scripts/momen-access-check.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
     "@types/node": "^22.19.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "typescript": "5.9.3"
   }
 }

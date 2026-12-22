@@ -1,23 +1,71 @@
-export type ScamCheckState = "signs_found" | "no_signs_found" | "could_not_check";
-export type ScamCheckOrigin = "SameDeal" | "Kariaa";
-export type ScamCheckSeverity = "low" | "elevated" | "high";
+// Talks to POST /api/message-check. Mirrors MessageCheckResult in api/scam_check.py exactly;
+// when that file changes, change this one in the same pull request.
+// The wording for the screens is in docs/message-check-copy.md.
+
+const STATES = ["signs_found", "no_signs_found", "no_signs_in_translation", "could_not_check"] as const;
+/**
+ * "no_signs_found" is only for typed English checked as typed. "no_signs_in_translation" is for
+ * anything translated and every picture: parts may be missing, so never show it as a clean result.
+ */
+export type ScamCheckState = (typeof STATES)[number];
+
+const CHECK_STATUSES = ["not_sent", "checked", "could_not_check"] as const;
+export type ScamCheckStatus = (typeof CHECK_STATUSES)[number];
+
+const ORIGINS = ["SameDeal", "Kariaa"] as const;
+export type ScamCheckOrigin = (typeof ORIGINS)[number];
+
+const SEVERITIES = ["low", "elevated", "high"] as const;
+export type ScamCheckSeverity = (typeof SEVERITIES)[number];
+
+const KINDS = ["warning_sign", "missing_information"] as const;
+const QUOTE_SOURCES = ["original_message", "english_translation", "no_line"] as const;
+
+/** The codes that have their own wording in docs/message-check-copy.md. Kariaa may send others. */
+export const SCAM_CHECK_CODES = [
+  "original_passport_demand",
+  "passport_line_to_check",
+  "upfront_fee_demand",
+  "fee_line_to_check",
+  "personal_email_address",
+  "debt_bondage",
+  "retention_of_identity_documents",
+  "withholding_of_wages",
+  "excessive_overtime",
+  "restriction_of_movement",
+  "isolation",
+  "intimidation_and_threats",
+  "deception",
+  "upfront_fee",
+  "urgency_pressure",
+  "no_company_named",
+  "im_only_contact",
+  "hiring_without_interview",
+] as const;
+export type ScamCheckCode = (typeof SCAM_CHECK_CODES)[number];
 
 export interface ScamCheckWarning {
   origin: ScamCheckOrigin;
-  code: string;
+  /** An unknown code is still a sign: show it with the general wording, never drop it. */
+  code: ScamCheckCode | (string & {});
   severity: ScamCheckSeverity;
   /** "missing_information": the message leaves something out. Show it apart from the warning signs. */
-  kind: "warning_sign" | "missing_information";
+  kind: (typeof KINDS)[number];
+  /** For a picture, "original_message" means the words read from it. */
   quote: string;
-  /** "no_line": a missing-information sign with no line to quote; `quote` is empty. */
-  quote_source: "original_message" | "english_translation" | "no_line";
+  /** "no_line": a sign with no line to quote; `quote` is empty. */
+  quote_source: (typeof QUOTE_SOURCES)[number];
   source?: { title: string; url: string; quote: string };
 }
 
 export interface MessageCheckResult {
   state: ScamCheckState;
   consent_given: boolean;
-  kariaa_status: "not_sent" | "checked" | "could_not_check";
+  kariaa_status: ScamCheckStatus;
+  /** The AI model's reading. "could_not_check": it failed, or named a sign it could not quote. */
+  model_status: ScamCheckStatus;
+  /** True unless both Kariaa and the model checked the message: only what is listed is known. */
+  partial: boolean;
   warnings: ScamCheckWarning[];
   /** Always show this beside an empty warning list; it is never a safety guarantee. */
   no_signs_notice: string;
@@ -31,20 +79,50 @@ export class MessageCheckError extends Error {
   }
 }
 
+function isOneOf(options: readonly string[], value: unknown): boolean {
+  return typeof value === "string" && options.includes(value);
+}
+
+function isWarning(value: unknown): value is ScamCheckWarning {
+  if (!value || typeof value !== "object") return false;
+  const warning = value as Partial<ScamCheckWarning>;
+  const source: Partial<NonNullable<ScamCheckWarning["source"]>> | null | undefined = warning.source;
+  return (
+    // Any code is accepted: Kariaa's list can grow.
+    typeof warning.code === "string" &&
+    typeof warning.quote === "string" &&
+    isOneOf(ORIGINS, warning.origin) &&
+    isOneOf(SEVERITIES, warning.severity) &&
+    isOneOf(KINDS, warning.kind) &&
+    isOneOf(QUOTE_SOURCES, warning.quote_source) &&
+    (source === undefined ||
+      (source !== null &&
+        typeof source.title === "string" &&
+        typeof source.url === "string" &&
+        typeof source.quote === "string"))
+  );
+}
+
 function isResult(value: unknown): value is MessageCheckResult {
   if (!value || typeof value !== "object") return false;
   const result = value as Partial<MessageCheckResult>;
   return (
-    (result.state === "signs_found" || result.state === "no_signs_found" || result.state === "could_not_check") &&
+    isOneOf(STATES, result.state) &&
     typeof result.consent_given === "boolean" &&
-    (result.kariaa_status === "not_sent" || result.kariaa_status === "checked" || result.kariaa_status === "could_not_check") &&
-    Array.isArray(result.warnings) && typeof result.no_signs_notice === "string" &&
+    isOneOf(CHECK_STATUSES, result.kariaa_status) &&
+    isOneOf(CHECK_STATUSES, result.model_status) &&
+    typeof result.partial === "boolean" &&
+    // A warning that cannot be read fails the whole reply: leaving it out would hide a sign.
+    Array.isArray(result.warnings) &&
+    result.warnings.every(isWarning) &&
+    typeof result.no_signs_notice === "string" &&
     typeof result.privacy_notice === "string"
   );
 }
 
 /**
- * Send one recruiter message for local rules and, only with consent, Kariaa.
+ * Check one recruiter message: SameDeal's own rules and, only with consent, the AI model on
+ * Adaption and Kariaa. A picture is sent to Adaption as it is, to be read.
  * The UI must show the privacy notice before setting `consent` to true.
  */
 export async function checkRecruiterMessage(

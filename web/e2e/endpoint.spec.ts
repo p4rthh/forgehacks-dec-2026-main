@@ -19,7 +19,7 @@ type Upload = { name: string; mimeType: string; buffer: Buffer };
 const contractPdf: Upload = { name: "contract.pdf", mimeType: "application/pdf", buffer: PDF };
 
 async function fillForm(page: Page, contract: Upload, promise: "text" | "image" = "text") {
-  await page.goto("/");
+  await page.goto("/check");
   if (promise === "text") {
     await page.getByLabel("Promise text").fill("Basic pay: SAR 1,800 per month. Free housing. One day off a week.");
   } else {
@@ -214,7 +214,7 @@ for (const { name, contract, status, code, message } of REFUSALS) {
     await expect(alert).toContainText(message);
     await expect(alert).toContainText(`HTTP ${status}, ${code}`);
     // Nothing was invented: still on the upload screen.
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/check");
     await expect(page.locator("[data-fact]")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Compare", exact: true })).toBeEnabled();
     await expectNoSidewaysScroll(page);
