@@ -20,13 +20,15 @@
   "dependencies": {
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
     "@types/node": "^22.19.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "typescript": "5.9.3"
   }
 }

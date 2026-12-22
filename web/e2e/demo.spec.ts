@@ -14,7 +14,7 @@ test("walks the invented example from upload to the support group case", async (
     await page.screenshot({ path: `screens/${testInfo.project.name}-${name}.png`, fullPage: true });
   }
 
-  await page.goto("/");
+  await page.goto("/check");
   // No service is configured in this build, so the app says so and offers the demo.
   await expect(page.getByTestId("not-connected")).toContainText("not connected to a service");
   await capture("1-upload");
@@ -151,7 +151,7 @@ test("walks the invented example from upload to the support group case", async (
 });
 
 test("does not show sample results for the user's own documents", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/check");
   await page.getByLabel("Promise text").fill("Salary 1500 SAR");
   await page.getByLabel("Photo or PDF of the contract").setInputFiles({
     name: "contract.pdf",
@@ -165,7 +165,7 @@ test("does not show sample results for the user's own documents", async ({ page 
   await expect(page.getByLabel("Photo or PDF of the contract")).toHaveValue(/contract\.pdf$/);
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "not connected yet" })).toBeVisible();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/check");
 });
 
 async function expectInvented(page: Page) {

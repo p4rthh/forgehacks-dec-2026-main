@@ -38,6 +38,19 @@ const en = {
   appName: "SameDeal",
   languageLabel: "Language",
   nav: { check: "Check", cases: "Support group" },
+  /** The home page. */
+  home: {
+    navLabel: "Main",
+    how: "How it works",
+    what: "What we check",
+    groups: "For support groups",
+    login: "Login",
+    tryNow: "Try now",
+    /** `\n` marks the line breaks. The last line stands alone: the scan ends on it. */
+    headline: "Is it the\nsame deal?\nAsk AI.",
+    line: "Add your job offer and your contract. See what changed, in your language, before you sign.",
+    tryExample: "Try an example",
+  },
   invented: "Invented example. Not a real person, employer or contract.",
   loading: "Loading…",
   loadError: "Something went wrong. Go back and try again.",
@@ -322,6 +335,17 @@ const hi: Copy = {
   appName: "SameDeal",
   languageLabel: "भाषा",
   nav: { check: "जाँच", cases: "सहायता समूह" },
+  home: {
+    navLabel: "मुख्य", // REVIEW
+    how: "यह कैसे काम करता है", // REVIEW
+    what: "हम क्या जाँचते हैं", // REVIEW
+    groups: "सहायता समूहों के लिए", // REVIEW
+    login: "लॉग इन", // REVIEW
+    tryNow: "अभी जाँचें", // REVIEW
+    headline: "क्या यह वही\nसौदा है?\nAI से पूछें।", // REVIEW
+    line: "अपनी नौकरी का ऑफ़र और अपना अनुबंध जोड़ें। साइन करने से पहले, अपनी भाषा में देखें कि क्या बदला।", // REVIEW
+    tryExample: "एक उदाहरण देखें", // REVIEW
+  },
   invented: "काल्पनिक उदाहरण। कोई असली व्यक्ति, कंपनी या अनुबंध नहीं।",
   loading: "लोड हो रहा है…",
   loadError: "कुछ गड़बड़ हुई। वापस जाकर फिर कोशिश करें।",

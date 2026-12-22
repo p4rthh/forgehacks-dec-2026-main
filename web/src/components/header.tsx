@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LANGUAGE_NAMES, type Lang } from "@/copy";
 import { useLanguage } from "./language";
+import { Mark } from "./mark";
 
 export function Header() {
   const { lang, t, setLang } = useLanguage();
@@ -13,6 +14,7 @@ export function Header() {
     <header className="header">
       <div className="header-inner">
         <Link href="/" className="brand">
+          <Mark className="brand-mark" />
           {t.appName}
         </Link>
         <div className="lang-switch" role="group" aria-label={t.languageLabel}>
@@ -23,7 +25,7 @@ export function Header() {
           ))}
         </div>
         <nav className="nav">
-          <Link href="/" aria-current={onCases ? undefined : "page"}>
+          <Link href="/check" aria-current={onCases ? undefined : "page"}>
             {t.nav.check}
           </Link>
           <Link href="/cases" aria-current={onCases ? "page" : undefined}>

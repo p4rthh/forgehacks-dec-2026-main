@@ -15,7 +15,7 @@ const CORS = { "access-control-allow-origin": "*" };
 const REPLY = { ...demo.result, id: "0123456789abcdef", invented: false };
 
 async function fillForm(page: Page, promise: "text" | "image" = "text") {
-  await page.goto("/");
+  await page.goto("/check");
   if (promise === "text") {
     await page.getByLabel("Promise text").fill("Basic pay: AED 2,000 per month.");
   } else {
@@ -139,7 +139,7 @@ for (const [status, code, message] of CODES) {
     // For whoever runs the service: the status and the code.
     await expect(alert).toContainText(`HTTP ${status}, ${code}`);
     // Nothing was invented: still on the upload screen, and the form can be used again.
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/check");
     await expect(page.getByRole("button", { name: "Compare", exact: true })).toBeEnabled();
   });
 }
