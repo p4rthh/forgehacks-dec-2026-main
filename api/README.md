@@ -60,6 +60,10 @@ The response names which photo needs replacement and leaves the comparison uneva
 
 Set `SAMEDEAL_CACHE_READINGS=1` before launching the live server to enable the gitignored local cache in `api/.readings-cache/`. It reuses live readings only for byte-matched invented fixtures in the repository. The cache key includes the input hash, document side, model identities and reader code digest. Ordinary uploads bypass the cache and fixture mode never incurs provider calls.
 
+## Disagreement agent
+
+Set `SAMEDEAL_AGENT=1` to let the agent in [`agent/`](../agent/README.md) take a second look at facts the two readings left as "Cannot verify". It is off by default. With it on, a response may carry the optional `agent_trace` field. The agent uses its own model names from `agent/config.py`, needs `ADAPTION_API_KEY` and sends the uploaded document to those providers. In fixture mode it only adds an invented trace and calls no provider.
+
 A team member authorized to use the configured live providers can run the following command against a live server. It uses invented pair 1 (text), pair 3 (poster), and pair 5 (screenshot), prints the request duration and fact verdicts, and can incur provider charges. It is excluded from CI.
 
 ```powershell

@@ -1,0 +1,25 @@
+{
+  "invented": true,
+  "note": "Written by hand for the fixture demo. No model was called. It describes the invented contract in testset/cases/case_001, whose probation_days fact is already read there.",
+  "trace": [
+    {
+      "document": "contract",
+      "fact": "probation_days",
+      "status": "read",
+      "steps": [
+        {
+          "step": 1,
+          "action": "reread_line",
+          "reason": "one reader did not find this term",
+          "outcome": "The second reader found the term, but the readers still do not agree."
+        },
+        {
+          "step": 2,
+          "action": "try_another_model",
+          "reason": "one reader did not find this term",
+          "outcome": "Two readers from different companies now agree, so the term is read."
+        }
+      ]
+    }
+  ]
+}

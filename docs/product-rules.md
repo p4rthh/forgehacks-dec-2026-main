@@ -6,10 +6,10 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 
 1. **Plain code, never AI, decides whether a term changed.** A model's opinion cannot be checked. Code: [`engine/compare.py`](../engine/compare.py). Source: [#2].
 2. **A value is shown as read only when two readings from different companies agree on it, each with a quote from the document.** One model's mistake must not reach the worker. Code: [`reader/pipeline.py`](../reader/pipeline.py), [`reader/promise.py`](../reader/promise.py), [`reader/verifier.py`](../reader/verifier.py). Source: [#2], [#28] (open).
-3. **An unclear, disputed, failed or cut-off reading is "Cannot verify" or a failed check, never "not stated" or "no differences".** Otherwise a worker is told a term is absent when nobody read it. Code: `verify_dual_readings` in [`reader/verifier.py`](../reader/verifier.py), `_compare_row` in [`engine/compare.py`](../engine/compare.py). Source: [#2], [#30] (open).
+3. **An unclear, disputed, failed or cut-off reading is "Cannot verify" or a failed check, never "not stated" or "no differences".** Otherwise a worker is told a term is absent when nobody read it. Code: `verify_dual_readings` in [`reader/verifier.py`](../reader/verifier.py), `_compare_row` in [`engine/compare.py`](../engine/compare.py). Source: [#2], [#30].
 4. **A photo too poor to read gets a retake request, not a guess.** Code: [`reader/preprocess.py`](../reader/preprocess.py), [`api/check_server.py`](../api/check_server.py). Source: [API].
 5. **When units or values cannot be compared safely, the result is "Cannot verify".** A guessed unit can reverse a result. Code: [`engine/compare.py`](../engine/compare.py). Source: [#2].
-6. **Cash swapped for a benefit, or one benefit for another, is never called better or worse.** A benefit has no known cash value. Code: the allowances row in [`engine/compare.py`](../engine/compare.py); total pay in [#26] (open). Source: [#26], [#20].
+6. **Cash swapped for a benefit, or one benefit for another, is never called better or worse.** A benefit has no known cash value. Code: the allowances row and total pay in [`engine/compare.py`](../engine/compare.py). Source: [#26], [#20].
 
 ## What we say
 
@@ -40,14 +40,14 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 
 ## Time limits
 
-25. **A contract check ends within 145 seconds, or returns a timeout.** An upload may sit idle for 20 seconds, and each model request has a 35-second socket timeout. A worker must not wait for ever. Code: [`api/check_server.py`](../api/check_server.py), [`api/reading_service.py`](../api/reading_service.py). Source: [API].
+25. **A contract check ends within 145 seconds, or returns a timeout.** An upload may sit idle for 20 seconds; after 30 seconds it must average 8 KB/s, and take 300 seconds at most. Each model request has a 35-second socket timeout. A worker must not wait for ever. Code: [`api/check_server.py`](../api/check_server.py), [`api/reading_service.py`](../api/reading_service.py). Source: [API], [#34].
 26. **A case brief run has 150 seconds, 30 per model call; on failure code writes the brief alone.** Code: [`case_agent/agent.py`](../case_agent/agent.py). Source: [case brief].
 
 ## Not settled yet
 
-- **Rule 3:** if both readings give a value with no quote, `main` reports "not stated". A reply naming no fact (`{}`) does the same, and Gemini and Claude replies are not checked for being cut off. [#30] fixes the last two. Whether facts left out of an otherwise complete reply count as "not stated" is undecided.
-- **Rule 6:** on `main`, total pay can still read "better" or "worse" after a benefit is swapped for cash. [#26] also keeps equal cash totals as "same" when a benefit is swapped.
-- **Rules 8 and 3:** on `main` the take-away summary drops a changed recruitment fee and can say no differences were found, even when nothing was read ([#21], open).
+- **Rule 3:** if both readings give a value with no quote, `main` reports "not stated". [#30] fixed replies naming no fact (`{}`) and cut-off Gemini and Claude replies. Whether facts left out of an otherwise complete reply count as "not stated" is undecided.
+- **Rule 6:** [#26] keeps equal cash totals as "same" when a benefit is swapped; the allowances row reports the swap.
+- **Rules 8 and 3:** [#21] fixed the take-away summary dropping a changed recruitment fee and saying no differences were found when nothing was read.
 - **Consent:** the similar-jobs lookup sends Kariaa a job title and place with no consent field; consent is decided only for recruiter messages.
 - **Rules 15 to 17:** Momen cannot check what the recruiter fields contain, and a worker can overwrite their own shared case. The local demo store ([`api/cases.py`](../api/cases.py)) keeps names without a sharing step.
 - **Rule 21:** Hindi strings are still unreviewed.
@@ -68,6 +68,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 [#28]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/28
 [#29]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/29
 [#30]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/30
+[#34]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/34
 [API]: ../api/README.md
 [momen]: momen.md
 [limits]: message-check-limits.md
