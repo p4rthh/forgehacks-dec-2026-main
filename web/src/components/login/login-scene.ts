@@ -41,6 +41,8 @@ const WALL = {
   mineAt: { column: -1, row: 2 },
   /** How far it slides out. */
   open: 1.25,
+  /** How far the papers rise out of it. */
+  lift: 0.42,
 };
 /** How far the hat tips over its eyes. Much more and the brow comes through the brim. */
 const HAT_DOWN = 0.13;
@@ -128,8 +130,8 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
     fox.mood = mood === "open" ? "solved" : "calm";
     // Away from the form, over the reader's shoulder.
     if (hiding) fox.lookAt(look.set(7, 1.2, 6));
-    else if (mood === "watch" && at) fox.lookAt(toWorld(at, 3));
-    else if (pointer && pointerAge < 2.6) fox.lookAt(toWorld(pointer, 3));
+    else if (width && mood === "watch" && at) fox.lookAt(toWorld(at, 3));
+    else if (width && pointer && pointerAge < 2.6) fox.lookAt(toWorld(pointer, 3));
     else fox.lookAt(null);
     fox.update(dt);
 
@@ -199,6 +201,8 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
     }, passive);
   }
   document.addEventListener("visibilitychange", play, passive);
+  // Without this the browser would not bring a lost picture back.
+  canvas.addEventListener("webglcontextlost", (event) => event.preventDefault(), { signal: listen.signal });
   canvas.addEventListener("webglcontextrestored", drawStill, passive);
   const resize = new ResizeObserver(() => {
     dirty = true;
@@ -217,9 +221,9 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
     fox = new Fox(rig);
     fox.mood = "calm";
     scene.add(rig.root);
+    layout();
     // Already awake and at ease in the first picture.
     for (let i = 0; i < 150; i++) update(1 / 60);
-    layout();
     await renderer.compileAsync(scene, camera);
     if (disposed) return;
     if (still) drawStill();
@@ -316,9 +320,10 @@ function buildWall() {
   for (const side of [-1, 1]) add(box(0.05, height * 0.72, deep, 0.02), blue, side * (width / 2 - 0.07), -0.08, -deep / 2);
   add(box(width - 0.12, 0.05, deep, 0.02), blue, 0, -height * 0.42, -deep / 2);
   // The saved checks inside: two white sheets and an amber one.
-  [-0.3, -0.52, -0.74].forEach((dz, i) => {
+  const papers = [-0.3, -0.52, -0.74].map((dz, i) => {
     const sheet = add(box(width - 0.36, 0.7, 0.03, 0.012), i === 1 ? amber : paper, 0, -0.02 + (i === 1 ? 0.07 : 0), dz);
     sheet.rotation.x = -0.1;
+    return { sheet, low: sheet.position.y };
   });
   group.add(mine);
 
@@ -326,6 +331,7 @@ function buildWall() {
     group,
     slide(open: number) {
       mine.position.z = home.z + open * WALL.open;
+      for (const { sheet, low } of papers) sheet.position.y = low + open * WALL.lift;
     },
     dispose() {
       [front, handle, label, ...extra].forEach((g) => g.dispose());

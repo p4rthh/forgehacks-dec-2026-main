@@ -7,7 +7,7 @@ import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { Screen } from "@/components/screen";
 import { getBrief } from "@/lib/brief";
-import { HANDLING_STATUSES, momen, type HandlingStatus } from "@/lib/momen";
+import { HANDLING_STATUSES, momen, MomenError, type HandlingStatus } from "@/lib/momen";
 import { BriefEditor } from "./brief-editor";
 import { ChangeLine } from "./change-line";
 import type { SharedView } from "./model";
@@ -36,6 +36,9 @@ export function SupportCase({ view }: { view: SharedView }) {
           <CaseStatus view={view} />
           <Recruiter view={view} />
         </div>
+        <a href="#brief" className={`button ${styles.jump}`}>
+          {copy.brief.jump}
+        </a>
       </Screen>
       <Screen>
         <div className={styles.support}>
@@ -44,9 +47,9 @@ export function SupportCase({ view }: { view: SharedView }) {
             <p className="muted">{copy.savedNoteStaff}</p>
             <Comparison result={asResult(view)} stored />
           </section>
-          <section className={styles.brief} aria-labelledby="brief-title">
+          <section id="brief" className={styles.brief} aria-labelledby="brief-title">
             <h2 id="brief-title">{copy.brief.title}</h2>
-            <BriefEditor key={lang} brief={getBrief(view.id)} />
+            <BriefEditor brief={getBrief(view.id)} />
           </section>
         </div>
       </Screen>
@@ -60,7 +63,7 @@ function CaseStatus({ view }: { view: SharedView }) {
   const copy = t.cases;
   const [status, setStatus] = useState(view.status);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<"gone" | "failed" | null>(null);
+  const [problem, setProblem] = useState<"gone" | "failed" | "signedOut" | null>(null);
 
   async function choose(next: HandlingStatus) {
     if (busy || next === status) return;
@@ -73,9 +76,9 @@ function CaseStatus({ view }: { view: SharedView }) {
         setStatus(before);
         setProblem("gone");
       }
-    } catch {
+    } catch (error) {
       setStatus(before);
-      setProblem("failed");
+      setProblem(error instanceof MomenError && error.problem === "signed_out" ? "signedOut" : "failed");
     } finally {
       setBusy(false);
     }
@@ -89,13 +92,13 @@ function CaseStatus({ view }: { view: SharedView }) {
       ) : (
         <div className={styles.segments} role="group" aria-label={copy.statusTitle}>
           {HANDLING_STATUSES.map((s) => (
-            <button key={s} type="button" aria-pressed={s === status} onClick={() => choose(s)}>
+            <button key={s} type="button" aria-pressed={s === status} aria-disabled={busy} onClick={() => choose(s)}>
               {copy.status[s]}
             </button>
           ))}
         </div>
       )}
-      <div role="alert">{problem && <p className="error">{problem === "gone" ? copy.statusGone : copy.statusFailed}</p>}</div>
+      <div role="alert">{problem && <p className="error">{{ gone: copy.statusGone, failed: copy.statusFailed, signedOut: copy.sharing.problems.signedOut }[problem]}</p>}</div>
     </div>
   );
 }

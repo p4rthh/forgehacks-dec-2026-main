@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useLanguage } from "@/components/language";
 import { cleanRecruiter, momen, MomenError } from "@/lib/momen";
 import type { CaseView } from "./model";
@@ -12,19 +12,24 @@ export function Sharing({ view, shared, onChange }: { view: CaseView; shared: bo
   const { t } = useLanguage();
   const copy = t.cases.sharing;
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  const [refused, setRefused] = useState({ name: false, licence: false });
   const [name, setName] = useState("");
   const [licence, setLicence] = useState("");
   const [problem, setProblem] = useState<"number" | "failed" | "signedOut" | null>(null);
 
   async function change() {
-    if (busy) return;
+    if (sending.current) return;
     const next = !shared;
     const typed = { name, licence };
     if (next) {
       // The client leaves out anything that looks like a phone or passport number. Say so instead of dropping it quietly.
       const kept = cleanRecruiter(typed);
-      if ((name.trim() && !kept.name) || (licence.trim() && !kept.licence)) return setProblem("number");
+      const wrong = { name: !!name.trim() && !kept.name, licence: !!licence.trim() && !kept.licence };
+      setRefused(wrong);
+      if (wrong.name || wrong.licence) return setProblem("number");
     }
+    sending.current = true;
     setProblem(null);
     setBusy(true);
     try {
@@ -37,6 +42,7 @@ export function Sharing({ view, shared, onChange }: { view: CaseView; shared: bo
     } catch (error) {
       setProblem(error instanceof MomenError && error.problem === "signed_out" ? "signedOut" : "failed");
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -68,23 +74,23 @@ export function Sharing({ view, shared, onChange }: { view: CaseView; shared: bo
           <p className="muted">{copy.addRecruiterNote}</p>
           <label className="field">
             {copy.recruiterName}
-            <input className="input" value={name} maxLength={120} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+            <input className="input" value={name} aria-invalid={refused.name || undefined} aria-describedby={refused.name ? "sharing-problem" : undefined} maxLength={120} autoComplete="off" onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="field">
             {copy.recruiterLicence}
-            <input className="input" value={licence} maxLength={60} autoComplete="off" onChange={(e) => setLicence(e.target.value)} />
+            <input className="input" value={licence} aria-invalid={refused.licence || undefined} aria-describedby={refused.licence ? "sharing-problem" : undefined} maxLength={60} autoComplete="off" onChange={(e) => setLicence(e.target.value)} />
           </label>
         </details>
       )}
 
-      <button type="button" role="switch" aria-checked={shared} aria-busy={busy} className={styles.switch} onClick={change}>
+      <button type="button" role="switch" aria-checked={shared} aria-busy={busy} aria-disabled={busy} className={styles.switch} onClick={change}>
         <span>{copy.switch}</span>
         <span className={styles.track} aria-hidden="true">
           <span className={styles.knob} />
         </span>
       </button>
       <p className="muted">{shared ? copy.offMeans : copy.onMeans}</p>
-      <div role="alert">{problem && <p className="error">{copy.problems[problem]}</p>}</div>
+      <div role="alert">{problem && <p id="sharing-problem" className="error">{copy.problems[problem]}</p>}</div>
     </section>
   );
 }

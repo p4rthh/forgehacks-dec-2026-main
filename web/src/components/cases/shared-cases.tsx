@@ -45,7 +45,7 @@ export function SharedCases({ cases }: { cases: SharedView[] }) {
                 <Link href={`/cases/${c.id}`} className={styles.row}>
                   <div className={styles.change}>
                     <span className={styles.caseName}>
-                      {copy.caseTitle(c.id)}
+                      {copy.caseTitle(c.id)}{" "}
                       <span className={styles.status} data-status={c.status}>
                         {copy.status[c.status]}
                       </span>

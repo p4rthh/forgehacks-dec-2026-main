@@ -88,7 +88,9 @@ const DETAIL_FIELDS = `${CASE_FIELDS} facts { ${FACT_COLUMNS.join(" ")} }`;
 
 /** With the compared terms, so a list can say what changed without asking again for each case. */
 function savedDetail(row: DetailRow, sharedAt?: string): SavedCaseDetail {
-  return { ...savedCase(row, sharedAt), ...restoreComparison(row.facts ?? []) };
+  // Without its terms a case would look like one with no changes.
+  if (!row.facts) throw new MomenError("failed");
+  return { ...savedCase(row, sharedAt), ...restoreComparison(row.facts) };
 }
 
 interface ShareRow {

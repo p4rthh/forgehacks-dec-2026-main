@@ -6,7 +6,7 @@ export function nextPath(value: string | null): string {
   try {
     const base = "http://samedeal.invalid";
     const url = new URL(value, base);
-    if (!value.startsWith("/") || url.origin !== base || url.pathname.startsWith("//") || url.pathname === "/login") return HOME;
+    if (!value.startsWith("/") || url.origin !== base || url.pathname.startsWith("//") || /^\/login\/*$/.test(url.pathname)) return HOME;
     return url.pathname + url.search + url.hash;
   } catch {
     return HOME;

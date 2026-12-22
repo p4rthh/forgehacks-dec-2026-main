@@ -165,6 +165,17 @@
   min-height: 11rem;
 }
 
+.emptyPicture[data-locked] {
+  padding-top: var(--folder-tab);
+}
+
+.emptyFolder svg {
+  width: 5rem;
+  height: 5rem;
+  margin: auto;
+  color: var(--cobalt);
+}
+
 /* The staff list */
 
 .list {

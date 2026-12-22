@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { loginHref } from "@/components/account-link";
+import { LockIcon } from "./icons";
 import { Screen } from "@/components/screen";
 import { useLanguage } from "@/components/language";
 import type { Request } from "./use-request";
@@ -36,6 +37,7 @@ export function Waiting({
   if (request.state === "signedOut") {
     return (
       <Screen ground="cobalt" className={styles.middle}>
+        <div className={styles.empty}>
         <div className={styles.message}>
           <h1>{t.cases.logInTitle}</h1>
           <p className="lead">{t.cases.logInText}</p>
@@ -48,14 +50,21 @@ export function Waiting({
             </Link>
           </div>
         </div>
+        {/* A folder that is locked. */}
+        <div className={styles.emptyPicture} data-locked aria-hidden="true">
+          <div className={`${styles.folder} ${styles.emptyFolder}`}>
+            <LockIcon />
+          </div>
+        </div>
+        </div>
       </Screen>
     );
   }
   return (
     <Screen ground="cobalt" className={styles.middle}>
-      <div className={styles.message} role="alert">
+      <div className={styles.message}>
         <h1>{t.cases.errorTitle}</h1>
-        <p className="lead">{request.offline ? t.cases.errorOffline : t.cases.errorOther}</p>
+        <p className="lead" role="alert">{request.offline ? t.cases.errorOffline : t.cases.errorOther}</p>
         <div className={styles.actions}>
           <button type="button" className="button primary" onClick={retry}>
             {t.cases.tryAgain}

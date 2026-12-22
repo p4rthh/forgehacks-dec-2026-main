@@ -45,10 +45,17 @@ export function Login() {
   const usernameField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Set at once, unlike state, so a double tap cannot send twice. */
+  const sending = useRef(false);
+  const here = useRef(true);
 
   useEffect(() => {
+    here.current = true;
     setAlready(!!momen?.session());
-    return () => clearTimeout(leaving.current);
+    return () => {
+      here.current = false;
+      clearTimeout(leaving.current);
+    };
   }, []);
 
   const mood: FoxMood =
@@ -61,7 +68,7 @@ export function Login() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!momen || state !== "ready") return;
+    if (!momen || sending.current) return;
     const name = username.trim();
     if (!name || !password) {
       fail("empty");
@@ -69,14 +76,18 @@ export function Login() {
       return;
     }
     setProblem(null);
+    sending.current = true;
     setState("sending");
     try {
       await (isNew ? momen.signUp(name, password) : momen.signIn(name, password));
     } catch (error) {
+      sending.current = false;
       setState("ready");
       fail(problemOf(error));
       return;
     }
+    // The person may have gone to another screen meanwhile: leave them there.
+    if (!here.current) return;
     setState("in");
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     leaving.current = setTimeout(() => router.push(next), calm ? 0 : DRAWER_MS);
@@ -120,9 +131,10 @@ export function Login() {
         <h1 className={styles.title}>{isNew ? copy.titleUp : copy.titleIn}</h1>
         <p className={styles.why}>{copy.why}</p>
         <form onSubmit={submit} noValidate className={styles.form}>
-          <label className={styles.field}>
-            <span>{copy.username}</span>
+          <div className={styles.field}>
+            <label htmlFor="username">{copy.username}</label>
             <input
+              id="username"
               ref={usernameField}
               name="username"
               autoComplete="username"
@@ -141,7 +153,7 @@ export function Login() {
                 {copy.usernameHelp}
               </small>
             )}
-          </label>
+          </div>
           <div className={styles.field}>
             <label htmlFor="password">{copy.password}</label>
             <div className={styles.secret}>
@@ -164,8 +176,7 @@ export function Login() {
               <button
                 type="button"
                 className={styles.show}
-                aria-pressed={shown}
-                aria-label={copy.showLabel}
+                aria-label={shown ? copy.hideLabel : copy.showLabel}
                 // Keeps the field, and the phone's keyboard, where they are.
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setShown(!shown)}
@@ -187,6 +198,7 @@ export function Login() {
         <button
           type="button"
           className={styles.quiet}
+          disabled={state !== "ready"}
           onClick={() => {
             setIsNew(!isNew);
             setProblem(null);

@@ -88,6 +88,7 @@ const en = {
     show: "Show",
     hide: "Hide",
     showLabel: "Show password",
+    hideLabel: "Hide password",
     noResetTitle: "Write your password down.",
     noReset: "We cannot reset it. If you forget it, you cannot open your saved checks again.",
     submitIn: "Log in",
@@ -589,6 +590,7 @@ const en = {
 
     brief: {
       title: "Brief",
+      jump: "Go to the brief",
       none: "There is no draft brief for this case. The tool that writes drafts is not connected to this site yet.",
       draft: "Draft. Check it before you use it.",
       edit: "Edit",
@@ -657,6 +659,7 @@ const hi: Copy = {
     show: "दिखाएँ", // REVIEW
     hide: "छिपाएँ", // REVIEW
     showLabel: "पासवर्ड दिखाएँ", // REVIEW
+    hideLabel: "पासवर्ड छिपाएँ", // REVIEW
     noResetTitle: "अपना पासवर्ड लिखकर रख लें।", // REVIEW
     noReset: "हम इसे बदल नहीं सकते। भूल गए, तो अपनी सेव की हुई जाँचें फिर नहीं खोल पाएँगे।", // REVIEW
     submitIn: "लॉग इन करें", // REVIEW
@@ -1137,6 +1140,7 @@ const hi: Copy = {
 
     brief: {
       title: "संक्षिप्त विवरण", // REVIEW
+      jump: "संक्षिप्त विवरण पर जाएँ", // REVIEW
       none: "इस मामले का कोई मसौदा नहीं है। मसौदा लिखने वाला टूल अभी इस साइट से जुड़ा नहीं है।", // REVIEW
       draft: "मसौदा। इस्तेमाल से पहले जाँच लें।", // REVIEW
       edit: "बदलें", // REVIEW

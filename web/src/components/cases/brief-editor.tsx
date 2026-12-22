@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckIcon, CopyIcon } from "@/components/icons";
 import { useLanguage } from "@/components/language";
 import type { Lang } from "@/copy";
@@ -22,17 +22,36 @@ const linesOf = (text: string) => text.split("\n").map((l) => l.trim()).filter(B
 export function BriefEditor({ brief }: { brief: Brief | null }) {
   const { lang, t } = useLanguage();
   const copy = t.cases.brief;
-  const [parts, setParts] = useState(() => (brief ? partsOf(brief, lang) : []));
+  // One text for each language, so switching the language and back loses nothing.
+  const [texts, setTexts] = useState(() => ({ en: brief ? partsOf(brief, "en") : [], hi: brief ? partsOf(brief, "hi") : [] }));
+  const parts = texts[lang];
   const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [approvedBy, setApprovedBy] = useState<string | null>(null);
+  /** Each language is its own text, so a person approves each one. */
+  const [approvals, setApprovals] = useState<Record<Lang, string | null>>({ en: null, hi: null });
+  const approvedBy = approvals[lang];
+  const setApprovedBy = (by: string | null) => setApprovals((all) => ({ ...all, [lang]: by }));
   const [needsName, setNeedsName] = useState(false);
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const justApproved = useRef(false);
+
+  useEffect(() => {
+    setCopied(null);
+    setEditing(null);
+  }, [lang]);
+
+  // The approve button goes away once used; the next thing to do takes the focus.
+  useEffect(() => {
+    if (justApproved.current) copyButton.current?.focus();
+    justApproved.current = false;
+  }, [approvedBy]);
 
   if (!brief) return <p className={`card ${styles.noBrief}`}>{copy.none}</p>;
 
   function edit(id: string, text: string) {
-    setParts(parts.map((p) => (p.id === id ? { ...p, text } : p)));
+    setTexts((all) => ({ ...all, [lang]: all[lang].map((p) => (p.id === id ? { ...p, text } : p)) }));
     setApprovedBy(null);
     setCopied(null);
   }
@@ -40,7 +59,8 @@ export function BriefEditor({ brief }: { brief: Brief | null }) {
   function approve(event: FormEvent) {
     event.preventDefault();
     setNeedsName(!name.trim());
-    if (!name.trim()) return;
+    if (!name.trim()) return nameField.current?.focus();
+    justApproved.current = true;
     setEditing(null);
     setApprovedBy(name.trim());
   }
@@ -69,7 +89,7 @@ export function BriefEditor({ brief }: { brief: Brief | null }) {
             <button
               type="button"
               className="text-button"
-              aria-describedby={`part-${part.id}`}
+              aria-label={`${editing === part.id ? copy.doneEditing : copy.edit}: ${part.title}`}
               onClick={() => setEditing(editing === part.id ? null : part.id)}
             >
               {editing === part.id ? copy.doneEditing : copy.edit}
@@ -101,8 +121,10 @@ export function BriefEditor({ brief }: { brief: Brief | null }) {
           <label className="field">
             {copy.yourName}
             <input
+              ref={nameField}
               className="input"
               value={name}
+              aria-describedby={needsName ? "name-needed" : undefined}
               autoComplete="name"
               aria-invalid={needsName || undefined}
               onChange={(e) => {
@@ -111,7 +133,7 @@ export function BriefEditor({ brief }: { brief: Brief | null }) {
               }}
             />
           </label>
-          <div role="alert">{needsName && <p className="error">{copy.nameNeeded}</p>}</div>
+          <div role="alert">{needsName && <p id="name-needed" className="error">{copy.nameNeeded}</p>}</div>
           <button type="submit" className="button primary">
             <CheckIcon />
             {copy.approve}
@@ -119,10 +141,13 @@ export function BriefEditor({ brief }: { brief: Brief | null }) {
         </form>
       ) : (
         <div className={styles.approve}>
-          <button type="button" className="button primary" onClick={copyText}>
+          <button ref={copyButton} type="button" className="button primary" onClick={copyText}>
             <CopyIcon />
             {copied === "yes" ? copy.copied : copy.copy}
           </button>
+          <span role="status" className="visually-hidden">
+            {copied === "yes" && copy.copied}
+          </span>
           <div role="alert">{copied === "failed" && <p className="error">{copy.copyFailed}</p>}</div>
         </div>
       )}
@@ -131,12 +156,21 @@ export function BriefEditor({ brief }: { brief: Brief | null }) {
   );
 }
 
+/** "ilo.org, page 5", so links that look alike do not sound alike. */
+function sourceName(address: string): string {
+  // A person can type anything here while editing.
+  if (!URL.canParse(address)) return address;
+  const { hostname, hash } = new URL(address);
+  const page = /page=(\d+)/.exec(hash)?.[1];
+  return hostname.replace(/^www\./, "") + (page ? `, ${page}` : "");
+}
+
 /** A long web address inside a sentence becomes a short link. The copied text keeps the address. */
 function Sentence({ text, link }: { text: string; link: string }) {
   const pieces = text.split(/\((https:\/\/[^\s)]+)\)/);
   return pieces.map((piece, i) =>
     i % 2 ? (
-      <a key={i} href={piece} target="_blank" rel="noreferrer">
+      <a key={i} href={piece} target="_blank" rel="noreferrer" aria-label={`${link}: ${sourceName(piece)}`}>
         ({link})
       </a>
     ) : (

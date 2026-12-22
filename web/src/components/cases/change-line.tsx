@@ -4,7 +4,7 @@ import { ArrowIcon } from "@/components/icons";
 import { useLanguage } from "@/components/language";
 import { formatValue } from "@/components/format";
 import type { ComparedFact, Fact } from "@/lib/api/types";
-import { biggestChange, type CaseView } from "./model";
+import { biggestChange, unreadCount, type CaseView } from "./model";
 import styles from "./change-line.module.css";
 
 /** What a case comes down to: the term, what was promised, and what the contract says. Amber marks the new value. */
@@ -14,7 +14,7 @@ export function ChangeLine({ view, size, as: Name = "h2" }: { view: CaseView; si
 
   if (!row) {
     // Never "no changes" while a term went unread (docs/product-rules.md, rule 3).
-    const unread = view.facts.filter((f) => f.status === "cannot_verify").length;
+    const unread = unreadCount(view.facts);
     const nothing = !view.facts.some((f) => f.status === "same");
     const title = unread ? t.cases.unread(unread) : nothing ? t.cases.nothingCompared : t.cases.noChange;
     const note = unread ? t.cases.unreadNote : nothing ? t.cases.nothingComparedNote : t.cases.noChangeNote;

@@ -35,13 +35,15 @@ export function LoginCanvas({ spot, mood, watching, typed, errors }: Props) {
       const mine = ++run;
       scene.current?.dispose();
       scene.current = null;
+      // The mood is sent again once the new one is ready; if there is none, the drawn fox shows.
+      setReady(false);
       try {
         const { createLoginScene } = await import("./login-scene");
         if (mine !== run || !canvas.current || !spot.current) return;
         scene.current = createLoginScene(canvas.current, {
           spot: spot.current,
           still: motion.matches,
-          onReady: () => setReady(true),
+          onReady: () => mine === run && setReady(true),
         });
       } catch {
         // No WebGL, or the file did not load: the form is the page.

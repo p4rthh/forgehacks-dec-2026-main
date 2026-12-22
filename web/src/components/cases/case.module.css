@@ -75,9 +75,18 @@
   transition: background-color var(--quick) ease;
 }
 
+.segments button[aria-disabled="true"] {
+  opacity: 0.7;
+}
+
 .segments button[aria-pressed="true"] {
   background: var(--white);
   color: var(--ink);
+}
+
+/* On a desktop the brief is already in sight, beside the terms. */
+.jump {
+  display: none;
 }
 
 /* Below: two columns on a desktop, one on anything narrower. */
@@ -292,6 +301,7 @@
 }
 
 .partHead button {
+  flex: none;
   min-height: var(--tap-target);
   margin-right: calc(-1 * var(--space-3));
   color: var(--color-link);
@@ -342,6 +352,11 @@
 
   .worker .side {
     order: 0;
+  }
+
+  .jump {
+    display: inline-flex;
+    margin-top: var(--space-5);
   }
 }
 

@@ -90,7 +90,7 @@ export function createMomenMock() {
     if (query.includes("delete_case_share")) {
       const found = mine(v.id);
       if (found) found.share = v.object ? { ...v.object, created_at: "2026-12-22T09:00:00Z" } : null;
-      return { data: { delete_case_share: { affected_rows: 1 } } };
+      return { data: { delete_case_share: { affected_rows: found ? 1 : 0 } } };
     }
     if (query.includes("update_saved_case")) {
       const found = support && cases.find((c) => c.id === v.id && c.share);

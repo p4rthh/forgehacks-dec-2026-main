@@ -1,6 +1,6 @@
 import type { ComparedFact, FactName, WarningSign } from "@/lib/api/types";
 import { api } from "@/lib/api/client";
-import { momen, recruiterKey, type CaseCountry, type HandlingStatus, type SavedCaseDetail, type SharedCase } from "@/lib/momen";
+import { momen, MomenError, recruiterKey, type CaseCountry, type HandlingStatus, type SavedCaseDetail, type SharedCase } from "@/lib/momen";
 
 /** One case as the screens show it, wherever it came from. */
 export interface CaseView {
@@ -57,6 +57,11 @@ function seriousness(row: ComparedFact): number | null {
   // Only in the contract, for example that the employer keeps the passport.
   if (row.status === "missing" && row.contract.status === "read") return 3;
   return null;
+}
+
+/** Terms where either document could not be read. */
+export function unreadCount(facts: ComparedFact[]): number {
+  return facts.filter((f) => [f.status, f.promise.status, f.contract.status].includes("cannot_verify")).length;
 }
 
 /** The one row a card leads with. Null when nothing differs, or nothing could be read. */
@@ -138,8 +143,16 @@ export type OpenedCase = { as: "worker"; view: CaseView } | { as: "support"; vie
 
 /** A shared case for the support group; otherwise the person's own. Null when it is not theirs to see. */
 export async function loadCase(id: string): Promise<OpenedCase> {
+  if (momen && !momen.session()) throw new MomenError("signed_out");
   if (!momen || momen.session()?.isSupport) {
-    const view = (await loadShared()).find((c) => c.id === id);
+    // A helper who shared a case of their own still needs its sharing switch and delete.
+    const [shared, own] = await Promise.allSettled([loadShared(), momen ? loadMine() : []]);
+    const mine = own.status === "fulfilled" && own.value.find((c) => c.id === id);
+    if (mine) return { as: "worker", view: mine };
+    // Their own case opens even if the shared list did not. Anything else needs both answers.
+    if (own.status === "rejected") throw own.reason;
+    if (shared.status === "rejected") throw shared.reason;
+    const view = shared.value.find((c) => c.id === id);
     if (view) return { as: "support", view };
   }
   if (!momen || !/^\d{1,15}$/.test(id)) return null;

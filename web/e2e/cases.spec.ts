@@ -164,8 +164,15 @@ test("a person edits and approves the brief, and a later edit takes the approval
   await expect(page.getByText("Approved by Invented Helper")).toBeVisible();
   await expect(page.getByText("My own first line")).toBeVisible();
 
+  // Looking at the other language and back loses nothing.
+  await page.getByRole("button", { name: "हिन्दी" }).click();
+  await page.getByRole("button", { name: "English" }).click();
+  await expect(page.getByText("Approved by Invented Helper")).toBeVisible();
+
   await page.getByRole("button", { name: "Edit" }).first().click();
-  await page.getByRole("textbox", { name: "Summary" }).fill("Changed again");
+  await page.getByRole("textbox", { name: "Summary" }).fill("Changed again (https://)");
+  await page.getByRole("button", { name: "Done: Summary" }).click();
+  await expect(page.getByText("Changed again")).toBeVisible();
   await expect(page.getByText("Draft. Check it before you use it.")).toBeVisible();
 });
 
