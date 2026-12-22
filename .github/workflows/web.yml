@@ -32,6 +32,9 @@ jobs:
       - run: npm run error-codes:check
       # Saved cases: stripping and the Momen client, offline. CI never calls Momen.
       - run: npm run test:momen
+      # The clients of the check service against its real replies, offline. Fails if api/ or engine/
+      # changed a reply and src/lib/service-replies.json was not rebuilt.
+      - run: npm run test:service
       - run: npm run build
       # The same app pointed at the check service on port 8766: mocked in e2e/upload.spec.ts,
       # real in e2e/endpoint.spec.ts.

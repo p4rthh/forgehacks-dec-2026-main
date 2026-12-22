@@ -39,6 +39,8 @@ export interface Fact {
   page: number | null;
   reading_a: FactValue;
   reading_b: FactValue;
+  /** True when code calculated the value from other facts instead of reading it. */
+  worked_out?: boolean;
 }
 
 export interface QualityIssue {
