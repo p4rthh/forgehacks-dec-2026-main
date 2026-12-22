@@ -124,6 +124,9 @@ def _cash_total(basic: Fact, allowance: Fact) -> tuple[Decimal, str, str] | None
     extra = _money(allowance)
     if extra is not None and extra[1:] == (currency, period):
         return amount + extra[0], currency, period
+    # Zero with no currency (e.g. "No allowances") adds nothing to basic pay.
+    if allowance["unit"] is None and _number(allowance["value"]) == 0:
+        return base
     # Benefits given instead of cash leave the cash total at basic pay.
     return base if in_kind_benefits(allowance["value"]) else None
 

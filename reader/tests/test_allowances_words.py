@@ -167,3 +167,52 @@ def test_exact_no_allowances_with_basic_and_same_unit_clears_contract_total() ->
     facts = {f.fact: f for f in verify_dual_readings(a, a)}
     assert (facts["allowances"].status, facts["allowances"].value) == ("read", 0)
     assert facts["total_pay"].status == "not_stated"
+
+
+def test_unitless_no_allowances_works_out_total_pay_end_to_end() -> None:
+    from engine.compare import compare
+
+    promise_text = "Basic 1500 AED/month. No allowances."
+    p_raw = _reading(RawFactExtraction(fact="allowances", status="read", value="no allowances", unit=None, source_text="No allowances", page=1))
+    p_raw["basic_pay"] = RawFactExtraction(fact="basic_pay", status="read", value=1500, unit="AED/month", source_text="Basic 1500 AED/month", page=1)
+    p_a = CallableAdapter(lambda _p, _m, _l: p_raw, family="gemini", model_id="a")
+    p_b = CallableAdapter(lambda _p, _m, _l: p_raw, family="claude", model_id="b")
+    promise_reading = read_promise(text=promise_text, adapter_a=p_a, adapter_b=p_b).to_dict()
+
+    contract_facts = verify_dual_readings(p_raw, p_raw)
+    contract_by_name = {f.fact: f for f in contract_facts}
+    assert (contract_by_name["allowances"].status, contract_by_name["allowances"].value, contract_by_name["allowances"].unit) == ("read", 0, None)
+    assert contract_by_name["total_pay"].status == "not_stated"
+    contract_reading = {"document_type": "contract", "facts": [f.to_dict() for f in contract_facts]}
+
+    total = next(row for row in compare(promise_reading, contract_reading) if row["fact"] == "total_pay")
+    assert total["status"] == "same"
+    for side in ("promise", "contract"):
+        assert (total[side]["status"], total[side]["value"], total[side]["unit"]) == ("read", 1500.0, "AED/month")
+        assert total[side]["worked_out"] is True
+
+
+def test_no_allowances_disagreeing_with_free_housing_is_cannot_verify() -> None:
+    raw_zero = RawFactExtraction(fact="allowances", status="read", value="No allowances", unit=None, source_text="No allowances", page=1)
+    raw_housing = RawFactExtraction(fact="allowances", status="read", value="free housing", unit=None, source_text="Free housing provided", page=1)
+    fact = _verify_pair(raw_zero, raw_housing)
+    assert fact.status == "cannot_verify"
+    assert fact.value is None
+
+
+@pytest.mark.parametrize(
+    "allow_val,allow_unit,quote,expected_allow_status",
+    [
+        (300, None, "300", "read"),
+        (0, "SAR/month", "0 SAR", "read"),
+        (False, None, "No allowances", "cannot_verify"),
+    ],
+)
+def test_non_zero_or_mismatched_unit_allowance_still_refuses_contract_total(
+    allow_val, allow_unit, quote, expected_allow_status
+) -> None:
+    a = _reading(RawFactExtraction(fact="allowances", status="read", value=allow_val, unit=allow_unit, source_text=quote, page=1))
+    a["basic_pay"] = RawFactExtraction(fact="basic_pay", status="read", value=1500, unit="AED/month", source_text="Basic 1500 AED", page=1)
+    facts = {f.fact: f for f in verify_dual_readings(a, a)}
+    assert facts["allowances"].status == expected_allow_status
+    assert facts["total_pay"].status == "cannot_verify"

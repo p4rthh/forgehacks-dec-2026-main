@@ -1204,6 +1204,16 @@ def _refuse_silent_form_lines(facts: dict[str, Fact], silent_in_both: set[str]) 
         fact.status = "cannot_verify"
 
 
+def _is_unitless_zero_allowance(allowance: Fact) -> bool:
+    return (
+        allowance.status == "read"
+        and allowance.unit is None
+        and isinstance(allowance.value, (int, float))
+        and not isinstance(allowance.value, bool)
+        and allowance.value == 0
+    )
+
+
 def _refuse_unverified_total(facts: dict[str, Fact]) -> None:
     """A total with no printed line is only as good as the pay lines behind it.
 
@@ -1220,6 +1230,7 @@ def _refuse_unverified_total(facts: dict[str, Fact]) -> None:
         basic.status == "read"
         and allowances.status == "read"
         and allowances.value != "free housing"
+        and not _is_unitless_zero_allowance(allowances)
         and basic.unit != allowances.unit
     )
     if parts_unverified or cannot_add:
