@@ -129,6 +129,8 @@ class _ModelCall:
             if observer is not None:
                 meta = getattr(adapter, "last_call_meta", None) or {}
                 outcome = "ok" if self._error is None else type(self._error).__name__
+                if isinstance(self._error, HTTPError):
+                    outcome = f"HTTPError {self._error.code}"  # never the body: it can quote input
                 observer(self.model.name, monotonic() - started, outcome, meta.get("usage"))
         finally:
             self._done.set()
