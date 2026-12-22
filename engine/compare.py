@@ -76,6 +76,43 @@ def is_free_housing(value: FactValue) -> bool:
     )
 
 
+_BENEFITS = {
+    "housing": "housing", "accommodation": "housing", "food": "food", "meals": "food",
+    "transportation": "transport", "transport": "transport",
+}
+_BENEFIT = "(?:" + "|".join(_BENEFITS) + ")"
+_BENEFITS_RE = re.compile(
+    rf"(?:free )?{_BENEFIT}(?:(?: and | ?& ?| ?, ?){_BENEFIT})*(?: provided)?(?: at no cost)?"
+)
+
+
+def in_kind_benefits(value: FactValue) -> frozenset[str]:
+    """Return benefits given instead of cash, or nothing when the wording does not plainly say so."""
+    if is_free_housing(value):
+        return frozenset({"housing"})
+    if not isinstance(value, str):
+        return frozenset()
+    text = _text(value).rstrip(".")
+    free = text.startswith("free ") or text.endswith((" provided", " provided at no cost"))
+    if not free or not _BENEFITS_RE.fullmatch(text):
+        return frozenset()
+    return frozenset(_BENEFITS[word] for word in re.findall(_BENEFIT, text))
+
+
+def _benefit_hides_direction(promised: Fact, contracted: Fact, direction: int) -> bool:
+    """True when differing cash totals cannot show whether pay got better (-1) or worse (1)."""
+    if direction == 0:
+        return False  # the figure did not move; the allowances row reports the swap
+    before = in_kind_benefits(promised["value"]) if _read(promised) else frozenset()
+    after = in_kind_benefits(contracted["value"]) if _read(contracted) else frozenset()
+    lost, gained = before - after, after - before
+    if lost:
+        # Less cash with nothing new in return is still a proven loss.
+        return bool(gained) or direction < 0
+    cash = _money(promised) if _read(promised) else None
+    return bool(gained) and cash is not None and cash[0] > 0
+
+
 def _derive_total(facts: dict[FactName, Fact]) -> None:
     if facts.get("total_pay", _unverified_fact("total_pay"))["status"] != "not_stated":
         return
@@ -90,7 +127,7 @@ def _derive_total(facts: dict[FactName, Fact]) -> None:
     amount, currency, period = base_money
     if extra is not None and extra[1:] == (currency, period):
         amount += extra[0]
-    elif not is_free_housing(allowance["value"]):
+    elif not in_kind_benefits(allowance["value"]):
         return
     # A derived cash total cites both inputs and has no direct dual-read values.
     facts["total_pay"] = {
@@ -329,7 +366,9 @@ def _schedule_direction_uncertain(a: Fact, b: Fact, off_a: Fact, off_b: Fact) ->
     return weekly_b > weekly_a and weekly_b * work_a < weekly_a * work_b
 
 
-def _compare_row(row: ComparedFact, off_a: Fact, off_b: Fact) -> None:
+def _compare_row(
+    row: ComparedFact, off_a: Fact, off_b: Fact, perks_a: Fact, perks_b: Fact,
+) -> None:
     name, a, b = row["fact"], row["promise"], row["contract"]
     if "cannot_verify" in (a["status"], b["status"]):
         row["status"] = "cannot_verify"
@@ -337,12 +376,12 @@ def _compare_row(row: ComparedFact, off_a: Fact, off_b: Fact) -> None:
     if not (_read(a) and _read(b)):
         return
     if name in MONEY_FACTS:
-        left_in_kind, right_in_kind = is_free_housing(a["value"]), is_free_housing(b["value"])
+        left_in_kind, right_in_kind = in_kind_benefits(a["value"]), in_kind_benefits(b["value"])
         if name == "allowances" and (left_in_kind or right_in_kind):
-            # Cash and housing are different benefits; their relative value is unknown.
-            if left_in_kind and right_in_kind:
+            # Cash and benefits, or two different benefits, have no known relative value.
+            if left_in_kind == right_in_kind:
                 direction = 0
-            elif _money(a) is not None or _money(b) is not None:
+            elif (left_in_kind and right_in_kind) or _money(a) is not None or _money(b) is not None:
                 row.update(status="changed", change_direction="undetermined")
                 return
             else:
@@ -353,6 +392,9 @@ def _compare_row(row: ComparedFact, off_a: Fact, off_b: Fact) -> None:
                 row["currency_rounding"] = rounding
         if direction is not None:
             direction = -direction
+            if name == "total_pay" and _benefit_hides_direction(perks_a, perks_b, direction):
+                row.update(status="changed", change_direction="undetermined")
+                return
     elif name == "job_title":
         left, right = normalized_job_title(a), normalized_job_title(b)
         if left is None or right is None:
@@ -389,11 +431,13 @@ def compare(promise: DocumentReading, contract: DocumentReading) -> list[Compare
     _derive_total(right)
     off_a = left.get("days_off", _unverified_fact("days_off"))
     off_b = right.get("days_off", _unverified_fact("days_off"))
+    perks_a = left.get("allowances", _unverified_fact("allowances"))
+    perks_b = right.get("allowances", _unverified_fact("allowances"))
     results: list[ComparedFact] = []
     for name in FACT_NAMES:
         a = left.get(name, _unverified_fact(name))
         b = right.get(name, _unverified_fact(name))
         row: ComparedFact = {"fact": name, "status": "missing", "promise": a, "contract": b}
-        _compare_row(row, off_a, off_b)
+        _compare_row(row, off_a, off_b, perks_a, perks_b)
         results.append(row)
     return results

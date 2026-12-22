@@ -18,7 +18,7 @@ from uuid import uuid4
 from api.formats import (
     FACT_NAMES, CaseRecord, CaseSummary, CheckResult, ComparedFact, Fact, RecruiterMatch, WarningSign,
 )
-from engine.compare import FX_RATES, fee_payer, is_free_housing, normalized_job_title
+from engine.compare import FX_RATES, fee_payer, in_kind_benefits, normalized_job_title
 from engine.warnings import INDICATOR_SOURCES
 
 
@@ -47,8 +47,9 @@ def _stored_fact(fact: Fact) -> Fact:
         title = normalized_job_title(fact)
         words = title.split() if title else []
         value = " ".join(words) if 1 <= len(words) <= 8 and all(word.isalpha() for word in words) else None
-    elif fact["fact"] == "allowances" and is_free_housing(value):
-        value = "free housing"
+    elif fact["fact"] == "allowances" and in_kind_benefits(value):
+        # Only the fixed benefit names are kept, so a saved case compares the same way again.
+        value = "free " + " and ".join(sorted(in_kind_benefits(value)))
     elif type(value) not in (int, float) or (isinstance(value, float) and not math.isfinite(value)):
         value = None
     unit = fact["unit"]

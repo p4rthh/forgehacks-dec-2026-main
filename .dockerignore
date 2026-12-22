@@ -1,0 +1,15 @@
+# Send the build only what the Dockerfile copies.
+*
+!api
+!engine
+!reader
+!testset/cases
+!testset/promises
+
+**/__pycache__
+**/.env*
+**/.readings-cache
+**/*.db
+**/*.sqlite3
+**/tests
+**/test_*.py

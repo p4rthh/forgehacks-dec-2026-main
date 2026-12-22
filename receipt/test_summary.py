@@ -10,6 +10,7 @@ import unittest
 from api.checks import check_readings
 from api.formats import FACT_NAMES, CheckResult, DocumentReading, Fact
 from receipt import build_receipt
+from receipt.summary import _STRINGS
 
 REPO = Path(__file__).resolve().parents[1]
 VERDICT_WORDS = re.compile(r"\b(?:scam|fraud|illegal|legal|safe|unsafe)\b", re.IGNORECASE)
@@ -116,7 +117,7 @@ class ReceiptSummaryTests(unittest.TestCase):
         self.assertEqual([r["fact"] for r in en["could_not_verify"]], ["probation_days"])
         self.assertEqual(
             {r["fact"] for r in en["not_mentioned"]},
-            {"allowances", "total_pay", "contract_length_months"},
+            {"allowances", "total_pay", "contract_length_months", "recruitment_fee_amount"},
         )
 
         # Bilingual parity on all fact lists, warnings, rules, and contacts.
@@ -410,6 +411,81 @@ class ReceiptSummaryTests(unittest.TestCase):
         self.assertIn("ILO Source 0", en["whatsapp_text"])
         self.assertIn("...and 1 more items in full summary.", en["whatsapp_text"])
         self.assertIn("...और पूरे सारांश में 1 और बातें हैं।", hi["whatsapp_text"])
+
+    def test_recruitment_fee_amount_is_never_dropped(self) -> None:
+        base = {"basic_pay": _fact("basic_pay", "read", 1800, "SAR/month")}
+
+        def fee(status: str, value=None, unit: str | None = None) -> DocumentReading:
+            return _reading(base, extra_facts=[_fact("recruitment_fee_amount", status, value, unit)])
+
+        # Under the published cap, so no rule line can stand in for the change.
+        raised = _result(fee("read", 0, "INR"), fee("read", 20000, "INR"))
+        for lang, shown in (("en", "No fee -> Contract 20,000 INR"), ("hi", "कोई फ़ीस नहीं -> अनुबंध 20,000 INR")):
+            receipt = build_receipt(raised, lang)
+            self.assertEqual([r["fact"] for r in receipt["changed"]], ["recruitment_fee_amount"])
+            self.assertIn(shown, receipt["whatsapp_text"])
+            self.assertIsNone(receipt["clean_note"])
+
+        unverified = build_receipt(_result(_reading(base), fee("cannot_verify")), "en")
+        self.assertEqual([r["fact"] for r in unverified["could_not_verify"]], ["recruitment_fee_amount"])
+        self.assertIsNone(unverified["clean_note"])
+
+        # Free text in a fee value is never echoed.
+        text = build_receipt(_result(fee("read", "pay Mr Invented Agent", "INR"), _reading(base)), "en")
+        self.assertNotIn("Invented Agent", json.dumps(text, ensure_ascii=False))
+
+    def test_clean_note_needs_a_compared_term_and_no_contract_only_term(self) -> None:
+        self.assertIsNone(build_receipt(_result(_reading(), _reading()), "en")["clean_note"])
+
+        base = {"basic_pay": _fact("basic_pay", "read", 1800, "SAR/month")}
+        added = {**base, "deductions_permitted": _fact("deductions_permitted", "read", True)}
+        for lang, line in (("en", "Pay deductions: Only in contract (Yes)"), ("hi", "वेतन से कटौती: सिर्फ़ अनुबंध में (हाँ)")):
+            receipt = build_receipt(_result(_reading(base), _reading(added)), lang)
+            self.assertIsNone(receipt["clean_note"])
+            self.assertIn(line, receipt["whatsapp_text"])
+
+    def test_three_decimal_currency_is_not_rounded(self) -> None:
+        promise = _reading({"basic_pay": _fact("basic_pay", "read", 120.125, "KWD/month")})
+        contract = _reading({"basic_pay": _fact("basic_pay", "read", 120.005, "KWD/month")})
+        row = build_receipt(_result(promise, contract), "en")["changed"][0]
+        self.assertEqual((row["promised"], row["contract"]), ("120.125 KWD/month", "120.005 KWD/month"))
+
+    def test_engine_wording_is_translated_and_promise_side_is_named(self) -> None:
+        promise = _reading({
+            "passport_kept_by_employer": _fact("passport_kept_by_employer", "read", "worker keeps passport"),
+            "recruitment_fees_paid_by": _fact("recruitment_fees_paid_by", "read", "company"),
+            "days_off": _fact("days_off", "read", 6, "working days per week"),
+            "contract_length_months": _fact("contract_length_months", "read", "1 year"),
+            "basic_pay": _fact("basic_pay", "read", 1800, "SAR/month"),
+        })
+        contract = _reading({
+            "passport_kept_by_employer": _fact("passport_kept_by_employer", "read", "employer keeps passport"),
+            "recruitment_fees_paid_by": _fact("recruitment_fees_paid_by", "read", "job seeker"),
+            "days_off": _fact("days_off", "read", 7, "working days per week"),
+            "contract_length_months": _fact("contract_length_months", "read", 2, "years"),
+            "basic_pay": _fact("basic_pay", "read", 1800, "SAR/month"),
+        })
+        hi = build_receipt(_result(promise, contract), "hi")
+        rows = {row["fact"]: (row["promised"], row["contract"]) for row in hi["changed"]}
+        self.assertEqual(rows["passport_kept_by_employer"], ("नहीं", "हाँ"))
+        self.assertEqual(rows["recruitment_fees_paid_by"], ("कंपनी", "मज़दूर"))
+        self.assertEqual(rows["days_off"], ("हफ़्ते में 6 काम के दिन", "हफ़्ते में 7 काम के दिन"))
+        self.assertEqual(rows["contract_length_months"], ("1 साल", "2 साल"))
+        self.assertIn("भर्ती की फ़ीस मज़दूर देगा", " ".join(r["text"] for r in hi["rule_differences"]))
+
+        over_cap = _result(
+            _reading(extra_facts=[_fact("recruitment_fee_amount", "read", 50000, "INR")]), _reading(),
+        )
+        en_line = build_receipt(over_cap, "en")["rule_differences"][0]["text"]
+        hi_line = build_receipt(over_cap, "hi")["rule_differences"][0]["text"]
+        self.assertIn("Promise says 50,000 INR;", en_line)
+        self.assertNotIn("Contract says", en_line)
+        self.assertIn("वादा कहता है 50,000 INR;", hi_line)
+
+    def test_every_published_rule_has_a_hindi_translation(self) -> None:
+        rules = json.loads((REPO / "engine/corridor_rules.json").read_text(encoding="utf-8"))["rules"]
+        hindi = _STRINGS["hi"]["rules"]
+        self.assertEqual([r["id"] for r in rules if r["rule_says"] not in hindi], [])
 
 
 if __name__ == "__main__":
