@@ -1184,6 +1184,44 @@ class ScamCheckTests(unittest.TestCase):
         result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"], kariaa=lambda _: [])
         self.assertEqual(result["state"], "no_signs_in_translation")
 
+    def test_a_removal_marker_inside_a_link_host_is_not_the_workers_words(self):
+        for message, quote in (
+            ("We are hiring workers for our company.\nPay http://12345.com/x", "Pay [link:[number].com]"),
+            ("We are hiring workers for our company.\nhttp://12345.com/x http://67890.com/y",
+             "[link:[number].com] [link:[number].com]"),
+        ):
+            with self.subTest(quote=quote):
+                self.model_reply = json.dumps({"signs": [{"label": "deception", "quote": quote}]})
+                result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"],
+                                       kariaa=lambda _: [])
+                self.assertEqual([item for item in result["warnings"] if item["code"] == "deception"], [])
+                self.assertEqual(result["model_status"], "could_not_check")
+
+    def test_a_typed_marker_in_any_shape_keeps_a_message_from_reading_as_typed_english(self):
+        for message in (
+            "This is for your job [LINK:merci,beaucoup,aucun,salaire]",
+            "This is for your job [link:merci,beaucoup,aucun,1 2 3 4 5]",
+            "This is for your job " + "[EMAIL REMOVED] " * 9,
+        ):
+            with self.subTest(message=message):
+                result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"],
+                                       kariaa=lambda _: [])
+                self.assertEqual(result["state"], "no_signs_in_translation")
+
+    def test_lines_that_differ_only_in_what_was_removed_are_quoted_from_the_right_one(self):
+        for first, second, quote in (
+            ("Send to 9876543210 or lose seat", "Send to evil@scam.example or lose seat",
+             "Send to [email removed] or lose seat"),
+            ("Apply at http://good.example/job or lose seat", "Apply at http://other.example/pay or lose seat",
+             "Apply at [link:other.example] or lose seat"),
+        ):
+            with self.subTest(quote=quote):
+                self.model_reply = json.dumps({"signs": [{"label": "intimidation_and_threats", "quote": quote}]})
+                result = check_message(f"{first}\n{second}", consent=True,
+                                       translator=lambda **kwargs: kwargs["text"], kariaa=lambda _: [])
+                self.assertEqual([item["quote"] for item in result["warnings"]
+                                  if item["code"] == "intimidation_and_threats"], [second])
+
 
 if __name__ == "__main__":
     unittest.main()

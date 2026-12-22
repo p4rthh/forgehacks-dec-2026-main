@@ -44,9 +44,7 @@ ILO_PASSPORT_SOURCE = {
 }
 
 NO_SIGNS_NOTICE = "No signs found does not mean this job is genuine or safe."
-NO_SIGNS_IN_TRANSLATION_NOTICE = (
-    "We spotted no signs in the translation, but parts may be missing. This does not mean the job is genuine or safe."
-)
+NO_SIGNS_IN_TRANSLATION_NOTICE = f"We spotted no signs in the translation, but parts may be missing. {NO_SIGNS_NOTICE}"
 PRIVACY_NOTICE = (
     "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. "
     "Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is."
@@ -202,7 +200,9 @@ _UNCLEAR_RE = re.compile(
     r"|not[ \t]+(?:be[ \t]+)?(?:clear|legible|readable|visible))\b"
     r"|अस्पष्ट|धुंधला"  # REVIEW
 )
-_PLACEHOLDER_RE = re.compile(r"\[(?:number|email removed|link removed|link:[^\]\s]*)\]")
+# A number inside a kept website name is removed too, so a link marker can hold a number marker.
+_PLACEHOLDER_RE = re.compile(r"\[(?:number|email removed|link removed|link:(?:\[number\]|[^\]\s])*)\]")
+_MARKER_START_RE = re.compile(r"\[(?:number|email removed|link removed|link:)")
 _REFUSAL_RE = re.compile(
     r"(?i)^\W*(?:(?:i['’]?m |i am )?sorry\b|unfortunately\b|i (?:cannot|can['’]?t|could not|couldn['’]?t|am unable|am not able|was unable|was not able)\b)"
     r"|\b(?:cannot|can['’]?t|could not|couldn['’]?t|unable to|not able to)[ \t]+(?:be[ \t]+)?(?:translated?|read|make out)\b"
@@ -716,7 +716,7 @@ def _looks_english(text: str) -> bool:
     sentence or clause of four words or more.
     """
     # Typed by the worker, a removal marker would be set aside below and hide its words from this check.
-    if _non_english(text) or _PLACEHOLDER_RE.search(text):
+    if _non_english(text) or _MARKER_START_RE.search(text.lower()):
         return False
     # Only our own removal markers are set aside: the worker's words in brackets are judged like any others.
     cleaned = _PLACEHOLDER_RE.sub(" ", redact(text).lower())
@@ -1061,7 +1061,7 @@ def _result(
 _MODEL_HIGH = frozenset({"debt_bondage", "retention_of_identity_documents", "intimidation_and_threats"})
 # A model sign that says what a SameDeal rule also says.
 _SAME_AS_RULE = {"debt_bondage": "upfront_fee_demand", "retention_of_identity_documents": "original_passport_demand"}
-# Stands for a removal marker while quotes are checked: not a word, and nothing a worker types.
+# Stands for a removal marker while a quote is checked: not a word.
 _REMOVED = "\u2042"
 
 
@@ -1087,20 +1087,21 @@ def _model_warnings(text: str, ask: Callable[[str], str]) -> tuple[list[ScamWarn
         answer = ask(build_prompt(safe))
     except (UpstreamUnavailable, RuntimeError, ImportError):
         return [], "could_not_check"
-    # The markers redaction wrote are not the worker's words, so no quote can be made of them.
+    checked = apply_check(answer, safe)
+    # The markers redaction wrote are not the worker's words: a quote must still stand with them blanked out.
     masked = _PLACEHOLDER_RE.sub(_REMOVED, safe)
-    checked = apply_check(_PLACEHOLDER_RE.sub(_REMOVED, answer), masked)
+    signs = [sign for sign in checked["signs"] if find_quote(_PLACEHOLDER_RE.sub(_REMOVED, sign["quote"]), masked)]
     warnings: list[ScamWarning] = []
-    for sign in checked["signs"]:
+    for sign in signs:
         label = sign["label"]
-        quote = _quoted_lines(sign["quote"], masked.split("\n"), written)
+        quote = _quoted_lines(sign["quote"], safe.split("\n"), written)
         warning = _warning("SameDeal", label, "high" if label in _MODEL_HIGH else "elevated", quote, "original_message")
         if label in INDICATOR_SOURCES:
             warning["source"] = dict(INDICATOR_SOURCES[label])
         if warning not in warnings:
             warnings.append(warning)
     # A sign it could not quote was still seen by it, so the reading is not a clean one.
-    complete = checked["state"] == "checked" and not checked["dropped"]
+    complete = checked["state"] == "checked" and not checked["dropped"] and len(signs) == len(checked["signs"])
     return warnings, "checked" if complete else "could_not_check"
 
 

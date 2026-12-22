@@ -27,7 +27,7 @@ Note under the second button: SameDeal's own rules look only for three signs: be
 ## Under every result
 
 - Always show `privacy_notice`: **Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.**
-- For an empty result, always show `no_signs_notice`. It is **No signs found does not mean this job is genuine or safe.**, or for `no_signs_in_translation` **We spotted no signs in the translation, but parts may be missing. This does not mean the job is genuine or safe.**
+- For an empty result, always show `no_signs_notice`. It is **No signs found does not mean this job is genuine or safe.**, or for `no_signs_in_translation` **We spotted no signs in the translation, but parts may be missing. No signs found does not mean this job is genuine or safe.**
 - When `consent_given` is true and `model_status` is `could_not_check`, add: **This check was only partial: our AI model could not check this message.**
 - When `kariaa_status` is `not_sent`, add: **Only SameDeal's own rules ran. Nothing was checked by Kariaa.**
 - When `kariaa_status` is `not_sent` and `consent_given` is true, also add: **Your message may already have been sent to Adaption to put it into English.**
