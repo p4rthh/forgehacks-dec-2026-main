@@ -237,6 +237,105 @@ class JobMarketFlowAndEndpointTests(unittest.TestCase):
         finally:
             market.close()
 
+    def test_only_a_real_true_json_boolean_is_consent(self) -> None:
+        self.assertTrue(parse_request(_json_bytes({"job_title": "Driver", "country": "AE", "consent": True}), "application/json").consent)
+        for raw_consent in (None, False, "true", "false", "yes", 1, 0, [], {}):
+            payload: dict[str, object] = {"job_title": "Driver", "country": "AE"}
+            if raw_consent is not None:
+                payload["consent"] = raw_consent
+            with self.subTest(payload=payload):
+                self.assertFalse(parse_request(_json_bytes(payload), "application/json").consent)
+        self.assertFalse(parse_request(_json_bytes({"job_title": "Driver", "country": "AE", "consent": None}), "application/json").consent)
+
+    def test_without_consent_calls_no_kariaa_and_returns_normal_result(self) -> None:
+        calls: list[tuple[str, object]] = []
+
+        def fail_if_called(name: str, args: object) -> dict:
+            calls.append((name, args))
+            self.fail("Kariaa should not be called without consent")
+
+        def fail_check_post(text: str) -> list:
+            calls.append(("check_post", text))
+            self.fail("check_post should not be called without consent")
+
+        market = JobMarket(call=fail_if_called, check_post=fail_check_post)
+        try:
+            cases: list[dict[str, object]] = [
+                {"job_title": "Driver", "country": "AE"},
+                {"job_title": "Driver", "country": "AE", "consent": False},
+                {"job_title": "Driver", "country": "AE", "consent": "true"},
+                {"job_title": "Driver", "country": "AE", "consent": 1},
+                {"job_title": "Driver", "country": "AE", "consent": None},
+            ]
+            for payload in cases:
+                with self.subTest(payload=payload):
+                    res = market.lookup(_json_bytes(payload), "application/json")
+                    self.assertEqual(calls, [])
+                    self.assertFalse(res["invented"])
+                    self.assertIsNone(res["sent_to_kariaa"])
+                    self.assertEqual(res["pay"]["status"], "not_enough_data")
+                    self.assertEqual(res["pay"]["reason"], "consent_needed")
+                    self.assertIsNone(res["pay"]["range"])
+                    self.assertEqual(res["jobs"], {"status": "not_enough_data", "items": [], "dropped": None, "more_pending": False})
+                    notice_codes = [notice["code"] for notice in res["notices"]]
+                    self.assertIn("nothing_sent", notice_codes)
+                    self.assertIn("consent_needed", notice_codes)
+                    nothing_sent = next(notice for notice in res["notices"] if notice["code"] == "nothing_sent")
+                    self.assertEqual(nothing_sent["en"], "Nothing was sent to Kariaa.")
+        finally:
+            market.close()
+
+    def test_cache_does_not_answer_without_consent(self) -> None:
+        calls: list[tuple[str, dict]] = []
+
+        def fake_call(name: str, args: dict) -> dict:
+            calls.append((name, dict(args)))
+            if name == "estimate_pay":
+                return {
+                    "postings": 3, "typical_low": 2500, "typical_high": 3500,
+                    "currency": "AED", "period": "month", "scope": "Dubai, United Arab Emirates",
+                    "examples": [
+                        {"title": "Driver", "url": f"https://example.com/{i}", "location": "Dubai, UAE"}
+                        for i in range(3)
+                    ],
+                }
+            if name == "search_jobs":
+                return {
+                    "more_pending": False,
+                    "jobs": [{
+                        "job_id": "j1", "title": "Driver", "company": "Invented Co",
+                        "location": "Dubai, UAE", "url": "https://example.com/j1", "posted": "2026-12-01",
+                    }],
+                }
+            return {"description": "Driver role in Dubai with standard hours and monthly salary paid by bank transfer."}
+
+        market = JobMarket(call=fake_call, check_post=lambda _text: [])
+        try:
+            base = {
+                "job_title": "Driver", "country": "AE", "city": "Dubai",
+                "monthly_pay": 2200, "currency": "AED",
+            }
+            warmed = market.lookup(_json_bytes({**base, "consent": True}), "application/json")
+            self.assertEqual(warmed["pay"]["status"], "below_typical_range")
+            calls_after_warm = len(calls)
+
+            for no_consent in (base, {**base, "consent": False}, {**base, "consent": "true"}, {**base, "consent": 1}):
+                with self.subTest(payload=no_consent):
+                    res = market.lookup(_json_bytes(no_consent), "application/json")
+                    self.assertIsNone(res["sent_to_kariaa"])
+                    self.assertEqual(res["pay"]["status"], "not_enough_data")
+                    self.assertEqual(res["pay"]["reason"], "consent_needed")
+                    self.assertIsNone(res["pay"]["range"])
+                    self.assertEqual(res["jobs"]["items"], [])
+                    self.assertIn("nothing_sent", [n["code"] for n in res["notices"]])
+                    self.assertEqual(len(calls), calls_after_warm)
+
+            cached = market.lookup(_json_bytes({**base, "consent": True}), "application/json")
+            self.assertEqual(cached["pay"]["status"], "below_typical_range")
+            self.assertEqual(len(calls), calls_after_warm)
+        finally:
+            market.close()
+
     def test_only_role_and_location_sent_plus_cache_and_failure_handling(self) -> None:
         calls: list[tuple[str, dict]] = []
 
@@ -268,7 +367,7 @@ class JobMarketFlowAndEndpointTests(unittest.TestCase):
         try:
             body = _json_bytes({
                 "job_title": "Driver", "country": "AE", "city": "Dubai",
-                "monthly_pay": 2200, "currency": "AED",
+                "monthly_pay": 2200, "currency": "AED", "consent": True,
             })
             first = market.lookup(body, "application/json")
             self.assertEqual(first["sent_to_kariaa"], {"role": "Driver", "location": "Dubai, United Arab Emirates"})
@@ -297,7 +396,7 @@ class JobMarketFlowAndEndpointTests(unittest.TestCase):
 
         failing_market = JobMarket(call=failing_call)
         try:
-            res = failing_market.lookup(_json_bytes({"job_title": "Driver", "country": "AE"}), "application/json")
+            res = failing_market.lookup(_json_bytes({"job_title": "Driver", "country": "AE", "consent": True}), "application/json")
             self.assertEqual(res["pay"]["status"], "could_not_check")
             self.assertEqual(res["jobs"]["status"], "could_not_check")
         finally:
@@ -311,7 +410,7 @@ class JobMarketFlowAndEndpointTests(unittest.TestCase):
 
         slow_market = JobMarket(call=slow_call, timeout=0.05)
         try:
-            res = slow_market.lookup(_json_bytes({"job_title": "Driver", "country": "AE"}), "application/json")
+            res = slow_market.lookup(_json_bytes({"job_title": "Driver", "country": "AE", "consent": True}), "application/json")
             self.assertEqual(res["pay"]["status"], "could_not_check")
             self.assertEqual(res["jobs"]["status"], "could_not_check")
         finally:
@@ -361,6 +460,35 @@ class JobMarketFlowAndEndpointTests(unittest.TestCase):
             with err.exception:
                 self.assertEqual(err.exception.code, 400)
                 self.assertEqual(json.loads(err.exception.read()), {"error": "unexpected_field"})
+
+            # Live mode without consent returns 200 (not an error) and never calls Kariaa.
+            live_calls: list[tuple[str, object]] = []
+
+            def fail_live(name: str, args: object) -> dict:
+                live_calls.append((name, args))
+                self.fail("Kariaa should not be called without consent")
+
+            def fail_live_post(text: str) -> list:
+                live_calls.append(("check_post", text))
+                self.fail("check_post should not be called without consent")
+
+            server.job_market.close()
+            server.job_market = JobMarket(call=fail_live, check_post=fail_live_post)
+            no_consent_req = Request(
+                f"http://127.0.0.1:{server.server_port}{JOB_MARKET_PATH}",
+                data=_json_bytes({"job_title": "Driver", "country": "AE", "city": "Dubai"}),
+                headers={"Content-Type": "application/json", "Origin": DEFAULT_ORIGIN},
+                method="POST",
+            )
+            with urlopen(no_consent_req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                payload = json.loads(resp.read())
+            self.assertEqual(live_calls, [])
+            self.assertFalse(payload["invented"])
+            self.assertIsNone(payload["sent_to_kariaa"])
+            self.assertEqual(payload["pay"]["status"], "not_enough_data")
+            self.assertEqual(payload["pay"]["reason"], "consent_needed")
+            self.assertIn("nothing_sent", [n["code"] for n in payload["notices"]])
 
 
 if __name__ == "__main__":

@@ -488,8 +488,9 @@ class CheckServer(ThreadingHTTPServer):
         if not self.market_slots.acquire(blocking=False):
             raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
         try:
-            # A title that cannot be sent to Kariaa costs nothing, so it is not counted.
-            if not self.job_market.invented and parse_request(body, content_type).job_title is not None:
+            # A lookup that sends nothing to Kariaa costs nothing, so it is not counted.
+            query = parse_request(body, content_type)
+            if not self.job_market.invented and query.job_title is not None and query.consent:
                 self.count_live_check()
             return self.job_market.lookup(body, content_type)
         finally:
