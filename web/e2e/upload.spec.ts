@@ -100,6 +100,8 @@ const CODES: [number, (typeof SERVICE_CODES)[number], RegExp][] = [
   [422, "invalid_pdf", /PDF could not be opened/],
   [422, "too_many_pages", /4 pages at most/],
   [422, "needs_retake", /Take the photo again, closer and in good light/],
+  [429, "rate_limited", /Wait a few minutes and try again/],
+  [429, "daily_limit_reached", /reached its limit for today/],
   [502, "reader_failed", /could not read the documents/],
   [503, "reader_not_connected", /cannot read documents yet/],
   [503, "service_busy", /Wait a minute and try again/],
