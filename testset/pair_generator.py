@@ -1245,7 +1245,7 @@ def _all_20_scenarios() -> list[PairScenario]:
             outcomes={
                 "basic_pay": "cannot_verify",
                 "allowances": "cannot_verify",
-                "total_pay": "contract_only",
+                "total_pay": "cannot_verify",
                 "daily_hours": "cannot_verify",
                 "days_off": "same",
                 "job_title": "same",

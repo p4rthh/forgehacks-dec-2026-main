@@ -113,29 +113,47 @@ def _benefit_hides_direction(promised: Fact, contracted: Fact, direction: int) -
     return bool(gained) and cash is not None and cash[0] > 0
 
 
-def _derive_total(facts: dict[FactName, Fact]) -> None:
-    if facts.get("total_pay", _unverified_fact("total_pay"))["status"] != "not_stated":
-        return
-    basic = facts.get("basic_pay")
-    allowance = facts.get("allowances")
-    if basic is None or allowance is None or not (_read(basic) and _read(allowance)):
-        return
-    base_money = _money(basic)
-    if base_money is None:
-        return
+def _cash_total(basic: Fact, allowance: Fact) -> tuple[Decimal, str, str] | None:
+    """Basic pay plus the cash allowances, or nothing when the two lines do not settle it."""
+    if not (_read(basic) and _read(allowance)):
+        return None
+    base = _money(basic)
+    if base is None:
+        return None
+    amount, currency, period = base
     extra = _money(allowance)
-    amount, currency, period = base_money
     if extra is not None and extra[1:] == (currency, period):
-        amount += extra[0]
-    elif not in_kind_benefits(allowance["value"]):
+        return amount + extra[0], currency, period
+    # Benefits given instead of cash leave the cash total at basic pay.
+    return base if in_kind_benefits(allowance["value"]) else None
+
+
+def _derive_total(facts: dict[FactName, Fact]) -> None:
+    """Work out a total the document does not state, or say it cannot be verified.
+
+    A total the reader read or refused is left as it is.
+    """
+    total = facts.get("total_pay", _unverified_fact("total_pay"))
+    if total["status"] != "not_stated":
         return
-    # A derived cash total cites both inputs and has no direct dual-read values.
+    basic = facts.get("basic_pay", _unverified_fact("basic_pay"))
+    allowance = facts.get("allowances", _unverified_fact("allowances"))
+    parts = (basic["status"], allowance["status"])
+    if "cannot_verify" not in parts and "not_stated" in parts:
+        return  # basic pay alone is not a total: the document may give allowances it does not list
+    cash = _cash_total(basic, allowance)
+    if cash is None:
+        # A part is unverified, or both are there and cannot be added.
+        facts["total_pay"] = {**total, "status": "cannot_verify"}
+        return
+    amount, currency, period = cash
+    # A worked-out cash total cites both inputs and has no direct dual-read values.
     facts["total_pay"] = {
         "fact": "total_pay", "status": "read", "value": float(amount),
         "unit": f"{currency}/{period}",
         "source_text": f'{basic["source_text"]}\n{allowance["source_text"]}',
         "page": basic["page"] if basic["page"] == allowance["page"] else None,
-        "reading_a": None, "reading_b": None,
+        "reading_a": None, "reading_b": None, "worked_out": True,
     }
 
 
