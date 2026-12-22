@@ -269,7 +269,7 @@
   white-space: pre-line;
 }
 
-.words:lang(ar) {
+.words[data-arabic] {
   font-family: var(--font-arabic);
   line-height: 1.9;
 }

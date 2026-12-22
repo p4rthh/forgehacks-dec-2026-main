@@ -13,6 +13,9 @@ export function SignNote({ sign, part }: { sign: ScamCheckWarning; part?: string
   return (
     <div className={styles.note} data-code={sign.code}>
       <p className={styles.noteName}>{known ? t.message.sign[sign.code as ScamCheckCode] : t.message.otherSign}</p>
+      {part && sign.kind === "missing_information" && sign.quote_source === "english_translation" && (
+        <p className={styles.noteFrom}>{t.message.fromTranslation}</p>
+      )}
       {part && (
         <p className={styles.part} dir="auto">
           {part}

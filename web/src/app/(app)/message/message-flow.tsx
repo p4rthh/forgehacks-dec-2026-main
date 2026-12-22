@@ -97,9 +97,12 @@ export function MessageFlow() {
   return (
     <WriteStep
       message={message}
-      onChange={setMessage}
-      onNext={() => {
+      onChange={(next) => {
+        // What went wrong with the old message says nothing about the new one.
         setProblem(null);
+        setMessage(next);
+      }}
+      onNext={() => {
         // A double tap must not leave two steps to go back.
         if (new URLSearchParams(window.location.search).get("step") !== "consent") {
           window.history.pushState(null, "", "/message?step=consent");

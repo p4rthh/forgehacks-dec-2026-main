@@ -27,11 +27,16 @@ export function ResultStep({
   onAgain: () => void;
 }) {
   const { t } = useLanguage();
-  const { state, warnings } = result;
+  const { state } = result;
+  // A sign without a line has no words to show, whatever came with it.
+  const warnings = result.warnings.map((warning) => ({
+    ...warning,
+    quote: warning.quote_source === "no_line" ? "" : warning.quote.trim(),
+  }));
 
   const signs = warnings.filter((warning) => warning.kind === "warning_sign");
   const missing = warnings.filter((warning) => warning.kind === "missing_information");
-  const withoutLine = signs.filter((sign) => sign.quote_source === "no_line" || !sign.quote);
+  const withoutLine = signs.filter((sign) => !sign.quote);
   const translated = signs.filter((sign) => sign.quote && sign.quote_source === "english_translation");
   const original = signs.filter((sign) => sign.quote && sign.quote_source === "original_message");
 
@@ -127,7 +132,7 @@ function Missing({ signs }: { signs: MessageCheckResult["warnings"] }) {
       <h2>{t.message.missing}</h2>
       <div className={styles.loose}>
         {signs.map((sign, index) => (
-          <SignNote key={index} sign={sign} part={sign.quote || undefined} />
+          <SignNote key={index} sign={sign} part={sign.quote} />
         ))}
       </div>
     </section>

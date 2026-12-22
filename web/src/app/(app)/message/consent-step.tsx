@@ -54,7 +54,7 @@ export function ConsentStep({
         </div>
 
         {checking ? (
-          <div className={styles.answer} role="status">
+          <div className={styles.answer}>
             <StepTitle key="checking">{t.message.checking}</StepTitle>
             {checking === "asking" && <p className="lead">{t.message.checkingTime}</p>}
             <button type="button" className={`button ${styles.main}`} onClick={onStop}>
@@ -105,14 +105,18 @@ export function ConsentStep({
 function Problem({ problem }: { problem: MessageCheckError }) {
   const { t } = useLanguage();
   const alert = useRef<HTMLParagraphElement>(null);
-  useEffect(() => alert.current?.scrollIntoView({ block: "center" }), [problem]);
+  useEffect(() => {
+    alert.current?.focus({ preventScroll: true });
+    alert.current?.scrollIntoView({ block: "center" });
+  }, [problem]);
 
   const { code, status } = problem;
   const known = code === "bad_reply" ? "badReply" : code;
+  const own = Object.hasOwn(t.message.problems, code) && t.message.problems[code];
   const shared = Object.hasOwn(t.problems, known) && t.problems[known as ServiceProblem];
   return (
-    <p ref={alert} className="error" role="alert">
-      {t.message.problems[code] ?? (typeof shared === "string" ? shared : t.problems.unknown)}
+    <p ref={alert} tabIndex={-1} className="error" role="alert">
+      {own || (typeof shared === "string" ? shared : t.problems.unknown)}
       {status !== null && (
         <>
           <br />

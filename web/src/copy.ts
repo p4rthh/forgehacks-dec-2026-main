@@ -308,7 +308,6 @@ const en = {
     sheet: "The message",
     placeholder: "Paste the message here",
     textLabel: "Message text",
-    imageLabel: "Picture of the message",
     next: "Next",
     nothingSent: "Nothing is sent yet. You choose on the next screen.",
     tryExample: "Try an example",
@@ -336,7 +335,7 @@ const en = {
     },
 
     checking: "Checking this message",
-    checkingTime: "This can take up to two and a half minutes. Keep this page open.",
+    checkingTime: "This can take up to two and a half minutes, or longer on slow internet. Keep this page open.",
     stop: "Stop waiting",
 
     state: {
@@ -969,7 +968,6 @@ const hi: Copy = {
     sheet: "संदेश", // REVIEW
     placeholder: "संदेश यहाँ चिपकाएँ", // REVIEW
     textLabel: "संदेश का टेक्स्ट", // REVIEW
-    imageLabel: "संदेश की तस्वीर", // REVIEW
     next: "आगे", // REVIEW
     nothingSent: "अभी कुछ भी भेजा नहीं गया है। अगली स्क्रीन पर आप चुनेंगे।", // REVIEW
     tryExample: "एक उदाहरण देखें", // REVIEW
@@ -995,7 +993,7 @@ const hi: Copy = {
     },
 
     checking: "यह संदेश जाँचा जा रहा है", // REVIEW
-    checkingTime: "इसमें ढाई मिनट तक लग सकते हैं। यह पेज खुला रखें।", // REVIEW
+    checkingTime: "इसमें ढाई मिनट तक लग सकते हैं, इंटरनेट धीमा हो तो और ज़्यादा। यह पेज खुला रखें।", // REVIEW
     stop: "इंतज़ार बंद करें", // REVIEW
 
     state: {

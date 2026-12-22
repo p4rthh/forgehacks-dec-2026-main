@@ -80,7 +80,6 @@ export function WriteStep({
                     <input
                       type="file"
                       className="visually-hidden"
-                      aria-label={t.message.imageLabel}
                       accept={PICTURES.join(",")}
                       onChange={(event) => event.target.files?.[0] && take(event.target.files[0], 1)}
                     />

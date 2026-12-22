@@ -129,14 +129,14 @@ test("an Arabic line reads right to left, and a quote that is nowhere in the mes
   await agree(page);
   const line = page.getByRole("region", { name: words.sheet }).locator("p", { has: page.locator("mark") });
   await expect(line).toHaveCSS("direction", "rtl");
-  await expect(line).toHaveAttribute("lang", "ar");
+  await expect(line).toHaveAttribute("data-arabic", "true");
   await expect(page.getByRole("region", { name: words.otherLines }).locator("mark")).toHaveText("Not in the message");
 });
 
 test("sends a picture, and shows the words read from it", async ({ page }) => {
   const sent = await serve(page, REPLIES.signs_found_without_consent);
   await page.goto("/message");
-  await page.getByLabel(words.imageLabel).setInputFiles({ name: "message.png", mimeType: "image/png", buffer: PNG });
+  await page.getByLabel(COPY.en.upload.addImage).setInputFiles({ name: "message.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByTestId("file")).toContainText("message.png");
   await page.getByRole("button", { name: words.next }).click();
   await agree(page);
@@ -184,7 +184,21 @@ test("a refusal is explained, and the message can be sent again", async ({ page 
   const alert = page.locator('p[role="alert"]');
   await expect(alert).toContainText(COPY.en.problems.rate_limited);
   await expect(alert).toContainText("HTTP 429, rate_limited");
+  await expect(alert).toBeFocused();
   await expect(page.getByRole("button", { name: words.consent.agree })).toBeEnabled();
+});
+
+test("an error code that is the name of something in JavaScript still gets words, and a new message clears it", async ({ page }) => {
+  await serve(page, { error: "toString" }, 400);
+  await write(page, RISKY);
+  await agree(page);
+  const alert = page.locator('p[role="alert"]');
+  await expect(alert).toContainText(COPY.en.problems.unknown);
+  await page.goBack();
+  await page.getByLabel(words.textLabel).fill("Another message");
+  await page.goForward();
+  await expect(heading(page)).toHaveText(words.consent.title);
+  await expect(alert).toHaveCount(0);
 });
 
 test("an empty message is not sent on, and the example is labelled invented", async ({ page }) => {

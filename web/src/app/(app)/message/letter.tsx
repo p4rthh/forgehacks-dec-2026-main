@@ -5,7 +5,8 @@ import type { Passage } from "./find-lines";
 import styles from "./message.module.css";
 import { SignNote } from "./sign-note";
 
-const ARABIC = /\p{Script=Arabic}/u;
+/** Letters that need the Arabic font. It is not named as Arabic: it can be Urdu. */
+const isArabicScript = (text: string) => /\p{Script=Arabic}/u.test(text) && !/\p{Script=Latin}/u.test(text);
 
 /** The message as a sheet of paper: found lines marked, each sign beside its line (under it on a phone). */
 export function Letter({ title, passages, firstMark = 0 }: { title: string; passages: Passage[]; firstMark?: number }) {
@@ -16,11 +17,11 @@ export function Letter({ title, passages, firstMark = 0 }: { title: string; pass
         <h2 className={styles.letterTitle}>{title}</h2>
       </div>
       {passages.map(({ text, signs }, index) => {
-        const lang = ARABIC.test(text) ? "ar" : undefined;
+        const arabic = isArabicScript(text) || undefined;
         if (!signs.length) {
           return (
             <div key={index} className={styles.row}>
-              <p className={styles.words} dir="auto" lang={lang}>
+              <p className={styles.words} dir="auto" data-arabic={arabic}>
                 {text}
               </p>
             </div>
@@ -28,7 +29,7 @@ export function Letter({ title, passages, firstMark = 0 }: { title: string; pass
         }
         return (
           <div key={index} className={styles.row} data-found style={{ "--mark": Math.min(mark++, 5) } as CSSProperties}>
-            <p className={styles.words} dir="auto" lang={lang}>
+            <p className={styles.words} dir="auto" data-arabic={arabic}>
               <mark>{text}</mark>
             </p>
             <div className={styles.notes}>
