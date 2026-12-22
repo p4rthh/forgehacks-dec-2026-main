@@ -18,7 +18,7 @@ from api.check_server import CHECK_TIMEOUT_SECONDS
 from api.formats import FACT_NAMES
 from api.reading_service import (
     BACKUP_READERS, GEMINI_OFF_ENV, MODEL_TIMEOUT_SECONDS, PRIMARY_READERS,
-    LiveModel, _live_contract, _live_model_key, _live_promise, configured_readers,
+    CheckReaders, LiveModel, _live_contract, _live_model_key, _live_promise, configured_readers,
 )
 from api.test_check_server import image, request, running
 from reader.schema import ALL_FACT_NAMES, RawFactExtraction
@@ -59,7 +59,11 @@ class Models:
                 if act:
                     sleep(act)
                 self.last_call_meta = {"usage": {"prompt_tokens": 1_000_000, "completion_tokens": 0}}
-                return {name: RawFactExtraction(fact=name, status="not_stated") for name in ALL_FACT_NAMES}
+                # The unit of an unstated fact is unused, so it can say which model answered.
+                return {
+                    name: RawFactExtraction(fact=name, status="not_stated", unit=model.name)
+                    for name in ALL_FACT_NAMES
+                }
 
         return Fake()
 
@@ -139,6 +143,15 @@ class BackupTests(unittest.TestCase):
                 with self.assertRaises(HTTPError):
                     contract_reading()
 
+    def test_an_expired_check_starts_no_backup_calls(self):
+        token = reading_service.check_deadline.set(monotonic() - 1)
+        try:
+            with fake_models({GEMINI: status(503)}) as models, self.assertRaises(TimeoutError):
+                contract_reading()
+        finally:
+            reading_service.check_deadline.reset(token)
+        self.assertNotIn(BACKUP_CALLS[0], models.calls)
+
     def test_the_off_switch_reads_with_the_backup_pair_and_never_calls_gemini(self):
         with fake_models() as models, patch.dict(os.environ, {GEMINI_OFF_ENV: "1"}):
             reading = promise_reading()
@@ -148,7 +161,10 @@ class BackupTests(unittest.TestCase):
     def test_the_agent_sees_the_readings_of_the_pair_that_answered(self):
         with fake_models({GEMINI: status(503)}), capture() as readings:
             contract_reading()
-        self.assertEqual(set(readings), {"direct_original", "via_english"})
+        self.assertEqual(
+            {mode: reading["basic_pay"].unit for mode, reading in readings.items()},
+            {"direct_original": DEEPSEEK, "via_english": GLM},
+        )
 
     def test_a_same_company_pair_is_refused_before_any_call(self):
         same = (
@@ -181,6 +197,28 @@ class BackupTests(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(agent_config.enabled())
             self.assertIsNone(configured_readers(fake=False).agent)
+
+
+class DeadlineWiringTests(unittest.TestCase):
+    def test_the_server_tells_the_readers_when_the_check_expires(self):
+        seen = []
+        fixture = configured_readers(fake=True)
+
+        def promise(text=None, path=None):
+            seen.append(reading_service.check_deadline.get())
+            return fixture.promise(text=text)
+
+        def contract(path):
+            seen.append(reading_service.check_deadline.get())
+            return fixture.contract(path)
+
+        started = monotonic()
+        parts = [("promise_text", b"Invented promise"), ("contract_file", image(size=(1200, 900)))]
+        with running(CheckReaders(promise, contract, invented=True), check_timeout=30) as server:
+            self.assertEqual(request(server, parts=parts)[0], 200)
+        self.assertEqual(len(seen), 2)
+        for deadline in seen:
+            self.assertTrue(started + 30 <= deadline <= monotonic() + 30)
 
 
 class CheckTimeTests(unittest.TestCase):
@@ -230,6 +268,8 @@ class SmokeRunTests(unittest.TestCase):
         self.assertEqual(live_smoke.judge({"status": "read", "value": "ac_technician", "unit": None}, truth), "right")
         self.assertEqual(live_smoke.judge({"status": "cannot_verify"}, truth), "cannot_verify")
         self.assertEqual(live_smoke.judge({"status": "not_stated"}, truth), "WRONG")
+        flag = {"status": "read", "value": True, "unit": None}
+        self.assertEqual(live_smoke.judge({"status": "read", "value": 1, "unit": None}, flag), "WRONG")
         money = {"status": "read", "value": 1200, "unit": "SAR/month"}
         self.assertEqual(live_smoke.judge({"status": "read", "value": 1200.0, "unit": "SAR/month"}, money), "right")
         self.assertEqual(live_smoke.judge({"status": "read", "value": 1200, "unit": "QAR/month"}, money), "WRONG")

@@ -11,7 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
-from threading import Thread
+from threading import Thread, enumerate as threads
 from time import monotonic
 from typing import Iterator
 from uuid import uuid4
@@ -49,7 +49,7 @@ def truth(index: int) -> tuple[dict, dict]:
 
 def _plain(value: object) -> object:
     if isinstance(value, bool) or value is None:
-        return value
+        return type(value).__name__, value  # True must not equal 1
     if isinstance(value, (int, float)):
         return float(value)
     return re.sub(r"[\W_]+", "", str(value).casefold())
@@ -124,6 +124,10 @@ def run(port: int, calls: list[tuple] | None = None, pairs: tuple[int, ...] = PA
         finally:
             connection.close()
         seconds = monotonic() - started
+        if calls is not None:  # a call the check gave up on is still spending: wait and count it
+            for thread in threads():
+                if thread.name == reading_service.MODEL_CALL_THREAD:
+                    thread.join(reading_service.MODEL_TIMEOUT_SECONDS)
         made = calls[first_call:] if calls is not None else []
         print(f"Pair {index:02d} | {seconds:.1f}s | HTTP {response.status}")
         for name, call_seconds, outcome, _usage in made:

@@ -1,6 +1,7 @@
 """Server-side reader wiring and explicitly invented fixture replay."""
 
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 import hashlib
 from http.client import HTTPException
@@ -56,6 +57,9 @@ _NAMES_BY_FAMILY = {
 }
 # The smoke run sets this to see every call: (model, seconds, outcome, token usage).
 model_call_observer: Callable[[str, float, str, dict | None], None] | None = None
+MODEL_CALL_THREAD = "samedeal-model-call"
+# When the running check expires (monotonic seconds); the server sets it around each read.
+check_deadline: ContextVar[float | None] = ContextVar("samedeal_check_deadline", default=None)
 LIVE_INCLUDE_RECRUITER_FACTS = True
 _READER_CACHE_FILES = (
     "reader/adapters.py",
@@ -112,7 +116,7 @@ class _ModelCall:
         self._result: Any = None
         self._error: BaseException | None = None
         self._deadline = monotonic() + MODEL_TIMEOUT_SECONDS
-        Thread(target=self._run, args=(adapter, request), daemon=True).start()
+        Thread(target=self._run, args=(adapter, request), name=MODEL_CALL_THREAD, daemon=True).start()
 
     def _run(self, adapter: Any, request: dict[str, Any]) -> None:
         started = monotonic()
@@ -120,11 +124,14 @@ class _ModelCall:
             self._result = adapter.read_document(**request)
         except BaseException as error:  # handed to the thread that asked for the result
             self._error = error
-        if model_call_observer is not None:
-            meta = getattr(adapter, "last_call_meta", None) or {}
-            outcome = "ok" if self._error is None else type(self._error).__name__
-            model_call_observer(self.model.name, monotonic() - started, outcome, meta.get("usage"))
-        self._done.set()
+        try:
+            observer = model_call_observer
+            if observer is not None:
+                meta = getattr(adapter, "last_call_meta", None) or {}
+                outcome = "ok" if self._error is None else type(self._error).__name__
+                observer(self.model.name, monotonic() - started, outcome, meta.get("usage"))
+        finally:
+            self._done.set()
 
     def result(self) -> Any:
         try:
@@ -229,6 +236,9 @@ def _read_with_backup(read: Callable[[Any, Any], dict[str, Any]]) -> DocumentRea
         try:
             return _named(read(*recording(_live_adapters())))
         except GeminiUnavailable as error:
+            deadline = check_deadline.get()
+            if deadline is not None and monotonic() >= deadline:
+                raise TimeoutError from error  # the reply is already sent: spend nothing more
             print(f"Gemini unavailable ({error}); using the backup readers", file=sys.stderr)
     return _named(read(*recording(_backup_adapters())))
 

@@ -30,7 +30,7 @@ from api.job_market import (
 )
 from api.limits import Limits, limits_from_env, visitor_key
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
-from api.reading_service import CheckReaders, ReaderUnavailable, configured_readers
+from api.reading_service import CheckReaders, ReaderUnavailable, check_deadline, configured_readers
 from api.scam_check import MessageCheckResult, check_message
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -318,7 +318,11 @@ def _run_check(
             if before_live is not None and not counted:
                 before_live()
                 counted = True
-            return callback()
+            token = check_deadline.set(deadline)
+            try:
+                return callback()
+            finally:
+                check_deadline.reset(token)
 
         return cache.read(kind, contents, before_deadline) if cache is not None else before_deadline()
 

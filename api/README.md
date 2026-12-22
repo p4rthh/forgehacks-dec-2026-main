@@ -54,7 +54,7 @@ Each document is read twice, by models from two different companies. Both calls 
 | Primary | `gemini:gemini-3.5-flash-lite` | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` |
 | Backup | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` | `adaption:glm-5.3-flash`, `reasoning_effort: none` |
 
-A document is read again by the backup pair when the Gemini call returns HTTP 429, 500, 502, 503 or 504, cannot connect, or passes the time limit. Any other failure, and any failure of an Adaption call, is an error (`reader_failed` or `timeout`): a failed call is never a reading and never "not stated". If Adaption is down there is no valid pair. Each switch to the backup is printed to the service's error output.
+A document is read again by the backup pair when the Gemini call returns HTTP 429, 500, 502, 503 or 504, cannot connect, or passes the time limit. The primary pair is then dropped whole, its Adaption call with it, and nothing from it is used. Any other Gemini failure, or an Adaption failure while Gemini answers, is an error (`reader_failed`, `timeout`, or `reader_not_connected` for a missing key): a failed call is never a reading and never "not stated". If Adaption is down there is no valid pair. Each switch to the backup is printed to the service's error output.
 
 `SAMEDEAL_GEMINI_OFF=1` reads every document with the backup pair without trying Gemini. Use it if Gemini keeps timing out.
 
@@ -84,7 +84,7 @@ Each model call has 35 seconds from start to finish, and one check has 145 secon
 | Contract: backup pair | 35 |
 | Total, out of 145 | **140** |
 
-The 5 seconds left cover checking and drawing the pages; a four-page contract took about 1.1 seconds to check and 1.5 seconds each time it was drawn. A check that still passes 145 seconds returns `timeout`.
+The 5 seconds left cover checking and drawing the pages; a four-page contract took about 1.1 seconds to check and 1.5 seconds each time it was drawn. A check that still passes 145 seconds returns `timeout`, and no backup call is started after that.
 
 ### Provider limits
 
