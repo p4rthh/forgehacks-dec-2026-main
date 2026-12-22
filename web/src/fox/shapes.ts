@@ -18,6 +18,8 @@ export const JOINTS = {
   tail: [0.1, 0.46, -1.16],
 } as const;
 export const HEAD_SCALE = 1.1;
+/** Where the back curls, as (y, z): what it turns about, and the line along which it goes from still to fully turned. */
+export const BEND = { pivot: [0.8, -0.35], from: [0.75, -0.5], along: [0.83, 0.56], start: 0.1, end: 0.75 } as const;
 
 /** Eye centres on the face, seen straight on. The shader draws the eyes here and the beam starts here. */
 export const EYE = { x: 0.43, y: 0.07 };
@@ -93,6 +95,21 @@ export const body: Field = (x, y, z) => {
   d = smin(d, ellipsoid(ax, y, z, [0.65, 0.12, 0.33], [0.162, 0.122, 0.22]), 0.07);
   d = smin(d, toes(ax - 0.65, y - 0.084, z - 0.41, 0.106, 0.079), 0.036);
   return smax(smax(d, 0.012 - y, 0.06), y - 1.84, 0.04);
+};
+
+/** Chest and hips without the folded hind legs: what is left of the body when it stands on them. */
+export const hips: Field = (x, y, z) => {
+  let d = trunk(x, y, z);
+  d = smin(d, ellipsoid(x, y, z, [0, 0.6, -0.72], [0.46, 0.44, 0.44]), 0.22);
+  return smax(d, y - 1.84, 0.04);
+};
+
+/** The hind leg it stands on, from the hip: a full thigh, narrow at the knee. */
+export const HIND = { hip: [0.33, 0.58, -0.7], knee: [0, -0.62, 0.05], shin: 1.16, foot: 1.32 } as const;
+export const thigh: Field = (x, y, z) => {
+  let d = taper(x * 1.12, y, z, [0, 0.0, 0.0], [0, -0.5, 0.03], 0.285, 0.155);
+  d = smin(d, ellipsoid(x, y, z, [0, -0.16, 0.07], [0.225, 0.3, 0.27]), 0.08);
+  return smax(d, -0.56 - y, 0.03);
 };
 
 /** A cropped trench coat: sharp lapels, a hem cut away over the hip, split behind. The collar is its own part. */

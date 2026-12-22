@@ -1,4 +1,4 @@
-import { NeutralToneMapping, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from "three";
+import { NeutralToneMapping, type Object3D, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from "three";
 import { Beam } from "./beam";
 import { Fox, type Act } from "./fox";
 import type { FoxLook } from "./look";
@@ -15,6 +15,36 @@ const FOV = 28;
 const REST_AFTER = 2.6;
 /** Its ears stay this many pixels below the links' lower edge, with a soft stop of `give` pixels. */
 const DUCK = { clear: -4, give: 9 };
+
+/** Where the fox sits, in window pixels. */
+export type Box = { left: number; width: number; bottom: number; height: number };
+
+/** A light that travels over the page. The stage draws the rays from the eyes to it. */
+export type Light = { x: number; y: number; halfHeight: number; power: number; centre: { x: number; y: number } };
+
+/** What the page's scroll makes the fox do. While it is not `idle` it has the fox to itself. */
+export interface Story {
+  readonly idle: boolean;
+  /** Nothing but small movements from here on: time to look its best. */
+  readonly resting: boolean;
+  /** Read the page's layout here, and nowhere else. */
+  measure(width: number, height: number): void;
+  /** Before the fox moves. */
+  update(dt: number): void;
+  readonly box: Box | null;
+  /** What the fox looks at, in window pixels. */
+  readonly look: { x: number; y: number } | null;
+  readonly light: Light | null;
+  /** Once every part is where it belongs. */
+  settle(): void;
+  /** Draws around the fox. `fox` draws the fox itself. */
+  draw(fox: () => void): void;
+  /** Everything it will ever need is on the graphics card after this. */
+  prepare(): Promise<unknown>;
+  dispose(): void;
+}
+
+export type StoryHost = { fox: Fox; rig: Rig; scene: Scene; camera: PerspectiveCamera; renderer: WebGLRenderer; beam: Beam; contact: Object3D; look: FoxLook };
 
 /** The fox, as the rest of the page sees it. All points are window pixels. */
 export type FoxController = {
@@ -37,6 +67,8 @@ export type StageOptions = {
   ceiling?: () => number;
   /** Calm, still fox: one frame, no scan. */
   still: boolean;
+  /** What happens as the page scrolls, and the part of the page it covers. Not used while `still`. */
+  story?: { within: HTMLElement; begin(host: StoryHost): Story };
   onReady(): void;
 };
 
@@ -48,7 +80,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.setClearAlpha(0);
-  let ratio = Math.min(window.devicePixelRatio || 1, small ? 2 : 1.75);
+  /** Screen pixels, one for one. It may go lower while a lot is moving, never while the fox is at rest. */
+  const sharp = () => Math.min(window.devicePixelRatio || 1, 2);
+  /** At rest, coarse screens get more than that: a white fox on a dark ground shows every step of its edges. */
+  let extra = true;
+  const sharpest = () => (extra && sharp() < 1.5 ? sharp() * 1.5 : sharp());
+  let ratio = sharp();
 
   const scene = new Scene();
   const studio = studioFloor(renderer, small ? 1024 : 1536);
@@ -67,6 +104,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
   let rig: Rig | null = null;
   let fox: Fox | null = null;
   let scan: Scan | null = null;
+  let story: Story | null = null;
   let disposed = false;
 
   let width = 0, height = 0;
@@ -79,13 +117,30 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     // Nothing to fit to: keep the last picture and try again. `width` is 0 until the first fit.
     if (!canvas.clientWidth || !canvas.clientHeight || !box.width || !box.height) return;
     layoutDirty = false;
+    fit();
+    story?.measure(width, height);
+    ceiling = options.ceiling?.() ?? 0;
+    place(box);
+  }
+
+  let screen = window.devicePixelRatio;
+  function fit() {
+    // Another screen, or the page was zoomed.
+    if (screen !== window.devicePixelRatio) {
+      screen = window.devicePixelRatio;
+      ratio = sharp();
+      width = 0;
+    }
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
       renderer.setPixelRatio(ratio);
       renderer.setSize(width, height, false);
     }
-    ceiling = options.ceiling?.() ?? 0;
+  }
+
+  /** Points the camera so that the fox stands in this box. */
+  function place(box: Box) {
     // Narrow screens cut nothing but the edge of the tail.
     const scale = Math.min(box.height / FOX.height, box.width / (box.width < 480 ? FOX.width + 0.25 : FOX.width));
     camera.aspect = width / height;
@@ -157,7 +212,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     scan = null;
     beam.group.visible = false;
     nextScan = elapsed + random(9, 14);
-    if (fox) {
+    if (fox && (!story || story.idle)) {
       fox.busy = false;
       if (fox.mood !== "asleep") fox.mood = "calm";
     }
@@ -175,6 +230,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
 
     // The words can be replaced mid-scan, for example by switching language.
     if (scan && !scan.target.isConnected) endScan();
+    story?.update(dt);
+    const free = !story || story.idle;
+
+    if (story?.box) place(story.box);
+    // The page has moved on: whatever it was reading, it stops.
+    if (scan && !free && scan.phase !== "solved") scan.finish();
     if (scan) {
       const before = scan.phase;
       scan.update(dt);
@@ -183,20 +244,23 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
       }
       // The lens finds its focus just before the light comes on.
       if (scan.phase !== before && scan.phase === "charge") fox.wind(1.6);
-      fox.mood = scan.phase === "notice" ? "notice" : scan.phase === "charge" || scan.phase === "read" ? "scan" : "solved";
+      if (free) fox.mood = scan.phase === "notice" ? "notice" : scan.phase === "charge" || scan.phase === "read" ? "scan" : "solved";
       if (scan.phase === "done") endScan();
-    } else if (options.autoScan && elapsed > nextScan && !fox.acting && (pointerAge > 0.7 || elapsed > nextScan + 3)) {
+    } else if (free && options.autoScan && elapsed > nextScan && !fox.acting && (pointerAge > 0.7 || elapsed > nextScan + 3)) {
       const target = options.autoScan();
       if (target) beginScan(target);
     }
-    if (!scan) {
+    if (!scan && free) {
       petted = Math.max(0, petted - dt);
       if (fox.mood !== "asleep") fox.mood = petted > 0 ? "petted" : "calm";
     }
 
-    if (scan && scan.phase !== "solved") {
-      const { left, right, top, bottom } = scan.lines[0];
-      const z = pageDepth((left + right) / 2, (top + bottom) / 2);
+    const light: Light | null = free ? scan : story!.light;
+    if (!free && story!.look) {
+      const { x, y } = story!.look;
+      fox.lookAt(toWorld(x, y, pageDepth(x, y), lookPoint));
+    } else if (free && scan && scan.phase !== "solved") {
+      const z = pageDepth(scan.centre.x, scan.centre.y);
       fox.lookAt(toWorld(scan.x, scan.y, z, lookPoint));
     } else if (pointer && pointerAge < REST_AFTER) {
       fox.lookAt(toWorld(pointer.x, pointer.y, 3, lookPoint));
@@ -206,12 +270,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     contact.position.x = rig.root.position.x;
     contact.rotation.z = rig.root.rotation.y;
     scene.updateMatrixWorld();
-    duck(rig);
+    if (free) duck(rig);
     fox.settle();
 
-    if (scan && scan.power > 0) {
-      const { left, right, top, bottom } = scan.lines[0];
-      const z = pageDepth((left + right) / 2, (top + bottom) / 2);
+    if (light && light.power > 0) {
+      const z = pageDepth(light.centre.x, light.centre.y);
       rig.eyePosition(-1, eyes[0]);
       rig.eyePosition(1, eyes[1]);
       // From the side the fan lands along the upright line. From below it opens across its own direction
@@ -219,28 +282,29 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
       centre.copy(eyes[0]).add(eyes[1]).multiplyScalar(0.5);
       point.copy(centre).project(camera);
       const ex = ((point.x + 1) / 2) * width, ey = ((1 - point.y) / 2) * height;
-      const away = Math.hypot(scan.x - ex, scan.y - ey) || 1;
-      const steep = Math.abs(scan.y - ey) / away;
+      const away = Math.hypot(light.x - ex, light.y - ey) || 1;
+      const steep = Math.abs(light.y - ey) / away;
       const cross = smoothstep(0.35, 0.8, steep);
-      let px = (-(scan.y - ey) / away) * cross, py = ((scan.x - ex) / away) * cross + Math.sign(scan.x - ex || 1) * (1 - cross);
+      let px = (-(light.y - ey) / away) * cross, py = ((light.x - ex) / away) * cross + Math.sign(light.x - ex || 1) * (1 - cross);
       const unit = Math.hypot(px, py) || 1;
       px /= unit;
       py /= unit;
-      const reach = (Math.abs(py) * 1.0 + Math.abs(px) * 0.4) * scan.halfHeight;
+      const reach = (Math.abs(py) * 1.0 + Math.abs(px) * 0.4) * light.halfHeight;
       const flip = py < 0 ? -1 : 1;
-      toWorld(scan.x - px * reach * flip, scan.y - py * reach * flip, z, landA);
-      toWorld(scan.x + px * reach * flip, scan.y + py * reach * flip, z, landB);
-      const bar = scan.halfHeight * 1.08;
-      toWorld(scan.x, scan.y - bar, z, barA);
-      toWorld(scan.x, scan.y + bar, z, barB);
-      beam.set({ eyes, a: landA, b: landB, barA, barB, power: scan.power, clear: cross, time: elapsed });
-      toWorld(scan.x, scan.y, z, landing);
+      toWorld(light.x - px * reach * flip, light.y - py * reach * flip, z, landA);
+      toWorld(light.x + px * reach * flip, light.y + py * reach * flip, z, landB);
+      const bar = light.halfHeight * 1.08;
+      toWorld(light.x, light.y - bar, z, barA);
+      toWorld(light.x, light.y + bar, z, barB);
+      beam.set({ eyes, a: landA, b: landB, barA, barB, power: light.power, clear: cross, time: elapsed });
+      toWorld(light.x, light.y, z, landing);
       rig.face.uSpillAt.value.copy(centre).lerp(landing, 0.3).applyMatrix4(camera.matrixWorldInverse);
-      rig.face.uSpill.value = 1.3 * scan.power;
+      rig.face.uSpill.value = 1.3 * light.power;
     } else {
       beam.group.visible = false;
       rig.face.uSpill.value = 0;
     }
+    story?.settle();
   }
 
   // The loop: only while the tab and the fox can be seen, and never at a cost the machine cannot pay.
@@ -248,19 +312,36 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
   let last = 0;
   let onScreen = true;
   let slow = 0, counted = 0;
+  /** How long it has been at rest; and whether this machine then only draws every other frame. */
+  let calm = 0, spare = false, skipped = 0;
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
     const gap = (now - last) / 1000;
     last = now;
     if (layoutDirty) layout();
     if (!width) return;
-    update(clamp(gap, 0.001, 0.05));
-    renderer.render(scene, camera);
+    calm = story?.resting ? calm + gap : 0;
+    if (calm ? calm > 0.3 && ratio < sharpest() : ratio > sharp()) {
+      // The new size and the new picture arrive in the same frame, so nothing is seen to change but the edges.
+      ratio = calm ? sharpest() : sharp();
+      renderer.setPixelRatio(ratio);
+      slow = counted = 0;
+    }
+    if (!calm) spare = false;
+    else if (spare && (skipped = skipped ? 0 : gap)) return;
+    update(clamp(gap + (spare ? gap : 0), 0.001, 0.05));
+    if (story && !story.idle) story.draw(drawFox);
+    else drawFox();
     if (gap < 0.25) {
       counted++;
       if (gap > 0.021) slow++;
       if (counted === 60) {
-        if (slow > 24 && ratio > 1) {
+        if (slow > 24 && calm && ratio > sharp()) {
+          extra = false;
+          ratio = sharp();
+          renderer.setPixelRatio(ratio);
+        } else if (slow > 24 && calm) spare = true;
+        else if (slow > 24 && ratio > 1) {
           ratio = Math.max(1, ratio - 0.25);
           renderer.setPixelRatio(ratio);
         }
@@ -268,6 +349,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
       }
     }
   }
+  const drawFox = () => renderer.render(scene, camera);
   function play() {
     const run = !disposed && !!fox && !options.still && onScreen && !document.hidden;
     if (run && !frame) {
@@ -297,7 +379,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
   };
   const onDown = (event: PointerEvent) => {
     onPointer(event);
-    if (!fox || scan || !(event.target instanceof Element) || event.target.closest("a, button")) return;
+    if (!fox || scan || (story && !story.idle) || !(event.target instanceof Element) || event.target.closest("a, button")) return;
     // Close enough to the head counts as a pat.
     rig!.neck.getWorldPosition(point);
     point.y += 0.8;
@@ -320,6 +402,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     onLayout();
   };
   const onScroll = () => {
+    // The story follows the scroll by itself, without asking the page where anything is.
+    if (story) return;
     if (scan && scan.phase !== "solved") endScan();
     onLayout();
   };
@@ -327,6 +411,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
   const resize = new ResizeObserver(onResize);
   const seen = new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
+    // Its last picture must not stay behind when it leaves.
+    canvas.style.visibility = onScreen ? "" : "hidden";
     play();
   });
   const listen = new AbortController();
@@ -356,19 +442,22 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
       contact.position.x = rig.root.position.x;
       contact.rotation.z = rig.root.rotation.y;
       neckRest = rig.neck.position.y;
-    } else fox.update(0.001);
+    } else {
+      story = options.story?.begin({ fox, rig, scene, camera, renderer, beam, contact, look }) ?? null;
+      fox.update(0.001);
+    }
     layout();
     scene.updateMatrixWorld();
     if (width) duck(rig);
     fox.settle();
-    await renderer.compileAsync(scene, camera);
+    await Promise.all([renderer.compileAsync(scene, camera), story?.prepare()]);
     if (disposed) return;
     if (width) renderer.render(scene, camera);
     resize.observe(spot);
     resize.observe(canvas);
     // The page around it grows when its words change, which can move the box without resizing it.
     if (canvas.parentElement) resize.observe(canvas.parentElement);
-    seen.observe(spot);
+    seen.observe(story ? options.story!.within : spot);
     options.onReady();
     play();
   };
@@ -385,6 +474,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     resize.disconnect();
     seen.disconnect();
     scan?.dispose();
+    story?.dispose();
     beam.dispose();
     studio.dispose();
     rig?.dispose();
@@ -404,10 +494,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     moveTo(next) {
       if (disposed) return;
       resize.unobserve(spot);
-      seen.unobserve(spot);
+      if (!story) seen.unobserve(spot);
       spot = next;
       resize.observe(spot);
-      seen.observe(spot);
+      if (!story) seen.observe(spot);
       onLayout();
     },
     dispose,

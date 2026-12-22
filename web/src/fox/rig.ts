@@ -17,9 +17,9 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { bevelBox, Hologram, Pistons } from "./gadgets";
 import type { FoxLook } from "./look";
-import { foxMaterials, faceUniforms, EYE_DEPTH, LENS } from "./materials";
+import { bentDepth, foxMaterials, faceUniforms, EYE_DEPTH, LENS } from "./materials";
 import { buildParts } from "./parts";
-import { body, BRIM, BRIM_HALF, brimHeight, COLLAR, ear, EAR_TOP, EYE, frontOf, HEAD_SCALE, head, JOINTS, NOSE, WRIST } from "./shapes";
+import { BEND, body, BRIM, BRIM_HALF, brimHeight, COLLAR, ear, EAR_TOP, EYE, frontOf, HEAD_SCALE, head, HIND, JOINTS, NOSE, WRIST } from "./shapes";
 import { Tail, type TailPose } from "./tail";
 
 /** Sole of the paw, from the elbow. */
@@ -28,14 +28,26 @@ const SOLE = { y: -0.81, z: 0.05 };
 const STANCE = { x: 0.33, z: 0.34, ahead: 0.09 };
 
 export type Leg = {
+  shoulder: Group;
+  elbow: Group;
+  wrist: Group;
   /** Keeps the paw on the floor whatever the body does, then lifts it into its working pose by `raise` 0..1. */
   pose(raise: number): void;
 };
+
+/** A hind leg to stand on. It hangs in the space of the torso. */
+export type Hind = { shoulder: Group; elbow: Group; wrist: Group };
 
 /** Every moving part of the fox, with nothing decided about how it moves. */
 export type Rig = {
   root: Group;
   torso: Group;
+  /** Everything above the hips. Turns with `bend`. */
+  chest: Group;
+  /** Curls the back forward over the hips, in radians. The hind feet stay where they are. */
+  bend(angle: number): void;
+  /** Throws the hem of the coat outward. */
+  flare(amount: number): void;
   neck: Group;
   hat: Group;
   jaw: Group;
@@ -47,6 +59,11 @@ export type Rig = {
   earR: Group;
   legL: Leg;
   legR: Leg;
+  hindL: Hind;
+  hindR: Hind;
+  /** Trades the folded haunches for hind legs that can stand. Only to be done while it is curled up. */
+  stand(on: boolean): void;
+  materials: ReturnType<typeof foxMaterials>["materials"];
   /** The cover of the projector on the near forearm: 0 shut, 1 open. */
   bracer(open: number): void;
   hologram: Hologram;
@@ -110,23 +127,28 @@ export async function buildRig(detail: number): Promise<Rig> {
 
   const root = new Group();
   const torso = group(root);
-  mesh(geometryOf("body"), materials.body, torso);
-  mesh(geometryOf("coat"), materials.coat, torso);
+  const chest = group(torso);
+  // The two parts that span the hips bend in their shaders, so their shadows have to as well.
+  const bent = [mesh(geometryOf("body"), materials.body, torso), mesh(geometryOf("coat"), materials.coat, torso)];
+  const upright = [mesh(geometryOf("hips"), materials.hips, torso)];
+  bent.push(...upright);
+  const depth = bentDepth(face);
+  bent.forEach((m) => (m.customDepthMaterial = depth));
   // The neck: a flexible core with four stiff rings.
   const neckRings = [0, 1, 2, 3].map((i) => new TorusGeometry(0.235 - i * 0.006, 0.034, 10, 40).rotateX(Math.PI / 2 - 0.1).translate(0, 1.83 + i * 0.085, 0.24 + i * 0.014));
-  merged([new CylinderGeometry(0.2, 0.24, 0.62, 32).translate(0, 2.0, 0.26), ...neckRings], materials.joint, torso);
+  merged([new CylinderGeometry(0.2, 0.24, 0.62, 32).translate(0, 2.0, 0.26), ...neckRings], materials.joint, chest);
   // Two bars of light at the throat: the equals sign of the name.
-  const clasp = group(torso, 0, 1.5, frontOf(body, 0, 1.5) + 0.012);
+  const clasp = group(chest, 0, 1.5, frontOf(body, 0, 1.5) + 0.012);
   clasp.rotation.x = -0.12;
   mesh(bevelBox(0.23, 0.17, 0.045, 0.022), materials.module, clasp);
   merged([0.032, -0.032].map((y) => bevelBox(0.13, 0.022, 0.012, 0.005).translate(0, y, 0.024)), materials.light, clasp, false);
 
   // The collar turns about a line behind the neck.
-  const collar = group(torso, 0, COLLAR.y, COLLAR.z - 0.4);
+  const collar = group(chest, 0, COLLAR.y, COLLAR.z - 0.4);
   mesh(geometryOf("collar"), materials.collar, collar).position.set(0, -COLLAR.y, 0.4 - COLLAR.z);
 
   // Head
-  const neck = group(torso, ...JOINTS.neck);
+  const neck = group(chest, ...JOINTS.neck);
   const skull = group(neck, ...JOINTS.head);
   skull.scale.setScalar(HEAD_SCALE);
   const headMesh = mesh(geometryOf("head"), materials.head, skull);
@@ -222,7 +244,7 @@ export async function buildRig(detail: number): Promise<Rig> {
   const angle = (y: number, z: number) => Math.atan2(-z, -y);
   const sole = new Vector3();
   const makeLeg = (side: -1 | 1) => {
-    const shoulder = group(torso, side * sx, sy, sz);
+    const shoulder = group(chest, side * sx, sy, sz);
     mesh(upperGeometry, materials.sleeve, shoulder);
     const elbow = group(shoulder, ex, ey, ez);
     // The hinges of the elbow and the wrist turn about the same line, so both can belong to the forearm.
@@ -255,9 +277,41 @@ export async function buildRig(detail: number): Promise<Rig> {
       // A lifted paw hangs a little from the wrist.
       wrist.rotation.x = 1.15 * raise;
     };
-    return { shoulder, elbow, pose };
+    return { shoulder, elbow, wrist, pose };
   };
   const left = makeLeg(-1), right = makeLeg(1);
+
+  // Hind legs, made of the same parts as the front ones. Hidden while it sits.
+  const thighGeometry = geometryOf("thigh");
+  const makeHind = (side: -1 | 1): Hind => {
+    const [x, y, z] = HIND.hip, [wx, wy, wz] = WRIST, k = HIND.shin;
+    const shoulder = group(torso, side * x, y, z);
+    upright.push(mesh(thighGeometry, materials.thigh, shoulder));
+    const elbow = group(shoulder, ...HIND.knee);
+    upright.push(
+      merged(
+        [
+          new CylinderGeometry(0.125, 0.125, 0.27, 28).rotateZ(Math.PI / 2),
+          new CylinderGeometry(0.085, 0.085, 0.23, 28).rotateZ(Math.PI / 2).translate(wx, wy * k, wz * k),
+          new CylinderGeometry(0.062, 0.072, 0.22, 24).translate(wx, wy * k, wz * k),
+        ],
+        materials.joint,
+        elbow,
+      ),
+    );
+    const shin = mesh(lowerGeometry, materials.shin, elbow), wrist = group(elbow, wx, wy * k, wz * k), foot = mesh(pawGeometry, materials.paw, wrist);
+    shin.scale.setScalar(k);
+    foot.scale.setScalar(HIND.foot);
+    foot.position.set(-wx, -wy, -wz).multiplyScalar(HIND.foot);
+    upright.push(shin, foot);
+    return { shoulder, elbow, wrist };
+  };
+  const hindL = makeHind(-1), hindR = makeHind(1);
+  const stand = (on: boolean) => {
+    bent[0].visible = !on;
+    upright.forEach((m) => (m.visible = on));
+  };
+  stand(false);
 
   // The star gadget: a slim projector on the near forearm, under a cover that swings up.
   const cuff = group(right.elbow, 0, -0.31, 0.03);
@@ -296,8 +350,8 @@ export async function buildRig(detail: number): Promise<Rig> {
   const pistons = new Pistons(
     root,
     [
-      { from: pin(torso, -0.2, 1.72, 0.44), to: pin(skull, -0.2, -0.42, 0.3), barrel: 0.17 },
-      { from: pin(torso, 0.2, 1.72, 0.44), to: pin(skull, 0.2, -0.42, 0.3), barrel: 0.17 },
+      { from: pin(chest, -0.2, 1.72, 0.44), to: pin(skull, -0.2, -0.42, 0.3), barrel: 0.17 },
+      { from: pin(chest, 0.2, 1.72, 0.44), to: pin(skull, 0.2, -0.42, 0.3), barrel: 0.17 },
       ...[left, right].map(({ shoulder, elbow }) => ({ from: pin(shoulder, 0, -0.34, -0.2), to: pin(elbow, 0, -0.47, -0.05), barrel: 0.4 })),
     ],
     materials.module,
@@ -307,12 +361,22 @@ export async function buildRig(detail: number): Promise<Rig> {
   const eyeZ = frontOf(head, EYE.x, EYE.y) - EYE_DEPTH;
   const home = new Vector3(), turned = new Vector3();
   const forward = new Group();
-  const lampBlue = [0.16, 0.5, 1] as const;
   let look: FoxLook | null = null;
 
   return {
     root,
     torso,
+    chest,
+    bend(angle) {
+      face.uBend.value = angle;
+      chest.rotation.x = angle;
+      const [y, z] = BEND.pivot, c = Math.cos(angle), s = Math.sin(angle);
+      chest.position.set(0, y - (y * c - z * s), z - (y * s + z * c));
+    },
+    flare(amount) {
+      face.uFlare.value = amount;
+    },
+    materials,
     neck,
     hat,
     jaw,
@@ -323,6 +387,9 @@ export async function buildRig(detail: number): Promise<Rig> {
     earR,
     legL: left,
     legR: right,
+    hindL,
+    hindR,
+    stand,
     bracer(open) {
       cover.rotation.x = -open * 1.9;
     },
@@ -344,8 +411,8 @@ export async function buildRig(detail: number): Promise<Rig> {
     lamps(power, scan) {
       if (!look) return;
       materials.light.color.set(look.line);
-      const { r, g, b } = materials.light.color;
-      materials.light.color.setRGB(r + (lampBlue[0] - r) * scan * 0.8, g + (lampBlue[1] - g) * scan * 0.8, b + (lampBlue[2] - b) * scan * 0.8).multiplyScalar(power);
+      const { r, g, b } = materials.light.color, { x, y, z } = face.uScanLine.value;
+      materials.light.color.setRGB(r + (x - r) * scan * 0.8, g + (y - g) * scan * 0.8, b + (z - b) * scan * 0.8).multiplyScalar(power);
     },
     paint(next) {
       look = next;
@@ -366,6 +433,7 @@ export async function buildRig(detail: number): Promise<Rig> {
     dispose() {
       geometries.forEach((g) => g.dispose());
       Object.values(materials).forEach((m) => m.dispose());
+      depth.dispose();
       tail.dispose();
       pistons.dispose();
       hologram.dispose();

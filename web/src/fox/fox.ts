@@ -32,7 +32,7 @@ const ACTS: Record<Act, { seconds: number; often: number }> = {
   curl: { seconds: 3.2, often: 0.8 },
 };
 /** The body points at the text; the reader is off to its left. */
-const REST_YAW = -0.62;
+export const REST_YAW = -0.62;
 /** Straight at the reader, seen from the body. */
 const TO_READER = 0.56;
 /** Where the hologram and the drone go, in the fox's own space turned back to face the page: x right, z to the reader. */
@@ -48,6 +48,12 @@ export class Fox {
   mood: Mood = "asleep";
   /** Lets an outside owner (a scan) hold back spontaneous behaviour. */
   busy = false;
+  /** Has the last word on the pose, after everything here has been written to the rig. */
+  after: ((dt: number) => void) | null = null;
+  /** While set, the only acts it does by itself. */
+  only: Act[] | null = null;
+  /** How it is holding its tail. */
+  readonly tail = { sway: 0, lift: 0, curl: 0, fan: 0, t: 0 };
 
   private time = 0;
   private lookPoint: Vector3 | null = null;
@@ -180,7 +186,10 @@ export class Fox {
 
   private nextOf() {
     // A pointer that is being watched rules out acts that look away from it.
-    const open = (Object.keys(ACTS) as Act[]).filter((a) => !this.recent.includes(a) && !(this.lookPoint && (a === "glance" || a === "dossier" || a === "sniff")));
+    const may = (Object.keys(ACTS) as Act[]).filter((a) => (!this.only || this.only.includes(a)) && !(this.lookPoint && (a === "glance" || a === "dossier" || a === "sniff")));
+    const fresh = may.filter((a) => !this.recent.includes(a));
+    // With only a few to choose from, not the same one twice in a row is enough.
+    const open = fresh.length ? fresh : may.filter((a) => a !== this.recent[0]);
     let at = Math.random() * open.reduce((sum, a) => sum + ACTS[a].often, 0);
     return open.find((a) => (at -= ACTS[a].often) <= 0) ?? open[0];
   }
@@ -442,14 +451,15 @@ export class Fox {
     rig.bracer(s.cover.value);
 
     this.tailPhase += dt * (scanning ? 0.7 : solved ? 2.4 : 1.1 + 0.35 * Math.sin(time * 0.31));
+    this.tail.sway = s.tailSway.value * 0.8 + b.sway;
+    this.tail.lift = s.tailLift.value + b.lift;
+    this.tail.curl = s.tailCurl.value + b.curl;
+    this.tail.fan = Math.max(0, s.tailFan.value) + air * 1.5;
+    this.tail.t = this.tailPhase;
     rig.poseTail({
-      sway: s.tailSway.value * 0.8 + b.sway,
-      lift: s.tailLift.value + b.lift,
-      curl: s.tailCurl.value + b.curl,
-      fan: Math.max(0, s.tailFan.value) + air * 1.5,
+      ...this.tail,
       ripple: this.ripple,
       rippling: this.ripple < 1.4 ? 1 : 0,
-      t: this.tailPhase,
     });
 
     // The scout drifts on its own slow curve while it is out.
@@ -476,6 +486,7 @@ export class Fox {
     const lit = clamp((this.charge - 0.5) / 0.1, 0, 1);
     rig.lamps((0.62 + 0.14 * Math.sin(time * 1.15)) * face.uGlowing.value * (1 - lit) + 1.15 * lit, lit);
     this.read = b.read;
+    this.after?.(dt);
   }
 
   private read = 0;
