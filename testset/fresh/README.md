@@ -40,7 +40,8 @@ Truth was written in `specs.py` from the values filled in and the clauses the fo
 - `total_pay` is basic pay plus cash allowances. Food or housing given in kind is not an allowance.
 - 48 weekly hours with one rest day count as `daily_hours` 8.
 - Qatar's deduction for repaying a loan is conditional, so `deductions_permitted` is `"not stated"`. Saudi's optional social-insurance deduction counts as `true`.
-- The added English lines in HF02, HF03 and HF07 are ours, not part of the form. Those in HF02 and HF07 agree with the Arabic.\n- HF03's English line states a different wage. Its Kuwait form prints that the Arabic text prevails, so truth follows the Arabic, and `ar_en_disagree` names the facts. The scorer treats them like any other fact, so a reader that answers "cannot verify" there is counted as not correct, though not as wrong without warning.
+- The added English lines in HF02, HF03 and HF07 are ours, not part of the form. Those in HF02 and HF07 agree with the Arabic.
+- HF03's English line states a different wage. Its Kuwait form prints that the Arabic text prevails, so truth follows the Arabic, and `ar_en_disagree` names the facts. The scorer treats them like any other fact, so a reader that answers "cannot verify" there is counted as not correct, though not as wrong without warning.
 
 `truth.json` also carries `evidence` (words and page), `promise`, `promise_relation` and `promises/<case>.txt`. The scorer ignores them.
 
