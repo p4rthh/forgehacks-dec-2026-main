@@ -1,7 +1,7 @@
 /* The biggest change of a case. `row` is for the staff list, `card` for a worker's folder, `page` for the top of a case. */
 .line {
   --line-term: 1rem;
-  --line-value: 1.75rem;
+  --line-value: 2rem;
 
   min-width: 0;
 }

@@ -65,9 +65,13 @@ function Folder({ view }: { view: CaseView }) {
       <span className={styles.tab}>{showDate(lang, view.date)}</span>
       <ChangeLine view={view} size="card" />
       <p className={styles.counts}>
-        {t.cases.changes(view.changedCount)}
-        {view.warningCount > 0 && <> · {t.cases.warnings(view.warningCount)}</>}
-        {view.country && <> · {t.cases.countries[view.country]}</>}
+        {[
+          view.changedCount > 0 && t.cases.changes(view.changedCount),
+          view.warningCount > 0 && t.cases.warnings(view.warningCount),
+          view.country && t.cases.countries[view.country],
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       <p className={styles.mark} data-shared={view.shared || undefined}>
         {view.shared ? <PeopleIcon /> : <LockIcon />}

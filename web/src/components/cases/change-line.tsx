@@ -13,11 +13,15 @@ export function ChangeLine({ view, size, as: Name = "h2" }: { view: CaseView; si
   const row = biggestChange(view.facts);
 
   if (!row) {
-    const nothingRead = view.facts.every((f) => f.status === "cannot_verify" || f.status === "missing");
+    // Never "no changes" while a term went unread (docs/product-rules.md, rule 3).
+    const unread = view.facts.filter((f) => f.status === "cannot_verify").length;
+    const nothing = !view.facts.some((f) => f.status === "same");
+    const title = unread ? t.cases.unread(unread) : nothing ? t.cases.nothingCompared : t.cases.noChange;
+    const note = unread ? t.cases.unreadNote : nothing ? t.cases.nothingComparedNote : t.cases.noChangeNote;
     return (
       <div className={styles.line} data-size={size}>
-        <Name className={styles.plain}>{nothingRead ? t.cases.nothingCompared : t.cases.noChange}</Name>
-        <p className={styles.caution}>{nothingRead ? t.cases.nothingComparedNote : t.cases.noChangeNote}</p>
+        <Name className={styles.plain}>{title}</Name>
+        <p className={styles.caution}>{note}</p>
       </div>
     );
   }

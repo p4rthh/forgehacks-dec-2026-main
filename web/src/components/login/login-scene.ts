@@ -251,8 +251,11 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
 
   return {
     set(next, point) {
+      const same = next === mood;
       mood = next;
       at = point ?? null;
+      // A still picture does not follow each letter.
+      if (still && same) return;
       if (next !== "idle") fox?.stopAct();
       drawStill();
     },

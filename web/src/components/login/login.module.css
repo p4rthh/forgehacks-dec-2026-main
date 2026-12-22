@@ -75,8 +75,8 @@
 /* Keeps the name and the language clear of the drawers behind them. */
 .shade {
   inset: 0 0 auto;
-  height: 9rem;
-  background: linear-gradient(var(--login-ground) 35%, transparent);
+  height: 6.5rem;
+  background: linear-gradient(var(--login-ground) 45%, transparent);
 }
 
 .drawnFox {
@@ -90,7 +90,7 @@
   right: 2vw;
   bottom: 0;
   width: 56vw;
-  height: min(92%, 62rem);
+  height: min(87%, 62rem);
 }
 
 /* Bar */

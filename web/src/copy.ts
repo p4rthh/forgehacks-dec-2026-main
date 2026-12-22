@@ -524,8 +524,10 @@ const en = {
     notWritten: "Not written",
     noChange: "No changes found",
     noChangeNote: "This does not mean there is no problem.",
+    unread: (n: number) => (n === 1 ? "1 term could not be checked" : `${n} terms could not be checked`),
+    unreadNote: "We found no change in the rest. Clearer photos may show more.",
     nothingCompared: "Nothing could be compared",
-    nothingComparedNote: "The documents could not be read clearly enough.",
+    nothingComparedNote: "No term was found in both the promise and the contract.",
     changes: (n: number) => `${n} changed`,
     warnings: (n: number) => (n === 1 ? "1 warning sign" : `${n} warning signs`),
     warningsWord: (n: number): string => (n === 1 ? "warning sign" : "warning signs"),
@@ -1071,8 +1073,10 @@ const hi: Copy = {
     notWritten: "नहीं लिखा है", // REVIEW
     noChange: "कोई बदलाव नहीं मिला", // REVIEW
     noChangeNote: "इसका मतलब यह नहीं कि कोई समस्या नहीं है।", // REVIEW
+    unread: (n: number) => `${n} शर्तें जाँची नहीं जा सकीं`, // REVIEW
+    unreadNote: "बाकी में कोई बदलाव नहीं मिला। साफ़ फ़ोटो से और पता चल सकता है।", // REVIEW
     nothingCompared: "कुछ भी मिलाया नहीं जा सका", // REVIEW
-    nothingComparedNote: "दस्तावेज़ साफ़ नहीं पढ़े जा सके।", // REVIEW
+    nothingComparedNote: "वादे और अनुबंध दोनों में एक जैसी कोई शर्त नहीं मिली।", // REVIEW
     changes: (n: number) => `${n} बदले`, // REVIEW
     warnings: (n: number) => `${n} चेतावनी संकेत`, // REVIEW
     warningsWord: (_n: number) => "चेतावनी संकेत", // REVIEW

@@ -25,6 +25,10 @@
   color: var(--color-muted);
 }
 
+.top :global(.banner) {
+  margin-top: var(--space-4);
+}
+
 .back + .meta {
   margin-top: 0;
 }

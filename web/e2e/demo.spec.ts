@@ -98,13 +98,16 @@ test("walks the invented example from upload to the support group case", async (
   await capture("5-result-hindi");
   await page.getByRole("button", { name: "English" }).click();
 
+  // Without accounts, the cases screen shows what a support group sees, with the invented cases.
   await followNav(page, "Cases");
   await expectInvented(page);
-  await expect(page.getByRole("link", { name: /SD-002/ })).toContainText("2 warning signs");
+  const listed = page.getByRole("main").getByRole("link", { name: /SD-002/ });
+  await expect(listed).toContainText("2 warning signs");
+  await expect(listed).toContainText("Possible match");
   await capture("6-cases");
 
-  await page.getByRole("link", { name: /SD-002/ }).click();
-  await expect(page.getByRole("heading", { name: "Case SD-002" })).toBeVisible();
+  await listed.click();
+  await expect(page.getByText("Case SD-002 ·")).toBeVisible();
   await expect(page.getByText("INVENTED Sunrise Gulf Manpower")).toBeVisible();
   await openRows(page);
   // A saved case keeps no quotes.
@@ -112,8 +115,8 @@ test("walks the invented example from upload to the support group case", async (
   await capture("7-case");
 
   // A saved case with blank values and a number whose currency was not kept.
-  await page.getByRole("link", { name: "SD-001" }).click();
-  await expect(page.getByRole("heading", { name: "Case SD-001" })).toBeVisible();
+  await page.getByRole("link", { name: "Case SD-001" }).click();
+  await expect(page.getByText("Case SD-001 ·")).toBeVisible();
   await openRows(page);
   await expect(row("job_title")).toContainText("Not recorded");
   await expect(row("basic_pay")).toContainText("2,000 (currency not recorded)");

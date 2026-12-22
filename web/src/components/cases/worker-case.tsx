@@ -29,7 +29,8 @@ export function WorkerCase({ view }: { view: CaseView }) {
         <ChangeLine view={view} size="page" as="h1" />
         <p className={styles.meta}>
           {copy.savedOn(showDate(lang, view.date))}
-          {view.country && <> · {copy.countries[view.country]}</>} · {copy.changes(view.changedCount)}
+          {view.country && <> · {copy.countries[view.country]}</>}
+          {view.changedCount > 0 && <> · {copy.changes(view.changedCount)}</>}
           {view.warningCount > 0 && <> · {copy.warnings(view.warningCount)}</>}
         </p>
         {view.invented && <InventedBanner />}
