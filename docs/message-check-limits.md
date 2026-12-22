@@ -28,11 +28,13 @@ known and were not chased one phrase at a time.
 ## When a check can still be incomplete and look complete
 
 "No signs found" means that nothing was found in the English that reached Kariaa and by SameDeal's own rules.
-The reply checks catch an unmarked, short, echoed, line-dropping or visibly untranslated reply, but:
+The reply checks catch an unmarked, short, echoed, visibly untranslated reply, one with fewer lines or sentences,
+one missing a digit or a removal marker, and one that says part was not read, but:
 
 - **A wrong translation** that reads well cannot be detected. A message can also contain instructions aimed at
   the translator.
-- **A sentence dropped from the middle** passes when the rest is long enough and the line count holds.
+- **Part of a sentence dropped** passes when the rest is long enough, no digit goes with it and it is not a plain
+  copy of one end of the message.
 - **A few words left untranslated** pass if there is only one in small letters, or if they are capitalised like
   names, in a message that is otherwise Hindi or Hinglish.
 - **A message mixing English with another language** in Latin letters can pass as English and reach Kariaa
@@ -44,12 +46,12 @@ The reply checks catch an unmarked, short, echoed, line-dropping or visibly untr
 
 - **Adaption is busy** (HTTP 429) or down. The worker sees "We could not check this message fully", SameDeal's own
   findings for typed text, and that nothing was checked by Kariaa. There is no automatic retry.
-- **English that the strict check does not recognise** is sent to the translator. It goes on only if every
-  lower-case word of the unchanged reply is in a short list of job-message words, so one unlisted word stops it.
+- **English that the strict check does not recognise** is sent to the translator. An unchanged reply goes on only if
+  every word is in a short list of job-message and place words, so one unlisted word, or a person's or company's
+  name, stops it. A company name is read as one only before a word such as "LLC", "Services" or "Restaurant".
+- A translation that joins two sentences, or writes a number in words.
 - A translator reply without its mark, or a `NO_MESSAGE` answer to a readable message. In the live runs one
   readable Hinglish message got `NO_MESSAGE` both times.
-- **A picture whose translation writes a number in words**, or joins two numbers, has fewer numbers than were
-  read and is rejected.
 - Redaction treats a short Hindi word as a code letter, so an amount such as "के 2000" is blanked in typed text
   although it is under five digits.
 
@@ -64,6 +66,8 @@ the result is "could not check", never "no signs found". Without consent a pictu
   soft "check this line" on an honest message.
 - Payroll deductions that name security, joining, training, service or medical give the soft result.
 - Advice and threats in Hindi word orders it does not know can be read the wrong way round.
+- "Visa is paid by the company after the visa fee is approved" gives a soft flag, and "All visa fees are paid by
+  the company if any charges are applicable" a firm one.
 - A demand spread over two sentences, or one that names no money ("bring what we discussed"), is missed.
 
 `api/message_cases.py` holds 80 invented messages, written before the rule, half for tuning and half held out.

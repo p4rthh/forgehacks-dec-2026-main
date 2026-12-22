@@ -76,6 +76,12 @@ back unchanged, two good Hindi translations judged too short (Hindi words were c
 without its mark. The merged version before this change ("#10") could not check most Hinglish messages and both
 pictures.
 
+## Checks tightened after these runs
+
+A later review found replies that were accepted although incomplete, and the checks were made stricter. No new
+live run was made. The recorded Adaption replies of the final runs were played back through the new code: every
+reply accepted above is still accepted, and 109 is the only one whose result changes, to checked.
+
 ## Rate limits (HTTP 429)
 
 Across every live call tonight, **33 of 160 Adaption calls returned 429**. Two other jobs share this key

@@ -9,6 +9,7 @@ so the local rules can also run on the words as they were written.
 from __future__ import annotations
 
 import base64
+from collections import Counter
 from dataclasses import dataclass
 from http.client import HTTPException
 import json
@@ -48,9 +49,12 @@ _BARE_LINK_RE = re.compile(
     r"(?i)(?<![@\w.\-])(?:(?:[\w\-]+\.)+[a-z]{2,}|(?:\d{1,3}\.){3}\d{1,3})(?::\d+)?[/?#][^\s<>\"']*"
 )
 # Also catches payment handles such as 98xxxxxxxx@bank, which have no dot.
-_EMAIL_RE = re.compile(r"[^\s@<>()\[\]{},;:\"']+@[^\s@<>()\[\]{},;:\"']*[^\s@<>()\[\]{},;:\"'.!?।]")
-# The same with a space beside the "@", or a full-width one.
-_SPACED_EMAIL_RE = re.compile(r"(?<![\w.+\-'])[\w.+\-']+[ \t]?[@＠][ \t]?(?:[\w\-]+\.)+[^\W\d_]{2,}")
+_AT = "@＠﹫"
+_EMAIL_RE = re.compile(rf"[^\s{_AT}<>()\[\]{{}},;:\"']+[{_AT}][^\s{_AT}<>()\[\]{{}},;:\"']*[^\s{_AT}<>()\[\]{{}},;:\"'.!?।]")
+# The same with one space of any width beside the "@". A domain may be written in Devanagari.
+_SPACED_EMAIL_RE = re.compile(
+    rf"(?<![\w.+\-'])[\w.+\-']+[^\S\r\n]?[{_AT}][^\S\r\n]?(?:[\w\-\u0900-\u0963]+\.)+[^\W\d_][\w\u0900-\u0963]+"
+)
 # Every longer number and every letter-and-digit code goes, amounts included. No attempt is made to tell pay apart.
 _MIN_REMOVED_DIGITS = 5
 _NUMBER = "[number]"
@@ -177,8 +181,20 @@ _VOCABULARY = _ENGLISH_WORDS | _ONLY_ENGLISH_WORDS | frozenset("""
     farm garden gardener maid nanny cashier security guard steel tile pipe welding civil foreman rigger helpers
     zero three four five six seven eight nine ten twelve
 """.split())
+_COMPANY_WORDS = frozenset(
+    "llc ltd limited company services trading group contracting catering enterprises est wll fze international "
+    "restaurant hotel hospital".split()
+)
+_PLACE_NAMES = frozenset("""
+    abu dhabi dubai sharjah ajman doha riyadh jeddah dammam muscat salalah manama india nepal mumbai delhi pune kochi
+    chennai hyderabad lucknow kolkata bengaluru bangalore kerala punjab bihar
+""".split())
 # A note that part of a picture was not made out, written where its words should be.
-_UNCLEAR_RE = re.compile(r"(?i)\b(?:blurry|blurred|illegible|unreadable|cannot see|can['’]t see)\b")
+_UNCLEAR_RE = re.compile(
+    r"(?i)\b(?:blurry|blurred|illegible|unreadable|unclear|cut[ \t-]off|cropped|(?:cannot|can['’]t|could not)[ \t]+(?:see|make out)"
+    r"|not[ \t]+(?:be[ \t]+)?(?:clear|legible|readable|visible))\b"
+    r"|अस्पष्ट|धुंधला"  # REVIEW
+)
 _PLACEHOLDER_RE = re.compile(r"\[(?:number|email removed|link removed|link:[^\]\s]*)\]")
 _REFUSAL_RE = re.compile(
     r"(?i)^\W*(?:(?:i['’]?m |i am )?sorry\b|unfortunately\b|i (?:cannot|can['’]?t|am unable|am not able)\b)"
@@ -373,7 +389,7 @@ def _personal_email_warnings(text: str, quote_source: Literal["original_message"
     warnings: list[ScamWarning] = []
     for line in _lines(text):
         for match in _EMAIL_RE.finditer(line):
-            if match.group(0).rsplit("@", 1)[1].lower() in _PERSONAL_DOMAINS:
+            if re.split(f"[{_AT}]", match.group(0))[-1].lower() in _PERSONAL_DOMAINS:
                 warnings.append(_warning("SameDeal", "personal_email_address", "low", line, quote_source))
                 break
     return warnings
@@ -455,7 +471,8 @@ _AMOUNT = (
     rf"|{_FIGURE}[ \t]*(?:/-|(?:rs|inr|rupees?|rupaye|rupay|aed|sar|qar|omr|kwd|bhd|usd|dollars?|dirhams?|riyals?|hazaar|hazar|hajar|thousand|lakhs?|k)\b"
     r"|रुपये|रुपए|रूपये|रियाल|दिरहम|हज़ार|हजार|लाख)"  # REVIEW
     r"|\b(?:send|transfer|remit|deposit|pay|gpay|upi|paytm|phonepe)[ \t]+(?:\d{3,}|\d{1,3}(?:,\d{2,3})+|\[number\])"
-    r"|\bbring[ \t]+(?:\d{3,}|\[number\])(?=[ \t]+(?:cash|for)\b)"
+    r"|\bbring[ \t]+(?:\d{1,3}(?:,\d{2,3})+|\d{3,}|\[number\])(?=[ \t]+(?:cash\b|for[ \t]+(?:the[ \t]+|your[ \t]+)?"
+    r"(?:visa|ticket|medical|processing|registration|joining|training|security|work|job|seat|booking)\b))"
     r"|(?:\b\d{3,}|\[number\])[ \t]+(?:for|ke[ \t]+liye)[ \t]+(?:the[ \t]+|your[ \t]+)?(?:visa|ticket|medical|processing|registration)\b"
     rf"|(?:\b(?:visa|ticket|medical|processing|registration|security)|वीज़ा|वीजा|टिकट|मेडिकल)[ \t]+(?:ke[ \t]+liye|ka|ke|ki|के[ \t]+लिए|के|का|की)"  # REVIEW
     rf"[ \t]+{_FIGURE}(?![\d,]|[ \t]*(?:din|saal|mahine|दिन|साल|महीने)))"  # REVIEW
@@ -492,9 +509,14 @@ _FEE_REQUIRED_RE = re.compile(
     r"(?i)\b(?:required|compulsory|mandatory|applies|applicable|must|zaruri|zaroori)\b"
     r"|अनिवार्य|ज़रूरी|जरूरी"  # REVIEW
 )
+# "Visa fee applies and ticket is paid by the company" holds two statements; "mandatory and paid by" holds one.
+_REQUIREMENT_JOIN_RE = re.compile(
+    r"(?i)\b(applies|applicable|required|compulsory|mandatory)[ \t]+(?:and|while|whereas)"
+    r"(?=[ \t]+(?:(?:the|your|our)[ \t]+)?(?:visa|ticket|medical|food|accommodation|registration|processing)\b)"
+)
 # A requirement that ends its own statement, not an adjective such as "mandatory visa fee".
 _STATED_REQUIREMENT_RE = re.compile(
-    r"(?i)\b(?:required|compulsory|mandatory|zaruri|zaroori)[ \t]+(?:hai|and)\b"
+    r"(?i)\b(?:required|compulsory|mandatory|zaruri|zaroori)[ \t]+hai\b"
     r"|(?:अनिवार्य|ज़रूरी|जरूरी)[ \t]+है"  # REVIEW
 )
 _DEDUCTION_RE = re.compile(
@@ -518,12 +540,16 @@ _FEE_KIND = (
 )
 # Only the things paid for, so "no fee to pay for the visa plus send 5000" keeps what follows.
 _PAID_FOR = r"(?:the[ \t]+|your[ \t]+|this[ \t]+)?(?:visa|ticket|medical|processing|registration|training|joining|job)\b(?:[ \t]+(?:processing[ \t]+)?(?:fees?|charges?)\b)?"
+_OWN_STATEMENT = (
+    r"(?!(?:(?:the|your)[ \t]+)?\w+(?:[ \t]+(?:processing[ \t]+)?(?:fees?|charges?))?[ \t]+"
+    r"(?:is|are|must|will|has|have|applies|mandatory|compulsory|required|rs\b|₹|\d))"
+)
 _NOT_PAYING_RE = re.compile(
     # "no medical fee or registration charges", and "no money to pay for your visa".
     r"(?i)\b(?:no|zero|nil|without(?:[ \t]+any)?|free[ \t]+of(?:[ \t]+any)?)[ \t]+" + _FEE_KIND
     + r"(?:[ \t]*(?:or|and|nor|/)[ \t]+" + _FEE_KIND + r")*"
     + r"(?:(?:[ \t]+(?:is|are|must|should|needs?|has|have|will|to|be))*[ \t]+(?:pay|paid|payable)\b"
-    + r"(?:[ \t]+(?:for|towards)[ \t]+" + _PAID_FOR + r"(?:[ \t]+(?:or|and|nor)[ \t]+" + _PAID_FOR + r")*)?)?"
+    + r"(?:[ \t]+(?:for|towards)[ \t]+" + _PAID_FOR + r"(?:[ \t]+(?:or|and|nor)[ \t]+" + _OWN_STATEMENT + _PAID_FOR + r")*)?)?"
     r"|\b(?:fees?|charges?)[ \t]+(?:is|are)[ \t]+(?:free|zero|nil)\b"
     r"|\bbina[ \t]+(?:kisi[ \t]+)?(?:fees?|charge|paise|paisa)\b"
     r"|\b(?:pays?|paying)[ \t]+nothing\b|\bnothing[ \t]+to[ \t]+pay\b"
@@ -559,6 +585,7 @@ _PAY_ADVICE_RE = re.compile(r"(?i)\b(?:illegal|unlawful|report|beware|fraud|scam
 _FEE_SEGMENT_RE = re.compile(
     r"(?i),(?!\d)|\b(?:aur|phir|warna|varna|nahi[ \t]+to|nahin[ \t]+to|except)\b"
     r"|\b(?:and|so|plus)\b(?=[ \t]+(?:(?:you|please|kindly|just|then|send|pay|wire|transfer|deposit)\b|(?:rs\b|₹)(?:[^,]|,(?=\d)){0,30}?\b(?:is|must|will)\b))"
+    r"|\band\b(?=[ \t]+(?:we\b|(?:[\w\-]+[ \t]+){0,3}(?:fees?|charges?|deposit)[ \t]+(?:is|are|of|must|will|applies|rs\b|₹|\d)))"
     r"|(?<![\u0900-\u097F])(?:और|फिर|वरना|नहीं[ \t]+तो)(?![\u0900-\u097F])"  # REVIEW
 )
 
@@ -579,10 +606,10 @@ _NEGATION_REACH = 4
 
 def _negates_paying(segment: str) -> bool:
     """A Hindi negation counts when money is just before it or an asking just after, not for "experience nahi chahiye"."""
-    threat = _UNPAID_THREAT_RE.search(segment)
+    threats = [threat.span() for threat in _UNPAID_THREAT_RE.finditer(segment)]
     for match in _HINDI_NEGATION_RE.finditer(segment):
         # "mat" and "na" only ever advise, also after "nahi mila to".
-        if threat and (re.match(r"(?i)nah|नहीं", match.group(0)) or threat.start() <= match.start() < threat.end()):  # REVIEW
+        if threats and (re.match(r"(?i)nah|नहीं", match.group(0)) or any(start <= match.start() < end for start, end in threats)):  # REVIEW
             continue
         before = " ".join(_COMMAND_RE.split(segment[max(0, match.start() - 120):match.start()])[-1].split()[-_NEGATION_REACH:])
         after = " ".join(segment[match.end():match.end() + 60].split()[:2])
@@ -590,8 +617,11 @@ def _negates_paying(segment: str) -> bool:
             return True
         if re.search(_MONEY_WORD, after, re.IGNORECASE) or _HAND_RE.search(after) or _PAY_RE.search(after):
             return True
-        ahead = " ".join(segment[match.end():match.end() + 60].split()[:4])
-        if _WILL_COST_RE.search(after) and (re.search(_MONEY_WORD, ahead, re.IGNORECASE) or _FEE_TOPIC_RE.search(ahead)):
+        ahead = " ".join(segment[match.end():match.end() + 60].split()[:6])
+        # "Nahi lagega zyada, bas 5000" names a sum, so it denies nothing.
+        if _WILL_COST_RE.search(after) and not re.search(r"\d|\[number\]", segment[match.end():]) and (
+            re.search(_MONEY_WORD, ahead, re.IGNORECASE) or _FEE_TOPIC_RE.search(ahead)
+        ):
             return True
     return False
 
@@ -647,7 +677,8 @@ def _fee_warnings(text: str, quote_source: QuoteSource) -> list[ScamWarning]:
         plain = re.sub(r"(?i)(\brs|\bno|रु)\.(?=[ \t]*\d)", r"\1 ", line.replace("’", "'"))
         verdicts = {
             _fee_segment_verdict(segment.strip())
-            for clause in _CLAUSE_RE.split(plain) for segment in _FEE_SEGMENT_RE.split(clause)
+            for clause in _CLAUSE_RE.split(_REQUIREMENT_JOIN_RE.sub(r"\1 ,", plain))
+            for segment in _FEE_SEGMENT_RE.split(clause)
         }
         if "demand" in verdicts:
             warnings.append(_warning("SameDeal", "upfront_fee_demand", "high", line, quote_source))
@@ -740,18 +771,45 @@ def _contains(words: list[str], run: list[str]) -> bool:
     return f" {' '.join(run)} " in f" {' '.join(words)} "
 
 
+def _without_contacts(text: str) -> str:
+    """The text as written, less links, emails and removal markers. Unlike redact(), it keeps words joined to numbers."""
+    for pattern in (_PLACEHOLDER_RE, _URL_RE, _EMAIL_RE, _BARE_LINK_RE):
+        text = pattern.sub(" ", text)
+    return text
+
+
 def _every_word_is_english(text: str) -> bool:
-    """For a reply that changed nothing: each word must be one we know as English, or look like a name."""
-    cleaned = _PLACEHOLDER_RE.sub(" ", redact(text)).replace("’", "'")
-    words = re.findall(r"[^\W\d_]+", re.sub(r"(?i)n't\b", " not", re.sub(r"(?i)'(?:s|re|ve|ll|d|m)\b", "", cleaned)))
-    known = [word.lower() in _VOCABULARY for word in words]
-    # An unknown word passes only with a capital, as a name has, and names must stay the smaller part.
-    return (
-        not _non_english(cleaned)
-        and sum(known) >= 4
-        and sum(known) >= 0.7 * len(words)
-        and all(is_known or word[0].isupper() for word, is_known in zip(words, known))
-    )
+    """For a reply that changed nothing: each word must be English we know, a place, or part of a company's name."""
+    cleaned = _without_contacts(text).replace("’", "'")
+    plain = re.sub(r"(?i)n't\b", " not", re.sub(r"(?i)'(?:s|re|ve|ll|d|m)\b", "", cleaned))
+    words = re.findall(r"[^\W\d_]+", re.sub(r"\d(?:st|nd|rd|th)\b", " ", plain))
+    named = False
+    # Read backwards: capitalised words just before "LLC", "Services" and the like are that company's name.
+    for word in reversed(words):
+        lower = word.lower()
+        if lower in _COMPANY_WORDS:
+            named = True
+        elif lower not in _VOCABULARY and lower not in _PLACE_NAMES and not (named and word[0].isupper()):
+            return False
+        elif lower in _VOCABULARY:
+            named = False
+    return not _non_english(cleaned) and len(words) >= 4
+
+
+def _sentences(text: str) -> int:
+    plain = re.sub(r"(?i)\b(rs|no|mr|mrs|ms|dr|st)\.", r"\1 ", text)
+    return sum(bool(_word_list(piece)) for piece in re.split(r"[.!?।]+(?=\s|$)|\n", plain))
+
+
+def _keeps_digits(reply: str, source: str) -> bool:
+    """Every digit of the source is still there, so no number was dropped or swapped for another.
+
+    Counted one by one: a phone number may be regrouped, and "20 हज़ार" may become "20,000".
+    """
+    def digits(text: str) -> Counter[int]:
+        return Counter(unicodedata.digit(char) for char in text if char.isdecimal())
+
+    return not digits(source) - digits(reply)
 
 
 def _carried_over(reply: str, source: str) -> set[str]:
@@ -770,13 +828,21 @@ def _is_translation(reply: str, source: str) -> bool:
     if not said or "NO_MESSAGE" in reply or _REFUSAL_RE.search(reply):
         return False
     cleaned = _PLACEHOLDER_RE.sub(" ", redact(reply))
-    # A cut-off or summarised reply is far shorter than what it translates, or has lost lines.
-    if _non_english(cleaned) or len(said) < len(meant) / 2 or len(_lines(reply)) < len(_lines(source)):
+    if _non_english(_without_contacts(reply)):
         return False
-    if said == meant or not _non_english(_PLACEHOLDER_RE.sub(" ", redact(source))):
-        # Nothing shows that the source needed translating (another language, or short English), so
-        # nothing would show that it was left as it was: the reply must stand on its own as English.
-        return _looks_english(reply) or _every_word_is_english(reply)
+    # A cut-off or summarised reply is far shorter than what it translates, or has lost lines or sentences.
+    if len(said) < len(meant) / 2 or len(_lines(reply)) < len(_lines(source)) or _sentences(reply) < _sentences(source):
+        return False
+    if said == meant:
+        # Left as it was, so nothing shows that it was English to begin with: every word has to be.
+        return _every_word_is_english(reply)
+    # Part of the message copied out and the rest dropped.
+    if len(said) < len(meant) and _contains(meant, said):
+        return False
+    if not _non_english(_without_contacts(source)):
+        # Nothing shows that the source needed translating (another language, or short English), so the reply
+        # must stand on its own as English.
+        return _every_word_is_english(reply) or (_looks_english(reply) and len(_carried_over(reply, source)) < 2)
     # One such word can be a job title we do not list; two are a part left in the other language.
     if (len(meant) >= 4 and _contains(said, meant)) or len(_carried_over(reply, source)) >= 2:
         return False
@@ -790,18 +856,17 @@ _CONTACT_MARKS = ("[email removed]", "[link:", "[link removed]")
 
 
 def _keeps_removed_items(reply: str, sent: str, marks: tuple[str, ...] = ("[number]", *_CONTACT_MARKS)) -> bool:
-    """What is marked as removed in the source must still be marked in the reply, or part of it is gone."""
-    return all(reply.count(mark) >= sent.count(mark) for mark in marks)
+    """The reply marks as removed exactly what the source did: fewer lost a part, more stands in for one."""
+    return all(reply.count(mark) == sent.count(mark) for mark in marks)
 
 
 def _keeps_picture_items(english: str, read: str) -> bool:
-    """A picture's reply holds as many numbers, emails and links as were read.
+    """A picture's reply holds every digit, email and link that was read, and no new marker.
 
-    Numbers are counted before redaction, which blanks a short amount after a short Hindi word ("के 2000")
+    Digits are compared before redaction, which blanks a short amount after a short Hindi word ("के 2000")
     but keeps the same amount in the English.
     """
-    figures = lambda text: len(re.findall(r"\d(?:[\d,]*\d)?", text))
-    return figures(english) >= figures(read) and _keeps_removed_items(redact(english), redact(read), _CONTACT_MARKS)
+    return _keeps_digits(english, read) and _keeps_removed_items(redact(english), redact(read), _CONTACT_MARKS)
 
 
 def _read_text_reply(answer: str, sent: str) -> str:
@@ -809,7 +874,7 @@ def _read_text_reply(answer: str, sent: str) -> str:
     if not answer.startswith(_TRANSLATION_MARK):
         raise UpstreamUnavailable
     english = answer.removeprefix(_TRANSLATION_MARK).strip()
-    if not (_keeps_removed_items(english, sent) and _is_translation(english, sent)):
+    if not (_keeps_removed_items(english, sent) and _keeps_digits(english, sent) and _is_translation(english, sent)):
         raise UpstreamUnavailable
     return english
 
@@ -819,7 +884,8 @@ def _read_picture_reply(answer: str) -> PictureText:
     if not answer.startswith(_READ_MARK) or len(parts) != 2:
         raise UpstreamUnavailable
     read, english = parts[0].strip(), parts[1].strip()
-    if not read or not english or "NO_MESSAGE" in answer or _REFUSAL_RE.search(read) or _UNCLEAR_RE.search(read + "\n" + english):
+    refused = _REFUSAL_RE.search(read) or _REFUSAL_RE.search(english)
+    if not read or not english or "NO_MESSAGE" in answer or refused or _UNCLEAR_RE.search(read + "\n" + english):
         raise UpstreamUnavailable
     # Words that are plainly English need no translation, so they go on exactly as written.
     if _looks_english(read):
