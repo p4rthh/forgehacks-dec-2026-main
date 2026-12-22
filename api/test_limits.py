@@ -71,7 +71,7 @@ class DailyCapTests(unittest.TestCase):
 class SettingsTests(unittest.TestCase):
     def test_defaults_apply_and_no_header_is_trusted(self):
         limits = limits_from_env({})
-        self.assertEqual((limits.visitors.limit, limits.daily.limit, limits.concurrent_checks), (60, 200, 4))
+        self.assertEqual((limits.visitors.limit, limits.daily.limit, limits.concurrent_checks), (60, 125, 4))
         self.assertIsNone(limits.client_ip_header)
 
     def test_values_come_from_the_environment(self):

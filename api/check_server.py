@@ -1,6 +1,7 @@
 """SameDeal multipart check service for the local app."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass
 from email import policy
 from email.parser import BytesParser
@@ -15,20 +16,21 @@ import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
 from time import monotonic
 from typing import Callable, Mapping
 from urllib.error import URLError
 from urllib.parse import urlsplit
 
+from agent import config as agent_config
 from api.checks import check_readings
 from api.formats import CheckResult, DocumentReading, Documents
 from api.job_market import (
     JOB_MARKET_PATH, MAX_REQUEST_BYTES, JobMarketInputError, job_market_from_env, parse_request,
 )
-from api.limits import Limits, limits_from_env, visitor_key
+from api.limits import Limits, UploadBudget, limits_from_env, visitor_key
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
-from api.reading_service import CheckReaders, ReaderUnavailable, configured_readers
+from api.reading_service import CheckReaders, ReaderUnavailable, check_deadline, configured_readers
 from api.scam_check import MessageCheckResult, check_message
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -109,8 +111,16 @@ def _validate_pdf(contents: bytes) -> None:
 
     from reader.preprocess import DEFAULT_PDF_DPI
 
+    # The library "repairs" a damaged file and draws whatever was lost as blank pages, which
+    # reads as a contract that leaves things out. So a file that needs repair is refused. A file
+    # that stopped partway can still open without one, so it must also end with this marker.
+    tail = contents.rstrip(b" \t\r\n\x0c\x00\x04")
+    if not tail.endswith(b"%%EOF") or len(tail) <= 5 or tail[-6:-5] not in b" \t\r\n\x0c":
+        raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
     try:
-        with pymupdf.open(stream=contents, filetype="pdf") as document:
+        pymupdf.TOOLS.reset_mupdf_warnings()
+        # Without the padding some senders add, which alone would make the library repair.
+        with pymupdf.open(stream=tail + b"\n", filetype="pdf") as document:
             if document.needs_pass or document.page_count == 0:
                 raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
             if document.page_count > MAX_PDF_PAGES:
@@ -120,7 +130,12 @@ def _validate_pdf(contents: bytes) -> None:
                 pixels = math.ceil(page.rect.width * scale) * math.ceil(page.rect.height * scale)
                 if not 0 < pixels <= MAX_PAGE_PIXELS:
                     raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-    except (RuntimeError, ValueError, OSError, OverflowError):
+                page.read_contents()  # some damage only shows once the page itself is read
+            # A garbled page is not "repaired": the library only warns that it stopped reading it.
+            if document.is_repaired or "treating as end of file" in pymupdf.TOOLS.mupdf_warnings():
+                raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
+    # FzErrorBase is the library's own family of errors, and is not a RuntimeError.
+    except (RuntimeError, ValueError, OSError, OverflowError, pymupdf.mupdf.FzErrorBase):
         raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY) from None
 
 
@@ -316,7 +331,11 @@ def _run_check(
             if before_live is not None and not counted:
                 before_live()
                 counted = True
-            return callback()
+            token = check_deadline.set(deadline)
+            try:
+                return callback()
+            finally:
+                check_deadline.reset(token)
 
         return cache.read(kind, contents, before_deadline) if cache is not None else before_deadline()
 
@@ -339,22 +358,48 @@ def _run_check(
     retake_issues.extend(_offline_retake_issues(contract, document="contract"))
     _raise_if_retake(retake_issues)
 
-    if promise is not None:
-        promise_reading = read("promise", promise.contents,
-                               lambda: _read_file(promise, lambda path: readers.promise(path=path)))
-    else:
-        assert promise_text is not None
-        promise_reading = read("promise", promise_text.encode(), lambda: readers.promise(text=promise_text))
+    def captured():
+        # The agent needs each reader's own words; without it nothing is wrapped.
+        if readers.agent is None:
+            return nullcontext({})
+        from agent.capture import capture
+
+        return capture()
+
+    with captured() as promise_readings:
+        if promise is not None:
+            promise_reading = read("promise", promise.contents,
+                                   lambda: _read_file(promise, lambda path: readers.promise(path=path)))
+        else:
+            assert promise_text is not None
+            promise_reading = read("promise", promise_text.encode(), lambda: readers.promise(text=promise_text))
     _raise_if_retake(_reading_retake_issues("promise", promise_reading))
 
-    contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract))
+    with captured() as contract_readings:
+        contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract))
     _raise_if_retake(_reading_retake_issues("contract", contract_reading))
+
+    trace = []
+    if readers.agent is not None:
+        promise_reading, contract_reading, trace = readers.agent(
+            promise_reading=promise_reading,
+            contract_reading=contract_reading,
+            promise_readings=promise_readings,
+            contract_readings=contract_readings,
+            promise_file=None if promise is None else (promise.contents, promise.extension),
+            promise_text=promise_text,
+            contract_file=(contract.contents, contract.extension),
+            deadline=deadline,
+        )
 
     documents: Documents = {
         "promise": {"language": promise_reading["language_hint"], "text": ""},
         "contract": {"language": contract_reading["language_hint"], "text": ""},
     }
-    return check_readings(promise_reading, contract_reading, documents, invented=readers.invented)
+    result = check_readings(promise_reading, contract_reading, documents, invented=readers.invented)
+    if trace:
+        result["agent_trace"] = trace
+    return result
 
 
 def _run_message_check(
@@ -400,6 +445,10 @@ class CheckServer(ThreadingHTTPServer):
         self.cache = cache
         self.job_market = job_market_from_env()
         self.limits = limits
+        # One address may hold half of the budget, and always at least one full request.
+        self.upload_budget = UploadBudget(limits.upload_bytes, max(MAX_BODY_BYTES, limits.upload_bytes // 2))
+        # Parsing a form takes about ten times its size in memory, so one is parsed at a time.
+        self.parse_lock = Lock()
         self.check_slots = BoundedSemaphore(limits.concurrent_checks)
         # Job-market lookups are slow too, but must not take the places of document checks.
         self.market_slots = BoundedSemaphore(limits.concurrent_checks)
@@ -541,36 +590,61 @@ class CheckHandler(BaseHTTPRequestHandler):
         else:
             self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
 
-    def _check_visitor(self) -> None:
-        limits = self.server.limits
-        if limits.visitors is None:
-            return
-        header = limits.client_ip_header
+    def _visitor_key(self) -> str:
+        header = self.server.limits.client_ip_header
         values = self.headers.get_all(header, []) if header else []
-        if not limits.visitors.allow(visitor_key(self.client_address[0], values)):
+        return visitor_key(self.client_address[0], values)
+
+    def _check_visitor(self, key: str) -> None:
+        visitors = self.server.limits.visitors
+        if visitors is not None and not visitors.allow(key):
             raise CheckError("rate_limited", HTTPStatus.TOO_MANY_REQUESTS)
 
-    def _read_body(self, size: int) -> bytes:
+    def _read_body(self, size: int, key: str, refusal: CheckError | None) -> bytes:
+        """Read the upload. On success its size stays counted in the upload budget.
+
+        A refused upload is still read, and thrown away, so the browser receives the code
+        instead of a reset.
+        """
+        budget = self.server.upload_budget
         started = monotonic()
         body = bytearray()
+        received = 0
+        kept = False
         try:
-            while len(body) < size:
-                allowed = min(UPLOAD_MAX_SECONDS, UPLOAD_GRACE_SECONDS + len(body) / UPLOAD_MIN_BYTES_PER_SECOND)
+            while received < size:
+                allowed = min(UPLOAD_MAX_SECONDS, UPLOAD_GRACE_SECONDS + received / UPLOAD_MIN_BYTES_PER_SECOND)
                 left = allowed - (monotonic() - started)
                 if left <= 0:
                     raise TimeoutError
                 self.connection.settimeout(min(UPLOAD_IDLE_SECONDS, left))
-                chunk = self.rfile.read1(min(size - len(body), 65536))
+                chunk = self.rfile.read1(min(size - received, 65536))
                 if not chunk:
                     break
-                body += chunk
+                received += len(chunk)
+                if refusal is None:
+                    if budget.take(key, len(chunk)):
+                        body += chunk
+                    else:
+                        refusal = CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
+                        budget.give(key, len(body))
+                        body = bytearray()
+            if received != size:
+                raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
+            if refusal is not None:
+                raise refusal
+            kept = True
+            return bytes(body)
         finally:
+            if not kept:
+                budget.give(key, len(body))
             self.connection.settimeout(UPLOAD_IDLE_SECONDS)
-        return bytes(body)
 
     def do_POST(self) -> None:
         if not self._route():
             return
+        key = self._visitor_key()
+        held = 0  # bytes of this upload counted in the budget until the request ends
         try:
             length = self.headers.get_all("Content-Length", [])
             if self.headers.get("Transfer-Encoding") or len(length) != 1 or not re.fullmatch(r"[0-9]{1,12}", length[0]):
@@ -580,16 +654,21 @@ class CheckHandler(BaseHTTPRequestHandler):
                 raise CheckError("payload_too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
             if size == 0:
                 raise CheckError("empty_request", HTTPStatus.BAD_REQUEST)
-            body = self._read_body(size)
-            if len(body) != size:
-                raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
-            # Checked after the body is read, so the browser receives the code instead of a reset.
-            self._check_visitor()
+            # Decided before the body arrives, so a refused visitor's upload is never held.
+            refusal = None
+            try:
+                self._check_visitor(key)
+            except CheckError as exc:
+                refusal = exc
+            body = self._read_body(size, key, refusal)
+            held = size
             if self.path == JOB_MARKET_PATH:
                 self._reply(HTTPStatus.OK, self.server.run_job_market(body, self.headers.get("Content-Type", "")))
                 return
             fields = MESSAGE_CHECK_FIELDS if self.path == MESSAGE_CHECK_PATH else FIELDS
-            form = _parse_form(self.headers.get("Content-Type", ""), body, fields=fields)
+            with self.server.parse_lock:
+                form = _parse_form(self.headers.get("Content-Type", ""), body, fields=fields)
+            del body  # the form holds its own copy of the files
             result = self.server.run_message_check(form) if self.path == MESSAGE_CHECK_PATH else self.server.run_check(form)
             self._reply(HTTPStatus.OK, result)
         except CheckError as exc:
@@ -611,6 +690,8 @@ class CheckHandler(BaseHTTPRequestHandler):
                 self._reply(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"})
         except Exception:
             self._reply(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"})
+        finally:
+            self.server.upload_budget.give(key, held)
 
 
 def _allowed_origins(value: str) -> frozenset[str]:
@@ -637,7 +718,7 @@ def main() -> None:
     origins = _allowed_origins(os.environ.get("SAMEDEAL_ALLOWED_ORIGINS", DEFAULT_ORIGIN))
     fake = os.environ.get("SAMEDEAL_FAKE_READERS") == "1"
     enable_cache = os.environ.get("SAMEDEAL_CACHE_READINGS") == "1" and not fake
-    readers = configured_readers(fake=fake, cache=enable_cache)
+    readers = configured_readers(fake=fake, cache=enable_cache, agent=agent_config.enabled())
     cache = None
     if readers.model_key is not None:
         cache = ReadingsCache(CACHE_DIRECTORY / "readings.sqlite3", readers.model_key, demo_inputs())

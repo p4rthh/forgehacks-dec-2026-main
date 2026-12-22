@@ -37,6 +37,12 @@ HARD_SLICE_ORDER = (
     "phone_photo_1280",
     "phone_photo_640",
 )
+# Declared on 21 Dec 2026, before any reader change for the hard-set failures:
+# odd-numbered cases may be used to design changes; even-numbered cases are held
+# out and their numbers are the headline. Aggregate counts and the wrong-fact
+# lists published in PR #25 covered all cases, so held-out is not fully blind.
+HARD_TUNING_CASES = frozenset(f"H{n:02d}" for n in range(1, 25, 2))
+HARD_HELD_OUT_CASES = frozenset(f"H{n:02d}" for n in range(2, 25, 2))
 
 _MONEY_RE = re.compile(r"^(\d+(?:\.\d+)?)\s+([A-Z]{3})$")
 _MONEY_FACTS = frozenset({"basic_pay", "allowances", "total_pay"})
@@ -790,6 +796,8 @@ class HardLivePairResult:
     excl_640: HardBucket = field(default_factory=HardBucket)
     only_640: HardBucket = field(default_factory=HardBucket)
     total: HardBucket = field(default_factory=HardBucket)
+    tuning: HardBucket = field(default_factory=HardBucket)
+    held_out: HardBucket = field(default_factory=HardBucket)
     by_slice: dict[str, HardBucket] = field(default_factory=lambda: defaultdict(HardBucket))
     by_fact: dict[str, HardBucket] = field(default_factory=lambda: defaultdict(HardBucket))
     wrong_cases_excl_640: list[HardWrongCase] = field(default_factory=list)
@@ -965,6 +973,8 @@ def evaluate_hard_live_pair(
 
         is_640 = case_type == "phone_photo_640"
         buckets_for_case = [res.by_slice[case_type], res.total, res.only_640 if is_640 else res.excl_640]
+        if not is_640:
+            buckets_for_case.append(res.held_out if cid in HARD_HELD_OUT_CASES else res.tuning)
         for bucket in buckets_for_case:
             bucket.cases += 1
         res.cases_scored += 1
@@ -1049,6 +1059,8 @@ def print_hard_live_report(result: HardLivePairResult) -> bool:
         f"{'Right':>13} {'CannotVerify':>14} {'WrongNoWarn':>13} {'WrongWarn':>9}"
     )
     for name, b in (
+        ("Held out (even)", result.held_out),
+        ("Tuning (odd)", result.tuning),
         ("Excl H21-H24", result.excl_640),
         ("H21-H24 (640px)", result.only_640),
         ("TOTAL (all 24)", result.total),

@@ -1,4 +1,4 @@
-"""Limits that protect provider credits when the check service is on a public link.
+"""Limits that protect provider credits and memory when the check service is on a public link.
 
 Counts live in this process's memory: they start again when the service restarts,
 and two instances count separately. Run one instance.
@@ -16,7 +16,11 @@ from typing import Callable, Mapping
 VISITOR_WINDOW_SECONDS = 600
 DEFAULT_VISITOR_REQUESTS = 60
 DEFAULT_CONCURRENT_CHECKS = 4
-DEFAULT_DAILY_LIVE_CHECKS = 200
+# A check makes two Gemini calls, each retried at most once: 125 checks fit 500 free requests a day.
+DEFAULT_DAILY_LIVE_CHECKS = 125
+DEFAULT_UPLOAD_MB = 80
+# One request can be a little over 20 MiB, so a smaller budget could never take it.
+MIN_UPLOAD_MB = 21
 MAX_TRACKED_VISITORS = 10_000
 
 
@@ -104,14 +108,44 @@ class DailyCap:
             return True
 
 
+class UploadBudget:
+    """At most `total` upload bytes held at once, and at most `per_visitor` of them for one address."""
+
+    def __init__(self, total: int, per_visitor: int) -> None:
+        self.total = total
+        self.per_visitor = per_visitor
+        self.used = 0
+        self._held: dict[str, int] = {}
+        self._lock = Lock()
+
+    def take(self, key: str, size: int) -> bool:
+        with self._lock:
+            held = self._held.get(key, 0)
+            if self.used + size > self.total or held + size > self.per_visitor:
+                return False
+            self.used += size
+            self._held[key] = held + size
+            return True
+
+    def give(self, key: str, size: int) -> None:
+        with self._lock:
+            self.used -= size
+            left = self._held.get(key, 0) - size
+            if left > 0:
+                self._held[key] = left
+            else:
+                self._held.pop(key, None)
+
+
 @dataclass(frozen=True)
 class Limits:
-    """What the server enforces. The bare default caps only the checks running at once."""
+    """What the server enforces. The bare default caps the checks and upload bytes held at once."""
 
     visitors: VisitorLimit | None = None
     daily: DailyCap | None = None
     concurrent_checks: int = DEFAULT_CONCURRENT_CHECKS
     client_ip_header: str | None = None
+    upload_bytes: int = DEFAULT_UPLOAD_MB * 1024 * 1024
 
 
 def limits_from_env(environ: Mapping[str, str]) -> Limits:
@@ -131,4 +165,5 @@ def limits_from_env(environ: Mapping[str, str]) -> Limits:
         daily=DailyCap(number("SAMEDEAL_DAILY_LIVE_LIMIT", DEFAULT_DAILY_LIVE_CHECKS, lowest=0)),
         concurrent_checks=number("SAMEDEAL_MAX_CHECKS", DEFAULT_CONCURRENT_CHECKS, lowest=1),
         client_ip_header=header or None,
+        upload_bytes=number("SAMEDEAL_MAX_UPLOAD_MB", DEFAULT_UPLOAD_MB, lowest=MIN_UPLOAD_MB) * 1024 * 1024,
     )
