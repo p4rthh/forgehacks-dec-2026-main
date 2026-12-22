@@ -34,6 +34,8 @@ class Fact(TypedDict):
     page: int | None
     reading_a: FactValue
     reading_b: FactValue
+    # True when code calculated the value from other facts instead of reading it.
+    worked_out: NotRequired[bool]
 
 
 class QualityIssue(TypedDict):
