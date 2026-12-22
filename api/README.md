@@ -48,7 +48,7 @@ Run the offline checks with `python -m unittest api.test_check_server api.test_s
 
 ## Live timing, retakes and repeated demos
 
-The socket has a 20-second idle limit while receiving the upload. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each provider request has a 35-second socket timeout. In-progress calls are limited to four, and an expired check starts no further document reads.
+The socket has a 20-second idle limit while receiving the upload. The upload as a whole may take 30 seconds plus one second for every 8 KiB received, and never more than 300 seconds, so a connection that trickles is cut off; the web app gives up sooner, at 180 seconds. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each provider request has a 35-second socket timeout. In-progress calls are limited to four, and an expired check starts no further document reads.
 
 A low-resolution retake response is:
 
