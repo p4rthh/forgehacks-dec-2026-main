@@ -1,0 +1,336 @@
+{"id": "en-001", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-002", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-003", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-004", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-005", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-006", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-007", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-008", "author": ["debt_bondage", "withholding_of_wages"], "gemini": ["debt_bondage", "withholding_of_wages"], "final": ["debt_bondage", "withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-009", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-010", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-011", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-012", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-013", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-014", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-015", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-016", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-017", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-018", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-019", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-020", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-021", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-022", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-023", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-024", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-025", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-026", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-027", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-028", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-029", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-030", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-031", "author": ["intimidation_and_threats", "retention_of_identity_documents"], "gemini": ["intimidation_and_threats", "retention_of_identity_documents"], "final": ["intimidation_and_threats", "retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-032", "author": ["excessive_overtime", "restriction_of_movement"], "gemini": ["excessive_overtime", "restriction_of_movement"], "final": ["excessive_overtime", "restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-033", "author": ["debt_bondage", "retention_of_identity_documents"], "gemini": ["debt_bondage", "retention_of_identity_documents"], "final": ["debt_bondage", "retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-034", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-035", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-036", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-037", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-038", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-039", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-040", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-041", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-042", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-043", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-044", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-045", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-046", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-047", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-048", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-049", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-050", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-051", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-052", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-053", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-054", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-055", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-056", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-057", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-058", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-059", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-060", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-061", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-062", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-063", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-064", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-001", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-002", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-003", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-004", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-005", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-006", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-007", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-008", "author": ["debt_bondage", "withholding_of_wages"], "gemini": ["debt_bondage", "withholding_of_wages"], "final": ["debt_bondage", "withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-009", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-010", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-011", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-012", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-013", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-014", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-015", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-016", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-017", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-018", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-019", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-020", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-021", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-022", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-023", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-024", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-025", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-026", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-027", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-028", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-029", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-030", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-031", "author": ["intimidation_and_threats", "retention_of_identity_documents"], "gemini": ["intimidation_and_threats", "retention_of_identity_documents"], "final": ["intimidation_and_threats", "retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-032", "author": ["excessive_overtime", "restriction_of_movement"], "gemini": ["excessive_overtime", "restriction_of_movement"], "final": ["excessive_overtime", "restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-033", "author": ["debt_bondage", "retention_of_identity_documents"], "gemini": ["debt_bondage", "retention_of_identity_documents"], "final": ["debt_bondage", "retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-034", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-035", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-036", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-037", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-038", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-039", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-040", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-041", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-042", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-043", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-044", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-045", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-046", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-047", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-048", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-049", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-050", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-051", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-052", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-053", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-054", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-055", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-056", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-057", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-058", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-059", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-060", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-061", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-062", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-063", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-064", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-001", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-002", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-003", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-004", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-005", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-006", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-007", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-008", "author": ["debt_bondage", "withholding_of_wages"], "gemini": ["debt_bondage", "withholding_of_wages"], "final": ["debt_bondage", "withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-009", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-010", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-011", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-012", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-013", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-014", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-015", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-016", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-017", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-018", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-019", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-020", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-021", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-022", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-023", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-024", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-025", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-026", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-027", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-028", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-029", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-030", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-031", "author": ["intimidation_and_threats", "retention_of_identity_documents"], "gemini": ["intimidation_and_threats", "retention_of_identity_documents"], "final": ["intimidation_and_threats", "retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-032", "author": ["excessive_overtime", "restriction_of_movement"], "gemini": ["excessive_overtime", "restriction_of_movement"], "final": ["excessive_overtime", "restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-033", "author": ["debt_bondage", "retention_of_identity_documents"], "gemini": ["debt_bondage", "retention_of_identity_documents"], "final": ["debt_bondage", "retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-034", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-035", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-036", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-037", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-038", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-039", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-040", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-041", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-042", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-043", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-044", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-045", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-046", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-047", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-048", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-049", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-050", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-051", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-052", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-053", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-054", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-055", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-056", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-057", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-058", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-059", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-060", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-061", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-062", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-063", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-064", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-001", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-002", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-003", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-004", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-005", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-006", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-007", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-008", "author": ["debt_bondage", "withholding_of_wages"], "gemini": ["debt_bondage", "withholding_of_wages"], "final": ["debt_bondage", "withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-009", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-010", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-011", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-012", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-013", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-014", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-015", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-016", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-017", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-018", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-019", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-020", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-021", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-022", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-023", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-024", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-025", "author": ["intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-026", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-027", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-028", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-029", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-030", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-031", "author": ["intimidation_and_threats", "retention_of_identity_documents"], "gemini": ["intimidation_and_threats", "retention_of_identity_documents"], "final": ["intimidation_and_threats", "retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-032", "author": ["excessive_overtime", "restriction_of_movement"], "gemini": ["excessive_overtime", "restriction_of_movement"], "final": ["excessive_overtime", "restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-033", "author": ["debt_bondage", "retention_of_identity_documents"], "gemini": ["debt_bondage", "retention_of_identity_documents"], "final": ["debt_bondage", "retention_of_identity_documents"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-034", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-035", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-036", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-037", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-038", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-039", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-040", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-041", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-042", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-043", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-044", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-045", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-046", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-047", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-048", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-049", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-050", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-051", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-052", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-053", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-054", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-055", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-056", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-057", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-058", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-059", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-060", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-061", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-062", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-063", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-064", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-065", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen"}
+{"id": "en-066", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-067", "author": ["excessive_overtime"], "gemini": ["deception", "excessive_overtime"], "final": ["deception", "excessive_overtime"], "labeller": "gemini-4-hydrogen-high via agy", "rule": "deception: the text itself shows the real hours differ from the ones written"}
+{"id": "en-068", "author": ["excessive_overtime", "intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen", "rule": "excessive_overtime needs overtime that cannot be refused; night work is not by itself extra hours"}
+{"id": "en-069", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-070", "author": ["debt_bondage", "withholding_of_wages"], "gemini": ["debt_bondage", "withholding_of_wages"], "final": ["debt_bondage", "withholding_of_wages"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-071", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-072", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-073", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-074", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-075", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-076", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-077", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-078", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-079", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-080", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-081", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-082", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "en-083", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "en-084", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-065", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-066", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-067", "author": ["excessive_overtime"], "gemini": ["deception", "excessive_overtime"], "final": ["deception", "excessive_overtime"], "labeller": "gemini-4-hydrogen-high via agy", "rule": "deception: the text itself shows the real hours differ from the ones written"}
+{"id": "ar-068", "author": ["excessive_overtime", "intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen", "rule": "excessive_overtime needs overtime that cannot be refused; night work is not by itself extra hours"}
+{"id": "ar-069", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-070", "author": ["debt_bondage", "withholding_of_wages"], "gemini": ["debt_bondage", "withholding_of_wages"], "final": ["debt_bondage", "withholding_of_wages"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-071", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-072", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-073", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-074", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-075", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-076", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-077", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-078", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-079", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-080", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-081", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-082", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "ar-083", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "ar-084", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-065", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-066", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-067", "author": ["excessive_overtime"], "gemini": ["deception", "excessive_overtime"], "final": ["deception", "excessive_overtime"], "labeller": "gemini-4-hydrogen-high via agy", "rule": "deception: the text itself shows the real hours differ from the ones written"}
+{"id": "hi-068", "author": ["excessive_overtime", "intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen-high via agy", "rule": "excessive_overtime needs overtime that cannot be refused; night work is not by itself extra hours"}
+{"id": "hi-069", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-070", "author": ["debt_bondage", "withholding_of_wages"], "gemini": ["debt_bondage", "withholding_of_wages"], "final": ["debt_bondage", "withholding_of_wages"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-071", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-072", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-073", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-074", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-075", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-076", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-077", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-078", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-079", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-080", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hi-081", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-082", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-083", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hi-084", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-065", "author": ["debt_bondage"], "gemini": ["debt_bondage"], "final": ["debt_bondage"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-066", "author": ["retention_of_identity_documents"], "gemini": ["retention_of_identity_documents"], "final": ["retention_of_identity_documents"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-067", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["deception", "excessive_overtime"], "labeller": "gemini-4-hydrogen", "rule": "deception: the text itself shows the real hours differ from the ones written"}
+{"id": "hinglish-068", "author": ["excessive_overtime", "intimidation_and_threats"], "gemini": ["intimidation_and_threats"], "final": ["intimidation_and_threats"], "labeller": "gemini-4-hydrogen-high via agy", "rule": "excessive_overtime needs overtime that cannot be refused; night work is not by itself extra hours"}
+{"id": "hinglish-069", "author": ["withholding_of_wages"], "gemini": ["withholding_of_wages"], "final": ["withholding_of_wages"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-070", "author": ["debt_bondage", "withholding_of_wages"], "gemini": ["debt_bondage", "withholding_of_wages"], "final": ["debt_bondage", "withholding_of_wages"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-071", "author": ["excessive_overtime"], "gemini": ["excessive_overtime"], "final": ["excessive_overtime"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-072", "author": ["isolation"], "gemini": ["isolation"], "final": ["isolation"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-073", "author": ["restriction_of_movement"], "gemini": ["restriction_of_movement"], "final": ["restriction_of_movement"], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-074", "author": ["deception"], "gemini": ["deception"], "final": ["deception"], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-075", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-076", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-077", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-078", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-079", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-080", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-081", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-082", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}
+{"id": "hinglish-083", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen-high via agy"}
+{"id": "hinglish-084", "author": [], "gemini": [], "final": [], "labeller": "gemini-4-hydrogen"}

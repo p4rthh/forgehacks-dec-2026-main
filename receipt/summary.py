@@ -23,7 +23,7 @@ from api.formats import (
     RuleFlag,
     WarningSign,
 )
-from engine.compare import _boolean, _number, fee_payer, is_free_housing
+from engine.compare import _boolean, _number, fee_payer, in_kind_benefits
 from engine.corridor_rules import _parse_fee_amount
 
 ReceiptLanguage = Literal["en", "hi"]
@@ -218,6 +218,13 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
             "no_one": "No one",
             "conditional": "Only in some cases",
             "free_housing": "Free housing",
+            "free_benefits": "Free {items}",
+            "list_and": " and ",
+            "benefits": {
+                "food": "food",
+                "housing": "housing",
+                "transport": "transport",
+            },
             "as_labour_law_allows": "Allowed as labour law permits",
             "yes": "Yes",
             "no": "No",
@@ -382,6 +389,13 @@ _STRINGS: dict[ReceiptLanguage, dict[str, object]] = {
             "no_one": "कोई नहीं",  # REVIEW
             "conditional": "सिर्फ़ कुछ हालात में",  # REVIEW
             "free_housing": "मुफ़्त रहने की जगह",  # REVIEW
+            "free_benefits": "मुफ़्त {items}",  # REVIEW
+            "list_and": " और ",  # REVIEW
+            "benefits": {
+                "food": "खाना",  # REVIEW
+                "housing": "रहने की जगह",  # REVIEW
+                "transport": "आने-जाने की सुविधा",  # REVIEW
+            },
             "as_labour_law_allows": "श्रम कानून के अनुसार कटौती हो सकती है",  # REVIEW
             "yes": "हाँ",  # REVIEW
             "no": "नहीं",  # REVIEW
@@ -484,6 +498,16 @@ def _format_fee(fact: RecruiterFact, lang: ReceiptLanguage) -> str:
     return str(s["approx"]).format(amount=amount) if kind == "approx" else amount
 
 
+def _format_in_kind_benefits(benefits: frozenset[str], lang: ReceiptLanguage) -> str:
+    values = _STRINGS[lang]["values"]  # type: ignore[assignment]
+    labels = [values["benefits"][name] for name in sorted(benefits)]
+    if len(labels) == 1:
+        joined = labels[0]
+    else:
+        joined = f"{', '.join(labels[:-1])}{values['list_and']}{labels[-1]}"
+    return str(values["free_benefits"]).format(items=joined)
+
+
 def _format_fact_value(fact: Fact | RecruiterFact, lang: ReceiptLanguage) -> str:
     s = _STRINGS[lang]
     values = s["values"]  # type: ignore[assignment]
@@ -515,8 +539,9 @@ def _format_fact_value(fact: Fact | RecruiterFact, lang: ReceiptLanguage) -> str
         return values["yes"] if value else values["no"]
     if isinstance(value, str):
         cleaned = _one_line(value)
-        if is_free_housing(cleaned):
-            return values["free_housing"]
+        benefits = in_kind_benefits(cleaned)
+        if benefits:
+            return _format_in_kind_benefits(benefits, lang)
         key = cleaned.lower()
         if key in values:
             return values[key]
