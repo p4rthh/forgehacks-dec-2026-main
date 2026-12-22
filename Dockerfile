@@ -9,6 +9,7 @@ COPY api/requirements-deploy.txt ./api/
 RUN pip install --no-cache-dir --only-binary=:all: -r api/requirements-deploy.txt
 RUN useradd --system --uid 10001 --no-create-home samedeal
 
+COPY agent ./agent
 COPY api ./api
 COPY engine ./engine
 COPY reader ./reader
