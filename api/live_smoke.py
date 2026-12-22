@@ -6,6 +6,7 @@ models called and the credits they used. It is excluded from CI.
 
 import argparse
 from contextlib import contextmanager, nullcontext
+from decimal import Decimal
 from http.client import HTTPConnection
 import json
 import os
@@ -22,6 +23,7 @@ from api import reading_service
 from api.check_server import DEFAULT_ORIGIN, CheckServer
 from api.formats import FACT_NAMES
 from api.reading_service import TESTSET
+from engine.compare import in_kind_benefits
 
 PAIRS = (1, 3, 5)
 MAX_CREDITS = 10.0
@@ -68,16 +70,28 @@ def judge(read: dict, expected: dict) -> str:
     return "right" if same else "WRONG"
 
 
+def _is_amount(fact: dict) -> bool:
+    return fact["status"] == "read" and type(fact["value"]) in (int, float)
+
+
 def check_sum(total: dict, expected: dict) -> str:
     """A total the code worked out is not a reading: check its sum against the document's parts.
 
     Those are its basic pay plus its stated cash allowances; benefits in kind add nothing.
     """
     basic, allowances = expected["basic_pay"], expected["allowances"]
-    if basic["status"] != "read" or not isinstance(basic["value"], (int, float)):
+    if not _is_amount(basic):
         return "cannot be checked: the document states no plain basic pay"
-    cash = allowances["value"] if isinstance(allowances["value"], (int, float)) else 0
-    wanted = {"value": basic["value"] + cash, "unit": basic["unit"]}
+    cash = None
+    if _is_amount(allowances):
+        if allowances["unit"] == basic["unit"] or (allowances["value"] == 0 and allowances["unit"] is None):
+            cash = allowances["value"]
+    elif allowances["status"] == "read" and in_kind_benefits(allowances["value"]):
+        cash = 0
+    if cash is None:
+        return "cannot be checked: the document states no allowances that settle a cash total"
+    amount = float(Decimal(str(basic["value"])) + Decimal(str(cash)))
+    wanted = {"value": int(amount) if amount.is_integer() else amount, "unit": basic["unit"]}
     adds_up = all(_plain(total.get(key)) == _plain(wanted[key]) for key in wanted)
     return (
         f"{'adds up' if adds_up else 'DOES NOT ADD UP'}: basic pay plus stated cash allowances "
@@ -187,7 +201,7 @@ def run(port: int, calls: list[tuple] | None = None, pairs: tuple[int, ...] = PA
             verdict = row["status"] + (f" ({row['change_direction']})" if "change_direction" in row else "")
             sides, sums = [], []
             for side, document in (("promise", promise_truth), ("contract", contract_truth)):
-                if row[side].get("worked_out"):
+                if fact == "total_pay" and row[side]["status"] == "read" and row[side].get("worked_out"):
                     sides.append(f"{side}: worked out by code, below")
                     sums.append(
                         f"  {fact} worked out ({side}): {row[side]['value']!r} {row[side]['unit']} | "

@@ -343,17 +343,23 @@ class SmokeRunTests(unittest.TestCase):
         self.assertEqual(sum(map(int, counts.groups())), 2 * len(FACT_NAMES) - 1)
 
     def test_a_worked_out_total_must_be_basic_pay_plus_stated_cash_allowances(self):
-        def document(allowances):
-            return {
-                "basic_pay": {"status": "read", "value": 1200, "unit": "SAR/month"},
-                "allowances": {"status": "read", "value": allowances, "unit": "SAR/month"},
+        def check(total, allowances, unit="SAR/month", basic=1200, status="read"):
+            document = {
+                "basic_pay": {"status": "read", "value": basic, "unit": "SAR/month"},
+                "allowances": {"status": status, "value": allowances, "unit": unit},
             }
+            return live_smoke.check_sum({"value": total, "unit": "SAR/month"}, document).split(":")[0]
 
-        total = {"value": 1600.0, "unit": "SAR/month"}
-        self.assertTrue(live_smoke.check_sum(total, document(400)).startswith("adds up"))
-        self.assertTrue(live_smoke.check_sum(total, document("free housing")).startswith("DOES NOT ADD UP"))
-        unstated = {"basic_pay": {"status": "not_stated", "value": None}, "allowances": {"value": None}}
-        self.assertTrue(live_smoke.check_sum(total, unstated).startswith("cannot be checked"))
+        self.assertEqual(check(1600.0, 400), "adds up")
+        self.assertEqual(check(1500.0, 400), "DOES NOT ADD UP")
+        self.assertEqual(check(1200.0, "free housing", unit=None), "adds up")
+        self.assertEqual(check(1600.0, "free housing", unit=None), "DOES NOT ADD UP")
+        self.assertEqual(check(1200.0, 0, unit=None), "adds up")
+        self.assertEqual(check(3.3, 2.2, basic=1.1), "adds up")
+        self.assertEqual(check(1400.0, 200, unit="USD/month"), "cannot be checked")
+        self.assertEqual(check(1200.0, "200 housing + 100 food"), "cannot be checked")
+        self.assertEqual(check(1200.0, None, unit=None, status="not_stated"), "cannot be checked")
+        self.assertEqual(check(1.0, 0, basic=True), "cannot be checked")
 
     def test_judge_counts_only_a_confident_false_answer_as_wrong(self):
         truth = {"status": "read", "value": "AC Technician", "unit": None}
