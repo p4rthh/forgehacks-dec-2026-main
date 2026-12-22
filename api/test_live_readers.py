@@ -315,7 +315,7 @@ class SmokeRunTests(unittest.TestCase):
         self.assertIn(f"call {DEEPSEEK}", text)
         # Two DeepSeek calls of a million input tokens each at 0.30.
         self.assertIn("Credits in this run (estimated from tokens): 0.6000", text)
-        self.assertIn("contract WRONG: 'not_stated' (truth 1200)", text)
+        self.assertIn("contract WRONG: 'not_stated' (truth 8)", text)
         self.assertIsNone(reading_service.model_call_observer)
 
     def test_judge_counts_only_a_confident_false_answer_as_wrong(self):

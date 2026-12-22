@@ -525,7 +525,7 @@ def test_parse_model_json_and_anthropic_blocks() -> None:
     parsed = parse_model_json_response(raw)
     assert parsed["daily_hours"].status == "read"
     assert parsed["daily_hours"].value == "٨"
-    assert parsed["basic_pay"].status == "not_stated"
+    assert parsed["basic_pay"].status == "cannot_verify"  # left out of the reply
 
 
 def test_parse_model_json_skips_prose_braces() -> None:

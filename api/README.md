@@ -92,7 +92,7 @@ The 5 seconds left cover checking and drawing the pages; a four-page contract to
 
 ## Live timing, retakes and repeated demos
 
-The socket has a 20-second idle limit while receiving the upload. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each model call has 35 seconds from start to finish (see Live readers). In-progress calls are limited to four, and an expired check starts no further document reads.
+The socket has a 20-second idle limit while receiving the upload. The upload as a whole may take 30 seconds plus one second for every 8 KiB received, and never more than 300 seconds, so a connection that trickles is cut off; the web app gives up sooner, at 180 seconds. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each model call has 35 seconds from start to finish (see Live readers). In-progress calls are limited to four, and an expired check starts no further document reads.
 
 A low-resolution retake response is:
 
@@ -138,6 +138,7 @@ docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FA
 | `SAMEDEAL_ALLOWED_ORIGINS` | `http://localhost:3000` | Exact origins of the web app, comma-separated, no trailing slash |
 | `SAMEDEAL_VISITOR_LIMIT` | `60` | Requests one visitor may send in 10 minutes, over all three POST endpoints (`rate_limited`) |
 | `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups have the same number of places of their own (`service_busy`) |
+| `SAMEDEAL_MAX_UPLOAD_MB` | `80` | Upload data held at once, over all three POST endpoints, in MiB (at least 21). One address may hold half of it, and always one full request. An upload over the budget is read, thrown away and answered `service_busy`. Forms are also parsed one at a time, because parsing one takes about ten times its size in memory |
 | `SAMEDEAL_DAILY_LIVE_LIMIT` | `200` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
 | `SAMEDEAL_BACKUP_READERS` | not set | `1` lets the backup pair read a document when Gemini is down (see Live readers) |
 | `SAMEDEAL_CLIENT_IP_HEADER` | not set | The one header the host's proxy writes the visitor's address in |

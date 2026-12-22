@@ -52,7 +52,13 @@ def eligible(document: AgentDocument) -> list[str]:
     if not all(mode in document.raw for mode in ("direct_original", "via_english")):
         return []
     disputed = {fact["fact"] for fact in document.reading["facts"] if fact["status"] == "cannot_verify"}
-    return [name for name in PRIORITY if name in disputed and name in FACT_NAMES]
+    # Neither model found anything: the reader's own rule made this "cannot verify", not a dispute.
+    silent = {
+        name for name in disputed
+        if all((raw := document.raw[mode].get(name)) is None or raw.status == "not_stated"
+               for mode in ("direct_original", "via_english"))
+    }
+    return [name for name in PRIORITY if name in disputed - silent and name in FACT_NAMES]
 
 
 def parse_answer(answer: str, fact: str) -> RawFactExtraction | None:
