@@ -4,27 +4,28 @@ Tested on 2026-12-22 IST (2026-12-21 UTC) on one Windows machine, on loopback, w
 
 Findings are ordered by harm to a worker first, then cost, then everything else. A fix counts only once its PR is merged.
 
-## Broke (4 merged, 1 up for review)
+## Broke and fixed (all merged)
 
 | # | What broke | Harm | Fix | Status |
 |---|---|---|---|---|
 | 1 | An empty, refused or cut-off model reply was read as "not stated" on every fact. | A worker is told the contract leaves out what was promised. | #30 | Merged |
-| 2 | A PDF that stopped partway was "repaired", its lost pages drawn blank, and accepted. | Same as above. | #36 | Open |
+| 2 | A PDF that stopped partway was "repaired", its lost pages drawn blank, and accepted. | Same as above. | #36 | Merged |
 | 3 | A caller hanging up during an error reply put the error's text, which can quote a document, in the server's error output. | Private text in host logs. | #33 | Merged |
 | 4 | A PDF under 1.5 KB took over a minute to draw and kept its check place. Four would stop all checks. | Service unusable. | #32 | Merged |
 | 5 | An upload sent a byte at a time was never cut off. | Connections and threads held for ever. | #34 | Merged |
+| 6 | Many large uploads at once were all held before any limit applied, and parsing one takes about ten times its size. | A small host runs out of memory and the service stops. | #45 | Merged |
 
-#27 merged first, followed by #30, #32, #33 and #34. #36 is still under review (and open item 7 below applies to PDFs whose ending is intact).
+#27 merged first, followed by #30, #32, #33, #34, #36 and #45.
 
 ## Found and still open
 
 1. **Instructions planted in a document.** If both readers obey one and quote it, the value is shown as read: for a photo there is no text to check the quote against. Shown with fake readers only, so whether real models obey is **unknown**. Quote grounding is checked for numeric facts and `allowances="free housing"`, not for `passport_kept_by_employer` / `deductions_permitted` (only Arabic negations when `value is True` are guarded), `recruitment_fees_paid_by`, `job_title`, or recruiter name/license. This is in `reader/`.
 2. **A reply that lists only some facts** treats the rest as "not stated" (left open in #30, in `reader/`).
-3. **Memory.** Each request holds up to 20 MB before the per-visitor rate limit (`_check_visitor`) and check places (`check_slots` on `/api/checks` and `/api/message-check`, `market_slots` on `/api/job-market`) are applied, and threads are not capped. Many large uploads at once could exhaust a small host. Read from the code, not load tested.
+3. **Memory and held places**, what #45 leaves. Threads are not capped, and the processes that draw PDFs are outside the upload cap. One address can hold half of the cap for up to 300 seconds by sending nearly all of an upload and then trickling, so two such addresses can make everyone else get `service_busy`. Behind a proxy without `SAMEDEAL_CLIENT_IP_HEADER`, every visitor shares one half. Measured on Windows with twelve full uploads at once: server peak 392 MB, against 917 MB before.
 4. **Trickling headers** are limited only by 20 seconds of silence.
 5. **A PDF just under the drawing limit** is drawn again by the reader, so it can hold a place for about 40 seconds.
 6. **A PDF refused for being slow** is described as damaged. If the drawing process could not start at all, every PDF would be.
-7. **A PDF damaged in the middle** with its ending intact is not caught.
+7. **Some damaged PDFs are still accepted** (#36 refuses those the PDF library has to repair). A file cut, or zero-filled, right where an earlier saved version ended opens as that version, without the later pages. Damage inside an image in a scan can pass while the rest is intact. The check is in `api/` only, so code that calls the reader directly does not get it.
 8. **A killed server** can leave the upload it was reading in the system's temporary folder.
 9. **After the 145 second limit** the caller gets `timeout`, but the model calls already started run on and keep their check place until they return.
 10. **A message written to steer the translating model** could get warning signs left out of the translation, which is all Kariaa sees. For typed text, the rule-based warnings still read the original; for screenshot uploads to `/api/message-check`, `check_message` receives empty typed text, so local rules only see the model's translation. Read from the code, not tried against a model.
@@ -41,7 +42,7 @@ Findings are ordered by harm to a worker first, then cost, then everything else.
 ## Not tested
 
 - Real models, and so hidden instructions against them.
-- A deployed host, the Linux container, or load from many callers.
+- A deployed host, the Linux container, or sustained load from many callers.
 - The operating-system packages in the container's base image.
 - Many callers at once against `/api/message-check` or `/api/job-market`, and a time limit for a whole message check (its calls have their own, of 20 and 5 seconds).
 - Momen, the support list and the web app.
