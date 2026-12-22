@@ -154,17 +154,18 @@ _DEDUCTION_WORDS_RE = re.compile(
     r"خصم|خصوم|حسم|حسوم|استقطاع|قتطاع|قتطع|\bdeduct|कटौती|\bkatauti\b|\bcut\b", re.IGNORECASE
 )
 _EXCEPTION_WORDS_RE = re.compile(
-    r"(?<!\w)(?:إلا|الا|فقط|سوى)(?!\w)|(?<!not )\bonly\b|\bexcept\b|\bunless\b|केवल|सिर्फ|\b(?:sirf|keval)\b",
+    r"(?<!\w)(?:إلا|الا|فقط|سوى)(?!\w)|(?<!not )\bonly\b|\bexcept\b|\bunless\b|केवल|सिर्फ|\b(?:sirf|keval)\b"
+    r"|\bno\s+other\s+deductions?\b|(?:خصم|استقطاع)\s+آخر|(?:خصومات|استقطاعات)\s+أخرى",
     re.IGNORECASE,
 )
 # A reason to deduct that is not loan repayment.
 _OTHER_DEDUCTION_REASON_RE = re.compile(
-    r"\b(?:fines?|penalt(?:y|ies)|loss(?:es)?|damages?|violations?|other)\b"
-    r"|غرام|خسارة|خسائر|تلف|مخالف|ضرر|أضرار|اضرار|جزاء|أخرى|اخرى",
+    r"\b(?:fines?|penalt(?:y|ies)|loss(?:es)?|damages?|violations?)\b"
+    r"|غرام|خسارة|خسائر|تلف|مخالف|ضرر|أضرار|اضرار|جزاء",
     re.IGNORECASE,
 )
 _PROBATION_WORDS_RE = re.compile(r"تجربة|التجربه|اختبار|\bprobation|\btrial\b|परिवीक्षा", re.IGNORECASE)
-_TERM_WORDS_RE = re.compile(r"مدة\s+(?:هذا\s+)?العقد|العقد\s+لمدة|\bcontract\b|\bagreement\b|अनुबंध", re.IGNORECASE)
+_TERM_WORDS_RE = re.compile(r"مدة\s+(?:هذا\s+)?العقد|العقد\s+لمدة|\bcontract\b|\bagreement\s+term\b|अनुबंध", re.IGNORECASE)
 _EXTENSION_WORDS_RE = re.compile(r"تمديد|\bextend|\bextension", re.IGNORECASE)
 # Only these may stand between two amounts that form one range or sum.
 _JOINED_DURATIONS_RE = re.compile(
@@ -185,9 +186,10 @@ _RECRUITMENT_WORDS_RE = re.compile(
 # Visa and placement charges count only where the quote itself says the worker pays them. An exit
 # or return visa is not a recruitment charge.
 _WORKER_PAYS_VISA_RE = re.compile(
-    r"(?:يتحمل|يدفع)\s+(?:العامل|الطرف\s+الثاني)[^.،]*?(?:تأشيرة|فيزا)(?!\s+(?:ال)?(?:خروج|عودة))"
-    r"|\b(?:worker|employee|candidate)\s+(?:(?:shall|will|must|to)\s+)?(?:pays?|bears?)\b[^.]*?"
-    r"(?<!exit )(?<!entry )(?<!return )\b(?:visa|placement)\b",
+    r"(?:يتحمل|يدفع)\s+(?:العامل|الطرف\s+الثاني)\s+(?:\(\s*العامل\s*\)\s+)?(?:(?:كامل|كافة|جميع)\s+)?"
+    r"(?:(?:رسوم|تكاليف|مصاريف|نفقات|قيمة)\s+)?(?:ال)?(?:تأشيرة|فيزا)(?!\w)(?!\s+(?:ال)?(?:خروج|عودة))"
+    r"|\b(?:worker|employee|candidate)\s+(?:(?:shall|will|must|to)\s+)?(?:pays?|bears?)\s+"
+    r"(?:(?:the|all|a|his|her|their|own|full)\s+){0,2}(?:visa|placement)\b(?!\s+(?:renewal|extension))",
     re.IGNORECASE,
 )
 # Taking back a loan or advance, usually in instalments, is not a general permission to deduct pay.
@@ -215,12 +217,12 @@ def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> 
         same = unit in scale and next_unit in scale and scale[unit] * amount == scale[next_unit] * next_amount
         if not same and _JOINED_DURATIONS_RE.fullmatch(text[end:start]):
             return False
-    if mentions and _EXTENSION_WORDS_RE.search(text[: mentions[0][0]]):
+    if mentions and _first_amount_may_be_an_extension(text, mentions):
         return False
     durations = [(amount, unit) for _, _, amount, unit in mentions]
     # A clause stating both the term and the probation period: order does not say which is which.
     other = _PROBATION_WORDS_RE if fact_name == "contract_length_months" else _TERM_WORDS_RE
-    if other.search(clean_quote(quote)) and len({(n, u) for n, u in durations if u in scale}) > 1:
+    if other.search(clean_quote(quote)) and len({scale[u] * n for n, u in durations if u in scale}) > 1:
         return False
     if durations:
         # The first amount in a usable unit is the base period; later ones are usually extensions.
@@ -230,6 +232,18 @@ def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> 
         return False
     unstated = ("year",) if fact_name == "contract_length_months" else ("month", "year", "week")
     return False if mentions_duration_unit(quote, *unstated) else None
+
+
+def _first_amount_may_be_an_extension(text: str, mentions: list[tuple[int, int, float, str]]) -> bool:
+    """True when an extension is named before the first amount and the base period may be another one."""
+    extension = _EXTENSION_WORDS_RE.search(text[: mentions[0][0]])
+    if extension is None:
+        return False
+    # "extended by two months beyond the original three", or a base period misread so that only
+    # its unit is left ("سنة أشهر قابلة للتمديد لمدة ثلاثة أشهر").
+    return len({(amount, unit) for _, _, amount, unit in mentions}) > 1 or mentions_duration_unit(
+        text[: extension.start()], "year", "month", "week", "day"
+    )
 
 
 def _is_rest_only(text: str) -> bool:
@@ -333,7 +347,11 @@ _NEGATION_PREFIX_RE = re.compile(
 )
 
 
-_PAY_FORM_LINE_RE = re.compile(r"(?:أجر|اجر|راتب)[^\d]*\d[\d,]*(?:\.\d+)?\s*(?:\(\s*\)\s*)?فقط\s*")
+# The amount may be spelled out again in words, in brackets or before the currency.
+_PAY_FORM_LINE_RE = re.compile(
+    r"(?:أجر|اجر|راتب)[^\d]*\d[\d,]*(?:\.\d+)?\s*(?:\([^\d()]*\)\s*)?فقط\s*"
+    rf"(?:[^\d\s.،؛()%]+\s+){{0,6}}?(?:{_ANY_CURRENCY_RE.pattern})"
+)
 
 
 def _target_currency_from_unit(norm_unit: str | None) -> str | None:
@@ -712,7 +730,6 @@ def _numeric_matches_quote(
             return (
                 not bound_nums
                 and line is not None
-                and _NAMED_CURRENCY_RE.match(norm_quote, line.end()) is not None
                 and currencies == {target_currency}
                 and set(extract_numbers_in_text(norm_quote)) == {parsed}
             )

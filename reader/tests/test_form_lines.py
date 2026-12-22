@@ -241,6 +241,8 @@ def test_gemini_thinking_level_is_sent_only_when_set(monkeypatch, level) -> None
         ("probation_days", 30, "days", "probation 1 month 2 weeks"),
         # An extension named first is not the base period.
         ("probation_days", 60, "days", "يجوز تمديد فترة الاختبار لمدة شهرين عن المدة الأصلية البالغة ثلاثة أشهر"),
+        # A saved reading: the base period is misread, so only the extension has an amount.
+        ("probation_days", 90, "days", "لفترة اختبار مدتها سنة أشهر قابلة للتمديد لمدة ثلاثة أشهر"),
         # Hundreds.
         ("probation_days", 30, "days", "probation one hundred and thirty days"),
         ("probation_days", 90, "days", "probation one hundred and ninety days"),
@@ -336,3 +338,46 @@ def test_fact_left_out_of_a_reply_is_not_read_as_not_stated() -> None:
     facts = {f.fact: f for f in verify_dual_readings(reply, reply)}
     assert facts["daily_hours"].status == "not_stated"
     assert facts["days_off"].status == "cannot_verify"
+
+
+# Cases from the fifth review, on the fixes above.
+@pytest.mark.parametrize(
+    "name,value,quote",
+    [
+        ("recruitment_fees_paid_by", "worker", "The worker pays for meals, while the employer pays the visa fee."),
+        ("recruitment_fees_paid_by", "worker", "Worker pays personal expenses; employer pays visa fee."),
+        ("recruitment_fees_paid_by", "worker", "يتحمل العامل تكاليف السكن والطعام وتتحمل جهة العمل رسوم التأشيرة"),
+        ("recruitment_fees_paid_by", "worker", "Worker pays nothing for the visa."),
+        ("recruitment_fees_paid_by", "worker", "Worker pays none of the visa fee."),
+        ("recruitment_fees_paid_by", "worker", "Worker pays the visa renewal fee."),
+        ("deductions_permitted", True, "Employer may deduct from salary for repayment of loans and other advances."),
+        ("deductions_permitted", True, "يجوز الخصم من الأجر أو أي مستحقات أخرى لسداد القرض"),
+    ],
+)
+def test_second_review_wrong_value_is_refused(name, value, quote) -> None:
+    assert _verify_same(name, value=value, source_text=quote).status == "cannot_verify"
+
+
+@pytest.mark.parametrize(
+    "quote",
+    ["Employer may deduct for loans; no other deductions are permitted.", "يجوز الخصم من الأجر لسداد القرض ولا يجوز أي خصم آخر"],
+)
+def test_ruling_out_other_deductions_is_conditional(quote) -> None:
+    fact = _verify_same("deductions_permitted", value=True, source_text=quote, conditional_only=True)
+    assert (fact.status, fact.value) == ("read", "conditional")
+
+
+@pytest.mark.parametrize(
+    "name,value,unit,quote",
+    [
+        ("probation_days", 90, "days", "فترة تجربة غير قابلة للتمديد لمدة 90 يوم\u064bا"),
+        ("probation_days", 90, "days", "Non-extendable probation period of 90 days."),
+        ("contract_length_months", 24, "months", "مدة العقد القابلة للتمديد سنتان"),
+        ("probation_days", 90, "days", "Under this agreement, the probation period is 3 months (90 days)."),
+        ("basic_pay", 1500, "SAR/month", "يدفع الطرف الأول للطرف الثاني أجر\u064bا أساسي\u064bا 1500 فقط ألف وخمسمائة ريال سعودي"),
+        ("basic_pay", 1500, "SAR/month", "يدفع الطرف الأول للطرف الثاني أجر\u064bا أساسي\u064bا 1500 (ألف وخمسمائة) فقط ريال سعودي"),
+    ],
+)
+def test_second_review_true_clause_is_kept(name, value, unit, quote) -> None:
+    fact = _verify_same(name, value=value, unit=unit, source_text=quote)
+    assert (fact.status, fact.value) == ("read", value)
