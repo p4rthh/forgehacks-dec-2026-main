@@ -121,16 +121,18 @@ def test_stated_total_stands_without_a_basic_line() -> None:
 
 
 def test_conditional_flag_disagreement_is_not_agreement() -> None:
-    a = _reading("deductions_permitted", value=True, source_text="deductions for damage", conditional_only=True)
-    b = _reading("deductions_permitted", value=False, source_text="no deductions", conditional_only=True)
+    quote = "No deductions except for damage"
+    a = _reading("deductions_permitted", value=True, source_text=quote, conditional_only=True)
+    b = _reading("deductions_permitted", value=False, source_text=quote, conditional_only=True)
     facts = {f.fact: f for f in verify_dual_readings(a, b)}
     assert facts["deductions_permitted"].status == "cannot_verify"
 
 
 @pytest.mark.parametrize("yes,no", [("true", "false"), ("yes", "no"), ("deductions permitted", "deductions prohibited")])
 def test_conditional_flag_disagreement_in_words(yes, no) -> None:
-    a = _reading("deductions_permitted", value=yes, source_text="deductions for damage", conditional_only=True)
-    b = _reading("deductions_permitted", value=no, source_text="no deductions", conditional_only=True)
+    quote = "No deductions except for damage"
+    a = _reading("deductions_permitted", value=yes, source_text=quote, conditional_only=True)
+    b = _reading("deductions_permitted", value=no, source_text=quote, conditional_only=True)
     facts = {f.fact: f for f in verify_dual_readings(a, b)}
     assert facts["deductions_permitted"].status == "cannot_verify"
 
@@ -202,7 +204,7 @@ def test_gemini_thinking_level_is_sent_only_when_set(monkeypatch, level) -> None
             return False
 
         def read(self):
-            text = json.dumps({"facts": {}})
+            text = json.dumps({"facts": {"job_title": {"status": "not_stated"}}})
             return json.dumps({"candidates": [{"content": {"parts": [{"text": text}]}}]}).encode()
 
     def _urlopen(request, timeout):
@@ -214,3 +216,123 @@ def test_gemini_thinking_level_is_sent_only_when_set(monkeypatch, level) -> None
     GeminiVisionAdapter(model_id="gemini-test", thinking_level=level).read_document([], "direct_original")
     expected = None if level is None else {"thinkingLevel": level}
     assert sent[0]["generationConfig"].get("thinkingConfig") == expected
+
+
+# Cases from the fourth cross-model review. Each one showed a wrong value as certain.
+@pytest.mark.parametrize(
+    "name,value,unit,quote",
+    [
+        # "a day" (accusative singular) is not the dual "two days".
+        ("days_off", 2, "days/week", "يمنح العامل يوم\u064bا راحة أسبوعية"),
+        # A compound number behind the definite article.
+        ("probation_days", 5, "days", "وتعتبر الأيام الخمسة عشر الأولى فترة تجربة"),
+        ("probation_days", 5, "days", "وتعتبر الأيام الخمسة والثلاثين الأولى فترة تجربة"),
+        ("contract_length_months", 48, "months", "مدة العقد هي السنوات الأربع عشرة الأولى"),
+        # Two different durations side by side are a range or a sum.
+        ("probation_days", 90, "days", "probation 3 months - 6 months"),
+        ("probation_days", 90, "days", "probation 3 months / 6 months"),
+        ("probation_days", 90, "days", "3 महीने से 6 महीने"),
+        ("contract_length_months", 12, "months", "contract 1 year - 2 years"),
+        ("contract_length_months", 12, "months", "contract 1 year / 2 years"),
+        ("contract_length_months", 12, "months", "مدة العقد سنة واحدة إلى سنتين"),
+        ("contract_length_months", 36, "months", "3-year-6-month contract"),
+        ("probation_days", 30, "days", "probation 1 month, 15 days"),
+        ("probation_days", 180, "days", "probation 6 months 15 days"),
+        ("probation_days", 30, "days", "probation 1 month 2 weeks"),
+        # An extension named first is not the base period.
+        ("probation_days", 60, "days", "يجوز تمديد فترة الاختبار لمدة شهرين عن المدة الأصلية البالغة ثلاثة أشهر"),
+        # Hundreds.
+        ("probation_days", 30, "days", "probation one hundred and thirty days"),
+        ("probation_days", 90, "days", "probation one hundred and ninety days"),
+        ("probation_days", 30, "days", "فترة تجربة مائة و ثلاثين يوم\u064bا"),
+        # A clause number is not part of the duration.
+        ("contract_length_months", 24, "months", "البند 2 - سنة واحدة"),
+        ("contract_length_months", 24, "months", "Section 2 - Year of joining: 2024"),
+        # The only number in the quote is not the pay.
+        ("basic_pay", 5, "SAR/month", "5 (....) فقط ريال سعودي"),
+        ("basic_pay", 2, "AED/month", "2-year contract paid in AED"),
+        ("basic_pay", 10, "AED/month", "10% deduction from salary in AED"),
+        ("basic_pay", 90, "SAR/month", "فترة تجربة 90 يوم\u064bا وراتب بالريال السعودي"),
+        # A negated rest day.
+        ("days_off", 1, "days/week", "Weekly schedule: worker doesn't get one day off."),
+        ("days_off", 1, "days/week", "Weekly: employee never gets one day off."),
+        ("days_off", 2, "days/week", "عدم منح يومين راحة أسبوعية"),
+        ("days_off", 2, "days/week", "غير مستحق يومين راحة أسبوعية"),
+        # Probation read from the contract term.
+        ("probation_days", 720, "days", "agreement term is 24 months and probation is 3 months"),
+        ("probation_days", 720, "days", "العقد لمدة 24 شهرا والتجربة 90 يوما"),
+        # The unit sent with the number has to be the one the fact is stored in.
+        ("contract_length_months", 24, "years", "2-year contract"),
+        ("contract_length_months", 24, "months", "مدة العقد سنتان تقريب\u064bا"),
+        ("daily_hours", 8, "hours/day", "At least 8 hours rest per day from work"),
+        ("daily_hours", 8, "hours/day", "راحة لا تقل عن 8 ساعات يومياً من العمل"),
+    ],
+)
+def test_review_wrong_value_is_refused(name, value, unit, quote) -> None:
+    assert _verify_same(name, value=value, unit=unit, source_text=quote).status == "cannot_verify"
+
+
+@pytest.mark.parametrize(
+    "value,quote",
+    [
+        (True, "يجوز الخصم من الأجر ولا يحق للعامل الاعتراض"),
+        (True, "Employer may make any deductions as needed, not just for loans."),
+        (True, "Employer may make deductions not only for loans."),
+        (False, "No deductions are permitted."),
+        (True, "لا يجوز تشغيل الطرف الثاني أكثر من ١٢ ساعة يوميا"),
+    ],
+)
+def test_conditional_needs_an_exception_to_a_deduction(value, quote) -> None:
+    fact = _verify_same("deductions_permitted", value=value, source_text=quote, conditional_only=True)
+    assert fact.status == "cannot_verify"
+
+
+# Cases from the same review where a true clause was dropped, so no warning was raised.
+@pytest.mark.parametrize(
+    "name,value,quote",
+    [
+        ("recruitment_fees_paid_by", "worker", "Worker shall pay visa fee and air ticket."),
+        ("recruitment_fees_paid_by", "worker", "يتحمل العامل رسوم التأشيرة وتكاليف السفر"),
+        ("deductions_permitted", True, "Employer may deduct from salary for loans, fines, or any other losses."),
+        ("deductions_permitted", True, "يجوز الخصم من الأجر لسداد القرض أو أي خسارة أو مخالفة أخرى"),
+    ],
+)
+def test_review_true_clause_is_kept(name, value, quote) -> None:
+    fact = _verify_same(name, value=value, source_text=quote)
+    assert (fact.status, fact.value) == ("read", value)
+
+
+@pytest.mark.parametrize(
+    "name,value,quote",
+    [
+        # Seen in a saved reading: the employer pays, the model answered "worker".
+        ("recruitment_fees_paid_by", "worker", "تتحمل جهة العمل تكاليف ورسوم التأشيرة الموظف."),
+        ("recruitment_fees_paid_by", "worker", "لا يتحمل العامل رسوم التأشيرة"),
+        ("recruitment_fees_paid_by", "worker", "Worker pays the exit visa fee."),
+        ("recruitment_fees_paid_by", "employer", "Company pays visa fee"),
+        ("deductions_permitted", True, "Deductions only for loans, no other deductions"),
+    ],
+)
+def test_review_widening_stays_narrow(name, value, quote) -> None:
+    assert _verify_same(name, value=value, source_text=quote).status == "cannot_verify"
+
+
+@pytest.mark.parametrize(
+    "name,value,unit,quote",
+    [
+        # A notice period after the probation period is not a second probation period.
+        ("probation_days", 90, "days", "وتعتبر الأشهر الثلاثة الأولى فترة تجريبية، ويحق إنهاء العقد بإشعار قبل ثلاثة أيام على الأقل."),
+        ("probation_days", 180, "days", "probation 6 months (180 days)"),
+        ("basic_pay", 1500, "SAR/month", "يدفع الطرف الأول للطرف الثاني أجر\u064bا أساسي\u064bا 1500 (.............) فقط ............. ريال سعودي"),
+    ],
+)
+def test_review_fixes_keep_real_form_lines(name, value, unit, quote) -> None:
+    fact = _verify_same(name, value=value, unit=unit, source_text=quote)
+    assert (fact.status, fact.value) == ("read", value)
+
+
+def test_fact_left_out_of_a_reply_is_not_read_as_not_stated() -> None:
+    reply = parse_model_json_response(json.dumps({"facts": {"daily_hours": {"status": "not_stated"}}}))
+    facts = {f.fact: f for f in verify_dual_readings(reply, reply)}
+    assert facts["daily_hours"].status == "not_stated"
+    assert facts["days_off"].status == "cannot_verify"

@@ -105,7 +105,8 @@ def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]
     for fact_name in FACT_NAMES:
         entry = raw_facts.get(fact_name)
         if not isinstance(entry, dict):
-            parsed[fact_name] = RawFactExtraction(fact=fact_name, status="not_stated")
+            # A fact the reply left out was not looked at, which is not the same as not stated.
+            parsed[fact_name] = RawFactExtraction(fact=fact_name, status="cannot_verify")
             continue
         parsed[fact_name] = _raw_fact(fact_name, entry)
     for fact_name in ALL_FACT_NAMES:
@@ -355,7 +356,7 @@ class GeminiVisionAdapter(ModelAdapter):
             "temperature": 0,
             "responseMimeType": "application/json",
         }
-        if self.thinking_level is not None:
+        if self.thinking_level:
             generation_config["thinkingConfig"] = {"thinkingLevel": self.thinking_level}
         body = json.dumps(
             {"contents": [{"parts": parts}], "generationConfig": generation_config}

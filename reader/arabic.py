@@ -213,25 +213,30 @@ _NUMBER_OR_WORD = (
 )
 
 
-def extract_durations(text: str) -> list[tuple[float, str]]:
-    """Return (amount, unit) pairs written in a quote, in the order they appear."""
+def duration_mentions(text: str) -> tuple[str, list[tuple[int, int, float, str]]]:
+    """Return the cleaned quote and (start, end, amount, unit) for each duration written in it."""
     cleaned = clean_quote(text).casefold()
-    found: list[tuple[int, float, str]] = []
+    found: list[tuple[int, int, float, str]] = []
     for unit, words in _DURATION_UNITS.items():
         for match in re.finditer(rf"(?<![\w.,]){_NUMBER_OR_WORD}[\s\-]*{words}(?!\w)", cleaned):
             raw = match.group(1)
             amount = float(_DURATION_NUMBER_WORDS.get(raw, 0) or raw)
-            found.append((match.start(), amount, unit))
+            found.append((match.start(), match.end(), amount, unit))
         for match in re.finditer(rf"(?<!\w){words}\s+(?:واحدة|واحد)(?!\w)", cleaned):
-            found.append((match.start(), 1.0, unit))
+            found.append((match.start(), match.end(), 1.0, unit))
     for unit, words in _DUAL_DURATIONS.items():
         for match in re.finditer(rf"(?<!\w)[ولب]?{words}(?!\w)", cleaned):
-            found.append((match.start(), 2.0, unit))
+            found.append((match.start(), match.end(), 2.0, unit))
     for unit, words in _PLURAL_WITH_ARTICLE.items():
         for match in re.finditer(rf"(?<!\w){words}\s+ال{_NUMBER_OR_WORD}(?!\w)", cleaned):
             raw = match.group(1)
-            found.append((match.start(), float(_DURATION_NUMBER_WORDS.get(raw, 0) or raw), unit))
-    return [(amount, unit) for _, amount, unit in sorted(found)]
+            found.append((match.start(), match.end(), float(_DURATION_NUMBER_WORDS.get(raw, 0) or raw), unit))
+    return cleaned, sorted(found)
+
+
+def extract_durations(text: str) -> list[tuple[float, str]]:
+    """Return (amount, unit) pairs written in a quote, in the order they appear."""
+    return [(amount, unit) for _, _, amount, unit in duration_mentions(text)[1]]
 
 
 _UNIT_NUMERALS = (
@@ -242,7 +247,10 @@ _ARABIC_TENS = r"(?:عشر|عشرة|(?:عشر|ثلاث|أربع|اربع|خمس|
 _ANY_UNIT = "|".join([*_DURATION_UNITS.values(), *_DUAL_DURATIONS.values()])
 _INEXACT_DURATION_RE = re.compile(
     # Compound numbers ("fifteen", "thirty five"): only one word of them would be matched.
-    rf"(?<!\w){_UNIT_NUMERALS}\s+(?:و\s*)?{_ARABIC_TENS}(?!\w)"
+    rf"(?<!\w)[وبلك]?(?:ال)?{_UNIT_NUMERALS}\s+(?:و\s*)?(?:ال)?{_ARABIC_TENS}(?!\w)"
+    # Hundreds: only the words after them would be matched.
+    r"|\bhundred\b|\bsau\b|(?<!\w)सौ(?![\w\u0900-\u097f])"
+    r"|(?<!\w)[وبلك]?(?:ال)?(?:مائة|مئة|مائتين|مئتين|مائتان|مئتان)(?!\w)"
     r"|\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[\s\-]+"
     r"(?:one|two|three|four|five|six|seven|eight|nine)\b"
     # Halves and quarters. "أربع" (four) contains "ربع" (quarter), so whole words only.

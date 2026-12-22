@@ -7,6 +7,7 @@ import re
 from reader.arabic import (
     clean_quote,
     duration_is_inexact,
+    duration_mentions,
     extract_durations,
     extract_english_word_numbers,
     extract_numbers_in_text,
@@ -95,6 +96,13 @@ _CLAUSE_MARKER_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Narrower, for durations: a dash after a leading number may belong to it ("2-year contract").
+_DURATION_MARKER_RE = re.compile(
+    r"(?<![^\s(\[])(?:article|clause|section|item|paragraph|para|البند|المادة|الفقرة|رقم)\s+\d+(?:\.\d+)*"
+    r"|(?:^|\n)\s*\d+(?:\.\d+)*\s*[.)]\s+",
+    re.IGNORECASE,
+)
+
 _HOUR_VALUE_RE = re.compile(
     r"(?:"
     r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h(?:/|\b)|ساعات|ساعة|घंटे|घंटा)"
@@ -135,27 +143,51 @@ _ONE_REST_DAY_RE = re.compile(
     r"|\bone\s+(?:day\s+off|rest\s+day)\b",
     re.IGNORECASE,
 )
-_TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومان|يومي|يوما)\s+(?:راحة|إجازة|اجازة)|two\s+(?:days\s+off|rest\s+days))(?!\w)", re.IGNORECASE)
-_NO_REST_DAY_RE = re.compile(r"(?<!\w)(?:لا|بدون|دون|ليس|no|not|without)(?!\w)|नहीं|\bnahi", re.IGNORECASE)
-# "conditional" means other deductions are ruled out, so the quote has to rule them out. A loan
-# repayment clause on its own does not.
-_RESTRICTION_WORDS_RE = re.compile(
-    r"(?<!\w)(?:لا|لم)\s+(?:يجوز|تجوز|يحق|يخصم|تخصم|يتم)|يحظر|يمنع|(?<!\w)(?:إلا|الا|فقط)(?!\w)"
-    r"|\bonly\b|\bexcept\b|\bnot\b|\bno\s+(?:other\s+)?deductions?\b|केवल|सिर्फ|नहीं|\b(?:sirf|keval|nahi)\b",
+_TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومان|يومي)\s+(?:راحة|إجازة|اجازة)|two\s+(?:days\s+off|rest\s+days))(?!\w)", re.IGNORECASE)
+_NEGATION_WORDS_RE = re.compile(
+    r"(?<!\w)(?:[وف]?(?:لا|لن|لم|بدون|دون|ليس|عدم|غير|بلا)|no|not|never|without|cannot)(?!\w)|n['’]t\b|नहीं|\bnahi",
+    re.IGNORECASE,
+)
+# "conditional" means deductions are ruled out apart from named cases, so the quote has to name a
+# deduction and an exception to it. A loan repayment clause or a bare prohibition does neither.
+_DEDUCTION_WORDS_RE = re.compile(
+    r"خصم|خصوم|حسم|حسوم|استقطاع|قتطاع|قتطع|\bdeduct|कटौती|\bkatauti\b|\bcut\b", re.IGNORECASE
+)
+_EXCEPTION_WORDS_RE = re.compile(
+    r"(?<!\w)(?:إلا|الا|فقط|سوى)(?!\w)|(?<!not )\bonly\b|\bexcept\b|\bunless\b|केवल|सिर्फ|\b(?:sirf|keval)\b",
+    re.IGNORECASE,
+)
+# A reason to deduct that is not loan repayment.
+_OTHER_DEDUCTION_REASON_RE = re.compile(
+    r"\b(?:fines?|penalt(?:y|ies)|loss(?:es)?|damages?|violations?|other)\b"
+    r"|غرام|خسارة|خسائر|تلف|مخالف|ضرر|أضرار|اضرار|جزاء|أخرى|اخرى",
     re.IGNORECASE,
 )
 _PROBATION_WORDS_RE = re.compile(r"تجربة|التجربه|اختبار|\bprobation|\btrial\b|परिवीक्षा", re.IGNORECASE)
-_TERM_WORDS_RE = re.compile(r"مدة\s+(?:هذا\s+)?العقد|\bcontract\b|अनुबंध", re.IGNORECASE)
+_TERM_WORDS_RE = re.compile(r"مدة\s+(?:هذا\s+)?العقد|العقد\s+لمدة|\bcontract\b|\bagreement\b|अनुबंध", re.IGNORECASE)
+_EXTENSION_WORDS_RE = re.compile(r"تمديد|\bextend|\bextension", re.IGNORECASE)
+# Only these may stand between two amounts that form one range or sum.
+_JOINED_DURATIONS_RE = re.compile(
+    r"[\s\-–—/,،+&]*(?:(?:to|or|and|plus|se)\b|से|या|और|إلى|الى|أو|او|حتى|و)?[\s\-–—/,،]*"
+)
 # A minimum rest period is not working time.
 _REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|आराम", re.IGNORECASE)
 # "صاحب العمل" (employer) and "عقد العمل" (employment contract) do not describe working time.
-_NOT_WORKING_TIME_RE = re.compile(r"(?:صاحب|جهة|رب|عقد|مكتب|وزارة|قانون|نظام)\s+(?:ال)?عمل")
+_NOT_WORKING_TIME_RE = re.compile(r"(?:صاحب|جهة|رب|عقد|مكتب|وزارة|قانون|نظام|من)\s+(?:ال)?عمل|\bfrom\s+work\b")
 _WORK_WORDS_RE = re.compile(
     r"عمل|دوام|وردية|نوبة|\bwork(?:ing)?\b|\bduty\b|\bshift\b|काम|ड्यूटी|शिफ्ट", re.IGNORECASE
 )
 # Only words about hiring the worker count as naming who pays the recruitment fee.
 _RECRUITMENT_WORDS_RE = re.compile(
     r"استقدام|توظيف|وكالة|وكاله|recruit|\bagen(?:t|cy)\b|\bhiring\b|भर्ती|एजेंट",
+    re.IGNORECASE,
+)
+# Visa and placement charges count only where the quote itself says the worker pays them. An exit
+# or return visa is not a recruitment charge.
+_WORKER_PAYS_VISA_RE = re.compile(
+    r"(?:يتحمل|يدفع)\s+(?:العامل|الطرف\s+الثاني)[^.،]*?(?:تأشيرة|فيزا)(?!\s+(?:ال)?(?:خروج|عودة))"
+    r"|\b(?:worker|employee|candidate)\s+(?:(?:shall|will|must|to)\s+)?(?:pays?|bears?)\b[^.]*?"
+    r"(?<!exit )(?<!entry )(?<!return )\b(?:visa|placement)\b",
     re.IGNORECASE,
 )
 # Taking back a loan or advance, usually in instalments, is not a general permission to deduct pay.
@@ -174,10 +206,18 @@ def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> 
     Returns None when the quote writes no amount with a unit, so the plain
     number check applies.
     """
-    if duration_is_inexact(quote):
+    if duration_is_inexact(quote) or _APPROX_WORDS_RE.search(clean_quote(quote)):
         return False
     scale = {"month": 1, "year": 12} if fact_name == "contract_length_months" else {"day": 1, "month": 30}
-    durations = extract_durations(quote)
+    # Clause numbers ("البند 2 - سنة") are not amounts. Ranges were checked on the whole quote above.
+    text, mentions = duration_mentions(_DURATION_MARKER_RE.sub(" ", clean_quote(quote)))
+    for (_, end, amount, unit), (start, _, next_amount, next_unit) in zip(mentions, mentions[1:]):
+        same = unit in scale and next_unit in scale and scale[unit] * amount == scale[next_unit] * next_amount
+        if not same and _JOINED_DURATIONS_RE.fullmatch(text[end:start]):
+            return False
+    if mentions and _EXTENSION_WORDS_RE.search(text[: mentions[0][0]]):
+        return False
+    durations = [(amount, unit) for _, _, amount, unit in mentions]
     # A clause stating both the term and the probation period: order does not say which is which.
     other = _PROBATION_WORDS_RE if fact_name == "contract_length_months" else _TERM_WORDS_RE
     if other.search(clean_quote(quote)) and len({(n, u) for n, u in durations if u in scale}) > 1:
@@ -291,6 +331,9 @@ _NEGATION_PREFIX_RE = re.compile(
     r"\b(?:no|not|never|without|none|neither|nahi|nahin|mat)\b|नहीं|बिना|لا|ليس|غير",
     re.IGNORECASE,
 )
+
+
+_PAY_FORM_LINE_RE = re.compile(r"(?:أجر|اجر|راتب)[^\d]*\d[\d,]*(?:\.\d+)?\s*(?:\(\s*\)\s*)?فقط\s*")
 
 
 def _target_currency_from_unit(norm_unit: str | None) -> str | None:
@@ -638,7 +681,7 @@ def _numeric_matches_quote(
                 return True
             if any(0 <= wd <= 7 and (7 - wd) == parsed for wd in working_nums):
                 return True
-            if not extract_numbers_in_text(norm_quote) and not _NO_REST_DAY_RE.search(norm_quote):
+            if not extract_numbers_in_text(norm_quote) and not _NEGATION_WORDS_RE.search(norm_quote):
                 # Matched before dot leaders are removed: a stray mark may be a misread digit.
                 if parsed == 1 and _ONE_REST_DAY_RE.search(_strip_clause_markers(strip_marks(quote))):
                     return True
@@ -648,6 +691,10 @@ def _numeric_matches_quote(
         return False
 
     if fact_name in {"contract_length_months", "probation_days"}:
+        # The number is stored in months or days, so a unit naming anything else is refused.
+        others = ("year", "week", "day") if fact_name == "contract_length_months" else ("year", "month", "week")
+        if norm_unit and mentions_duration_unit(norm_unit, *others):
+            return False
         matched = _duration_matches_quote(fact_name, parsed, quote)
         if matched is not None:
             return matched
@@ -658,12 +705,17 @@ def _numeric_matches_quote(
         if bound_nums is not None:
             if parsed in bound_nums:
                 return True
-            # Form lines often print the currency after other words ("2100 فقط ... ريال").
-            # Accept only when the quote has one number and names no other currency.
+            # One other layout is understood: the printed pay line "أجرا ... 2100 فقط ... ريال".
+            # The quote must hold one number and name no other currency.
+            line = _PAY_FORM_LINE_RE.search(norm_quote)
             currencies = {m.lastgroup for m in _NAMED_CURRENCY_RE.finditer(norm_quote)}
-            return not bound_nums and currencies == {target_currency} and set(
-                extract_numbers_in_text(norm_quote)
-            ) == {parsed}
+            return (
+                not bound_nums
+                and line is not None
+                and _NAMED_CURRENCY_RE.match(norm_quote, line.end()) is not None
+                and currencies == {target_currency}
+                and set(extract_numbers_in_text(norm_quote)) == {parsed}
+            )
 
     quote_nums = extract_promise_numbers(norm_quote) if promise_mode else extract_numbers_in_text(norm_quote)
     return parsed in quote_nums
@@ -675,7 +727,7 @@ def _boolean_reading(fact_name: str, value: FactValue) -> bool | None:
         return value
     if not isinstance(value, str):
         return None
-    low = re.sub(r"\s+", " ", value.strip().lower()).rstrip(".")
+    low = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip().lower()).rstrip(".")
     if low in _BOOLEAN_PHRASES.get(fact_name, {}):
         return _BOOLEAN_PHRASES[fact_name][low]
     if low in {"true", "yes", "1", "permitted", "kept"}:
@@ -722,7 +774,8 @@ def _normalize_single_extraction(
 
     claims_conditional = raw.conditional_only or str(raw.value).strip().lower() == "conditional"
     if raw.fact == "deductions_permitted" and claims_conditional:
-        if not _RESTRICTION_WORDS_RE.search(clean_quote(quote)):
+        cleaned = clean_quote(quote)
+        if not (_DEDUCTION_WORDS_RE.search(cleaned) and _EXCEPTION_WORDS_RE.search(cleaned)):
             return RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=quote, page=raw.page)
         return RawFactExtraction(
             fact=raw.fact,
@@ -886,8 +939,15 @@ def _normalize_single_extraction(
         neg_guard = _ARABIC_NEGATIVE_GUARDS.get(raw.fact)
         if value is True and neg_guard is not None and neg_guard.search(quote):
             value = None
-        if value is True and raw.fact == "deductions_permitted" and _LOAN_WORDS_RE.search(clean_quote(quote)):
-            value = None
+        if value is True and raw.fact == "deductions_permitted":
+            cleaned = clean_quote(quote)
+            # A loan repayment clause permits deductions in general only if it also names another reason.
+            if _LOAN_WORDS_RE.search(cleaned) and (
+                not _OTHER_DEDUCTION_REASON_RE.search(cleaned)
+                or _EXCEPTION_WORDS_RE.search(cleaned)
+                or _NEGATION_WORDS_RE.search(cleaned)
+            ):
+                value = None
         if not isinstance(value, bool) and value != "conditional":
             return RawFactExtraction(
                 fact=raw.fact,
@@ -900,7 +960,11 @@ def _normalize_single_extraction(
     elif raw.fact == "recruitment_fees_paid_by" and isinstance(value, str):
         key = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip().lower())
         value = _FEE_PAYER_ALIASES.get(key, key)
-        if not promise_mode and not _RECRUITMENT_WORDS_RE.search(quote):
+        cleaned = clean_quote(quote)
+        worker_pays_visa = (
+            value == "worker" and _WORKER_PAYS_VISA_RE.search(cleaned) and not _NEGATION_WORDS_RE.search(cleaned)
+        )
+        if not promise_mode and not (_RECRUITMENT_WORDS_RE.search(quote) or worker_pays_visa):
             return RawFactExtraction(
                 fact=raw.fact, status="cannot_verify", source_text=quote, page=raw.page
             )
