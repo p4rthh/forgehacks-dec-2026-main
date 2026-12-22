@@ -129,6 +129,8 @@ export async function checkRecruiterMessage(
   input: { message: string } | { image: File },
   consent: boolean,
   baseUrl = (process.env.NEXT_PUBLIC_SAMEDEAL_API_URL ?? "").trim().replace(/\/+$/, ""),
+  /** Ends the wait, and is reported as a timeout. */
+  signal?: AbortSignal,
 ): Promise<MessageCheckResult> {
   if (!baseUrl) throw new MessageCheckError("service_not_connected", null);
   const form = new FormData();
@@ -138,11 +140,12 @@ export async function checkRecruiterMessage(
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/message-check`, { method: "POST", body: form });
+    response = await fetch(`${baseUrl}/api/message-check`, { method: "POST", body: form, signal });
   } catch {
-    throw new MessageCheckError("unreachable", null);
+    throw new MessageCheckError(signal?.aborted ? "timeout" : "unreachable", null);
   }
   const payload: unknown = await response.json().catch(() => null);
+  if (signal?.aborted) throw new MessageCheckError("timeout", null);
   if (!response.ok) {
     const code = payload && typeof payload === "object" && typeof (payload as { error?: unknown }).error === "string"
       ? (payload as { error: string }).error : "bad_reply";

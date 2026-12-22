@@ -1,0 +1,473 @@
+/* The message check (/message): write, choose, result. Colours and shared sizes come from src/app/tokens.css.
+   The paper to write on is the one of the new-check screen: ../check/check.module.css. */
+.page {
+  /* The paper you write on */
+  --sheet-height: 31rem;
+  --sheet-height-phone: 19rem;
+  --sheet-pad: clamp(1.125rem, 2vw, 2rem);
+  /* Headings: the first screen, and the longer ones after it */
+  --title-size: clamp(2.6rem, 1.7rem + 3.7vw, 5rem);
+  --title-size-long: clamp(2.25rem, 1.6rem + 2.6vw, 4rem);
+  /* The message, and what is said about it */
+  --message-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+  --note-size: clamp(1.25rem, 1.15rem + 0.45vw, 1.5rem);
+  --mark-color: var(--amber);
+  /* On wide screens: the paper, the gap the amber line crosses, the signs */
+  --columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  --column-gap: clamp(2rem, 4.5vw, 4.5rem);
+  /* Movement: one line is marked, then the next */
+  --mark-time: 420ms;
+  --mark-step: 110ms;
+}
+
+.title {
+  font-size: var(--title-size);
+}
+
+.title[data-long] {
+  font-size: var(--title-size-long);
+}
+
+.title:focus {
+  outline: none;
+}
+
+.main {
+  min-height: 3.75rem;
+  font-size: 1.1875rem;
+}
+
+.small {
+  max-width: 44em;
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+/* 1. Write */
+
+.write {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.intro,
+.box {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+/* The box grows with the message, where the browser can do that. */
+.box textarea {
+  field-sizing: content;
+}
+
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.go .main {
+  min-width: 13rem;
+}
+
+.go .small {
+  flex-basis: 100%;
+}
+
+/* 2. Choose, and wait */
+
+.choose {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.kept {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+/* The words of a quiet button line up with the paper above it. */
+.kept > button {
+  margin-left: calc(-1 * var(--space-3) - 2px);
+}
+
+.paper {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding: var(--sheet-pad);
+  box-shadow: 0 1rem 2.5rem rgb(6 10 28 / 0.22);
+}
+
+.preview {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--message-size);
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+[data-checking] .preview {
+  -webkit-line-clamp: 12;
+}
+
+.picture {
+  display: block;
+  max-width: 100%;
+  max-height: 32rem;
+  margin: 0 auto;
+  border-radius: 0.375rem;
+}
+
+.choose:not([data-checking]) .picture {
+  max-height: 9rem;
+}
+
+/* Under the lines that were found, the picture is only a reminder. */
+.result:not([data-plain]) .picture {
+  max-height: 22rem;
+}
+
+/* The light that reads the paper */
+.light {
+  position: absolute;
+  inset: 0;
+  animation: read 2.6s var(--ease-in-out) infinite alternate;
+}
+
+.light::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3.25rem;
+  background: var(--mark-color);
+  mix-blend-mode: multiply;
+  opacity: 0.75;
+}
+
+.light {
+  mix-blend-mode: multiply;
+}
+
+@keyframes read {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(100% - 3.25rem));
+  }
+}
+
+.answer {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.agreement {
+  max-width: 34em;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.services {
+  width: 100%;
+  border-top: var(--border);
+}
+
+.services li {
+  padding: var(--space-3) 0;
+  border-bottom: var(--border);
+}
+
+.services strong {
+  font-size: 1.25rem;
+}
+
+.answers {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+/* 3. The result */
+
+.result,
+.summary,
+.letters {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.summary {
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+/* What was not checked: dark grey, like "Cannot verify" everywhere else */
+.partial {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  max-width: 46rem;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+}
+
+.partial svg {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
+.partial p + p {
+  margin-top: var(--space-2);
+}
+
+/* The paper is made of its rows, so that on wide screens each sign can stand beside its own line. */
+.row > * {
+  padding-inline: var(--sheet-pad);
+}
+
+.row > :first-child {
+  background: var(--white);
+  color: var(--ink);
+}
+
+.row:first-child > :first-child {
+  padding-top: var(--sheet-pad);
+  border-radius: var(--radius-large) var(--radius-large) 0 0;
+}
+
+.row:last-child > :last-child,
+.row:last-child > :first-child {
+  padding-bottom: var(--sheet-pad);
+  border-radius: 0 0 var(--radius-large) var(--radius-large);
+}
+
+.row:first-child:last-child > :first-child {
+  border-radius: var(--radius-large);
+}
+
+.letterTitle {
+  padding-bottom: var(--space-2);
+}
+
+.words {
+  padding-block: var(--space-2);
+  font-size: var(--message-size);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.words:lang(ar) {
+  font-family: var(--font-arabic);
+  line-height: 1.9;
+}
+
+/* A marker pen, drawn along the words */
+.words mark {
+  padding: 0.12em 0.25em;
+  margin-inline: -0.25em;
+  border-radius: 0.2em;
+  background: linear-gradient(var(--mark-color), var(--mark-color)) no-repeat 0 0 / 100% 100%;
+  color: var(--ink);
+  font-weight: 500;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.notes {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.note {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text);
+}
+
+.noteName {
+  font-size: var(--note-size);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.noteFrom {
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+.noteFrom q {
+  display: block;
+}
+
+.part {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--mark-color);
+}
+
+/* Signs with no line to stand beside */
+.loose {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-5);
+}
+
+.missing {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  padding-top: var(--space-5);
+  border-top: var(--border);
+}
+
+.end {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.privacy {
+  max-width: 46em;
+  color: var(--color-muted);
+  text-wrap: balance;
+}
+
+/* Movement: the marks are drawn one after the other, and each sign comes with its mark. */
+@media (prefers-reduced-motion: no-preference) {
+  .row[data-found] mark {
+    animation: draw var(--mark-time) var(--ease-out) calc(200ms + var(--mark) * var(--mark-step)) backwards;
+  }
+
+  .row[data-found] .notes {
+    animation: arrive 260ms var(--ease-out) calc(300ms + var(--mark) * var(--mark-step)) backwards;
+  }
+}
+
+@keyframes draw {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light {
+    animation: none;
+  }
+}
+
+/* Phone: a sign stands under its line, on the paper. */
+@media (max-width: 47.99rem) {
+  .go .main,
+  .go > button,
+  .answer > .main {
+    width: 100%;
+  }
+
+  .row > .notes {
+    padding-block: var(--space-1) var(--space-4);
+    background: var(--white);
+  }
+
+  .row:last-child:has(.notes) > :first-child {
+    padding-bottom: var(--space-2);
+    border-radius: 0;
+  }
+
+  .notes .note {
+    --color-text: var(--ink);
+    --color-muted: var(--ink-soft);
+    --color-link: var(--cobalt);
+    --color-focus: var(--cobalt);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius);
+    background: var(--paper);
+  }
+
+  .notes {
+    gap: var(--space-2);
+  }
+}
+
+@media (min-width: 48rem) {
+  .choose,
+  .result[data-plain] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    column-gap: var(--column-gap);
+    align-items: start;
+  }
+
+  .result[data-plain] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .choose .preview {
+    -webkit-line-clamp: 14;
+  }
+
+  .choose:not([data-checking]) .picture {
+    max-height: 26rem;
+  }
+
+  .result:not([data-plain]) .row {
+    display: grid;
+    grid-template-columns: var(--columns);
+    column-gap: var(--column-gap);
+  }
+
+  .row .notes {
+    position: relative;
+    padding: var(--space-2) 0 var(--space-5);
+  }
+
+  /* The amber line from the marked words to the sign */
+  .row .notes::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--space-2) + 0.8em);
+    right: calc(100% + 0.75rem);
+    width: calc(var(--column-gap) - 0.75rem);
+    height: 3px;
+    background: var(--mark-color);
+  }
+}
+
+/* Wide: the words on the left, the paper on the right. */
+@media (min-width: 62rem) {
+  .write {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--column-gap);
+  }
+
+  .answers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .box {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .write .go {
+    align-self: start;
+  }
+}

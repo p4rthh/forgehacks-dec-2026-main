@@ -13,6 +13,7 @@ import type {
   ServiceProblem,
 } from "@/lib/api/types";
 import type { PayComparisonStatus, PayReason } from "@/lib/job-market";
+import type { ScamCheckCode, ScamCheckOrigin, ScamCheckState } from "@/lib/message-check";
 
 export type Lang = "en" | "hi";
 
@@ -39,6 +40,7 @@ const en = {
   nav: {
     label: "Main",
     check: "New check",
+    message: "Check a message",
     cases: "Cases",
     login: "Log in",
     logout: "Log out",
@@ -297,6 +299,110 @@ const en = {
     everyTermHelp: "Open a row to see the exact words.",
     sameCount: (n: number) => (n === 1 ? "1 term is the same" : `${n} terms are the same`),
     startOver: "Check other papers",
+  },
+
+  /** Checking one recruiter message (/message). The exact words come from docs/message-check-copy.md: change both. */
+  message: {
+    title: "Check a message from a recruiter",
+    lead: "See the lines to look at before you answer.",
+    sheet: "The message",
+    placeholder: "Paste the message here",
+    textLabel: "Message text",
+    imageLabel: "Picture of the message",
+    next: "Next",
+    nothingSent: "Nothing is sent yet. You choose on the next screen.",
+    tryExample: "Try an example",
+    /** Invented. Never translated: it stands for what a worker received. */
+    example:
+      "Urgent hiring! Drivers for Dubai, salary 2500 AED a month.\nFree visa, food and room.\nPay a registration fee of Rs 5000 today to hold your seat.\nGive your original passport to our agent.\nSend your CV to invented.recruiter@gmail.com",
+    change: "Change the message",
+    empty: "Paste the message, or add a picture of it.",
+    wrongFile: "The message can be a PNG or JPG picture. That file is something else.",
+    oneFile: "Only one picture fits here.",
+
+    consent: {
+      title: "Check this message for warning signs?",
+      intro: "If you agree, SameDeal sends your message to two outside services.",
+      adaption:
+        "runs the AI models. It receives a picture exactly as it is, with nothing removed, to read it and put it into English. It receives every typed message, with the items below removed, to look for warning signs and, if we cannot tell it is English (for example Hindi or Hinglish), to put it into English.",
+      kariaa: "receives the English words to look for warning signs.",
+      removed:
+        "Before any typed words are sent, we remove email addresses, everything in a link except the website name, every number of five digits or more, and codes that mix letters and digits. That includes pay and fee amounts: Kariaa sees words such as \"fee\" but not the figure.",
+      remains: "Names, addresses and other personal details may remain in what is sent.",
+      agree: "Send and check my message",
+      refuse: "Check only with SameDeal rules (nothing is sent)",
+      refuseNote:
+        "SameDeal's own rules look only for three signs: being asked to pay, your original passport being asked for, and a personal email address. For a picture, nothing is read unless you agree, so these rules find nothing.",
+    },
+
+    checking: "Checking this message",
+    checkingTime: "This can take up to two and a half minutes. Keep this page open.",
+    stop: "Stop waiting",
+
+    state: {
+      signs_found: "Things to check in this message",
+      no_signs_found: "No signs found in this message",
+      no_signs_in_translation: "We spotted no signs in the translation, but parts may be missing",
+      could_not_check: "We could not check this message fully",
+    } satisfies Record<ScamCheckState, string>,
+    /** The service sends these two in English. They are worded here for the other language. */
+    noSigns: "No signs found does not mean this job is genuine or safe.",
+    noSignsInTranslation:
+      "We spotted no signs in the translation, but parts may be missing. No signs found does not mean this job is genuine or safe.",
+    privacy:
+      "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
+    modelFailed: "This check was only partial: our AI model could not check this message.",
+    kariaaNotSent: "Only SameDeal's own rules ran. Nothing was checked by Kariaa.",
+    maybeSent: "Your message may already have been sent to Adaption to put it into English.",
+    kariaaFailed: "Kariaa could not check this message, so this is not a complete check. SameDeal's own rules are below.",
+
+    found: {
+      SameDeal: "SameDeal found this sign",
+      Kariaa: "Kariaa found this sign",
+    } satisfies Record<ScamCheckOrigin, string>,
+    fromTranslation: "From the English translation",
+    fromPicture: "Read from the picture",
+    picture: "Your picture",
+    noLine: "This sign is about something missing from the message.",
+    missing: "Not in this message",
+    otherLines: "Other lines",
+    source: "Source",
+    again: "Check another message",
+    compare: "Compare an offer with a contract",
+    sign: {
+      original_passport_demand: "Someone asks to take or keep your passport.",
+      passport_line_to_check: "Check this line about your passport.",
+      upfront_fee_demand: "You are asked to pay money.",
+      fee_line_to_check: "Check this line about a payment.",
+      personal_email_address: "The message uses a personal email address.",
+      debt_bondage: "You may have to pay money or repay a debt.",
+      retention_of_identity_documents: "Someone else may keep your passport or ID.",
+      withholding_of_wages: "Some of your pay may be held back or cut.",
+      excessive_overtime: "The hours or days off look very heavy.",
+      restriction_of_movement: "You may not be free to go out or go home.",
+      isolation: "You may be cut off from your family or other people.",
+      intimidation_and_threats: "The message threatens you.",
+      deception: "The real job or terms may differ from what is shown.",
+      upfront_fee: "You are asked to pay money first.",
+      urgency_pressure: "You are being rushed.",
+      no_company_named: "No company name or website was found.",
+      im_only_contact: "The only contact given is a chat app.",
+      hiring_without_interview: "A job is offered without an interview.",
+    } satisfies Record<ScamCheckCode, string>,
+    otherSign: "Kariaa noted a warning sign here.",
+
+    /** Where the words in `problems` speak of a contract. Every other code uses those. */
+    problems: {
+      service_not_connected:
+        "This copy of SameDeal is not connected to a service that checks messages. Nothing was read or sent.",
+      unsupported_file_type: "This type of file is not accepted. Use a PNG or JPG picture (not animated).",
+      empty_request: "Nothing was sent. Add the message, then try again.",
+      empty_message_text: "The message is empty. Paste the message, or add a picture of it.",
+      invalid_message_text: "The message could not be read as text. Paste it again, or add a picture of it instead.",
+      invalid_multipart: "The message was sent in a form the service could not read. Nothing was read. Try again.",
+      payload_too_large: "The message or picture is too large. A picture can be 10 MB at most.",
+      image_size_limit: "The picture is too big in size (over 20 megapixels). Use a smaller picture, then try again.",
+    } as Record<string, string>,
   },
 
   /** Keeping, sharing and saving a result. */
@@ -616,6 +722,7 @@ const hi: Copy = {
   nav: {
     label: "मुख्य", // REVIEW
     check: "नई जाँच", // REVIEW
+    message: "संदेश जाँचें", // REVIEW
     cases: "मामले", // REVIEW
     login: "लॉग इन", // REVIEW
     logout: "लॉग आउट", // REVIEW
@@ -854,6 +961,105 @@ const hi: Copy = {
     everyTermHelp: "असली शब्द देखने के लिए पंक्ति खोलें।", // REVIEW
     sameCount: (n) => (n === 1 ? "1 बात वही है" : `${n} बातें वही हैं`), // REVIEW
     startOver: "दूसरे कागज़ जाँचें", // REVIEW
+  },
+
+  message: {
+    title: "भर्ती करने वाले का संदेश जाँचें", // REVIEW
+    lead: "जवाब देने से पहले देखें कि किन पंक्तियों पर ध्यान देना है।", // REVIEW
+    sheet: "संदेश", // REVIEW
+    placeholder: "संदेश यहाँ चिपकाएँ", // REVIEW
+    textLabel: "संदेश का टेक्स्ट", // REVIEW
+    imageLabel: "संदेश की तस्वीर", // REVIEW
+    next: "आगे", // REVIEW
+    nothingSent: "अभी कुछ भी भेजा नहीं गया है। अगली स्क्रीन पर आप चुनेंगे।", // REVIEW
+    tryExample: "एक उदाहरण देखें", // REVIEW
+    example: en.message.example,
+    change: "संदेश बदलें", // REVIEW
+    empty: "संदेश चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW
+    wrongFile: "संदेश के लिए PNG या JPG तस्वीर चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
+    oneFile: "यहाँ एक ही तस्वीर आ सकती है।", // REVIEW
+
+    consent: {
+      title: "इस संदेश में चेतावनी के संकेत जाँचें?", // REVIEW
+      intro: "अगर आप सहमत हैं, तो SameDeal आपका संदेश दो बाहरी सेवाओं को भेजता है।", // REVIEW
+      adaption:
+        "AI मॉडल चलाता है। तस्वीर उसे वैसी ही मिलती है जैसी वह है, उसमें से कुछ भी हटाया नहीं जाता, ताकि वह उसे पढ़े और अंग्रेज़ी में बदले। हर टाइप किया हुआ संदेश उसे मिलता है, नीचे लिखी चीज़ें हटाकर, ताकि वह चेतावनी के संकेत ढूँढे और, अगर हम पक्का न कह सकें कि वह अंग्रेज़ी है (जैसे हिन्दी या हिंग्लिश), तो उसे अंग्रेज़ी में बदले।", // REVIEW
+      kariaa: "को अंग्रेज़ी शब्द मिलते हैं, ताकि वह चेतावनी के संकेत ढूँढे।", // REVIEW
+      removed:
+        "टाइप किए हुए शब्द भेजने से पहले हम ईमेल पते, लिंक में वेबसाइट के नाम के अलावा सब कुछ, पाँच या ज़्यादा अंकों का हर नंबर, और अक्षर और अंक मिले हुए कोड हटा देते हैं। इसमें वेतन और फ़ीस की रकम भी आती है: Kariaa को \"फ़ीस\" जैसे शब्द दिखते हैं, पर रकम नहीं।", // REVIEW
+      remains: "जो भेजा जाता है उसमें नाम, पते और दूसरी निजी जानकारी रह सकती है।", // REVIEW
+      agree: "भेजें और मेरा संदेश जाँचें", // REVIEW
+      refuse: "सिर्फ़ SameDeal के नियमों से जाँचें (कुछ भी नहीं भेजा जाता)", // REVIEW
+      refuseNote:
+        "SameDeal के अपने नियम सिर्फ़ तीन संकेत ढूँढते हैं: पैसे माँगना, आपका असली पासपोर्ट माँगना, और निजी ईमेल पता। तस्वीर आपकी सहमति के बिना पढ़ी नहीं जाती, इसलिए उसमें इन नियमों को कुछ नहीं मिलता।", // REVIEW
+    },
+
+    checking: "यह संदेश जाँचा जा रहा है", // REVIEW
+    checkingTime: "इसमें ढाई मिनट तक लग सकते हैं। यह पेज खुला रखें।", // REVIEW
+    stop: "इंतज़ार बंद करें", // REVIEW
+
+    state: {
+      signs_found: "इस संदेश में ध्यान देने वाली बातें", // REVIEW
+      no_signs_found: "इस संदेश में कोई संकेत नहीं मिला", // REVIEW
+      no_signs_in_translation: "अनुवाद में हमें कोई संकेत नहीं दिखा, पर कुछ हिस्से छूटे हो सकते हैं", // REVIEW
+      could_not_check: "हम यह संदेश पूरी तरह नहीं जाँच सके", // REVIEW
+    },
+    noSigns: "कोई संकेत न मिलने का मतलब यह नहीं कि यह नौकरी असली या सुरक्षित है।", // REVIEW
+    noSignsInTranslation:
+      "अनुवाद में हमें कोई संकेत नहीं दिखा, पर कुछ हिस्से छूटे हो सकते हैं। कोई संकेत न मिलने का मतलब यह नहीं कि यह नौकरी असली या सुरक्षित है।", // REVIEW
+    privacy:
+      "फ़ोन नंबर, ईमेल और पहचान नंबर हटाने से नाम या हर निजी जानकारी नहीं हटती। Adaption और Kariaa को भेजे गए टेक्स्ट में नाम रह सकते हैं। तस्वीर Adaption को वैसी ही भेजी जाती है जैसी वह है।", // REVIEW
+    modelFailed: "यह जाँच अधूरी थी: हमारा AI मॉडल यह संदेश नहीं जाँच सका।", // REVIEW
+    kariaaNotSent: "सिर्फ़ SameDeal के अपने नियम चले। Kariaa ने कुछ नहीं जाँचा।", // REVIEW
+    maybeSent: "हो सकता है कि आपका संदेश अंग्रेज़ी में बदलने के लिए Adaption को पहले ही भेजा जा चुका हो।", // REVIEW
+    kariaaFailed: "Kariaa यह संदेश नहीं जाँच सका, इसलिए यह जाँच पूरी नहीं है। SameDeal के अपने नियमों के नतीजे नीचे हैं।", // REVIEW
+
+    found: {
+      SameDeal: "यह संकेत SameDeal को मिला", // REVIEW
+      Kariaa: "यह संकेत Kariaa को मिला", // REVIEW
+    },
+    fromTranslation: "अंग्रेज़ी अनुवाद से", // REVIEW
+    fromPicture: "तस्वीर से पढ़ा हुआ", // REVIEW
+    picture: "आपकी तस्वीर", // REVIEW
+    noLine: "यह संकेत किसी ऐसी बात के बारे में है जो संदेश में नहीं है।", // REVIEW
+    missing: "इस संदेश में नहीं है", // REVIEW
+    otherLines: "दूसरी पंक्तियाँ", // REVIEW
+    source: "स्रोत", // REVIEW
+    again: "दूसरा संदेश जाँचें", // REVIEW
+    compare: "ऑफ़र की अनुबंध से तुलना करें", // REVIEW
+    sign: {
+      original_passport_demand: "कोई आपका पासपोर्ट लेना या रखना चाहता है।", // REVIEW
+      passport_line_to_check: "अपने पासपोर्ट के बारे में यह पंक्ति जाँचें।", // REVIEW
+      upfront_fee_demand: "आपसे पैसे माँगे जा रहे हैं।", // REVIEW
+      fee_line_to_check: "भुगतान के बारे में यह पंक्ति जाँचें।", // REVIEW
+      personal_email_address: "संदेश में निजी ईमेल पता है।", // REVIEW
+      debt_bondage: "आपको पैसे देने या क़र्ज़ चुकाना पड़ सकता है।", // REVIEW
+      retention_of_identity_documents: "कोई और आपका पासपोर्ट या पहचान पत्र रख सकता है।", // REVIEW
+      withholding_of_wages: "आपके वेतन का कुछ हिस्सा रोका या काटा जा सकता है।", // REVIEW
+      excessive_overtime: "काम के घंटे या छुट्टी के दिन बहुत भारी लगते हैं।", // REVIEW
+      restriction_of_movement: "हो सकता है आप बाहर जाने या घर लौटने के लिए आज़ाद न हों।", // REVIEW
+      isolation: "आप अपने परिवार या दूसरे लोगों से कट सकते हैं।", // REVIEW
+      intimidation_and_threats: "संदेश में आपको धमकी दी गई है।", // REVIEW
+      deception: "असली नौकरी या शर्तें दिखाई गई बातों से अलग हो सकती हैं।", // REVIEW
+      upfront_fee: "आपसे पहले पैसे देने को कहा जा रहा है।", // REVIEW
+      urgency_pressure: "आपसे जल्दबाज़ी कराई जा रही है।", // REVIEW
+      no_company_named: "किसी कंपनी का नाम या वेबसाइट नहीं मिली।", // REVIEW
+      im_only_contact: "संपर्क के लिए सिर्फ़ एक चैट ऐप दिया गया है।", // REVIEW
+      hiring_without_interview: "बिना इंटरव्यू के नौकरी दी जा रही है।", // REVIEW
+    },
+    otherSign: "Kariaa ने यहाँ एक चेतावनी संकेत देखा।", // REVIEW
+
+    problems: {
+      service_not_connected:
+        "SameDeal की यह कॉपी संदेश जाँचने वाली सेवा से जुड़ी नहीं है। कुछ भी पढ़ा या भेजा नहीं गया।", // REVIEW
+      unsupported_file_type: "इस तरह की फ़ाइल नहीं चलती। PNG या JPG तस्वीर (चलती हुई नहीं) इस्तेमाल करें।", // REVIEW
+      empty_request: "कुछ भी भेजा नहीं गया। संदेश जोड़ें, फिर कोशिश करें।", // REVIEW
+      empty_message_text: "संदेश खाली है। संदेश चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW
+      invalid_message_text: "संदेश पढ़ा नहीं जा सका। उसे फिर से चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW
+      invalid_multipart: "संदेश ऐसे रूप में भेजा गया जिसे सेवा पढ़ नहीं सकी। कुछ भी पढ़ा नहीं गया। फिर कोशिश करें।", // REVIEW
+      payload_too_large: "संदेश या तस्वीर बहुत बड़ी है। तस्वीर ज़्यादा से ज़्यादा 10 MB की हो सकती है।", // REVIEW
+      image_size_limit: "तस्वीर आकार में बहुत बड़ी है (20 मेगापिक्सल से ज़्यादा)। छोटी तस्वीर इस्तेमाल करें, फिर कोशिश करें।", // REVIEW
+    },
   },
 
   keep: {
