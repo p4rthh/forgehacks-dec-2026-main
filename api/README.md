@@ -64,6 +64,8 @@ Each document is read twice, by models from two different companies. Both calls 
 
 **Up to two retries.** A call that fails with HTTP 500, 502, 503 or 504, or loses its connection, is tried up to twice more — after 1 second, then after 3 seconds — for both providers, inside the same 35 seconds (and the same 145 seconds for the whole check). A retry that cannot start in time does not start. A 429, a timeout, a refusal or a bad reply is never retried. A third failure is treated like a first.
 
+A message check with consent retries the same failures only once, after 1 second, for its Adaption and Kariaa calls; a certificate error is not retried. A second failure is handled as a single failure was before, and never ends in a no-signs state. An Adaption call waits up to 20 seconds and a Kariaa exchange up to 15 (three requests of 5), so a check takes at most 55 seconds without retries and 113 with every call retried. A retry is skipped unless it and the calls after it fit in the 145 seconds a check has. These limits bound each wait for the network, so a reply that trickles in can take longer. The job-market lookup does not retry.
+
 **The backup pair is off by default.** A failed Gemini call then returns the usual error (`reader_failed` or `timeout`). It stays off because it misses the 2% bar (below); `SAMEDEAL_BACKUP_READERS=1` turns it on, and that is the team lead's decision. Turned on, a document is read again by the backup pair when the Gemini call returns HTTP 429, 500, 502, 503 or 504, cannot connect, or passes the time limit. The primary pair is then dropped whole, its Adaption call with it, and nothing from it is used. Any other Gemini failure, or an Adaption failure while Gemini answers, is an error (`reader_failed`, `timeout`, or `reader_not_connected` for a missing key): a failed call is never a reading and never "not stated". If Adaption is down there is no valid pair. Each switch to the backup is printed to the service's error output.
 
 ### How the backup was chosen
@@ -97,7 +99,7 @@ The 5 seconds left cover checking and drawing the pages; a four-page contract to
 ### Provider limits
 
 - **Gemini free tier, 500 requests a day on Flash-Lite:** one check makes two (promise and contract), and each can be retried up to twice, so up to six. In the very worst case 500 requests a day guarantees **83 full checks a day** (250 if nothing is ever retried). The default `SAMEDEAL_DAILY_LIVE_LIMIT` stays at **125**, which is no longer a guarantee if every call needs both retries (up to 750 requests). The count restarts with the service, and anything else using the same key spends the same 500.
-- **Adaption, 25 requests a minute on the account:** a normal contract check makes 2, about 12 checks a minute, or up to 6 if both need both retries. A message check makes 1 (typed English) or 2 (anything translated, and every picture) and never retries. With the backup on, a check that falls back makes up to 6, or 18 with both retries. Past the limit a check returns `reader_failed`.
+- **Adaption, 25 requests a minute on the account:** a normal contract check makes 2, about 12 checks a minute, or up to 6 if both need both retries. A message check makes 1 (typed English) or 2 (anything translated, and every picture), or up to twice that if calls are retried. With the backup on, a check that falls back makes up to 6, or 18 with both retries. Past the limit a check returns `reader_failed`.
 
 
 ## Live timing, retakes and repeated demos
