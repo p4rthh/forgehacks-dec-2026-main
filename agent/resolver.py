@@ -245,7 +245,8 @@ class _FactCase:
         }
 
     def note(
-        self, action: str, reason: str, outcome: str, *, accepted: Fact | None = None, photo: int | None = None,
+        self, action: str, reason: str, outcome: str, *,
+        accepted: Fact | None = None, photo: int | None = None, done: bool = False,
     ) -> None:
         """Record a step, and with it its result, unless the run is already over."""
         run = self.document.run
@@ -253,6 +254,8 @@ class _FactCase:
             if run.closed:
                 raise _Stopped
             _add_step(self.trace, action, reason, outcome)
+            # The fact ends in the same moment as its last step, so a timeout cannot split them.
+            self.done = self.done or done
             if photo is not None:
                 self.trace["new_photo_page"] = photo
             if accepted is not None:
@@ -262,9 +265,8 @@ class _FactCase:
 
     def wasted(self, reason: str) -> None:
         """A round that gave this fact no usable step. Too many end the fact."""
-        self.note("invalid", reason, "Nothing was done.")
         self.invalid += 1
-        self.done = self.invalid >= config.MAX_INVALID_REQUESTS
+        self.note("invalid", reason, "Nothing was done.", done=self.invalid >= config.MAX_INVALID_REQUESTS)
 
     def quotes(self) -> list[str]:
         found: list[str] = []
@@ -314,8 +316,7 @@ class _Rounds:
 
     def stop(self, reason: str) -> None:
         for case in self.open():
-            case.note("limit", reason, "The term stays 'Cannot verify'.")
-            case.done = True
+            case.note("limit", reason, "The term stays 'Cannot verify'.", done=True)
 
     def tools(self, cases: list[_FactCase]) -> list[dict[str, Any]]:
         document = self.document
@@ -382,31 +383,44 @@ class _Rounds:
                 refused.add(case.fact)
                 continue
             if not document.take_step():
-                case.note("limit", "the step limit for this document was reached", "The term stays 'Cannot verify'.")
-                case.done = True
+                case.note(
+                    "limit", "the step limit for this document was reached", "The term stays 'Cannot verify'.",
+                    done=True,
+                )
                 continue
             translations -= comparing
             chosen.append((case, name, arguments))
 
-        looks = self._look(chosen)
         asked = {case.fact: (name, arguments) for case, name, arguments in chosen}
+
+        def worded(arguments: dict[str, Any]) -> str:
+            # Only fixed wording is shown, whatever the planner sent.
+            key = arguments.get("reason")
+            return prompts.REASONS.get(key if isinstance(key, str) else "", prompts.REASONS["readings_differ"])
+
+        # Steps that end a fact need no look, so they are recorded before waiting for one.
         for case in cases:
             if case.done:
                 continue
             name, arguments = asked.get(case.fact, (None, {}))
-            # Only fixed wording is shown, whatever the planner sent.
-            key = arguments.get("reason")
-            reason = prompts.REASONS.get(key if isinstance(key, str) else "", prompts.REASONS["readings_differ"])
             if name == "stay_cannot_verify":
-                case.note(name, reason, "The term stays 'Cannot verify'.")
-                case.done = True
-                continue
-            if name == "ask_for_new_photo":
+                case.note(name, worded(arguments), "The term stays 'Cannot verify'.", done=True)
+            elif name == "ask_for_new_photo":
                 page = arguments["page"]
                 outcome = f"Please take a clearer photo of page {page}. The term stays 'Cannot verify'."
-                case.note(name, reason, outcome, photo=page)
-                case.done = True
+                case.note(name, worded(arguments), outcome, photo=page, done=True)
+            elif name is None and case.invalid + 1 >= config.MAX_INVALID_REQUESTS:
+                case.wasted(
+                    "the planner asked for a step that is not available" if case.fact in refused
+                    else "the planner chose no step for this term"
+                )
+
+        looks = self._look(chosen)
+        for case in cases:
+            if case.done:
                 continue
+            name, arguments = asked.get(case.fact, (None, {}))
+            reason = worded(arguments)
             # Every new answer counts for every open fact, whoever asked for it.
             added: dict[str, list[Observation]] = {}
             outcomes = {}

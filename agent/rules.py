@@ -76,8 +76,9 @@ class Checks:
         # Only an allowance in words, such as "free housing", has no unit. The
         # verifier turns number words into figures, so look at what it made of it.
         in_words = (
-            raw.fact == "allowances" and isinstance(checked.value, str)
-            and not any(character.isdigit() for character in checked.value)
+            raw.fact == "allowances" and isinstance(raw.value, str) and isinstance(checked.value, str)
+            and not any(character.isdigit() for character in raw.value + checked.value)
+            and " ".join(checked.value.split()).casefold() == " ".join(raw.value.split()).casefold()
         )
         return raw.fact not in NUMERIC_FACTS or normalize_unit(raw.unit) is not None or in_words
 

@@ -245,6 +245,11 @@ class AcceptanceTest(unittest.TestCase):
             self.assertFalse(Checks().passes(reading(denying)), fact)
             self.assertIsNone(decide(observations, Checks()), fact)
 
+    def test_a_value_the_verifier_changed_is_not_an_allowance_in_words(self):
+        for value in ("approx " + "9" * 309, "9" * 309 + "-" + "9" * 309):
+            reading = raw("allowances", value, None, f"Allowance {value}")
+            self.assertFalse(Checks(promise_mode=True).passes(reading))
+
     def test_translating_cannot_make_different_values_agree(self):
         planner = Fake(steps=[TRANSLATE])
         fact, trace = run(agent(planner, translator=Fake('{"same": "yes"}')), disagreement())
