@@ -5,7 +5,7 @@ import { createMomenClient } from "./client";
 
 export { createMomenClient, MomenError } from "./client";
 export type { MomenClient, MomenProblem, SessionStore } from "./client";
-export { cleanRecruiter, recruiterDraft, stripResult } from "./strip";
+export { cleanRecruiter, recruiterDraft, recruiterKey, stripResult } from "./strip";
 export * from "./types";
 
 const url = (process.env.NEXT_PUBLIC_MOMEN_GRAPHQL_URL ?? "").trim();

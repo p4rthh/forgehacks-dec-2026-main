@@ -6,7 +6,6 @@
 // it to workers until a native Hindi speaker has checked it.
 
 import type {
-  CaseStatus,
   ComparisonStatus,
   FactName,
   Indicator,
@@ -492,22 +491,117 @@ const en = {
   },
 
   cases: {
-    title: "Support group cases",
-    intro: "For support group staff. There is no sign-in yet, so only invented cases are shown.",
-    empty: "No cases yet.",
-    opened: "Opened",
+    /** Worker: my cases. */
+    mineTitle: "Your saved checks",
+    newCheck: "Start a new check",
+    emptyTitle: "Nothing saved yet",
+    emptyText: "After a check you can save the result here. Only you can see it, until you choose to share it.",
+    privateMark: "Only you can see this",
+    sharedMark: "Shared with the support group",
+    logInTitle: "Log in to see your cases",
+    logInText: "Saved checks are private, so they need your account. Making a new check does not.",
+    errorTitle: "Your cases did not open",
+    errorOffline: "We could not connect. Check your internet and try again. Nothing was lost.",
+    errorOther: "Something went wrong on our side. Nothing was lost.",
+    tryAgain: "Try again",
+
+    /** Support group: shared cases. */
+    sharedTitle: "Shared cases",
+    sharedIntro: "Checks that workers chose to share with your group. The newest is first.",
+    demoIntro: "What a support group sees when workers share their checks. This copy has no accounts, so these are invented.",
+    noneSharedTitle: "No one has shared a case yet",
+    noneSharedText: "A case appears here as soon as a worker shares it, and leaves when they stop sharing.",
+    columnChange: "What changed",
+    columnWarnings: "Warning signs",
+    columnCountry: "Country",
+    columnDate: "Saved",
+    columnRecruiter: "Recruiter",
+    possibleMatch: "Possible match",
+    matchNote: "A possible match means another shared case names the same recruiter or licence. It is something to check, not proof.",
+    countryUnknown: "Not recorded",
+
+    /** Both lists and the case page. */
+    notWritten: "Not written",
+    noChange: "No changes found",
+    noChangeNote: "This does not mean there is no problem.",
+    nothingCompared: "Nothing could be compared",
+    nothingComparedNote: "The documents could not be read clearly enough.",
     changes: (n: number) => `${n} changed`,
     warnings: (n: number) => (n === 1 ? "1 warning sign" : `${n} warning signs`),
-    status: { new: "New", in_review: "In review" } satisfies Record<CaseStatus, string>,
-    back: "All cases",
-    notFound: "Case not found.",
+    warningsWord: (n: number): string => (n === 1 ? "warning sign" : "warning signs"),
+    status: { new: "New", in_progress: "In progress", closed: "Closed" },
+    countries: { SA: "Saudi Arabia", QA: "Qatar", KW: "Kuwait", OM: "Oman", AE: "UAE" },
+
+    /** One case. */
+    backMine: "All your checks",
+    backShared: "All shared cases",
+    notFound: "Case not found",
+    notFoundText: "It may have been deleted, or it is no longer shared with you.",
     caseTitle: (id: string) => `Case ${id}`,
-    recruiterTitle: "Recruiter history (private)",
-    recruiterPrivate: "Only for the support group. Do not share or publish. A match is not proof of wrongdoing.",
-    recruiter: "Recruiter",
-    otherCases: (n: number) => (n === 1 ? "1 other case names this recruiter." : `${n} other cases name this recruiter.`),
-    changedIn: "Changed",
-    savedNote: "Saved cases keep only a few details. Quotes from the documents and some values are not kept.",
+    savedOn: (date: string) => `Saved ${date}`,
+    allTerms: "Every term",
+    savedNote: "We saved the answers only. Your documents and their words were not kept.",
+    savedNoteStaff: "Only the answers are saved. Ask the worker for the documents before you act on them.",
+    statusTitle: "Your group's progress",
+    statusGone: "The worker has stopped sharing this case.",
+    statusFailed: "The change was not saved. Try again.",
+    recruiterTitle: "Recruiter, private to your group",
+    recruiterNone: "The worker did not add a recruiter.",
+    recruiterNoName: "No name given",
+    licence: (number: string) => `Licence ${number}`,
+    recruiterPrivate: "Do not publish this name.",
+
+    sharing: {
+      title: "Who can see this",
+      nowPrivate: "Only you",
+      nowShared: "You and the support group",
+      theySee: "The support group sees",
+      theyWouldSee: "If you share, the support group sees",
+      seen: ["What was promised and what changed", "Warning signs, country and date", "The recruiter, if you add one"],
+      neverSee: "They never see",
+      unseen: ["Your username", "Your documents, photos or their words"],
+      addRecruiter: "Add the recruiter, if you want",
+      addRecruiterNote: "It helps the group notice when several workers met the same recruiter. No phone or passport numbers.",
+      recruiterName: "Recruiter's name",
+      recruiterLicence: "Licence number",
+      switch: "Share with the support group",
+      onMeans: "You can stop sharing at any time.",
+      offMeans: "Turn it off and the group can no longer open the case. The recruiter details are deleted.",
+      problems: {
+        number: "The recruiter details look like they hold a phone or passport number. Remove it, then share.",
+        failed: "That did not work and nothing changed. Try again.",
+        signedOut: "You are logged out. Log in again to change this.",
+      },
+    },
+
+    remove: {
+      button: "Delete this case",
+      question: "Delete this case for good?",
+      means: "It cannot be brought back.",
+      meansShared: "It cannot be brought back, and the support group loses it too.",
+      keep: "Keep it",
+      confirm: "Delete it",
+      busy: "Deleting…",
+      failed: "It was not deleted. Try again.",
+    },
+
+    brief: {
+      title: "Brief",
+      none: "There is no draft brief for this case. The tool that writes drafts is not connected to this site yet.",
+      draft: "Draft. Check it before you use it.",
+      edit: "Edit",
+      doneEditing: "Done",
+      emptyPart: "Nothing here. This part is left out.",
+      openSource: "source",
+      yourName: "Your name",
+      nameNeeded: "Write your name. A person has to approve the brief.",
+      approve: "Approve this brief",
+      approvedBy: (name: string) => `Approved by ${name}`,
+      copy: "Copy the text",
+      copied: "Copied",
+      copyFailed: "It could not be copied. Select the text and copy it yourself.",
+      notSent: "Nothing is sent from here. Your edits and approval stay on this screen and are gone when you leave it.",
+    },
   },
 };
 
@@ -947,22 +1041,113 @@ const hi: Copy = {
   },
 
   cases: {
-    title: "सहायता समूह के मामले",
-    intro: "सहायता समूह के कर्मचारियों के लिए। अभी साइन-इन नहीं है, इसलिए सिर्फ़ काल्पनिक मामले दिखाए गए हैं।",
-    empty: "अभी कोई मामला नहीं।",
-    opened: "खोला गया",
-    changes: (n) => `${n} बदलाव`,
-    warnings: (n) => `${n} चेतावनी संकेत`,
-    status: { new: "नया", in_review: "जाँच में" },
-    back: "सभी मामले",
-    notFound: "मामला नहीं मिला।",
-    caseTitle: (id) => `मामला ${id}`,
-    recruiterTitle: "भर्ती एजेंट का इतिहास (निजी)",
-    recruiterPrivate: "सिर्फ़ सहायता समूह के लिए। साझा या प्रकाशित न करें। मेल खाना गलती का सबूत नहीं है।",
-    recruiter: "भर्ती एजेंट",
-    otherCases: (n) => (n === 1 ? "1 और मामले में यही एजेंट है।" : `${n} और मामलों में यही एजेंट है।`),
-    changedIn: "बदला",
-    savedNote: "सहेजे गए मामलों में सिर्फ़ कुछ जानकारी रखी जाती है। दस्तावेज़ों के उद्धरण और कुछ मान नहीं रखे जाते।", // REVIEW
+    mineTitle: "आपकी सेव की हुई जाँचें", // REVIEW
+    newCheck: "नई जाँच शुरू करें", // REVIEW
+    emptyTitle: "अभी कुछ सेव नहीं है", // REVIEW
+    emptyText: "जाँच के बाद आप नतीजा यहाँ सेव कर सकते हैं। जब तक आप साझा न करें, इसे सिर्फ़ आप देख सकते हैं।", // REVIEW
+    privateMark: "इसे सिर्फ़ आप देख सकते हैं", // REVIEW
+    sharedMark: "सहायता समूह के साथ साझा है", // REVIEW
+    logInTitle: "अपने मामले देखने के लिए लॉग इन करें", // REVIEW
+    logInText: "सेव की हुई जाँचें निजी हैं, इसलिए आपका खाता चाहिए। नई जाँच के लिए नहीं चाहिए।", // REVIEW
+    errorTitle: "आपके मामले नहीं खुले", // REVIEW
+    errorOffline: "कनेक्शन नहीं हो पाया। अपना इंटरनेट देखें और फिर कोशिश करें। कुछ खोया नहीं है।", // REVIEW
+    errorOther: "हमारी तरफ़ कुछ गड़बड़ हुई। कुछ खोया नहीं है।", // REVIEW
+    tryAgain: "फिर कोशिश करें", // REVIEW
+
+    sharedTitle: "साझा किए गए मामले", // REVIEW
+    sharedIntro: "वे जाँचें जो कामगारों ने आपके समूह के साथ साझा कीं। सबसे नई सबसे ऊपर है।", // REVIEW
+    demoIntro: "कामगार जाँच साझा करें तो सहायता समूह को यह दिखता है। इस कॉपी में खाते नहीं हैं, इसलिए ये बनाए हुए उदाहरण हैं।", // REVIEW
+    noneSharedTitle: "अभी किसी ने मामला साझा नहीं किया है", // REVIEW
+    noneSharedText: "कामगार के साझा करते ही मामला यहाँ दिखता है, और साझा करना बंद करते ही हट जाता है।", // REVIEW
+    columnChange: "क्या बदला", // REVIEW
+    columnWarnings: "चेतावनी संकेत", // REVIEW
+    columnCountry: "देश", // REVIEW
+    columnDate: "सेव हुआ", // REVIEW
+    columnRecruiter: "भर्ती एजेंट", // REVIEW
+    possibleMatch: "शायद वही एजेंट", // REVIEW
+    matchNote: "इसका मतलब है कि किसी और साझा मामले में भी यही एजेंट या लाइसेंस लिखा है। यह जाँचने की बात है, सबूत नहीं।", // REVIEW
+    countryUnknown: "दर्ज नहीं", // REVIEW
+
+    notWritten: "नहीं लिखा है", // REVIEW
+    noChange: "कोई बदलाव नहीं मिला", // REVIEW
+    noChangeNote: "इसका मतलब यह नहीं कि कोई समस्या नहीं है।", // REVIEW
+    nothingCompared: "कुछ भी मिलाया नहीं जा सका", // REVIEW
+    nothingComparedNote: "दस्तावेज़ साफ़ नहीं पढ़े जा सके।", // REVIEW
+    changes: (n: number) => `${n} बदले`, // REVIEW
+    warnings: (n: number) => `${n} चेतावनी संकेत`, // REVIEW
+    warningsWord: (_n: number) => "चेतावनी संकेत", // REVIEW
+    status: { new: "नया", in_progress: "काम चल रहा है", closed: "बंद" }, // REVIEW
+    countries: { SA: "सऊदी अरब", QA: "क़तर", KW: "कुवैत", OM: "ओमान", AE: "यूएई" }, // REVIEW
+
+    backMine: "आपकी सभी जाँचें", // REVIEW
+    backShared: "सभी साझा मामले", // REVIEW
+    notFound: "मामला नहीं मिला", // REVIEW
+    notFoundText: "शायद इसे मिटा दिया गया है, या यह अब आपके साथ साझा नहीं है।", // REVIEW
+    caseTitle: (id: string) => `मामला ${id}`, // REVIEW
+    savedOn: (date: string) => `${date} को सेव हुआ`, // REVIEW
+    allTerms: "हर शर्त", // REVIEW
+    savedNote: "हमने सिर्फ़ जवाब सेव किए हैं। आपके दस्तावेज़ और उनके शब्द नहीं रखे गए।", // REVIEW
+    savedNoteStaff: "सिर्फ़ जवाब सेव होते हैं। कोई कदम उठाने से पहले कामगार से दस्तावेज़ माँगें।", // REVIEW
+    statusTitle: "आपके समूह का काम", // REVIEW
+    statusGone: "कामगार ने यह मामला साझा करना बंद कर दिया है।", // REVIEW
+    statusFailed: "बदलाव सेव नहीं हुआ। फिर कोशिश करें।", // REVIEW
+    recruiterTitle: "भर्ती एजेंट, सिर्फ़ आपके समूह के लिए", // REVIEW
+    recruiterNone: "कामगार ने एजेंट का नाम नहीं जोड़ा।", // REVIEW
+    recruiterNoName: "नाम नहीं दिया", // REVIEW
+    licence: (number: string) => `लाइसेंस ${number}`, // REVIEW
+    recruiterPrivate: "यह नाम कहीं प्रकाशित न करें।", // REVIEW
+
+    sharing: {
+      title: "इसे कौन देख सकता है", // REVIEW
+      nowPrivate: "सिर्फ़ आप", // REVIEW
+      nowShared: "आप और सहायता समूह", // REVIEW
+      theySee: "सहायता समूह को दिखता है", // REVIEW
+      theyWouldSee: "साझा करने पर सहायता समूह को दिखेगा", // REVIEW
+      seen: ["क्या वादा था और क्या बदला", "चेतावनी संकेत, देश और तारीख़", "भर्ती एजेंट, अगर आप जोड़ें"], // REVIEW
+      neverSee: "उन्हें कभी नहीं दिखता", // REVIEW
+      unseen: ["आपका यूज़रनेम", "आपके दस्तावेज़, फ़ोटो या उनके शब्द"], // REVIEW
+      addRecruiter: "चाहें तो भर्ती एजेंट जोड़ें", // REVIEW
+      addRecruiterNote: "इससे समूह को पता चलता है कि कई कामगार एक ही एजेंट से मिले। फ़ोन या पासपोर्ट नंबर न लिखें।", // REVIEW
+      recruiterName: "एजेंट का नाम", // REVIEW
+      recruiterLicence: "लाइसेंस नंबर", // REVIEW
+      switch: "सहायता समूह के साथ साझा करें", // REVIEW
+      onMeans: "आप कभी भी साझा करना बंद कर सकते हैं।", // REVIEW
+      offMeans: "बंद करने पर समूह यह मामला नहीं खोल पाएगा। एजेंट की जानकारी मिटा दी जाएगी।", // REVIEW
+      problems: {
+        number: "एजेंट की जानकारी में फ़ोन या पासपोर्ट नंबर जैसा कुछ है। उसे हटाएँ, फिर साझा करें।", // REVIEW
+        failed: "यह नहीं हो पाया और कुछ नहीं बदला। फिर कोशिश करें।", // REVIEW
+        signedOut: "आप लॉग आउट हैं। इसे बदलने के लिए फिर लॉग इन करें।", // REVIEW
+      },
+    },
+
+    remove: {
+      button: "यह मामला मिटाएँ", // REVIEW
+      question: "क्या इसे हमेशा के लिए मिटाना है?", // REVIEW
+      means: "यह वापस नहीं लाया जा सकता।", // REVIEW
+      meansShared: "यह वापस नहीं लाया जा सकता, और सहायता समूह के पास से भी हट जाएगा।", // REVIEW
+      keep: "रहने दें", // REVIEW
+      confirm: "मिटा दें", // REVIEW
+      busy: "मिट रहा है…", // REVIEW
+      failed: "यह नहीं मिटा। फिर कोशिश करें।", // REVIEW
+    },
+
+    brief: {
+      title: "संक्षिप्त विवरण", // REVIEW
+      none: "इस मामले का कोई मसौदा नहीं है। मसौदा लिखने वाला टूल अभी इस साइट से जुड़ा नहीं है।", // REVIEW
+      draft: "मसौदा। इस्तेमाल से पहले जाँच लें।", // REVIEW
+      edit: "बदलें", // REVIEW
+      doneEditing: "हो गया", // REVIEW
+      emptyPart: "यहाँ कुछ नहीं है। यह हिस्सा छोड़ दिया जाएगा।", // REVIEW
+      openSource: "स्रोत", // REVIEW
+      yourName: "आपका नाम", // REVIEW
+      nameNeeded: "अपना नाम लिखें। विवरण को किसी इंसान की मंज़ूरी चाहिए।", // REVIEW
+      approve: "इस विवरण को मंज़ूर करें", // REVIEW
+      approvedBy: (name: string) => `${name} ने मंज़ूर किया`, // REVIEW
+      copy: "टेक्स्ट कॉपी करें", // REVIEW
+      copied: "कॉपी हो गया", // REVIEW
+      copyFailed: "कॉपी नहीं हो पाया। टेक्स्ट चुनकर ख़ुद कॉपी करें।", // REVIEW
+      notSent: "यहाँ से कुछ भेजा नहीं जाता। आपके बदलाव और मंज़ूरी इसी स्क्रीन पर रहते हैं और इसे छोड़ने पर चले जाते हैं।", // REVIEW
+    },
   },
 };
 
