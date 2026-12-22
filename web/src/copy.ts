@@ -523,7 +523,7 @@ const en = {
 
     /** Both lists and the case page. */
     notWritten: "Not written",
-    noChange: "No changes found",
+    noChange: "No change in the terms compared",
     noChangeNote: "This does not mean there is no problem.",
     unread: (n: number) => (n === 1 ? "1 term could not be checked" : `${n} terms could not be checked`),
     unreadNote: "We found no change in the rest. Clearer photos may show more.",
@@ -1073,7 +1073,7 @@ const hi: Copy = {
     countryUnknown: "दर्ज नहीं", // REVIEW
 
     notWritten: "नहीं लिखा है", // REVIEW
-    noChange: "कोई बदलाव नहीं मिला", // REVIEW
+    noChange: "मिलाई गई शर्तों में कोई बदलाव नहीं", // REVIEW
     noChangeNote: "इसका मतलब यह नहीं कि कोई समस्या नहीं है।", // REVIEW
     unread: (n: number) => `${n} शर्तें जाँची नहीं जा सकीं`, // REVIEW
     unreadNote: "बाकी में कोई बदलाव नहीं मिला। साफ़ फ़ोटो से और पता चल सकता है।", // REVIEW

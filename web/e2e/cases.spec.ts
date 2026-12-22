@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { leadingTerm } from "../src/components/terms";
 import demo from "../src/lib/api/demo-data.json";
+import type { CheckResult } from "../src/lib/api/types";
+import { restoreComparison, stripResult } from "../src/lib/momen/strip";
 import { createMomenMock, SUPPORT, WORKER } from "./momen-mock";
+import sample from "./sample-cases.json";
 import { openRows, waitForResult } from "./steps";
 
 // Login and saved cases, against the offline stand-in for Momen. The service build (port 3101) points at
@@ -88,7 +92,7 @@ test("a worker sees their own cases, shares one, stops, and deletes it", async (
   await logIn(page, WORKER);
   const cards = page.getByRole("main").locator('a[href^="/cases/"]');
   await expect(cards).toHaveCount(3);
-  await expect(cards.filter({ hasText: "Employer keeps passport" })).toContainText("Shared with the support group");
+  await expect(page.locator('a[href="/cases/102"]')).toContainText("Shared with the support group");
   const mine = page.locator('a[href="/cases/103"]');
   await expect(mine).toContainText("Only you can see this");
   await fits(page);
@@ -221,6 +225,7 @@ test("saving a result asks to log in, and comes back to the same unsaved result"
   await waitForResult(page);
   const path = new URL(page.url()).pathname;
   const terms = await page.locator("[data-fact]").allTextContents();
+  const headline = await page.locator("[data-biggest]").getAttribute("data-biggest");
 
   await page.getByRole("main").getByRole("link", { name: "Save to my account" }).click();
   await expect(page).toHaveURL(`/login?next=${encodeURIComponent(path)}`);
@@ -244,4 +249,21 @@ test("saving a result asks to log in, and comes back to the same unsaved result"
   await expect(page).toHaveURL(/\/cases\/\d+$/);
   await expect(page.getByText("Only you", { exact: true })).toBeVisible();
   await expect(page.locator("[data-fact]")).toHaveCount(terms.length);
+  await expect(page.locator("[data-lead]")).toHaveAttribute("data-lead", headline!);
+});
+
+test("a saved case leads with the same term as its result", () => {
+  const results = [demo.result, ...demo.cases.map((c) => c.result), ...sample.cases] as unknown as CheckResult[];
+  for (const result of results) {
+    // Take the leading term away again and again, so that each kind of row gets to lead.
+    let facts = result.facts;
+    for (;;) {
+      const lead = leadingTerm({ facts })?.row.fact;
+      // Momen gives the rows back in any order.
+      const saved = restoreComparison(stripResult({ facts, warnings: result.warnings }).rows.reverse());
+      expect(leadingTerm(saved, true)?.row.fact).toBe(lead);
+      if (!lead) break;
+      facts = facts.filter((row) => row.fact !== lead);
+    }
+  }
 });

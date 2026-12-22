@@ -2,21 +2,17 @@
 
 import { ArrowIcon } from "@/components/icons";
 import { useLanguage } from "@/components/language";
-import { sideText, sortedTerms } from "@/components/terms";
+import { leadingTerm, sideText, sortedTerms } from "@/components/terms";
 import type { CheckResult, ComparedFact, Fact, FeeAmount } from "@/lib/api/types";
 import styles from "./result.module.css";
 
 /** The first thing on the result: the most important change, huge. Without a change it says exactly what that means. */
 export function BiggestChange({ result }: { result: CheckResult }) {
   const { t } = useLanguage();
-  const terms = sortedTerms(result);
-  // A promise the contract leaves out matters more than a change for the better.
-  const first = (["worse", "undetermined", "omitted", "better"] as const)
-    .map((wanted) => terms.find(({ kind }) => kind === wanted))
-    .find((term) => term !== undefined);
+  const first = leadingTerm(result);
 
   if (!first) {
-    const compared = terms.some(({ row }) => row.status === "same");
+    const compared = sortedTerms(result).some(({ row }) => row.status === "same");
     return (
       <div className={styles.quietResult}>
         <p className={styles.quietTitle}>{compared ? t.result.noChange : t.result.nothingCompared}</p>

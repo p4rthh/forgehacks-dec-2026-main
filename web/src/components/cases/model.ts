@@ -32,45 +32,9 @@ export interface SharedView extends CaseView {
   matches: PossibleMatch[];
 }
 
-/** What matters most to a worker first: papers, then money, then the rest. As in case_agent/brief.py. */
-const WEIGHT: FactName[] = [
-  "passport_kept_by_employer",
-  "recruitment_fees_paid_by",
-  "basic_pay",
-  "allowances",
-  "total_pay",
-  "deductions_permitted",
-  "daily_hours",
-  "days_off",
-  "job_title",
-  "contract_length_months",
-  "probation_days",
-];
-
-function seriousness(row: ComparedFact): number | null {
-  if (row.status === "changed") {
-    if (row.change_direction === "worse") return 0;
-    return row.change_direction === "better" ? 4 : 2;
-  }
-  // Promised, and left out of the contract.
-  if (row.status === "missing" && row.promise.status === "read" && row.contract.status === "not_stated") return 1;
-  // Only in the contract, for example that the employer keeps the passport.
-  if (row.status === "missing" && row.contract.status === "read") return 3;
-  return null;
-}
-
 /** Terms where either document could not be read. */
 export function unreadCount(facts: ComparedFact[]): number {
   return facts.filter((f) => [f.status, f.promise.status, f.contract.status].includes("cannot_verify")).length;
-}
-
-/** The one row a card leads with. Null when nothing differs, or nothing could be read. */
-export function biggestChange(facts: ComparedFact[]): ComparedFact | null {
-  const ranked = facts.flatMap((row) => {
-    const serious = seriousness(row);
-    return serious === null ? [] : [{ row, rank: serious * 100 + WEIGHT.indexOf(row.fact) }];
-  });
-  return ranked.sort((a, b) => a.rank - b.rank)[0]?.row ?? null;
 }
 
 function fromMomen(item: SavedCaseDetail): CaseView {

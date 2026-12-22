@@ -4,13 +4,14 @@ import { ArrowIcon } from "@/components/icons";
 import { useLanguage } from "@/components/language";
 import { formatValue } from "@/components/format";
 import type { ComparedFact, Fact } from "@/lib/api/types";
-import { biggestChange, unreadCount, type CaseView } from "./model";
+import { leadingTerm } from "@/components/terms";
+import { unreadCount, type CaseView } from "./model";
 import styles from "./change-line.module.css";
 
 /** What a case comes down to: the term, what was promised, and what the contract says. Amber marks the new value. */
 export function ChangeLine({ view, size, as: Name = "h2" }: { view: CaseView; size: "row" | "card" | "page"; as?: "h1" | "h2" | "span" }) {
   const { t } = useLanguage();
-  const row = biggestChange(view.facts);
+  const row = leadingTerm(view, true)?.row;
 
   if (!row) {
     // Never "no changes" while a term went unread (docs/product-rules.md, rule 3).
