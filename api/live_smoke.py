@@ -68,6 +68,23 @@ def judge(read: dict, expected: dict) -> str:
     return "right" if same else "WRONG"
 
 
+def check_sum(total: dict, expected: dict) -> str:
+    """A total the code worked out is not a reading: check its sum against the document's parts.
+
+    Those are its basic pay plus its stated cash allowances; benefits in kind add nothing.
+    """
+    basic, allowances = expected["basic_pay"], expected["allowances"]
+    if basic["status"] != "read" or not isinstance(basic["value"], (int, float)):
+        return "cannot be checked: the document states no plain basic pay"
+    cash = allowances["value"] if isinstance(allowances["value"], (int, float)) else 0
+    wanted = {"value": basic["value"] + cash, "unit": basic["unit"]}
+    adds_up = all(_plain(total.get(key)) == _plain(wanted[key]) for key in wanted)
+    return (
+        f"{'adds up' if adds_up else 'DOES NOT ADD UP'}: basic pay plus stated cash allowances "
+        f"is {wanted['value']!r} {wanted['unit']}"
+    )
+
+
 def credits(calls: list[tuple]) -> float:
     """An estimate from the token counts. Gemini's free tier costs no credits."""
     total = 0.0
@@ -168,14 +185,22 @@ def run(port: int, calls: list[tuple] | None = None, pairs: tuple[int, ...] = PA
         for fact in FACT_NAMES:
             row = facts[fact]
             verdict = row["status"] + (f" ({row['change_direction']})" if "change_direction" in row else "")
-            sides = []
-            for side, expected in (("promise", promise_truth[fact]), ("contract", contract_truth[fact])):
+            sides, sums = [], []
+            for side, document in (("promise", promise_truth), ("contract", contract_truth)):
+                if row[side].get("worked_out"):
+                    sides.append(f"{side}: worked out by code, below")
+                    sums.append(
+                        f"  {fact} worked out ({side}): {row[side]['value']!r} {row[side]['unit']} | "
+                        f"{check_sum(row[side], document)}"
+                    )
+                    continue
+                expected = document[fact]
                 result = judge(row[side], expected)
                 totals[result] += 1
                 shown = row[side]["value"] if row[side]["status"] == "read" else row[side]["status"]
                 wanted = expected["value"] if expected["status"] == "read" else expected["status"]
                 sides.append(f"{side} {result}: {shown!r} (truth {wanted!r})")
-            print(f"  {fact}: {verdict} | {' | '.join(sides)}")
+            print(f"  {fact}: {verdict} | {' | '.join(sides)}", *sums, sep="\n")
         if calls is not None:
             print(f"  credits (estimated from tokens): {credits(made):.4f}")
     print(f"Readings: {totals['right']} right, {totals['cannot_verify']} cannot verify, {totals['WRONG']} WRONG")

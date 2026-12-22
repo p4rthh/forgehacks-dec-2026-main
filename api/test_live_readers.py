@@ -4,6 +4,7 @@ from contextlib import contextmanager, redirect_stderr, redirect_stdout
 import io
 import os
 from pathlib import Path
+import re
 import tempfile
 from threading import Event, Lock
 from time import monotonic, sleep
@@ -13,7 +14,7 @@ from urllib.error import HTTPError, URLError
 
 from agent import config as agent_config
 from agent.capture import capture
-from api import live_smoke, reading_service
+from api import check_server, live_smoke, reading_service
 from api.check_server import CHECK_TIMEOUT_SECONDS
 from api.formats import FACT_NAMES
 from api.reading_service import (
@@ -317,6 +318,42 @@ class SmokeRunTests(unittest.TestCase):
         self.assertIn("Credits in this run (estimated from tokens): 0.6000", text)
         self.assertIn("contract WRONG: 'not_stated' (truth 8)", text)
         self.assertIsNone(reading_service.model_call_observer)
+
+    def test_a_worked_out_total_is_checked_as_a_sum_and_not_counted(self):
+        real = check_server.check_readings
+
+        def with_worked_out_total(*args, **kwargs):
+            result = real(*args, **kwargs)
+            row = next(row for row in result["facts"] if row["fact"] == "total_pay")
+            row["promise"] = {"status": "read", "value": 1500.0, "unit": "SAR/month", "worked_out": True}
+            return result
+
+        output = io.StringIO()
+        with fake_models(), redirect_stdout(output), patch("api.check_server.check_readings", with_worked_out_total):
+            with live_smoke.own_service() as (port, calls):
+                live_smoke.run(port, calls, (1,))
+        text = output.getvalue()
+        self.assertIn("promise: worked out by code, below", text)
+        self.assertIn(
+            "total_pay worked out (promise): 1500.0 SAR/month | adds up: basic pay plus stated cash "
+            "allowances is 1500 SAR/month",
+            text,
+        )
+        counts = re.search(r"Readings: (\d+) right, (\d+) cannot verify, (\d+) WRONG", text)
+        self.assertEqual(sum(map(int, counts.groups())), 2 * len(FACT_NAMES) - 1)
+
+    def test_a_worked_out_total_must_be_basic_pay_plus_stated_cash_allowances(self):
+        def document(allowances):
+            return {
+                "basic_pay": {"status": "read", "value": 1200, "unit": "SAR/month"},
+                "allowances": {"status": "read", "value": allowances, "unit": "SAR/month"},
+            }
+
+        total = {"value": 1600.0, "unit": "SAR/month"}
+        self.assertTrue(live_smoke.check_sum(total, document(400)).startswith("adds up"))
+        self.assertTrue(live_smoke.check_sum(total, document("free housing")).startswith("DOES NOT ADD UP"))
+        unstated = {"basic_pay": {"status": "not_stated", "value": None}, "allowances": {"value": None}}
+        self.assertTrue(live_smoke.check_sum(total, unstated).startswith("cannot be checked"))
 
     def test_judge_counts_only_a_confident_false_answer_as_wrong(self):
         truth = {"status": "read", "value": "AC Technician", "unit": None}
