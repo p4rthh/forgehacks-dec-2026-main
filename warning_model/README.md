@@ -63,7 +63,7 @@ found inside the other, counted against the shorter of the two, is 64%.
 The rows are built from a limited number of sentences (938 different quoted
 sentences, reused up to six times), so the model sees less variety than 2,400
 rows suggests. Hindi and Hinglish rows are marked `REVIEW`; no person has
-checked the Hindi or the Arabic.
+checked the Hindi or the Arabic in the training rows.
 
 ## Results on the test set
 
@@ -171,7 +171,9 @@ the definitions. A reply that cannot be read counts as not right.
   using the large model.
 
 The test texts are invented, written and labelled by one model and checked by
-another. Nobody has checked the Hindi or the Arabic. 3 of 200 training labels
+another. Yash checked a random 40 of the test items (20 Hindi, 20 Hinglish) and
+found all fine; 16 of them are in the 120-item sample. No person has checked the
+rest of the Hindi and Hinglish, or any of the Arabic. 3 of 200 training labels
 looked wrong when another model reviewed them (1.5%).
 
 The fourth run, trained with the long prompt, was not in the plan. It was added

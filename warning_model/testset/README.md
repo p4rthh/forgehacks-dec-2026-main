@@ -50,7 +50,9 @@ Gemini's.
 An agreement this high says the items are unambiguous under the guide. It does
 not say the guide is right, and it does not show how real messages read.
 
-## Still to do by a person
+## Checked by a person, and not
 
-`check_hindi.md` holds 40 Hindi and Hinglish items. The Arabic has not been
-checked by a person either.
+On 22 December Yash checked a random 40 of the test items, 20 Hindi and 20
+Hinglish (`check_hindi.md`): all fine. 16 of the 40 are in the 120-item sample.
+The other Hindi and Hinglish items, and all the Arabic, have not been checked by
+a person.
