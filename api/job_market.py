@@ -456,8 +456,9 @@ class JobMarket:
         else:
             data = self._fetch(query)
             pay, jobs = compare_pay(query, data["estimate"]), data["jobs"]
-            sent = {"role": query.job_title, "location": query.location}
-            notices = ["sent", "advertised_pay", "jobs_not_checked", "no_signs_is_not_proof"]
+            sent = None if self.invented else {"role": query.job_title, "location": query.location}
+            first_notice = "nothing_sent" if self.invented else "sent"
+            notices = [first_notice, "advertised_pay", "jobs_not_checked", "no_signs_is_not_proof"]
         return {
             "invented": self.invented,
             "sent_to_kariaa": sent,

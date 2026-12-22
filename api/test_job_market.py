@@ -371,6 +371,10 @@ class JobMarketFlowAndEndpointTests(unittest.TestCase):
             })
             first = market.lookup(body, "application/json")
             self.assertEqual(first["sent_to_kariaa"], {"role": "Driver", "location": "Dubai, United Arab Emirates"})
+            self.assertEqual(
+                [notice["code"] for notice in first["notices"]],
+                ["sent", "advertised_pay", "jobs_not_checked", "no_signs_is_not_proof"],
+            )
             self.assertEqual(first["pay"]["status"], "below_typical_range")
             self.assertEqual(first["jobs"]["items"][0]["post_check"]["status"], "signs_found")
             self.assertNotIn("job_id", first["jobs"]["items"][0])
@@ -446,8 +450,35 @@ class JobMarketFlowAndEndpointTests(unittest.TestCase):
                 self.assertEqual(resp.headers["Access-Control-Allow-Origin"], DEFAULT_ORIGIN)
                 payload = json.loads(resp.read())
             self.assertTrue(payload["invented"])
+            self.assertIsNone(payload["sent_to_kariaa"])
+            self.assertEqual(
+                [notice["code"] for notice in payload["notices"]],
+                ["nothing_sent", "advertised_pay", "jobs_not_checked", "no_signs_is_not_proof"],
+            )
             self.assertEqual(payload["pay"]["status"], "below_typical_range")
             self.assertEqual(len(payload["jobs"]["items"]), 3)
+
+            # Demo mode with consent=True still sends nothing and says so.
+            demo_consent_req = Request(
+                f"http://127.0.0.1:{server.server_port}{JOB_MARKET_PATH}",
+                data=_json_bytes({
+                    "job_title": "Driver", "country": "AE", "city": "Dubai",
+                    "monthly_pay": 2200, "currency": "AED", "consent": True,
+                }),
+                headers={"Content-Type": "application/json", "Origin": DEFAULT_ORIGIN},
+                method="POST",
+            )
+            with urlopen(demo_consent_req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                demo_consent_payload = json.loads(resp.read())
+            self.assertTrue(demo_consent_payload["invented"])
+            self.assertIsNone(demo_consent_payload["sent_to_kariaa"])
+            self.assertEqual(
+                [notice["code"] for notice in demo_consent_payload["notices"]],
+                ["nothing_sent", "advertised_pay", "jobs_not_checked", "no_signs_is_not_proof"],
+            )
+            self.assertEqual(demo_consent_payload["pay"]["status"], "below_typical_range")
+            self.assertEqual(len(demo_consent_payload["jobs"]["items"]), 3)
 
             bad_req = Request(
                 f"http://127.0.0.1:{server.server_port}{JOB_MARKET_PATH}",
