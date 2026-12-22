@@ -22,7 +22,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 
 11. **A recruiter's message goes to no outside service without consent.** It is the worker's private message. Code: `check_message` in [`api/scam_check.py`](../api/scam_check.py). Source: [#10].
 12. **Typed text is redacted before it leaves; only redacted text reaches Kariaa.** Redaction removes emails, link paths and queries, words mixing letters and digits, and numbers of five or more digits. Names can remain, and a picture goes to Adaption (our AI model provider) as it is; every message-check result says so. Code: `redact` in [`api/scam_check.py`](../api/scam_check.py). Source: [API], [limits].
-13. **The similar-jobs lookup sends Kariaa only an English job title and a place.** No name or employer. Code: [`api/job_market.py`](../api/job_market.py). Source: [API], [#18].
+13. **The similar-jobs lookup sends Kariaa only an English job title and a place, and only with consent.** No name or employer. Only a real JSON `consent: true` counts; without it, nothing leaves the machine and the cache is not used. Invented demo mode sends nothing and keeps working without consent. Code: [`api/job_market.py`](../api/job_market.py). Source: [API], [#18], [#51].
 14. **The check service keeps no uploads, document text or case record.** Contracts are private. Code: [`api/check_server.py`](../api/check_server.py). A local cache, off by default, holds readings of the repo's invented examples only. Source: [API].
 15. **A case saved in Momen (our sign-in and database service) holds only choices, numbers, yes/no values, counts, ids and dates, apart from rule 17: no documents, quotes, contract free text, phone numbers or passport details.** Less stored means less to leak. Code: [`web/src/lib/momen/strip.ts`](../web/src/lib/momen/strip.ts). Source: [momen], [#16].
 16. **A saved case is private until the worker turns sharing on.** Code: Momen permissions ([dump](momen/permissions.txt)). Source: [momen].
@@ -48,7 +48,6 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 - **Rule 3:** if both readings give a value with no quote, `main` reports "not stated". [#30] fixed replies naming no fact (`{}`) and cut-off Gemini and Claude replies. Whether facts left out of an otherwise complete reply count as "not stated" is undecided.
 - **Rule 6:** [#26] keeps equal cash totals as "same" when a benefit is swapped; the allowances row reports the swap.
 - **Rules 8 and 3:** [#21] fixed the take-away summary dropping a changed recruitment fee and saying no differences were found when nothing was read.
-- **Consent:** the similar-jobs lookup sends Kariaa a job title and place with no consent field; consent is decided only for recruiter messages.
 - **Rules 15 to 17:** Momen cannot check what the recruiter fields contain, and a worker can overwrite their own shared case. The local demo store ([`api/cases.py`](../api/cases.py)) keeps names without a sharing step.
 - **Rule 21:** Hindi strings are still unreviewed.
 - **Rule 22:** not met on the hard test set; the pairs in [#25] had 12.3% to 24.1% wrong without warning. Its 20 live promise-and-contract pairs had 1.4%.
@@ -69,6 +68,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 [#29]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/29
 [#30]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/30
 [#34]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/34
+[#51]: https://github.com/p4rthh/forgehacks-dec-2026-main/issues/51
 [API]: ../api/README.md
 [momen]: momen.md
 [limits]: message-check-limits.md
