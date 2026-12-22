@@ -1,0 +1,239 @@
+"""Offline tests of the live reader wiring with fake models (#6). No network, no keys."""
+
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+import io
+import os
+from pathlib import Path
+import tempfile
+from threading import Event, Lock
+from time import monotonic, sleep
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+
+from agent import config as agent_config
+from agent.capture import capture
+from api import live_smoke, reading_service
+from api.check_server import CHECK_TIMEOUT_SECONDS
+from api.formats import FACT_NAMES
+from api.reading_service import (
+    BACKUP_READERS, GEMINI_OFF_ENV, MODEL_TIMEOUT_SECONDS, PRIMARY_READERS,
+    LiveModel, _live_contract, _live_model_key, _live_promise, configured_readers,
+)
+from api.test_check_server import image, request, running
+from reader.schema import ALL_FACT_NAMES, RawFactExtraction
+
+GEMINI = "gemini:gemini-3.5-flash-lite"
+DEEPSEEK = "adaption:deepseek-v4.1-flash-1017"
+GLM = "adaption:glm-5.3-flash"
+
+
+def status(code: int) -> HTTPError:
+    return HTTPError("https://invented.invalid", code, "invented", {}, None)
+
+
+class Models:
+    """Fake models. behaviour[(name, mode)] is an exception to raise or seconds to take."""
+
+    def __init__(self, behaviour: dict | None = None) -> None:
+        self.behaviour = behaviour or {}
+        self.calls: list[tuple[str, str]] = []
+        self.release = Event()
+        self._lock = Lock()
+
+    def adapter(self, model: LiveModel):
+        models = self
+
+        class Fake:
+            last_call_meta = None
+
+            def read_document(self, pages, mode, language_hint="ar", document_kind="contract"):
+                with models._lock:
+                    models.calls.append((model.name, mode))
+                act = models.behaviour.get((model.name, mode), models.behaviour.get(model.name))
+                if isinstance(act, BaseException):
+                    raise act
+                if act == "hang":
+                    models.release.wait(10)
+                    raise TimeoutError
+                if act:
+                    sleep(act)
+                self.last_call_meta = {"usage": {"prompt_tokens": 1_000_000, "completion_tokens": 0}}
+                return {name: RawFactExtraction(fact=name, status="not_stated") for name in ALL_FACT_NAMES}
+
+        return Fake()
+
+
+NORMAL_CALLS = [(DEEPSEEK, "via_english"), (GEMINI, "direct_original")]
+BACKUP_CALLS = [(DEEPSEEK, "direct_original"), (GLM, "via_english")]
+
+
+@contextmanager
+def fake_models(behaviour: dict | None = None, *, timeout: float = 5):
+    models = Models(behaviour)
+    with (
+        patch("api.reading_service._adapter", models.adapter),
+        patch("api.reading_service.MODEL_TIMEOUT_SECONDS", timeout),
+        patch.dict(os.environ, {GEMINI_OFF_ENV: ""}),
+    ):
+        try:
+            yield models
+        finally:
+            models.release.set()
+
+
+def contract_reading():
+    with tempfile.TemporaryDirectory() as directory, redirect_stderr(io.StringIO()):
+        path = Path(directory) / "contract.png"
+        path.write_bytes(image(size=(1200, 900)))
+        return _live_contract(path)
+
+
+def promise_reading():
+    with redirect_stderr(io.StringIO()):
+        return _live_promise(text="Invented promise: salary 1500 SAR")
+
+
+class BackupTests(unittest.TestCase):
+    def test_both_documents_are_read_by_the_primary_pair(self):
+        for read in (contract_reading, promise_reading):
+            with self.subTest(read=read.__name__), fake_models() as models:
+                reading = read()
+                self.assertEqual((reading["model_a"], reading["model_b"]), (GEMINI, DEEPSEEK))
+                self.assertCountEqual(models.calls, NORMAL_CALLS)
+
+    def test_gemini_down_uses_the_backup_pair_and_names_it(self):
+        down = (status(429), status(503), status(500), URLError("invented"), TimeoutError(), ConnectionResetError())
+        for error in down:
+            for read in (contract_reading, promise_reading):
+                with self.subTest(error=repr(error), read=read.__name__), fake_models({GEMINI: error}) as models:
+                    reading = read()
+                    self.assertEqual((reading["model_a"], reading["model_b"]), (DEEPSEEK, GLM))
+                    self.assertEqual(models.calls.count((GEMINI, "direct_original")), 1)
+                    self.assertTrue(set(BACKUP_CALLS) <= set(models.calls))
+
+    def test_a_gemini_call_past_the_time_limit_uses_the_backup_pair(self):
+        with fake_models({GEMINI: "hang"}, timeout=0.3):
+            started = monotonic()
+            reading = contract_reading()
+        self.assertEqual(reading["model_a"], DEEPSEEK)
+        self.assertLess(monotonic() - started, 2)
+
+    def test_other_gemini_failures_are_errors_and_call_no_backup(self):
+        for error in (status(400), status(403), ValueError("cut off"), RuntimeError("Missing backend API key for X")):
+            with self.subTest(error=repr(error)), fake_models({GEMINI: error}) as models:
+                with self.assertRaises(type(error)):
+                    contract_reading()
+                self.assertNotIn(BACKUP_CALLS[0], models.calls)
+
+    def test_a_failed_second_reading_is_an_error_and_calls_no_backup(self):
+        with fake_models({DEEPSEEK: RuntimeError("rate limited (HTTP 429)")}) as models:
+            with self.assertRaises(RuntimeError):
+                contract_reading()
+        self.assertCountEqual(models.calls, NORMAL_CALLS)
+
+    def test_backup_down_too_is_an_error_never_a_reading(self):
+        for model, mode in BACKUP_CALLS:
+            behaviour = {GEMINI: status(503), (model, mode): status(503)}
+            with self.subTest(model=model), fake_models(behaviour):
+                with self.assertRaises(HTTPError):
+                    contract_reading()
+
+    def test_the_off_switch_reads_with_the_backup_pair_and_never_calls_gemini(self):
+        with fake_models() as models, patch.dict(os.environ, {GEMINI_OFF_ENV: "1"}):
+            reading = promise_reading()
+        self.assertEqual((reading["model_a"], reading["model_b"]), (DEEPSEEK, GLM))
+        self.assertCountEqual(models.calls, BACKUP_CALLS)
+
+    def test_the_agent_sees_the_readings_of_the_pair_that_answered(self):
+        with fake_models({GEMINI: status(503)}), capture() as readings:
+            contract_reading()
+        self.assertEqual(set(readings), {"direct_original", "via_english"})
+
+    def test_a_same_company_pair_is_refused_before_any_call(self):
+        same = (
+            LiveModel("adaption", "deepseek-v4.1-flash-1017"), LiveModel("adaption", "deepseek-v4.1-flash-1017"),
+        )
+        gemma = (LiveModel("gemini", "gemini-3.5-flash-lite"), LiveModel("adaption", "gemma-4-31b"))
+        for pair in (same, gemma):
+            with self.subTest(pair=pair), fake_models() as models:
+                with patch("api.reading_service.PRIMARY_READERS", pair), self.assertRaises(ValueError):
+                    contract_reading()
+                self.assertEqual(models.calls, [])
+
+    def test_each_configured_pair_is_two_companies(self):
+        for pair in (PRIMARY_READERS, BACKUP_READERS):
+            companies = {agent_config.company_of(model.model_id) for model in pair}
+            self.assertEqual(len(companies - {None}), 2, pair)
+
+    def test_the_cache_key_changes_with_the_models_and_settings(self):
+        changed = (LiveModel("adaption", "glm-5.3-flash"), BACKUP_READERS[1])
+        with patch.dict(os.environ, {GEMINI_OFF_ENV: ""}):
+            keys = {_live_model_key()}
+            for name, value in (("PRIMARY_READERS", (PRIMARY_READERS[0], changed[0])), ("BACKUP_READERS", changed)):
+                with patch(f"api.reading_service.{name}", value):
+                    keys.add(_live_model_key())
+            with patch.dict(os.environ, {GEMINI_OFF_ENV: "1"}):
+                keys.add(_live_model_key())
+        self.assertEqual(len(keys), 4)
+
+    def test_the_disagreement_agent_is_off_by_default(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(agent_config.enabled())
+            self.assertIsNone(configured_readers(fake=False).agent)
+
+
+class CheckTimeTests(unittest.TestCase):
+    """Worst case: each document fails its first call at the limit, then needs the backup."""
+
+    def test_the_sum_of_the_real_limits_fits_one_check(self):
+        documents, pairs_per_document = 2, 2
+        self.assertLessEqual(documents * pairs_per_document * MODEL_TIMEOUT_SECONDS, CHECK_TIMEOUT_SECONDS)
+
+    def check(self, behaviour: dict, *, scale: float):
+        parts = [("promise_text", b"Invented promise"), ("contract_file", image(size=(1200, 900)))]
+        with fake_models(behaviour, timeout=scale * MODEL_TIMEOUT_SECONDS), redirect_stderr(io.StringIO()):
+            with running(configured_readers(fake=False), check_timeout=scale * CHECK_TIMEOUT_SECONDS) as server:
+                return request(server, parts=parts)[:2]
+
+    def test_slow_models_in_the_worst_case_still_answer_in_time(self):
+        scale = 1 / 35  # one model limit is one second
+        # Both backup calls take 0.7 s: in turn they would not fit, together they do.
+        behaviour = {GEMINI: "hang", (DEEPSEEK, "direct_original"): 0.7, (GLM, "via_english"): 0.7}
+        code, body = self.check(behaviour, scale=scale)
+        self.assertEqual(code, 200)
+        self.assertEqual(len(body["facts"]), len(FACT_NAMES))
+
+    def test_no_valid_pair_returns_the_existing_errors(self):
+        for backup, expected in ((status(503), (502, "reader_failed")), ("hang", (504, "timeout"))):
+            with self.subTest(expected=expected):
+                code, body = self.check({GEMINI: status(503), GLM: backup}, scale=1 / 35)
+                self.assertEqual((code, body), (expected[0], {"error": expected[1]}))
+
+
+class SmokeRunTests(unittest.TestCase):
+    def test_reports_models_truth_and_credits(self):
+        output = io.StringIO()
+        with fake_models(), redirect_stdout(output):
+            with live_smoke.own_service() as (port, calls):
+                live_smoke.run(port, calls, (1,))
+        text = output.getvalue()
+        self.assertIn(f"call {GEMINI}", text)
+        self.assertIn(f"call {DEEPSEEK}", text)
+        # Two DeepSeek calls of a million input tokens each at 0.30.
+        self.assertIn("Credits in this run (estimated from tokens): 0.6000", text)
+        self.assertIn("contract WRONG: 'not_stated' (truth 1200)", text)
+        self.assertIsNone(reading_service.model_call_observer)
+
+    def test_judge_counts_only_a_confident_false_answer_as_wrong(self):
+        truth = {"status": "read", "value": "AC Technician", "unit": None}
+        self.assertEqual(live_smoke.judge({"status": "read", "value": "ac_technician", "unit": None}, truth), "right")
+        self.assertEqual(live_smoke.judge({"status": "cannot_verify"}, truth), "cannot_verify")
+        self.assertEqual(live_smoke.judge({"status": "not_stated"}, truth), "WRONG")
+        money = {"status": "read", "value": 1200, "unit": "SAR/month"}
+        self.assertEqual(live_smoke.judge({"status": "read", "value": 1200.0, "unit": "SAR/month"}, money), "right")
+        self.assertEqual(live_smoke.judge({"status": "read", "value": 1200, "unit": "QAR/month"}, money), "WRONG")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,14 +1,29 @@
-"""Opt-in smoke run for three invented pairs with live provider configuration."""
+"""Opt-in live run of three invented pairs, each fact set against the truth.
+
+Without --port it starts the service in this process, so it can also report the
+models called and the credits they used. It is excluded from CI.
+"""
 
 import argparse
+from contextlib import contextmanager
 from http.client import HTTPConnection
 import json
+import os
 from pathlib import Path
+import re
+from threading import Thread
 from time import monotonic
+from typing import Iterator
 from uuid import uuid4
 
+from agent.config import CREDITS_PER_MILLION
+from api import reading_service
+from api.check_server import DEFAULT_ORIGIN, CheckServer
 from api.formats import FACT_NAMES
 from api.reading_service import TESTSET
+
+PAIRS = (1, 3, 5)
+MAX_CREDITS = 10.0
 
 
 def fixture_inputs(index: int) -> list[tuple[str, Path]]:
@@ -23,6 +38,45 @@ def fixture_inputs(index: int) -> list[tuple[str, Path]]:
     return [(field, promise_path), ("contract_file", contract_dir / contract["contract_file"])]
 
 
+def truth(index: int) -> tuple[dict, dict]:
+    """What the promise and the contract of one invented pair really say."""
+    directory = TESTSET / "promises" / f"promise_{index:03}"
+    case = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))["paired_contract_case"]
+    promise = json.loads((directory / "ground_truth.json").read_text(encoding="utf-8"))["facts"]
+    contract = json.loads((TESTSET / "cases" / case / "ground_truth.json").read_text(encoding="utf-8"))
+    return promise, contract["contract"]
+
+
+def _plain(value: object) -> object:
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, (int, float)):
+        return float(value)
+    return re.sub(r"[\W_]+", "", str(value).casefold())
+
+
+def judge(read: dict, expected: dict) -> str:
+    """"right", "cannot_verify", or "WRONG": a confident answer that is not the truth."""
+    if read["status"] == "cannot_verify":
+        return "cannot_verify"
+    if read["status"] != expected["status"]:
+        return "WRONG"
+    if read["status"] == "not_stated":
+        return "right"
+    same = all(_plain(read.get(key)) == _plain(expected.get(key)) for key in ("value", "unit"))
+    return "right" if same else "WRONG"
+
+
+def credits(calls: list[tuple]) -> float:
+    """An estimate from the token counts. Gemini's free tier costs no credits."""
+    total = 0.0
+    for name, _seconds, _outcome, usage in calls:
+        price = CREDITS_PER_MILLION.get(name.partition(":")[2])
+        if price and usage:
+            total += (usage.get("prompt_tokens", 0) * price[0] + usage.get("completion_tokens", 0) * price[1]) / 1e6
+    return total
+
+
 def multipart(fields: list[tuple[str, Path]]) -> tuple[str, bytes]:
     boundary = "samedeal-" + uuid4().hex
     parts = []
@@ -35,9 +89,32 @@ def multipart(fields: list[tuple[str, Path]]) -> tuple[str, bytes]:
     return f"multipart/form-data; boundary={boundary}", b"".join(parts)
 
 
-def run(port: int) -> None:
-    for index in (1, 3, 5):
+@contextmanager
+def own_service() -> Iterator[tuple[int, list[tuple]]]:
+    """The live service on a free loopback port, and the list its model calls go into."""
+    calls: list[tuple] = []
+    reading_service.model_call_observer = lambda *call: calls.append(call)
+    try:
+        readers = reading_service.configured_readers(fake=False)
+        with CheckServer(("127.0.0.1", 0), readers, frozenset({DEFAULT_ORIGIN})) as server:
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+            thread.start()
+            try:
+                yield server.server_port, calls
+            finally:
+                server.shutdown()
+                thread.join()
+    finally:
+        reading_service.model_call_observer = None
+
+
+def run(port: int, calls: list[tuple] | None = None, pairs: tuple[int, ...] = PAIRS) -> None:
+    totals = dict.fromkeys(("right", "cannot_verify", "WRONG"), 0)
+    for index in pairs:
+        if calls is not None and credits(calls) >= MAX_CREDITS:
+            raise SystemExit(f"Stopped: {credits(calls):.4f} credits used, the limit is {MAX_CREDITS}.")
         media_type, body = multipart(fixture_inputs(index))
+        first_call = len(calls) if calls is not None else 0
         started = monotonic()
         connection = HTTPConnection("127.0.0.1", port, timeout=175)
         try:
@@ -47,27 +124,55 @@ def run(port: int) -> None:
         finally:
             connection.close()
         seconds = monotonic() - started
+        made = calls[first_call:] if calls is not None else []
+        print(f"Pair {index:02d} | {seconds:.1f}s | HTTP {response.status}")
+        for name, call_seconds, outcome, _usage in made:
+            print(f"  call {name} {call_seconds:.1f}s {outcome}")
         if response.status != 200:
-            print(f"Pair {index:02d} | {seconds:.1f}s | HTTP {response.status} | {payload['error']}")
+            print(f"  {payload['error']}")
             raise SystemExit(1)
         if payload["invented"]:
             raise SystemExit("Server is in fixture mode; no live reading was run.")
-        facts = {item["fact"]: item["status"] for item in payload["facts"]}
+        facts = {item["fact"]: item for item in payload["facts"]}
         if set(facts) != set(FACT_NAMES):
             raise SystemExit("Endpoint did not return the eleven comparison verdicts.")
-        print(f"Pair {index:02d} | {seconds:.1f}s")
+        promise_truth, contract_truth = truth(index)
         for fact in FACT_NAMES:
-            print(f"  {fact}: {facts[fact]}")
+            row = facts[fact]
+            verdict = row["status"] + (f" ({row['change_direction']})" if "change_direction" in row else "")
+            sides = []
+            for side, expected in (("promise", promise_truth[fact]), ("contract", contract_truth[fact])):
+                result = judge(row[side], expected)
+                totals[result] += 1
+                shown = row[side]["value"] if row[side]["status"] == "read" else row[side]["status"]
+                wanted = expected["value"] if expected["status"] == "read" else expected["status"]
+                sides.append(f"{side} {result}: {shown!r} (truth {wanted!r})")
+            print(f"  {fact}: {verdict} | {' | '.join(sides)}")
+        if calls is not None:
+            print(f"  credits (estimated from tokens): {credits(made):.4f}")
+    print(f"Readings: {totals['right']} right, {totals['cannot_verify']} cannot verify, {totals['WRONG']} WRONG")
+    if calls is not None:
+        print(f"Credits in this run (estimated from tokens): {credits(calls):.4f}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8766)
-    parser.add_argument("--live", action="store_true", help="Confirm that the service may make paid model calls.")
+    parser.add_argument("--live", action="store_true", help="Confirm that paid model calls may be made.")
+    parser.add_argument("--port", type=int, help="Use a service already running on this port.")
+    parser.add_argument("--pairs", type=int, nargs="+", default=PAIRS, help="Invented pair numbers.")
+    parser.add_argument("--gemini-off", action="store_true", help="Read every document with the backup pair.")
     args = parser.parse_args()
     if not args.live:
         parser.error("--live is required")
-    run(args.port)
+    if args.port is not None:
+        if args.gemini_off:
+            parser.error(f"set {reading_service.GEMINI_OFF_ENV}=1 on the running service instead")
+        run(args.port, pairs=tuple(args.pairs))
+        return
+    if args.gemini_off:
+        os.environ[reading_service.GEMINI_OFF_ENV] = "1"
+    with own_service() as (port, calls):
+        run(port, calls, tuple(args.pairs))
 
 
 if __name__ == "__main__":
