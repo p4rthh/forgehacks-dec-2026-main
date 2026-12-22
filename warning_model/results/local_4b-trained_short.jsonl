@@ -1,0 +1,120 @@
+{"id": "en-006", "answer": "{\"signs\":[]}", "error": null, "seconds": 5.98}
+{"id": "en-008", "answer": "{\"signs\":[{\"label\":\"debt_bondage\",\"quote\":\"No money now? No problem. We give you loan for visa and cut it from your salary every month.\"}]}", "error": null, "seconds": 11.0}
+{"id": "en-009", "answer": "{\"signs\":[{\"label\":\"withholding_of_wages\",\"quote\":\"The first two months of wages will be retained by the Company as a performance security and released when the contract ends.\"}]}", "error": null, "seconds": 9.42}
+{"id": "en-013", "answer": "{\"signs\":[{\"label\":\"excessive_overtime\",\"quote\":\"Working time shall be twelve hours per day, seven days per week.\"}]}", "error": null, "seconds": 7.78}
+{"id": "en-014", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.2}
+{"id": "en-019", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"The worker may not travel to the home country before completing the three-year term for any reason.\"}]}", "error": null, "seconds": 8.09}
+{"id": "en-021", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"The domestic worker shall not contact family members or speak with neighbours while employed in the household.\"}]}", "error": null, "seconds": 9.09}
+{"id": "en-022", "answer": "{\"signs\":[{\"label\":\"isolation\",\"quote\":\"The farm is deep in the desert, there is no network and no vehicle to town\"}]}", "error": null, "seconds": 8.91}
+{"id": "en-024", "answer": "{\"signs\":[{\"label\":\"intimidation_and_threats\",\"quote\":\"if you run away we will file an absconding case and police will arrest you.\"}]}", "error": null, "seconds": 9.34}
+{"id": "en-030", "answer": "{\"signs\":[{\"label\":\"deception\",\"quote\":\"Offer letter says cleaner but don't worry, after reaching you will sign a new contract for the real work.\"}]}", "error": null, "seconds": 9.53}
+{"id": "en-034", "answer": "{\"signs\":[]}", "error": null, "seconds": 5.42}
+{"id": "en-035", "answer": "{\"signs\":[]}", "error": null, "seconds": 8.34}
+{"id": "en-036", "answer": "{\"signs\":[]}", "error": null, "seconds": 6.8}
+{"id": "en-046", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.64}
+{"id": "en-047", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.25}
+{"id": "en-055", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.42}
+{"id": "en-056", "answer": "{\"signs\":[]}", "error": null, "seconds": 3.84}
+{"id": "en-060", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.5}
+{"id": "en-061", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.3}
+{"id": "en-063", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"no calls to your family until you finish the first year\"}]}", "error": null, "seconds": 7.33}
+{"id": "ar-006", "answer": "{\"signs\": [{\"label\": \"deception\", \"quote\": \"الأماكن محدودة\"}]}", "error": null, "seconds": 6.25}
+{"id": "ar-011", "answer": "{\"signs\":[{\"label\":\"withholding_of_wages\",\"quote\":\"خصم من الراتب 300 ريال للأكل والسكن شهريًا\"}]}", "error": null, "seconds": 7.95}
+{"id": "ar-012", "answer": "{\"signs\": [{\"label\": \"withholding_of_wages\", \"quote\": \"الراتب يدفع كل ستة أشهر دفعة واحدة.\"}]}", "error": null, "seconds": 7.33}
+{"id": "ar-014", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"الدوام 14 ساعة\"}]}", "error": null, "seconds": 7.11}
+{"id": "ar-015", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.22}
+{"id": "ar-019", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"لا يسمح للعامل بالسفر إلى بلده قبل إتمام مدة العقد وهي ثلاث سنوات.\"}]}", "error": null, "seconds": 7.59}
+{"id": "ar-020", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"نجمع الهواتف المحمولة عند الوصول ونعيدها آخر الشهر.\"}]}", "error": null, "seconds": 7.16}
+{"id": "ar-021", "answer": "{\"signs\":[{\"label\":\"isolation\",\"quote\":\"يمنع على العاملة الاتصال بأسرتها أو التحدث مع الجيران أثناء فترة خدمتها.\"}]}", "error": null, "seconds": 7.91}
+{"id": "ar-024", "answer": "{\"signs\":[{\"label\":\"intimidation_and_threats\",\"quote\":\"انتبه: إذا هربت سنقدم بلاغ هروب ضدك وتقبض عليك الشرطة.\"}]}", "error": null, "seconds": 9.84}
+{"id": "ar-038", "answer": "{\"signs\":[]}", "error": null, "seconds": 5.69}
+{"id": "ar-043", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"لا يجوز لصاحب العمل الاحتفاظ بجواز سفر العامل أو أي وثيقة هوية بأي حال.\"}]}", "error": null, "seconds": 8.47}
+{"id": "ar-044", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"أرسل لنا صورة واضحة من صفحة جواز السفر مع صورتين شخصيتين.\"}]}`", "error": null, "seconds": 8.27}
+{"id": "ar-050", "answer": "{\"signs\":[{\"label\":\"excessive_overtime\",\"quote\":\"والعمل الإضافي اختياري وبأجر ونصف\"}]}", "error": null, "seconds": 8.0}
+{"id": "ar-052", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"يمنع استخدام الهاتف أثناء ساعات العمل في المصنع\"}]}", "error": null, "seconds": 8.06}
+{"id": "ar-053", "answer": "{\"signs\": [{\"label\": \"retention_of_identity_documents\", \"quote\": \"أحضر جواز السفر وشهادات الخبرة الأصلية لعرضها في المقابلة\"}]}", "error": null, "seconds": 10.88}
+{"id": "ar-054", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.27}
+{"id": "ar-057", "answer": "{\"signs\":[{\"label\":\"withholding_of_wages\",\"quote\":\"الراتب 1400 ريال وبدل طعام 300 ريال، وتشتري طعامك بنفسك.\"}]}", "error": null, "seconds": 9.97}
+{"id": "ar-059", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"لصاحب العمل حفظ جواز السفر بناءً على طلب كتابي من العامل\"}]}", "error": null, "seconds": 8.56}
+{"id": "ar-062", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"تحتفظ الشركة بشريحة هاتف كل عامل في المكتب طوال مدة العمل.\"}]}", "error": null, "seconds": 7.92}
+{"id": "ar-064", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"لا يصدر تصريح خروج العامل إلا بموافقة صاحب العمل، وله أن يرفضه دون سبب.\"}]}", "error": null, "seconds": 9.39}
+{"id": "hi-003", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"कामगार का निवास कार्ड मालिक अपने पास रखेगा और कामगार को नहीं दिया जाएगा।\"}]}", "error": null, "seconds": 9.73}
+{"id": "hi-005", "answer": "{\"signs\":[{\"label\":\"deception\",\"quote\":\"उम्मीदवार को 85,000 रुपये सर्विस चार्ज देना होगा, उसके बाद वीज़ा मिलेगा।\"},{\"label\":\"withholding_of_wages\",\"quote\":\"उम्मीदवार को 85,000 रुपये सर्विस चार्ज देना होगा, उसके बाद वीज़ा मिलेगा।\"}]}", "error": null, "seconds": 17.61}
+{"id": "hi-006", "answer": "{\"signs\":[{\"label\":\"deception\",\"quote\":\"बाद में वापस मिल जाएगी\"},{\"label\":\"withholding_of_wages\",\"quote\":\"3,500 रुपये रजिस्ट्रेशन फीस आज ही भेजें\"}]", "error": null, "seconds": 12.14}
+{"id": "hi-008", "answer": "{\"signs\":[{\"label\":\"debt_bondage\",\"quote\":\"वीज़ा का कर्ज़ हम देंगे\"},{\"label\":\"withholding_of_wages\",\"quote\":\"आपकी तनख्वाह से काटेंगे\"}]}", "error": null, "seconds": 13.02}
+{"id": "hi-013", "answer": "{\"signs\":[{\"label\":\"excessive_overtime\",\"quote\":\"काम का समय रोज़ बारह घंटे, हफ्ते के सातों दिन होगा।\"}]}", "error": null, "seconds": 10.2}
+{"id": "hi-017", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"सुपरवाइज़र की लिखित अनुमति के बिना शाम 7 बजे के बाद कैंप से बाहर जाना मना है।\"}]}", "error": null, "seconds": 10.89}
+{"id": "hi-018", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"लड़कियों को घर के अंदर ही रहना है, अकेले बाहर नहीं जा सकतीं।\"}]}", "error": null, "seconds": 9.12}
+{"id": "hi-028", "answer": "{\"signs\": [{\"label\": \"deception\", \"quote\": \"नौकरी का नाम मत लेना\"}]}", "error": null, "seconds": 7.59}
+{"id": "hi-031", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"पासपोर्ट कंपनी रखेगी\"},{\"label\":\"intimidation_and_threats\",\"quote\":\"इस्तीफा माँगने पर इमिग्रेशन में रिपोर्ट करेगी\"}]", "error": null, "seconds": 11.94}
+{"id": "hi-034", "answer": "{\"signs\": [{\"label\": \"deception\", \"quote\": \"भर्ती, निवास परमिट और वर्क परमिट की सारी फीस और घर लौटने का टिकट नियोक्ता देगा।\"}]}", "error": null, "seconds": 12.51}
+{"id": "hi-035", "answer": "{\"signs\": []}", "error": null, "seconds": 5.42}
+{"id": "hi-041", "answer": "{\"signs\":[]}", "error": null, "seconds": 5.2}
+{"id": "hi-042", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.56}
+{"id": "hi-049", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.77}
+{"id": "hi-050", "answer": "{\"signs\":[{\"label\":\"excessive_overtime\",\"quote\":\"ओवरटाइम अपनी मर्ज़ी से\"}]}", "error": null, "seconds": 8.03}
+{"id": "hi-055", "answer": "{\"signs\": []}", "error": null, "seconds": 4.98}
+{"id": "hi-057", "answer": "{\"signs\":[{\"label\":\"debt_bondage\",\"quote\":\"राशन खुद खरीदना होगा\"},{\"label\":\"withholding_of_wages\",\"quote\":\"300 खाने का भत्ता\"}]}", "error": null, "seconds": 10.7}
+{"id": "hi-060", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.83}
+{"id": "hi-063", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"पहला साल पूरा होने तक घर पर कोई फोन नहीं करना\"}]}", "error": null, "seconds": 7.66}
+{"id": "hi-064", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"मालिक की मर्ज़ी के बिना कामगार को एग्ज़िट परमिट नहीं मिलेगा।\"}]}", "error": null, "seconds": 10.12}
+{"id": "hinglish-001", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"passport company ke paas jama karna hoga\"}]}", "error": null, "seconds": 7.75}
+{"id": "hinglish-003", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"Worker ka iqama sponsor apne paas rakhega\"}]}", "error": null, "seconds": 7.83}
+{"id": "hinglish-005", "answer": "{\"signs\":[{\"label\":\"deception\",\"quote\":\"Visa ke liye 85 hazaar service charge dena padega, uske baad hi file aage jayegi.\"}]}", "error": null, "seconds": 10.22}
+{"id": "hinglish-008", "answer": "{\"signs\":[{\"label\":\"debt_bondage\",\"quote\":\"visa ka loan hum denge\"},{\"label\":\"debt_bondage\",\"quote\":\"salary se katega\"}]}", "error": null, "seconds": 8.97}
+{"id": "hinglish-011", "answer": "{\"signs\":[{\"label\":\"withholding_of_wages\",\"quote\":\"har month 300 riyal salary se cut honge\"},{\"label\":\"debt_bondage\",\"quote\":\"Room khana milega lekin har month 300 riyal salary se cut honge\"}]}", "error": null, "seconds": 13.36}
+{"id": "hinglish-013", "answer": "{\"signs\":[{\"label\":\"excessive_overtime\",\"quote\":\"Kaam roz 12 ghante aur saaton din rahega.\"}]}`", "error": null, "seconds": 7.98}
+{"id": "hinglish-014", "answer": "{\"signs\":[{\"label\":\"excessive_overtime\",\"quote\":\"14 ghante ki duty\"}]}", "error": null, "seconds": 6.81}
+{"id": "hinglish-021", "answer": "{\"signs\":[{\"label\":\"isolation\",\"quote\":\"Naukri ke time ghar walon se baat karna ya padosi se milna mana hai.\"}]}`", "error": null, "seconds": 11.05}
+{"id": "hinglish-024", "answer": "{\"signs\":[{\"label\":\"intimidation_and_threats\",\"quote\":\"Sun lo, bhaage to police case karenge aur jail jaoge.\"}]}", "error": null, "seconds": 9.55}
+{"id": "hinglish-026", "answer": "{\"signs\":[{\"label\":\"deception\",\"quote\":\"Visa pe jo post likha hai wo bas paper ke liye\"}]}", "error": null, "seconds": 7.7}
+{"id": "hinglish-032", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"raat ko dukaan me lock karke rakhenge\"},{\"label\":\"excessive_overtime\",\"quote\":\"Duty 13 ghante, koi weekly off nahi\"}]}", "error": null, "seconds": 11.03}
+{"id": "hinglish-040", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"Pehle 6 mahine probation hai, koi bhi side 5 din ke notice pe contract khatam kar sakti hai.\"}]}", "error": null, "seconds": 11.12}
+{"id": "hinglish-044", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"Passport ke front aur last page ka clear scan\"}]}", "error": null, "seconds": 7.7}
+{"id": "hinglish-045", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"Visa stamping ke liye Monday ko original passport lana\"}]}", "error": null, "seconds": 8.28}
+{"id": "hinglish-047", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.45}
+{"id": "hinglish-052", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"Duty time me phone chalana mana hai\"}]}", "error": null, "seconds": 7.53}
+{"id": "hinglish-054", "answer": "{\"signs\":[]}", "error": null, "seconds": 5.19}
+{"id": "hinglish-058", "answer": "{\"signs\":[]}", "error": null, "seconds": 5.33}
+{"id": "hinglish-059", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"malik passport sambhal ke rakhega\"},{\"label\":\"restriction_of_movement\",\"quote\":\"maangte hi turant lautayega\"}]", "error": null, "seconds": 12.42}
+{"id": "hinglish-060", "answer": "{\"signs\":[]}", "error": null, "seconds": 5.2}
+{"id": "en-065", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.78}
+{"id": "en-069", "answer": "{\"signs\": [{\"label\": \"withholding_of_wages\", \"quote\": \"Wages are paid punctually each month into an account that the site supervisor operates on the worker's behalf.\"}]}", "error": null, "seconds": 9.3}
+{"id": "en-070", "answer": "{\"signs\":[{\"label\":\"deception\",\"quote\":\"Company buys your visa, so relax, you just return it from salary in ten parts.\"}]}", "error": null, "seconds": 7.55}
+{"id": "en-072", "answer": "{\"signs\":[{\"label\":\"isolation\",\"quote\":\"Only there is no signal and the town is 200 km, lorry goes once a month.\"}]}", "error": null, "seconds": 9.02}
+{"id": "en-073", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"The camp gate is open all day to persons holding a manager's slip; all others remain inside.\"}]}", "error": null, "seconds": 8.33}
+{"id": "en-075", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.41}
+{"id": "en-076", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.59}
+{"id": "en-080", "answer": "{\"signs\": [{\"label\": \"retention_of_identity_documents\", \"quote\": \"Give HR a photocopy for the visa file. Take your original to the embassy yourself and keep it.\"}]}", "error": null, "seconds": 9.45}
+{"id": "en-081", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.86}
+{"id": "en-084", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"owes the Employer nothing on leaving\"}]}", "error": null, "seconds": 7.25}
+{"id": "ar-066", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"جوازك ملكك دائمًا، لكن في الأشهر الستة الأولى يبقى في خزانة المدام فقط.\"}]}", "error": null, "seconds": 9.48}
+{"id": "ar-070", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"لا تقلق، فقط تردها من راتبك على عشر دفعات.\"}]}", "error": null, "seconds": 8.7}
+{"id": "ar-071", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.84}
+{"id": "ar-073", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"أما غيرهم فيبقون في الداخل\"}]}", "error": null, "seconds": 7.09}
+{"id": "ar-074", "answer": "{\"signs\":[{\"label\":\"deception\",\"quote\":\"إذا سألتك السفارة قل عامل مساعد، والعمل الحقيقي رعي الإبل في الصحراء.\"}]}", "error": null, "seconds": 8.36}
+{"id": "ar-075", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"المكتب الذي كان يحتجز جوازات العمال\"}]}", "error": null, "seconds": 7.97}
+{"id": "ar-078", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.94}
+{"id": "ar-079", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.91}
+{"id": "ar-080", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"سلّم الموارد البشرية صورة لملف التأشيرة، وخذ الأصل إلى السفارة بنفسك واحتفظ به.\"}]}", "error": null, "seconds": 9.58}
+{"id": "ar-084", "answer": "{\"signs\": [{\"label\": \"restriction_of_movement\", \"quote\": \"العامل أن يستقيل بإشعار مدته ثلاثون يومًا ولا يترتب عليه أي مبلغ لصاحب العمل عند المغادرة.\"}]}", "error": null, "seconds": 10.66}
+{"id": "hi-066", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"पासपोर्ट हमेशा आपका ही है, बस पहले छह महीने मैडम की अलमारी में रहेगा।\"}]}", "error": null, "seconds": 10.8}
+{"id": "hi-067", "answer": "{\"signs\":[{\"label\":\"excessive_overtime\",\"quote\":\"कागज़ पर ड्यूटी 8 घंटे है। उसके बाद सब रोज़ पाँच घंटे और करते हैं, कोई मना नहीं करता।\"}]}", "error": null, "seconds": 11.58}
+{"id": "hi-068", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"जो रात के काम से मना करे उसका वीज़ा कैंसिल हो जाता है\"}]}", "error": null, "seconds": 9.58}
+{"id": "hi-069", "answer": "{\"signs\":[{\"label\":\"withholding_of_wages\",\"quote\":\"वेतन हर महीने समय पर उस खाते में जाएगा जिसे साइट सुपरवाइज़र चलाता है।\"}]}", "error": null, "seconds": 11.39}
+{"id": "hi-073", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"कैंप का गेट दिन भर खुला है, पर सिर्फ़ मैनेजर की पर्ची वालों के लिए, बाकी अंदर ही रहेंगे।\"}]}", "error": null, "seconds": 12.44}
+{"id": "hi-075", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"जो एजेंसी कामगारों का पासपोर्ट रखती थी उसे हटा दिया गया है\"}]}", "error": null, "seconds": 10.94}
+{"id": "hi-076", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"हमारे नाम पर कोई डिपॉज़िट या पासपोर्ट माँगे तो इस नंबर पर बताइए।\"}]}", "error": null, "seconds": 10.02}
+{"id": "hi-077", "answer": "{\"signs\": []}", "error": null, "seconds": 4.91}
+{"id": "hi-079", "answer": "{\"signs\": [{\"label\": \"intimidation_and_threats\", \"quote\": \"शिकायत करने पर किसी कामगार को न वापस भेजा जाएगा, न ब्लैकलिस्ट किया जाएगा।\"}]}", "error": null, "seconds": 11.11}
+{"id": "hi-082", "answer": "{\"signs\":[]}", "error": null, "seconds": 5.03}
+{"id": "hinglish-065", "answer": "{\"signs\": [{\"label\": \"debt_bondage\", \"quote\": \"Bas aapki taraf se 15k file charge, phir booking.\"}]}", "error": null, "seconds": 9.08}
+{"id": "hinglish-067", "answer": "{\"signs\":[{\"label\":\"excessive_overtime\",\"quote\":\"Uske baad sab roz 5 ghante aur karte hain\"}]}", "error": null, "seconds": 8.7}
+{"id": "hinglish-069", "answer": "{\"signs\":[]}", "error": null, "seconds": 5.55}
+{"id": "hinglish-072", "answer": "{\"signs\": [{\"label\": \"isolation\", \"quote\": \"sheher 200 km hai aur gaadi mahine me ek baar jati hai\"}]}", "error": null, "seconds": 11.55}
+{"id": "hinglish-073", "answer": "{\"signs\":[{\"label\":\"restriction_of_movement\",\"quote\":\"sirf manager ki parchi walo ke liye, baaki andar hi rahenge\"}]}", "error": null, "seconds": 11.69}
+{"id": "hinglish-075", "answer": "{\"signs\":[{\"label\":\"retention_of_identity_documents\",\"quote\":\"Jo agency workers ka passport rakhti thi usko hata diya\"}]}", "error": null, "seconds": 8.8}
+{"id": "hinglish-078", "answer": "{\"signs\": [{\"label\": \"excessive_overtime\", \"quote\": \"Jo chahe usko 2 ghante tak OT milega\"}]}", "error": null, "seconds": 8.48}
+{"id": "hinglish-079", "answer": "{\"signs\":[{\"label\":\"intimidation_and_threats\",\"quote\":\"Complaint karne par kisi worker ko na wapas bheja jayega, na blacklist kiya jayega.\"}]}", "error": null, "seconds": 9.8}
+{"id": "hinglish-080", "answer": "{\"signs\":[]}", "error": null, "seconds": 4.67}
+{"id": "hinglish-084", "answer": "{\"signs\":[{\"label\":\"deception\",\"quote\":\"Worker 30 din ke notice pe job chhod sakta hai aur jaate waqt kuch nahi dena hoga.\"}]}", "error": null, "seconds": 9.11}
