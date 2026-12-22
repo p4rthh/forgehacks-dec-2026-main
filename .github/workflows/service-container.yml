@@ -5,6 +5,7 @@ on:
     paths: &paths
       - "Dockerfile"
       - ".dockerignore"
+      - "agent/**"
       - "api/**"
       - "engine/**"
       - "reader/**"
