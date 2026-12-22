@@ -234,10 +234,7 @@
     },
     "promise_file": "promises/HF02.txt",
     "promise_relation": "worse",
-    "ar_en_disagree": [
-      "allowances",
-      "total_pay"
-    ],
+    "ar_en_disagree": [],
     "source": {
       "link": null,
       "note": "qatar_mec.pdf as listed in testset/hard/method.md; reused from the unfilled case H03",
@@ -349,7 +346,10 @@
     },
     "promise_file": "promises/HF03.txt",
     "promise_relation": "worse",
-    "ar_en_disagree": [],
+    "ar_en_disagree": [
+      "basic_pay",
+      "total_pay"
+    ],
     "source": {
       "link": null,
       "note": "kuwait_visa20_scan.pdf as listed in testset/hard/method.md; reused from the unfilled case H02",
@@ -767,9 +767,7 @@
     },
     "promise_file": "promises/HF07.txt",
     "promise_relation": "worse",
-    "ar_en_disagree": [
-      "probation_days"
-    ],
+    "ar_en_disagree": [],
     "source": {
       "link": null,
       "note": "qatar_mec.pdf as listed in testset/hard/method.md; reused from the unfilled case H03",
@@ -1049,7 +1047,7 @@
       "contract_length_months": [
         {
           "page": 1,
-          "text": "مدة هذا العقد: 24",
+          "text": "مدة هذا العقد: 24 شهراً",
           "filled": true
         }
       ],
@@ -1150,7 +1148,7 @@
       "daily_hours": 8,
       "days_off": 1,
       "job_title": "housemaid",
-      "contract_length_months": 24,
+      "contract_length_months": 12,
       "probation_days": "not stated",
       "recruitment_fees_paid_by": "not stated",
       "passport_kept_by_employer": "not stated",

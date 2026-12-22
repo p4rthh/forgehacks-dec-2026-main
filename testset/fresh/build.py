@@ -149,6 +149,14 @@ def _solve(matrix, vector):
     return [rows[i][size] / rows[i][i] for i in range(size)]
 
 
+def _blank_patch(photo, rng):
+    """A centre for the glare with no writing near it: the fewest dark pixels around the spot."""
+    dark = photo.convert("L").point(lambda value: 255 if value < 120 else 0)
+    centres = [(x, y) for x in range(240, photo.width - 239, 40) for y in range(230, photo.height - 229, 40)]
+    rng.shuffle(centres)  # so equally blank patches are not always the same one
+    return min(centres, key=lambda c: dark.crop((c[0] - 150, c[1] - 116, c[0] + 150, c[1] + 116)).histogram()[255])
+
+
 def phone_photo(image, rng):
     """The page photographed on a table, degraded as testset/hard/method.md describes its 1280 px slice:
     keystone tilt of 4 to 7 degrees, fold shadow, glare, slight blur, warm light, JPEG quality 52 to 60."""
@@ -180,12 +188,14 @@ def phone_photo(image, rng):
     # Shadow falling from one side.
     ramp = Image.linear_gradient("L").rotate(rng.choice([90, -90])).resize(size)
     photo = Image.composite(Image.blend(photo, Image.new("RGB", size, (20, 18, 16)), 0.24), photo, ramp)
-    # A lamp reflection on the upper part of the page.
-    spot = Image.new("L", size, 0)
-    cx, cy = rng.choice([230, width - 230]), rng.randint(200, 360)
-    ImageDraw.Draw(spot).ellipse((cx - 110, cy - 76, cx + 110, cy + 76), fill=135)
-    photo = Image.composite(Image.new("RGB", size, (255, 252, 240)), photo, spot.filter(ImageFilter.GaussianBlur(40)))
     photo = ImageChops.multiply(photo, Image.new("RGB", size, (255, 238, 214)))  # warm indoor light
+    # A lamp reflection, added after the warm light so that it can wash out to white, as the hard
+    # set's photos do. It goes on the blankest patch of the page: a hidden clause would make the
+    # truth file wrong.
+    spot = Image.new("L", size, 0)
+    cx, cy = _blank_patch(photo, rng)
+    ImageDraw.Draw(spot).ellipse((cx - 96, cy - 66, cx + 96, cy + 66), fill=255)
+    photo = Image.composite(Image.new("RGB", size, (255, 255, 253)), photo, spot.filter(ImageFilter.GaussianBlur(24)))
     photo = photo.filter(ImageFilter.GaussianBlur(0.5))
     buffer = io.BytesIO()
     photo.save(buffer, "JPEG", quality=rng.randint(52, 60))

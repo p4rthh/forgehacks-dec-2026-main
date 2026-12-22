@@ -184,9 +184,8 @@ CASES = (
         "worse",
         "Welder vacancy, Qatar. Basic QAR 1900 + food QAR 300 = QAR 2200 every month.\n"
         "Daily 8 hours, weekly 1 off. Contract 2 years. No salary cutting.",
-        english=((3, 1262, "6a. The First Party shall provide a food allowance of QAR 350 per month "
+        english=((3, 1262, "6a. The First Party shall provide a food allowance of QAR 300 per month "
                            "and suitable single accommodation."),),
-        ar_en_disagree=("allowances", "total_pay"),
     ),
     Case(
         "HF03", "typed_fill", "kuwait_visa20_scan",
@@ -197,6 +196,8 @@ CASES = (
         "worse",
         "Housemaid work in Kuwait, salary 120 KD per month. Only 8 hours work daily, Friday off.\n"
         "2 years. All expenses paid by sponsor.",
+        english=((2, 385, "1. The Second Party's monthly wage is KD 150."),),
+        ar_en_disagree=("basic_pay", "total_pay"),
     ),
     Case(
         "HF04", "stamped", "uae_fahr_noncitizen",
@@ -238,9 +239,8 @@ CASES = (
         "worse",
         "Mason, Qatar project. Basic 1400 and food 300, total 1700 riyal. 8 hour duty,\n"
         "one holiday weekly, 24 month, 6 month probation, no agent fee.",
-        english=((1, 1252, "1a. The duration of this contract is two years. The first six months are a "
+        english=((1, 1252, "1a. The duration of this contract is two years. The first three months are a "
                            "probation period."),),
-        ar_en_disagree=("probation_days",),
     ),
     Case(
         "HF08", "phone_photo_1280", "uae_fahr_noncitizen",
@@ -264,7 +264,7 @@ CASES = (
     Case(
         "HF10", "handwriting_style", "saudi_estigdam",
         {"employer": "البناء الحديث (وهمي)", "worker": "جاسبير سينغ (وهمي)", "job": "سباك",
-         "duration": "24", "probation": "90", "days_week": "6", "hours_day": "8",
+         "duration": "24 شهراً", "probation": "90", "days_week": "6", "hours_day": "8",
          "salary": "1600", "pay_period": "شهر", "allowance": "بدل سكن 300 ريال سعودي"},
         ("1600 SAR", "300 SAR", "1900 SAR", 8, 1, "plumber", 24, 90, "employer", NS, True),
         ("1600 SAR", "300 SAR", "1900 SAR", 8, 1, "plumber", 24, 90, "employer", NS, NS),
@@ -276,9 +276,9 @@ CASES = (
         "HF11", "handwriting_style", "oman_housemaid",
         {"employer": "سالمة الكندي (وهمي)", "worker": "سيتا رامان (وهمي)"},
         (NS, NS, NS, NS, NS, "housemaid", 24, NS, NS, NS, NS),
-        ("100 OMR", NS, "100 OMR", 8, 1, "housemaid", 24, NS, NS, NS, NS),
+        ("100 OMR", NS, "100 OMR", 8, 1, "housemaid", 12, NS, NS, NS, NS),
         "worse",
-        "House work in Oman. 100 rial per month, 8 hours daily, Friday off, 2 year contract.",
+        "Housemaid work in Oman. 100 rial per month, 8 hours daily, Friday off, 1 year contract.",
     ),
     Case(
         "HF12", "handwriting_style", "qatar_mec",

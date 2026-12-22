@@ -10,6 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from engine.compare import compare
 from reader.schema import FACT_NAMES
 from testset.fresh.specs import CASES, NS, ORDER
 from testset.hard_score import convert_hard_value, evaluate_hard_live_pair
@@ -67,6 +68,28 @@ def test_every_stated_fact_has_words_and_a_page() -> None:
                 continue
             assert found, (case["case_id"], fact)
             assert all(item["text"] and 1 <= item["page"] <= case["num_pages"] for item in found)
+
+
+def test_the_languages_disagree_only_where_the_form_says_which_one_counts() -> None:
+    assert any(spec.ar_en_disagree for spec in CASES)  # the ticket asks for it
+    for spec in CASES:
+        if spec.ar_en_disagree:
+            assert spec.form == "kuwait_visa20_scan", spec.case_id  # prints that the Arabic text prevails
+            assert spec.english and set(spec.ar_en_disagree) <= set(ORDER)
+
+
+def test_each_relation_label_is_what_the_comparison_finds() -> None:
+    for case_id, case in TRUTH.items():
+        readings = []
+        for values in (case["promise"], case["truth"]):
+            facts = [
+                asdict(convert_hard_value(fact, value, source_label=case_id, verbatim_promise_line=True))
+                for fact, value in values.items()
+            ]
+            readings.append({"facts": facts})
+        found = {row.get("change_direction") for row in compare(*readings)}
+        expected = "worse" if "worse" in found else "better" if "better" in found else "equal"
+        assert case["promise_relation"] == expected, (case_id, found)
 
 
 def test_total_pay_adds_up() -> None:
