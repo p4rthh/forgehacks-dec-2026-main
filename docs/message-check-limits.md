@@ -46,7 +46,9 @@ turn one into the other. It can still be wrong:
   left out. Each of these now ends as `no_signs_in_translation`, never `no_signs_found`.
 - **The model reads the original words,** so words dropped from the translation are still read by it, but for a
   picture it reads only what was read from the picture.
-- **A sign the model names but cannot quote** (one word, or words that are not in the message) is not shown; the
+- **What redaction removes is not read** by the model or Kariaa: link paths, and words mixing letters and digits,
+  also when a sentence is written that way on purpose.
+- **A sign the model names but cannot quote** (one word, words that are not in the message, or only removal markers) is not shown; the
   result is then "could not check" unless another sign was found.
 
 ## When an honest message ends as "could not check"

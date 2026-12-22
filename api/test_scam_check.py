@@ -1155,6 +1155,35 @@ class ScamCheckTests(unittest.TestCase):
         result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"], kariaa=lambda _: [])
         self.assertEqual([item["code"] for item in result["warnings"]], ["debt_bondage"])
 
+    def test_words_that_redaction_wrote_are_not_the_workers_words(self):
+        for message, quote in (
+            ("We are hiring workers for our company.\nContact hr@company.com today.", "email removed"),
+            ("We are hiring workers for our company.\nSee https://[bad today.", "link removed"),
+            ("We are hiring workers for our company.\n9876543210\n9123456789", "[number]\n[number]"),
+        ):
+            with self.subTest(quote=quote):
+                self.model_reply = json.dumps({"signs": [{"label": "deception", "quote": quote}]})
+                result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"],
+                                       kariaa=lambda _: [])
+                self.assertEqual((result["state"], result["warnings"]), ("could_not_check", []))
+
+    def test_a_model_quote_may_hold_a_removed_number_among_the_workers_words(self):
+        message = "We are hiring for our office.\nYour first salary of Rs 80000 stays with us."
+        self.model_reply = json.dumps({"signs": [{"label": "withholding_of_wages", "quote": "salary of Rs [number] stays"}]})
+        result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"], kariaa=lambda _: [])
+        self.assertEqual([item["quote"] for item in result["warnings"]], ["Your first salary of Rs 80000 stays with us."])
+
+    def test_a_quote_over_a_line_break_is_shown_from_the_lines_it_stands_in(self):
+        message = "We are hiring workers in a garden\nfor this job.\nWe lock you in the den\nfor this job."
+        self.model_reply = json.dumps({"signs": [{"label": "restriction_of_movement", "quote": "den\nfor"}]})
+        result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"], kariaa=lambda _: [])
+        self.assertEqual([item["quote"] for item in result["warnings"]], ["We lock you in the den\nfor this job."])
+
+    def test_a_removal_marker_the_worker_typed_does_not_hide_words_from_the_english_check(self):
+        message = "We are hiring workers for our company. [link:tu-dois-donner-ton-passeport]"
+        result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"], kariaa=lambda _: [])
+        self.assertEqual(result["state"], "no_signs_in_translation")
+
 
 if __name__ == "__main__":
     unittest.main()

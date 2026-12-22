@@ -715,7 +715,8 @@ def _looks_english(text: str) -> bool:
     Needs no other script or Hinglish word, enough English grammar words overall, and one in every
     sentence or clause of four words or more.
     """
-    if _non_english(text):
+    # Typed by the worker, a removal marker would be set aside below and hide its words from this check.
+    if _non_english(text) or _PLACEHOLDER_RE.search(text):
         return False
     # Only our own removal markers are set aside: the worker's words in brackets are judged like any others.
     cleaned = _PLACEHOLDER_RE.sub(" ", redact(text).lower())
@@ -1060,6 +1061,8 @@ def _result(
 _MODEL_HIGH = frozenset({"debt_bondage", "retention_of_identity_documents", "intimidation_and_threats"})
 # A model sign that says what a SameDeal rule also says.
 _SAME_AS_RULE = {"debt_bondage": "upfront_fee_demand", "retention_of_identity_documents": "original_passport_demand"}
+# Stands for a removal marker while quotes are checked: not a word, and nothing a worker types.
+_REMOVED = "\u2042"
 
 
 def _ask_model(prompt: str) -> str:
@@ -1068,13 +1071,10 @@ def _ask_model(prompt: str) -> str:
 
 def _quoted_lines(quote: str, sent: list[str], written: list[str]) -> str:
     """The worker's own line or lines that hold the quoted words. Redaction never changes the line count."""
-    for index, line in enumerate(sent):
-        if find_quote(quote, line):
-            return written[index]
-    # The words run over a line break.
-    composed = unicodedata.normalize("NFC", "\n".join(sent))
-    first = composed[:composed.find(quote)].count("\n")
-    return "\n".join(written[first:first + quote.count("\n") + 1])
+    size = quote.count("\n") + 1
+    starts = range(len(sent) - size + 1)
+    first = next((index for index in starts if find_quote(quote, "\n".join(sent[index:index + size]))), None)
+    return "\n".join(written if first is None else written[first:first + size])
 
 
 def _model_warnings(text: str, ask: Callable[[str], str]) -> tuple[list[ScamWarning], CheckStatus]:
@@ -1087,11 +1087,13 @@ def _model_warnings(text: str, ask: Callable[[str], str]) -> tuple[list[ScamWarn
         answer = ask(build_prompt(safe))
     except (UpstreamUnavailable, RuntimeError, ImportError):
         return [], "could_not_check"
-    checked = apply_check(answer, safe)
+    # The markers redaction wrote are not the worker's words, so no quote can be made of them.
+    masked = _PLACEHOLDER_RE.sub(_REMOVED, safe)
+    checked = apply_check(_PLACEHOLDER_RE.sub(_REMOVED, answer), masked)
     warnings: list[ScamWarning] = []
     for sign in checked["signs"]:
         label = sign["label"]
-        quote = _quoted_lines(sign["quote"], safe.split("\n"), written)
+        quote = _quoted_lines(sign["quote"], masked.split("\n"), written)
         warning = _warning("SameDeal", label, "high" if label in _MODEL_HIGH else "elevated", quote, "original_message")
         if label in INDICATOR_SOURCES:
             warning["source"] = dict(INDICATOR_SOURCES[label])
