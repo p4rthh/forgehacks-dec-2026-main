@@ -1,9 +1,13 @@
 """Privacy-preserving recruiter-message scam checks.
 
-Only a redacted English version of a message is ever sent to Kariaa.  Local
-rules deliberately run first and remain useful when consent is withheld or an
-upstream service is unavailable.  A picture is read and translated in one call,
-so the local rules can also run on the words as they were written.
+With consent, an AI model on Adaption reads the redacted message for warning
+signs and Kariaa gets a redacted English version of it.  SameDeal's word rules
+are the backup: they are all that runs without consent or when a service fails.
+A picture is read and translated in one call, so the model and the rules run on
+the words as they were written.
+
+A result says "no signs found" only for typed English that was checked as typed.
+Anything translated, and every picture, can lose words on the way.
 """
 
 from __future__ import annotations
@@ -21,6 +25,9 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from engine.warnings import INDICATOR_SOURCES
+from warning_model.check import apply_check, build_prompt, find_quote
+
 ADAPTION_MODEL = "qwen3.5-397b"
 _TRANSLATION_MARK = "TRANSLATION:"
 _READ_MARK = "READ:"
@@ -37,9 +44,12 @@ ILO_PASSPORT_SOURCE = {
 }
 
 NO_SIGNS_NOTICE = "No signs found does not mean this job is genuine or safe."
+NO_SIGNS_IN_TRANSLATION_NOTICE = (
+    "We spotted no signs in the translation, but parts may be missing. This does not mean the job is genuine or safe."
+)
 PRIVACY_NOTICE = (
     "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. "
-    "Names may remain in text sent to Kariaa. A picture is sent to Adaption as it is."
+    "Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is."
 )
 
 # Redaction works line by line, so no pattern here may cross a newline. \d covers Latin, Devanagari and Arabic digits.
@@ -228,10 +238,18 @@ def _warning(
     }
 
 
+State = Literal["signs_found", "no_signs_found", "no_signs_in_translation", "could_not_check"]
+CheckStatus = Literal["not_sent", "checked", "could_not_check"]
+
+
 class MessageCheckResult(TypedDict):
-    state: Literal["signs_found", "no_signs_found", "could_not_check"]
+    state: State
     consent_given: bool
-    kariaa_status: Literal["not_sent", "checked", "could_not_check"]
+    kariaa_status: CheckStatus
+    # The AI model's reading. "could_not_check": it failed, or named a sign it could not quote.
+    model_status: CheckStatus
+    # Not both of Kariaa and the model checked the message: only what is listed is known.
+    partial: bool
     warnings: list[ScamWarning]
     no_signs_notice: str
     privacy_notice: str
@@ -505,11 +523,6 @@ _FEE_REQUIRED_RE = re.compile(
     r"(?i)\b(?:required|compulsory|mandatory|applies|applicable|must|zaruri|zaroori)\b"
     r"|अनिवार्य|ज़रूरी|जरूरी"  # REVIEW
 )
-# "Visa fee applies and ticket is paid by the company" holds two statements; "mandatory and paid by" holds one.
-_REQUIREMENT_JOIN_RE = re.compile(
-    r"(?i)\b(applies|applicable|required|compulsory|mandatory)[ \t]+(?:and|while|whereas)"
-    r"(?=[ \t]+(?:(?:the|your|our)[ \t]+)?(?:visa|ticket|medical|food|accommodation|registration|processing)\b)"
-)
 # A requirement that ends its own statement, not an adjective such as "mandatory visa fee".
 _STATED_REQUIREMENT_RE = re.compile(
     r"(?i)\b(?:required|compulsory|mandatory|zaruri|zaroori)[ \t]+(?:hai|and)\b"
@@ -536,16 +549,12 @@ _FEE_KIND = (
 )
 # Only the things paid for, so "no fee to pay for the visa plus send 5000" keeps what follows.
 _PAID_FOR = r"(?:the[ \t]+|your[ \t]+|this[ \t]+)?(?:visa|ticket|medical|processing|registration|training|joining|job)\b(?:[ \t]+(?:processing[ \t]+)?(?:fees?|charges?)\b)?"
-_OWN_STATEMENT = (
-    r"(?!(?:(?:the|your)[ \t]+)?\w+(?:[ \t]+(?:processing[ \t]+)?(?:fees?|charges?))?[ \t]+"
-    r"(?:is|are|must|will|has|have|applies|mandatory|compulsory|required|rs\b|₹|\d))"
-)
 _NOT_PAYING_RE = re.compile(
     # "no medical fee or registration charges", and "no money to pay for your visa".
     r"(?i)\b(?:no|zero|nil|without(?:[ \t]+any)?|free[ \t]+of(?:[ \t]+any)?)[ \t]+" + _FEE_KIND
     + r"(?:[ \t]*(?:or|and|nor|/)[ \t]+" + _FEE_KIND + r")*"
     + r"(?:(?:[ \t]+(?:is|are|must|should|needs?|has|have|will|to|be))*[ \t]+(?:pay|paid|payable)\b"
-    + r"(?:[ \t]+(?:for|towards)[ \t]+" + _PAID_FOR + r"(?:[ \t]+(?:or|and|nor)[ \t]+" + _OWN_STATEMENT + _PAID_FOR + r")*)?)?"
+    + r"(?:[ \t]+(?:for|towards)[ \t]+" + _PAID_FOR + r"(?:[ \t]+(?:or|and|nor)[ \t]+" + _PAID_FOR + r")*)?)?"
     r"|\b(?:fees?|charges?)[ \t]+(?:is|are)[ \t]+(?:free|zero|nil)\b"
     r"|\bbina[ \t]+(?:kisi[ \t]+)?(?:fees?|charge|paise|paisa)\b"
     r"|\b(?:pays?|paying)[ \t]+nothing\b|\bnothing[ \t]+to[ \t]+pay\b"
@@ -581,7 +590,6 @@ _PAY_ADVICE_RE = re.compile(r"(?i)\b(?:illegal|unlawful|report|beware|fraud|scam
 _FEE_SEGMENT_RE = re.compile(
     r"(?i),(?!\d)|\b(?:aur|phir|warna|varna|nahi[ \t]+to|nahin[ \t]+to|except)\b"
     r"|\b(?:and|so|plus)\b(?=[ \t]+(?:(?:you|please|kindly|just|then|send|pay|wire|transfer|deposit)\b|(?:rs\b|₹)(?:[^,]|,(?=\d)){0,30}?\b(?:is|must|will)\b))"
-    r"|\band\b(?=[ \t]+(?:we\b|(?:[\w\-]+[ \t]+){0,3}(?:fees?|charges?|deposit)[ \t]+(?:is|are|of|must|will|applies|rs\b|₹|\d)))"
     r"|(?<![\u0900-\u097F])(?:और|फिर|वरना|नहीं[ \t]+तो)(?![\u0900-\u097F])"  # REVIEW
 )
 
@@ -602,10 +610,10 @@ _NEGATION_REACH = 4
 
 def _negates_paying(segment: str) -> bool:
     """A Hindi negation counts when money is just before it or an asking just after, not for "experience nahi chahiye"."""
-    threats = [threat.span() for threat in _UNPAID_THREAT_RE.finditer(segment)]
+    threat = _UNPAID_THREAT_RE.search(segment)
     for match in _HINDI_NEGATION_RE.finditer(segment):
         # "mat" and "na" only ever advise, also after "nahi mila to".
-        if threats and (re.match(r"(?i)nah|नहीं", match.group(0)) or any(start <= match.start() < end for start, end in threats)):  # REVIEW
+        if threat and (re.match(r"(?i)nah|नहीं", match.group(0)) or threat.start() <= match.start() < threat.end()):  # REVIEW
             continue
         before = " ".join(_COMMAND_RE.split(segment[max(0, match.start() - 120):match.start()])[-1].split()[-_NEGATION_REACH:])
         after = " ".join(segment[match.end():match.end() + 60].split()[:2])
@@ -613,7 +621,7 @@ def _negates_paying(segment: str) -> bool:
             return True
         if re.search(_MONEY_WORD, after, re.IGNORECASE) or _HAND_RE.search(after) or _PAY_RE.search(after):
             return True
-        ahead = " ".join(segment[match.end():match.end() + 60].split()[:6])
+        ahead = " ".join(segment[match.end():match.end() + 60].split()[:4])
         if _WILL_COST_RE.search(after) and (re.search(_MONEY_WORD, ahead, re.IGNORECASE) or _FEE_TOPIC_RE.search(ahead)):
             return True
     return False
@@ -670,8 +678,7 @@ def _fee_warnings(text: str, quote_source: QuoteSource) -> list[ScamWarning]:
         plain = re.sub(r"(?i)(\brs|\bno|रु)\.(?=[ \t]*\d)", r"\1 ", line.replace("’", "'"))
         verdicts = {
             _fee_segment_verdict(segment.strip())
-            for clause in _CLAUSE_RE.split(_REQUIREMENT_JOIN_RE.sub(r"\1 ,", plain))
-            for segment in _FEE_SEGMENT_RE.split(clause)
+            for clause in _CLAUSE_RE.split(plain) for segment in _FEE_SEGMENT_RE.split(clause)
         }
         if "demand" in verdicts:
             warnings.append(_warning("SameDeal", "upfront_fee_demand", "high", line, quote_source))
@@ -710,8 +717,9 @@ def _looks_english(text: str) -> bool:
     """
     if _non_english(text):
         return False
-    cleaned = re.sub(r"\[[^\]\n]*\]", " ", redact(text).lower())
-    clauses = [re.findall(r"[a-z']+", clause) for clause in re.split(r"[.!?;\n]+|,(?!\d)", cleaned)]
+    # Only our own removal markers are set aside: the worker's words in brackets are judged like any others.
+    cleaned = _PLACEHOLDER_RE.sub(" ", redact(text).lower())
+    clauses = [re.findall(r"[a-z']+", clause) for clause in re.split(r"[.!?;\n()\[\]{}]+|,(?!\d)", cleaned)]
     words = [word for clause in clauses for word in clause]
     known = sum(word in _ENGLISH_WORDS for word in words)
     return len(_ONLY_ENGLISH_WORDS.intersection(words)) >= 2 and known >= 0.15 * len(words) and all(
@@ -907,8 +915,6 @@ def translate_to_english(*, text: str | None = None, image: bytes | None = None,
         data_url = f"data:{image_mime};base64,{base64.b64encode(image).decode('ascii')}"
         return _read_picture_reply(_adaption_request([{"type": "text", "text": instruction}, {"type": "image_url", "image_url": {"url": data_url}}]))
     assert text is not None
-    if _looks_english(text):
-        return text
     safe = redact(text)
     # The mark is asked for last: asked for first, the model once left it off, or answered NO_MESSAGE.
     instruction = (
@@ -1025,13 +1031,84 @@ def _kariaa_warning(
 
 
 def _result(
-    state: Literal["signs_found", "no_signs_found", "could_not_check"], consent: bool,
-    status: Literal["not_sent", "checked", "could_not_check"], warnings: list[ScamWarning],
+    warnings: list[ScamWarning], consent: bool, kariaa_status: CheckStatus, model_status: CheckStatus,
+    *, as_typed: bool = False, failed: bool = False,
 ) -> MessageCheckResult:
+    """The one place that decides the state.
+
+    "no_signs_found" needs as_typed, which check_message takes from the worker's own input before any model is
+    asked, so no reply from a model can produce it for a translation or a picture.
+    """
+    partial = kariaa_status != "checked" or model_status != "checked"
+    state: State
+    if failed:
+        state = "could_not_check"
+    elif any(warning["kind"] == "warning_sign" for warning in warnings):
+        state = "signs_found"
+    elif partial:
+        state = "could_not_check"
+    else:
+        state = "no_signs_found" if as_typed else "no_signs_in_translation"
     return {
-        "state": state, "consent_given": consent, "kariaa_status": status, "warnings": warnings,
-        "no_signs_notice": NO_SIGNS_NOTICE, "privacy_notice": PRIVACY_NOTICE,
+        "state": state, "consent_given": consent, "kariaa_status": kariaa_status, "model_status": model_status,
+        "partial": partial, "warnings": warnings, "privacy_notice": PRIVACY_NOTICE,
+        "no_signs_notice": NO_SIGNS_IN_TRANSLATION_NOTICE if state == "no_signs_in_translation" else NO_SIGNS_NOTICE,
     }
+
+
+# --- The model's reading. It only picks labels and quotes; the worker never sees anything it wrote. ---
+_MODEL_HIGH = frozenset({"debt_bondage", "retention_of_identity_documents", "intimidation_and_threats"})
+# A model sign that says what a SameDeal rule also says.
+_SAME_AS_RULE = {"debt_bondage": "upfront_fee_demand", "retention_of_identity_documents": "original_passport_demand"}
+
+
+def _ask_model(prompt: str) -> str:
+    return _adaption_request([{"type": "text", "text": prompt}])
+
+
+def _quoted_lines(quote: str, sent: list[str], written: list[str]) -> str:
+    """The worker's own line or lines that hold the quoted words. Redaction never changes the line count."""
+    for index, line in enumerate(sent):
+        if find_quote(quote, line):
+            return written[index]
+    # The words run over a line break.
+    composed = unicodedata.normalize("NFC", "\n".join(sent))
+    first = composed[:composed.find(quote)].count("\n")
+    return "\n".join(written[first:first + quote.count("\n") + 1])
+
+
+def _model_warnings(text: str, ask: Callable[[str], str]) -> tuple[list[ScamWarning], CheckStatus]:
+    """Signs the model sees in the redacted message. A sign counts only when plain code finds its quote there."""
+    written = _lines(text)
+    if not written or len(text) > MAX_KARIAA_TEXT:
+        return [], "not_sent"
+    safe = redact("\n".join(written))
+    try:
+        answer = ask(build_prompt(safe))
+    except (UpstreamUnavailable, RuntimeError, ImportError):
+        return [], "could_not_check"
+    checked = apply_check(answer, safe)
+    warnings: list[ScamWarning] = []
+    for sign in checked["signs"]:
+        label = sign["label"]
+        quote = _quoted_lines(sign["quote"], safe.split("\n"), written)
+        warning = _warning("SameDeal", label, "high" if label in _MODEL_HIGH else "elevated", quote, "original_message")
+        if label in INDICATOR_SOURCES:
+            warning["source"] = dict(INDICATOR_SOURCES[label])
+        if warning not in warnings:
+            warnings.append(warning)
+    # A sign it could not quote was still seen by it, so the reading is not a clean one.
+    complete = checked["state"] == "checked" and not checked["dropped"]
+    return warnings, "checked" if complete else "could_not_check"
+
+
+def _combined(rules: list[ScamWarning], model: list[ScamWarning]) -> list[ScamWarning]:
+    """One line is not reported twice for the same thing."""
+    shown = {(warning["code"], warning["quote"]) for warning in rules}
+    model = [sign for sign in model if (_SAME_AS_RULE.get(sign["code"]), sign["quote"]) not in shown]
+    # A model sign says more than "check this line".
+    soft = {(_SOFT_FORM.get(_SAME_AS_RULE.get(sign["code"], "")), sign["quote"]) for sign in model}
+    return [warning for warning in rules if (warning["code"], warning["quote"]) not in soft] + model
 
 
 def check_message(
@@ -1042,24 +1119,30 @@ def check_message(
     image_mime: str | None = None,
     translator: Callable[..., str | PictureText] = translate_to_english,
     kariaa: Callable[[str], list[KariaaSignal]] = check_kariaa,
+    model: Callable[[str], str] | None = None,
     fixture_mode: bool = False,
 ) -> MessageCheckResult:
-    """Return local warnings plus Kariaa results only after explicit consent."""
+    """Return local warnings, plus the model's and Kariaa's signs only after explicit consent."""
     consent = consent is True
     if fixture_mode or not consent:
-        warnings = local_warnings(original_text, original_text)
-        # Two local rules are not a check: with nothing found, they cannot say "no signs found".
-        return _result("signs_found" if warnings else "could_not_check", consent, "not_sent", warnings)
+        return _result(local_warnings(original_text, original_text), consent, "not_sent", "not_sent")
+    ask = model or _ask_model
+    as_typed = image is None and _looks_english(original_text)
     try:
         if len(original_text) > MAX_KARIAA_TEXT:
             raise UpstreamUnavailable
-        english = translator(text=None if image is not None else original_text, image=image, image_mime=image_mime)
+        english = original_text if as_typed else translator(
+            text=None if image is not None else original_text, image=image, image_mime=image_mime,
+        )
     except (UpstreamUnavailable, RuntimeError, ImportError) as exc:
         written = getattr(exc, "read", "") or original_text
-        return _result("could_not_check", consent, "not_sent", local_warnings(written, written))
-    # For a picture, the local rules and the quotes use the words that were read from it.
+        found, model_status = _model_warnings(written, ask)
+        warnings = _combined(local_warnings(written, written), found)
+        return _result(warnings, consent, "not_sent", model_status, failed=True)
+    # For a picture, the model, the local rules and the quotes use the words that were read from it.
     written, english_text = english if isinstance(english, PictureText) else (original_text, english)
-    warnings = local_warnings(written, english_text)
+    found, model_status = _model_warnings(written, ask)
+    warnings = _combined(local_warnings(written, english_text), found)
     lines = _lines(english_text)
     # Single spaces, so that the offsets in Kariaa's excerpt match what was sent.
     sent_lines = [" ".join(line.split()) for line in redact("\n".join(lines)).split("\n")]
@@ -1067,10 +1150,9 @@ def check_message(
     try:
         signals = kariaa("\n".join(sent_lines))
     except UpstreamUnavailable:
-        return _result("could_not_check", consent, "could_not_check", warnings)
+        return _result(warnings, consent, "could_not_check", model_status, failed=True)
     # Kariaa's fee sign says more than "check this line".
     if any(signal.code == "upfront_fee" for signal in signals):
         warnings = [warning for warning in warnings if warning["code"] != "fee_line_to_check"]
     warnings.extend(_kariaa_warning(signal, lines, sent_lines, quote_source) for signal in signals)
-    signs = any(warning["kind"] == "warning_sign" for warning in warnings)
-    return _result("signs_found" if signs else "no_signs_found", consent, "checked", warnings)
+    return _result(warnings, consent, "checked", model_status, as_typed=as_typed)

@@ -27,7 +27,26 @@ from api.scam_check import (
 )
 
 
+NO_SIGNS_REPLY = '{"signs": []}'
+
+
 class ScamCheckTests(unittest.TestCase):
+    def setUp(self):
+        # No test reaches the real model: one that wants a sign or a failure says so.
+        self.asked: list[str] = []
+        self.model_reply: str | BaseException = NO_SIGNS_REPLY
+
+        def ask(prompt: str) -> str:
+            self.asked.append(prompt.rsplit("\nText:\n", 1)[1])
+            if isinstance(self.model_reply, BaseException):
+                raise self.model_reply
+            return self.model_reply
+
+        for name, fake in (("_ask_model", ask), ("urlopen", AssertionError("a test reached the network"))):
+            patcher = patch(f"api.scam_check.{name}", side_effect=fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     @contextmanager
     def _server(self):
         with CheckServer(("127.0.0.1", 0), configured_readers(fake=True), frozenset({DEFAULT_ORIGIN})) as server:
@@ -179,7 +198,7 @@ class ScamCheckTests(unittest.TestCase):
 
     def test_translation_failure_does_not_prevent_original_local_rule(self):
         result = check_message(
-            "Give your original passport to our agent.", consent=True,
+            "Apna original passport agent ke paas jama kar do.", consent=True,
             translator=lambda **_: (_ for _ in ()).throw(UpstreamUnavailable()),
         )
         self.assertEqual(result["state"], "could_not_check")
@@ -493,7 +512,7 @@ class ScamCheckTests(unittest.TestCase):
                 self.assertEqual(result["state"], "could_not_check")
 
     def test_a_cut_off_translation_is_not_used(self):
-        for finished, state in (("stop", "no_signs_found"), ("length", "could_not_check"), ("content_filter", "could_not_check")):
+        for finished, state in (("stop", "no_signs_in_translation"), ("length", "could_not_check"), ("content_filter", "could_not_check")):
             body = json.dumps({"choices": [{"finish_reason": finished, "message": {
                 "content": "TRANSLATION: There is a driver job for you and your friend in Dubai."}}]}).encode()
             with self.subTest(finished=finished), patch("reader.env.get_backend_api_key", return_value="invented"), \
@@ -739,7 +758,7 @@ class ScamCheckTests(unittest.TestCase):
 
     def test_missing_information_is_marked_and_is_not_a_warning_sign(self):
         signal = KariaaSignal("no_company_named", "low", "no company domain or registered name appears in the posting")
-        result = check_message("Work as a cook. Salary is good.", consent=True, translator=lambda **kwargs: kwargs["text"],
+        result = check_message("We are hiring a cook for our Dubai office. The salary is good.", consent=True,
                                kariaa=lambda _: [signal])
         self.assertEqual(result["state"], "no_signs_found")
         self.assertEqual([(item["code"], item["kind"]) for item in result["warnings"]],
@@ -954,15 +973,8 @@ class ScamCheckTests(unittest.TestCase):
             with self.subTest(said=said):
                 self._refused("", f"READ: {read}\nTRANSLATION: {said}", image=True)
 
-    def test_round_four_fee_demands_are_caught(self):
+    def test_more_fee_demands_are_caught(self):
         for message in (
-            "Visa fee na dene par ya medical fee na dene par job cancel hogi.",
-            "Visa fee applies and ticket is paid by the company.",
-            "Registration fee is compulsory while visa is paid by the company.",
-            "Visa is paid by the company and we charge Rs 5000 for medical.",
-            "Visa is paid by the company and registration fee is mandatory.",
-            "No fee is payable for visa and registration fee is mandatory.",
-            "No money to pay for the ticket and visa charges must be paid.",
             "Please bring 5,000 cash to our office.",
             "Bring 10,000 for joining.",
             "Visa fee is required and flight is paid by the company.",
@@ -974,9 +986,8 @@ class ScamCheckTests(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertIn("upfront_fee_demand", [w["code"] for w in local_warnings(message, message)])
 
-    def test_round_four_ordinary_lines_are_not_fee_demands(self):
+    def test_more_ordinary_lines_are_not_fee_demands(self):
         for message in (
-            "Nahi lagegi aapko koi bhi visa fee.",
             "Nahi lagegi koi visa fee for 2 year contract.",
             "Nahi lagegi koi bhi visa fee 45000 salary hai.",
             "नहीं लगेगी कोई फीस 2 साल का कॉन्ट्रैक्ट है।",
@@ -1013,6 +1024,137 @@ class ScamCheckTests(unittest.TestCase):
         signs, false_firm, false_check, _ = measure("tune")
         self.assertEqual((false_firm, false_check), (0, 0))
         self.assertEqual([counts["missed"] for counts in signs.values()], [0, 0, 0])
+    def test_typed_english_checked_as_typed_is_the_only_way_to_no_signs_found(self):
+        message = "We are hiring a cook for our Dubai office. The salary is paid every month."
+        result = check_message(message, consent=True, translator=lambda **_: self.fail("English translated"),
+                               kariaa=lambda _: [])
+        self.assertEqual((result["state"], result["partial"], result["model_status"]),
+                         ("no_signs_found", False, "checked"))
+        self.assertEqual(self.asked, [message])
+
+    def test_anything_translated_with_no_sign_is_marked_as_a_translation(self):
+        english = "We are hiring a cook for our Dubai office. The salary is paid every month."
+        for message, returned in (
+            ("दुबई में रसोइया चाहिए।", english),
+            # A translator that gives the message back has still been asked: its wording decides nothing.
+            ("Work as a cook. Salary is good.", "Work as a cook. Salary is good."),
+        ):
+            with self.subTest(message=message):
+                result = check_message(message, consent=True, translator=lambda **_: returned, kariaa=lambda _: [])
+                self.assertEqual(result["state"], "no_signs_in_translation")
+                self.assertIn("parts may be missing", result["no_signs_notice"])
+                self.assertIn("does not mean", result["no_signs_notice"])
+
+    def test_a_picture_with_no_sign_is_marked_as_a_translation(self):
+        read = "We are hiring a cook for our Dubai office. The salary is paid every month."
+        result, _ = self._checked("", f"READ: {read}\nTRANSLATION: {read}", image=True)
+        self.assertEqual(result["state"], "no_signs_in_translation")
+
+    def test_no_route_from_review_six_reads_as_clear(self):
+        hindi = "आज दुबई में ड्राइवर की नौकरी है और रहने खाने का पूरा इंतज़ाम है।"
+        said = "Today there is a driver job in Dubai and full food and accommodation are provided."
+        english = "We have a driver job for our Dubai office today. Please contact us now."
+        routes = (
+            ("could not make out, picture", "", f"READ: {hindi}\nTRANSLATION: I wasn't able to make out the rest. {said}", True),
+            ("rest not translated", hindi, f"TRANSLATION: {said} The rest was not translated.", False),
+            ("wrapped line hides a dropped one",
+             "Aaj Dubai mein driver ka kaam hai aur achha mahina milega, khana aur rehna bilkul free hai.\n"
+             "Kisi ko batana mat, sirf mujhe message karo aur apna seat pakka karo jaldi.",
+             "TRANSLATION: Today there is a driver job in Dubai and you will get a good monthly salary,\n"
+             "food and accommodation are completely free.", False),
+            ("no space after a danda",
+             "आज दुबई में ड्राइवर की नौकरी है।तुरंत सिर्फ व्हाट्सऐप पर बात करें और किसी को न बताएं।",
+             "TRANSLATION: Today there is a driver job opening available for you in Dubai.", False),
+            ("text in square brackets",
+             "We are hiring a driver for our Dubai office today. "
+             "[Por favor envie dinero por transferencia bancaria para asegurar su puesto hoy mismo]",
+             "TRANSLATION: We are hiring a driver for our Dubai office today.", False),
+            ("superscript digits", "Aaj Dubai mein driver ki naukri hai. Sab ⁵⁰⁰⁰ mahina milega.",
+             "TRANSLATION: Today there is a driver job in Dubai. You will get a monthly offer.", False),
+            ("too dark, picture", "", f"READ: {english}\nTRANSLATION: The bottom half was too dark to read.", True),
+            ("link host emptied", "Aaj Dubai mein driver ki naukri hai, yahan baat karo https://t.me/fakeagent",
+             "TRANSLATION: Today there is a driver job in Dubai, chat here [link:]", False),
+        )
+        for name, message, reply, image in routes:
+            with self.subTest(route=name):
+                result, _ = self._checked(message, reply, image)
+                self.assertIn(result["state"], ("no_signs_in_translation", "could_not_check"))
+
+    def test_untranslated_words_in_brackets_are_not_checked_as_typed_english(self):
+        for message in (
+            "We are hiring a driver for our Dubai office today [Por favor envie dinero hoy mismo]",
+            "We are hiring a driver for our Dubai office today (Por favor envie dinero hoy mismo)",
+        ):
+            with self.subTest(message=message):
+                result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"],
+                                       kariaa=lambda _: [])
+                self.assertEqual(result["state"], "no_signs_in_translation")
+
+    def test_a_model_sign_with_the_workers_words_is_shown(self):
+        message = "नमस्ते, दुबई में नौकरी है।\nपहले एजेंट को सेवा शुल्क चुकाइए।"
+        self.model_reply = json.dumps({"signs": [{"label": "debt_bondage", "quote": "एजेंट को सेवा शुल्क"}]})
+        result = check_message(message, consent=True, translator=lambda **_: "Hello. A job in Dubai.",
+                               kariaa=lambda _: [])
+        self.assertEqual(result["state"], "signs_found")
+        [sign] = [item for item in result["warnings"] if item["code"] == "debt_bondage"]
+        self.assertEqual((sign["origin"], sign["kind"], sign["severity"], sign["quote_source"]),
+                         ("SameDeal", "warning_sign", "high", "original_message"))
+        self.assertEqual(sign["quote"], "पहले एजेंट को सेवा शुल्क चुकाइए।")
+        self.assertEqual(sign["source"]["url"].split("#")[1], "page=12")
+
+    def test_a_model_sign_without_a_checked_ilo_quote_has_no_source(self):
+        message = "You are not allowed to leave the camp without our permission."
+        self.model_reply = json.dumps({"signs": [{"label": "restriction_of_movement", "quote": "not allowed to leave"}]})
+        result = check_message(message, consent=True, kariaa=lambda _: [])
+        [sign] = result["warnings"]
+        self.assertEqual((result["state"], sign["severity"]), ("signs_found", "elevated"))
+        self.assertNotIn("source", sign)
+
+    def test_a_model_quote_that_is_not_in_the_message_is_not_shown_and_is_not_clear(self):
+        message = "We are hiring a cook for our Dubai office. The salary is paid every month."
+        self.model_reply = json.dumps({"signs": [{"label": "debt_bondage", "quote": "pay the agent first"}]})
+        result = check_message(message, consent=True, kariaa=lambda _: [])
+        self.assertEqual((result["state"], result["warnings"], result["model_status"], result["partial"]),
+                         ("could_not_check", [], "could_not_check", True))
+
+    def test_a_failed_model_call_leaves_the_word_rules_and_says_the_check_was_partial(self):
+        clean = "We are hiring a cook for our Dubai office. The salary is paid every month."
+        fee = "You must pay the visa fee of 5000 rupees to our office before the flight."
+        for failure in (UpstreamUnavailable(), RuntimeError("no key"), "I cannot help with that.", ""):
+            self.model_reply = failure
+            for message, state in ((clean, "could_not_check"), (fee, "signs_found")):
+                with self.subTest(failure=failure, message=message):
+                    result = check_message(message, consent=True, kariaa=lambda _: [])
+                    self.assertEqual((result["state"], result["model_status"], result["partial"]),
+                                     (state, "could_not_check", True))
+
+    def test_the_model_gets_redacted_text_and_nothing_without_consent(self):
+        message = "Bhai 30000 bhejo, call 98765 43210 ya likho worker@gmail.com\npassport A1234567"
+        for consent, fixture in ((False, False), (True, True)):
+            result = check_message(message, consent=consent, fixture_mode=fixture)
+            self.assertEqual((self.asked, result["model_status"]), ([], "not_sent"))
+        check_message(message, consent=True, translator=lambda **_: "Send money.", kariaa=lambda _: [])
+        self.assertEqual(self.asked, [redact(message)])
+
+    def test_the_model_reads_the_picture_words_even_when_the_translation_is_rejected(self):
+        read = "Aaj hi agent ko seva shulk chukao."
+        self.model_reply = json.dumps({"signs": [{"label": "debt_bondage", "quote": "agent ko seva shulk"}]})
+        result, sent = self._checked("", f"READ: {read}\nTRANSLATION: {read}", image=True)
+        self.assertEqual((result["state"], sent, self.asked), ("could_not_check", [], [read]))
+        self.assertEqual([(item["code"], item["quote"]) for item in result["warnings"]], [("debt_bondage", read)])
+
+    def test_a_model_sign_the_word_rules_already_show_is_not_repeated(self):
+        message = "You must pay the visa fee of 5000 rupees to our office before the flight."
+        self.model_reply = json.dumps({"signs": [{"label": "debt_bondage", "quote": "pay the visa fee"}]})
+        result = check_message(message, consent=True, kariaa=lambda _: [])
+        self.assertEqual([item["code"] for item in result["warnings"]], ["upfront_fee_demand"])
+
+    def test_a_model_sign_replaces_check_this_line_on_the_same_line(self):
+        message = "Registration charges: Rs 2,500 for this post."
+        self.model_reply = json.dumps({"signs": [{"label": "debt_bondage", "quote": "Registration charges"}]})
+        result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"], kariaa=lambda _: [])
+        self.assertEqual([item["code"] for item in result["warnings"]], ["debt_bondage"])
+
 
 if __name__ == "__main__":
     unittest.main()

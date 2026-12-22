@@ -6,7 +6,7 @@ Use these strings when the recruiter-message check screen is designed.
 
 **Check this message for warning signs?** If you agree, SameDeal sends your message to two outside services.
 
-- **Adaption** receives a picture exactly as it is, with nothing removed, to read it and put it into English. It also receives a typed message that we cannot tell is English (for example Hindi or Hinglish), with the items below removed.
+- **Adaption** runs the AI models. It receives a picture exactly as it is, with nothing removed, to read it and put it into English. It receives every typed message, with the items below removed, to look for warning signs and, if we cannot tell it is English (for example Hindi or Hinglish), to put it into English.
 - **Kariaa** receives the English words to look for warning signs.
 
 Before any typed words are sent, we remove email addresses, everything in a link except the website name, every number of five digits or more, and codes that mix letters and digits. That includes pay and fee amounts: Kariaa sees words such as "fee" but not the figure.
@@ -21,12 +21,14 @@ Note under the second button: SameDeal's own rules look only for three signs: be
 
 - `signs_found`: **Things to check in this message**
 - `no_signs_found`: **No signs found in this message**
+- `no_signs_in_translation`: **We spotted no signs in the translation, but parts may be missing**
 - `could_not_check`: **We could not check this message fully**
 
 ## Under every result
 
-- Always show `privacy_notice`: **Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Kariaa. A picture is sent to Adaption as it is.**
-- For an empty result, always show `no_signs_notice`: **No signs found does not mean this job is genuine or safe.**
+- Always show `privacy_notice`: **Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.**
+- For an empty result, always show `no_signs_notice`. It is **No signs found does not mean this job is genuine or safe.**, or for `no_signs_in_translation` **We spotted no signs in the translation, but parts may be missing. This does not mean the job is genuine or safe.**
+- When `consent_given` is true and `model_status` is `could_not_check`, add: **This check was only partial: our AI model could not check this message.**
 - When `kariaa_status` is `not_sent`, add: **Only SameDeal's own rules ran. Nothing was checked by Kariaa.**
 - When `kariaa_status` is `not_sent` and `consent_given` is true, also add: **Your message may already have been sent to Adaption to put it into English.**
 - When `kariaa_status` is `could_not_check`, add: **Kariaa could not check this message, so this is not a complete check. SameDeal's own rules are below.**
@@ -46,6 +48,14 @@ Note under the second button: SameDeal's own rules look only for three signs: be
 | `upfront_fee_demand` | You are asked to pay money. |
 | `fee_line_to_check` | Check this line about a payment. |
 | `personal_email_address` | The message uses a personal email address. |
+| `debt_bondage` | You may have to pay money or repay a debt. |
+| `retention_of_identity_documents` | Someone else may keep your passport or ID. |
+| `withholding_of_wages` | Some of your pay may be held back or cut. |
+| `excessive_overtime` | The hours or days off look very heavy. |
+| `restriction_of_movement` | You may not be free to go out or go home. |
+| `isolation` | You may be cut off from your family or other people. |
+| `intimidation_and_threats` | The message threatens you. |
+| `deception` | The real job or terms may differ from what is shown. |
 | `upfront_fee` | You are asked to pay money first. |
 | `urgency_pressure` | You are being rushed. |
 | `no_company_named` | No company name or website was found. |

@@ -1,11 +1,13 @@
 # Message check: known limits
 
-The rules here are word patterns and word lists. They do not understand a sentence. The items below are
-known and were not chased one phrase at a time.
+With consent, an AI model reads the message for warning signs and Kariaa checks an English version of it. The
+word rules are the backup. The model can miss a sign or see one that is not there, and the rules are word
+patterns that do not understand a sentence. The items below are known and were not chased one phrase at a time.
 
 ## What can still leave the server
 
-- **Pictures** go to Adaption exactly as they are. The text read from them is redacted before Kariaa.
+- **With consent, every message goes to Adaption**, typed English included, so the model can read it. Typed text is
+  redacted first. **Pictures** go exactly as they are; the text read from them is redacted before the model and Kariaa.
 - **Names, addresses, usernames and handles** are not removed.
 - **Numbers under five digits** stay, unless they sit in a word with letters or beside a single letter or a few
   capitals. So "A/C no. 4821" and "PAN no. 1234" keep their four digits.
@@ -19,35 +21,42 @@ known and were not chased one phrase at a time.
 
 ## What the redaction costs
 
-- Kariaa no longer sees any amount of five digits or more, or money written against its currency ("Rs5000").
+- The model and Kariaa see no amount of five digits or more, or money written against its currency ("Rs5000").
   The fee rule reads the full text, so it does.
 - Words such as "12-hour" or "24x7" mix letters and digits, so they are removed.
 - Nearby figures join into one number ("2026, 12" is six digits), so some harmless ones are removed.
 - A translated quote shows `[number]` where a number was removed.
 
-## When a check can still be incomplete and look complete
+## What "no signs found" covers
 
-"No signs found" means that nothing was found in the English that reached Kariaa and by SameDeal's own rules.
-The reply checks catch an unmarked, short, echoed, visibly untranslated reply, one with fewer lines or sentences,
-one missing a digit or a removal marker, and one that says part was not read, but:
+`no_signs_found` is only for typed text that passed the strict English check and was checked as typed. Anything
+translated, and every picture, ends as `no_signs_in_translation` instead: "we spotted no signs in the
+translation, but parts may be missing". That is decided from where the text came from, so no reply of a model can
+turn one into the other. It can still be wrong:
 
-- **A wrong translation** that reads well cannot be detected. A message can also contain instructions aimed at
-  the translator.
-- **Part of a sentence dropped** passes when the rest is long enough, no digit goes with it and it is not a plain
-  copy of one end of the message.
-- **A few words left untranslated** pass if there is only one in small letters, or if they are capitalised like
-  names, in a message that is otherwise Hindi or Hinglish.
-- **A message mixing English with another language** in Latin letters can pass as English and reach Kariaa
-  untranslated, when every clause of four words or more has an English grammar word.
-- **A picture read only in part** cannot be detected unless the reader says so.
-- **Other languages** are not supported. Most end as "could not check".
+- **The model misses a sign** that Kariaa and the rules also miss. The message can contain instructions aimed at
+  the model; it is told to ignore them, and nothing proves it does.
+- **A message mixing English with another language** in Latin letters can pass the English check, when every clause
+  of four words or more has an English grammar word. The model reads the words as typed, but Kariaa gets them
+  untranslated.
+- **A translation or a picture reading can drop or change words.** The reply checks reject an unmarked, short,
+  echoed or visibly untranslated reply, one with fewer lines or sentences, and one missing a digit or a removal
+  marker. They do not catch everything, including a reply that says in its own words that part was not read, a
+  wrapped line that hides a dropped one, a missing space after "।", superscript digits, or a link's website name
+  left out. Each of these now ends as `no_signs_in_translation`, never `no_signs_found`.
+- **The model reads the original words,** so words dropped from the translation are still read by it, but for a
+  picture it reads only what was read from the picture.
+- **A sign the model names but cannot quote** (one word, or words that are not in the message) is not shown; the
+  result is then "could not check" unless another sign was found.
 
 ## When an honest message ends as "could not check"
 
-- **Adaption is busy** (HTTP 429) or down. The worker sees "We could not check this message fully", SameDeal's own
-  findings for typed text, and that nothing was checked by Kariaa. There is no automatic retry.
-- **English that the strict check does not recognise** is sent to the translator. An unchanged reply goes on only if
-  every word is in a short list of job-message and place words, so one unlisted word stops it. Names of people and
+- **Adaption is busy** (HTTP 429) or down. A typed English message still reaches Kariaa, and ends as "could not
+  check" only when nothing is found. Anything that needs translating, and every picture, ends as "could not check"
+  with SameDeal's own findings for typed text. There is no automatic retry.
+- **English that the strict check does not recognise** is sent to the translator, and can then end no better than
+  `no_signs_in_translation`. An unchanged reply goes on only if every word is in a short list of job-message and
+  place words, so one unlisted word stops it. Names of people and
   companies are not allowed for: "Invented Coral Trading LLC is hiring two welders in Muscat." ends this way.
 - **Full stops in short forms are counted as sentence ends.** "Duty 9 a.m. to 5 p.m." translated as "Duty 9 am to
   5 pm" looks as if sentences were lost. The same happens with "रु. 2500" turned into "Rs. 2500".
@@ -60,10 +69,11 @@ one missing a digit or a removal marker, and one that says part was not read, bu
 - Redaction treats a short Hindi word as a code letter, so an amount such as "के 2000" is blanked in typed text
   although it is under five digits.
 
-## Without Kariaa
+## Without the model or Kariaa
 
-Only SameDeal's three rules run (being asked to pay, original passport, personal email). When they find nothing
-the result is "could not check", never "no signs found". Without consent a picture is not read at all.
+Without consent only SameDeal's three rules run (being asked to pay, original passport, personal email), and a
+picture is not read at all. When they find nothing the result is "could not check", never a no-signs state. The
+same happens when the model call or Kariaa fails and nothing was found.
 
 ## Fee rule
 
@@ -73,12 +83,15 @@ the result is "could not check", never "no signs found". Without consent a pictu
 - Advice and threats in Hindi word orders it does not know can be read the wrong way round.
 - "Visa is paid by the company after the visa fee is approved" gives a soft flag, and "All visa fees are paid by
   the company if any charges are applicable" a firm one.
-- **Missed after "no fee":** a second demand joined by "and" whose verb the rule does not expect is taken as part
-  of the denial: "No fee is payable for visa and ticket charges should be paid."
+- **Missed after "no fee" or "the company pays":** a second demand in the same sentence is often taken as part of
+  it: "No fee is payable for visa and registration fee is mandatory.", "No money to pay for the ticket and visa
+  charges must be paid.", "Visa is paid by the company and we charge Rs 5000 for medical.", "Visa fee applies and
+  ticket is paid by the company."
+- **Missed: two threats in one breath:** "Visa fee na dene par ya medical fee na dene par job cancel hogi."
+- The word-rule patches for those cases were removed when the model reading was added.
 - **Missed: "nahi lagega" before a sum:** "Nahi lagega zyada kharcha bas 5000 visa fee deni hai."
 - **Flagged though the company pays:** "Visa fee is mandatory and paid by the company."
 - **Flagged though nothing is asked:** "No visa fee and medical fee are required."
-- **Flagged because one statement is read as two:** "All fees applicable and medical are paid by the company."
 - **Flagged though it is the worker's own shopping:** "Please bring 1500 for your own bus and food."
 - A demand spread over two sentences, or one that names no money ("bring what we discussed"), is missed.
 
@@ -121,6 +134,8 @@ Still wrong on the set:
 
 ## Not covered
 
-- No urgency, chat-only, interview or company rule of SameDeal's own: those signs come only from Kariaa, which
-  misses some of them in translated text.
+- No urgency, chat-only, interview or company check of SameDeal's own: the model is asked only for the eight
+  forced-labour signs, so those come only from Kariaa, which misses some of them in translated text.
+- The model was measured on 120 invented items (111 exactly right, see `warning_model/results.md`), not on real
+  messages. It does not look for a personal email address; the rule does.
 - The Hindi wording in the code is marked `REVIEW` until a person has checked it.

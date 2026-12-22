@@ -15,13 +15,13 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 
 7. **No legal advice, and no verdict words about a contract, job or recruiter ("legal", "illegal", "safe", "scam", "fraud").** We show differences and sources; we cannot judge them. Code: [`receipt/test_summary.py`](../receipt/test_summary.py) checks the take-away summary. Source: [#2], [#15].
 8. **"No differences" and "no signs found" never mean safe, and say so.** Only some terms and signs are checked. Code: `clean_note` in [`receipt/summary.py`](../receipt/summary.py), `NO_SIGNS_NOTICE` in [`api/scam_check.py`](../api/scam_check.py). Source: [#15], [#10].
-9. **"No signs found" appears only after Kariaa, the outside scam-check service, has checked the message.** Our local rules alone are not a check. Code: `check_message` in [`api/scam_check.py`](../api/scam_check.py). Source: [#10], [limits].
-10. **A warning sign names its published source and is something to check, not proof.** Code: [`engine/warnings.py`](../engine/warnings.py). Source: [#2], [#15].
+9. **"No signs found" appears only for typed English that an AI model and Kariaa, the outside scam-check service, both checked as typed.** Anything translated, and every picture, says instead that no signs were spotted in the translation and parts may be missing, because words can be lost on the way. Our local rules alone are not a check. Code: `_result` in [`api/scam_check.py`](../api/scam_check.py). Source: [#10], [#29] (open), [limits].
+10. **A warning sign names its published source and is something to check, not proof.** An AI model's sign in a recruiter message counts only when plain code finds its quoted words in the message, and the model writes nothing the worker sees. Code: [`engine/warnings.py`](../engine/warnings.py), `_model_warnings` in [`api/scam_check.py`](../api/scam_check.py). Source: [#2], [#15], [#29] (open).
 
 ## Privacy
 
 11. **A recruiter's message goes to no outside service without consent.** It is the worker's private message. Code: `check_message` in [`api/scam_check.py`](../api/scam_check.py). Source: [#10].
-12. **Typed text is redacted before it leaves; only redacted text reaches Kariaa.** Redaction removes emails, link paths and queries, words mixing letters and digits, and numbers of five or more digits. Names can remain, and a picture goes to Adaption (our AI model provider) as it is; every message-check result says so. Code: `redact` in [`api/scam_check.py`](../api/scam_check.py). Source: [API], [limits].
+12. **Typed text is redacted before it leaves, to Adaption or to Kariaa.** Redaction removes emails, link paths and queries, words mixing letters and digits, and numbers of five or more digits. Names can remain, and a picture goes to Adaption (our AI model provider) as it is; every message-check result says so. Code: `redact` in [`api/scam_check.py`](../api/scam_check.py). Source: [API], [limits].
 13. **The similar-jobs lookup sends Kariaa only an English job title and a place.** No name or employer. Code: [`api/job_market.py`](../api/job_market.py). Source: [API], [#18].
 14. **The check service keeps no uploads, document text or case record.** Contracts are private. Code: [`api/check_server.py`](../api/check_server.py). A local cache, off by default, holds readings of the repo's invented examples only. Source: [API].
 15. **A case saved in Momen (our sign-in and database service) holds only choices, numbers, yes/no values, counts, ids and dates, apart from rule 17: no documents, quotes, contract free text, phone numbers or passport details.** Less stored means less to leak. Code: [`web/src/lib/momen/strip.ts`](../web/src/lib/momen/strip.ts). Source: [momen], [#16].
@@ -47,6 +47,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 
 - **Rule 3:** if both readings give a value with no quote, `main` reports "not stated". [#30] fixed replies naming no fact (`{}`) and cut-off Gemini and Claude replies. Whether facts left out of an otherwise complete reply count as "not stated" is undecided.
 - **Rule 6:** [#26] keeps equal cash totals as "same" when a benefit is swapped; the allowances row reports the swap.
+- **Rule 10:** most message signs from Kariaa carry no source, and neither do the model's signs for wages, overtime, movement, isolation and threats.
 - **Rules 8 and 3:** [#21] fixed the take-away summary dropping a changed recruitment fee and saying no differences were found when nothing was read.
 - **Consent:** the similar-jobs lookup sends Kariaa a job title and place with no consent field; consent is decided only for recruiter messages.
 - **Rules 15 to 17:** Momen cannot check what the recruiter fields contain, and a worker can overwrite their own shared case. The local demo store ([`api/cases.py`](../api/cases.py)) keeps names without a sharing step.
