@@ -9,7 +9,6 @@ import { useLanguage } from "@/components/language";
 import { NextSteps } from "@/components/next-steps";
 import { Screen } from "@/components/screen";
 import { useLoad } from "@/components/use-load";
-import { WarningSigns } from "@/components/warning-signs";
 import { api, serviceConnected } from "@/lib/api/client";
 import { clearDraft } from "@/lib/check-draft";
 import { BiggestChange } from "./biggest-change";
@@ -52,7 +51,6 @@ export default function ResultPage() {
             <p className={styles.help}>{t.result.everyTermHelp}</p>
             <Comparison result={data} />
           </section>
-          <WarningSigns warnings={data.warnings} />
         </div>
       </Screen>
       <Screen ground="night" className={styles.band}>

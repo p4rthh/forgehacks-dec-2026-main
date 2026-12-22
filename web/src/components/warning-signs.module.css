@@ -1,24 +1,9 @@
-/* The warning signs, on the result and the case screens. */
-.help {
-  margin-top: var(--space-2);
-  color: var(--color-muted);
-}
-
-.signs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
-  gap: var(--space-4);
-  margin-top: var(--space-4);
-}
-
+/* A warning sign inside an opened row (comparison.tsx). Quiet on purpose: amber belongs to the changed value. */
 .sign {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--space-2);
-}
-
-.name {
-  font-size: 1.1875rem;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--sky-line);
 }
 
 /* The terms it was seen in */
@@ -29,8 +14,6 @@
 .source {
   display: grid;
   gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-2);
-  color: var(--color-muted);
+  color: var(--ink-soft);
   font-size: var(--text-small);
 }

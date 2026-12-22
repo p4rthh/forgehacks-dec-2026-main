@@ -60,6 +60,15 @@
   font-weight: 600;
 }
 
+/* One quiet line. The explanation is in the opened row. */
+.signName {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
 .chevron,
 .sameTitle svg {
   transition: transform var(--quick) var(--ease-out);

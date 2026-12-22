@@ -355,10 +355,10 @@ const en = {
   },
 
   warning: {
-    heading: "Warning signs",
     title: "Warning sign",
     notProof: "This is a sign to look into. It is not proof.",
     ilo: "ILO indicator of forced labour (2025 edition)",
+    explainedUnder: (sign: string, term: string) => `The warning sign "${sign}" is explained under ${term}.`,
     source: "Source",
     quoteLabel: "From the ILO text",
     page: (n: number) => `Page ${n}`,
@@ -774,10 +774,10 @@ const hi: Copy = {
   },
 
   warning: {
-    heading: "चेतावनी के संकेत", // REVIEW
     title: "चेतावनी का संकेत",
     notProof: "यह जाँचने लायक संकेत है। यह सबूत नहीं है।", // REVIEW
     ilo: "ILO का जबरन मज़दूरी का संकेतक (2025 संस्करण)", // REVIEW
+    explainedUnder: (sign, term) => `चेतावनी का संकेत "${sign}" यहाँ समझाया गया है: ${term}।`, // REVIEW
     source: "स्रोत",
     quoteLabel: "ILO के पाठ से", // REVIEW
     page: (n) => `पेज ${n}`, // REVIEW

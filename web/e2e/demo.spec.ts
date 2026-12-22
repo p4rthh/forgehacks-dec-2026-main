@@ -64,6 +64,11 @@ test("walks the invented example from upload to the support group case", async (
   for (const [status, count] of [["changed", 3], ["missing", 3], ["cannot_verify", 3], ["same", 2]]) {
     await expect(page.locator(`[data-count="${status}"] strong`)).toHaveText(String(count));
   }
+  // A sign is one quiet line in each row it was seen in, and explained once, in the first.
+  await expect(page.locator('[data-sign="deception"]')).toHaveCount(2);
+  await expect(basicPayRow.locator("[data-sign]")).toHaveText("Warning sign: Deception");
+  await expect(page.locator('[data-indicator="deception"]')).toHaveCount(1);
+  await expect(page.locator('[data-indicator="deception"]')).toBeHidden();
   await basicPayRow.locator("summary").click();
   await expect(basicPayRow.locator("blockquote").first()).toBeVisible();
   await openRows(page);
@@ -85,6 +90,8 @@ test("walks the invented example from upload to the support group case", async (
   await expect(deception.getByRole("link", { name: /ILO indicators of forced labour, 2025 revised edition, section 3\.2/ })).toBeVisible();
   await expect(deception).toContainText("False promises may concern not only wages and working conditions");
   await expect(deception).toContainText("Page 5");
+
+  await expect(page.locator('[data-fact="job_title"]')).toContainText('The warning sign "Deception" is explained under Basic pay.');
 
   // Better: shown, never with a warning.
   await expect(row("allowances")).toContainText("Changed: better");

@@ -5,7 +5,7 @@ import { pageOfSource } from "./format";
 import { useLanguage } from "./language";
 import styles from "./warning-signs.module.css";
 
-type Sign = WarningSign & { indicator: Indicator; facts: FactName[] };
+export type Sign = WarningSign & { indicator: Indicator; facts: FactName[] };
 
 /** One entry a sign, with every term it was seen in. A warning with no indicator says nothing the worker can use. */
 export function groupedSigns(warnings: readonly WarningSign[]): Sign[] {
@@ -21,26 +21,20 @@ export function groupedSigns(warnings: readonly WarningSign[]): Sign[] {
   return [...signs.values()];
 }
 
-/** The warning signs of a result, each with its published source. Nothing at all when there are none. */
-export function WarningSigns({ warnings }: { warnings: readonly WarningSign[] }) {
+/** One sign in full: what it means, that it is not proof, and its published source. */
+export function SignText({ sign }: { sign: Sign }) {
   const { t } = useLanguage();
-  const signs = groupedSigns(warnings);
-  if (!signs.length) return null;
-
+  const { name, text } = t.warning.indicator[sign.indicator];
   return (
-    <section>
-      <h2>{t.warning.heading}</h2>
-      <p className={styles.help}>{t.warning.notProof}</p>
-      <ul className={styles.signs}>
-        {signs.map((sign, index) => (
-          <li key={index} className={`card ${styles.sign}`} data-indicator={sign.indicator} data-facts={sign.facts.join(" ")}>
-            <h3 className={styles.name}>{t.warning.indicator[sign.indicator].name}</h3>
-            <p>{t.warning.indicator[sign.indicator].text}</p>
-            <p className={styles.where}>{sign.facts.map((fact) => t.facts[fact]).join(" · ")}</p>
-            {sign.source && <Source source={sign.source} />}
-          </li>
-        ))}
-      </ul>
+    <section className={styles.sign} data-indicator={sign.indicator} data-facts={sign.facts.join(" ")}>
+      <h3>
+        {t.warning.title}: {name}
+      </h3>
+      {sign.facts.length > 1 && <p className={styles.where}>{sign.facts.map((fact) => t.facts[fact]).join(" · ")}</p>}
+      <p>
+        {text} {t.warning.notProof}
+      </p>
+      {sign.source && <Source source={sign.source} />}
     </section>
   );
 }

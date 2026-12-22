@@ -1,34 +1,51 @@
 "use client";
 
-import type { CheckResult, DocumentLanguage, Fact, FactValue } from "@/lib/api/types";
+import type { CheckResult, DocumentLanguage, Fact, FactName, FactValue } from "@/lib/api/types";
 import styles from "./comparison.module.css";
 import { formatValue, signedPercent } from "./format";
 import { ArrowIcon, ChevronIcon } from "./icons";
 import { useLanguage } from "./language";
 import { readingsDisagree } from "./row-kind";
 import { StatusTag } from "./status-tag";
+import { groupedSigns, SignText, type Sign } from "./warning-signs";
 import { sideText, sortedTerms, STATUS_ORDER, type Term } from "./terms";
 
 type Languages = [promise: DocumentLanguage, contract: DocumentLanguage];
 
 /**
  * How many terms got each answer, then one row a term, changed ones first and the same ones folded away.
- * Opening a row shows the words of both documents. Used by the result and the case screens.
+ * Opening a row shows the words of both documents. A warning sign is one quiet line in the rows it was seen in,
+ * and is explained once, inside the first of them. Used by the result and the case screens.
  * `stored` is true for saved cases, which keep no quotes and no reason for a failed reading.
  */
 export function Comparison({
   result,
   stored = false,
 }: {
-  result: Pick<CheckResult, "facts"> & { documents?: CheckResult["documents"] };
+  result: Pick<CheckResult, "facts" | "warnings"> & { documents?: CheckResult["documents"] };
   stored?: boolean;
 }) {
   const { t } = useLanguage();
   const terms = sortedTerms(result, stored);
-  const same = terms.filter(({ row }) => row.status === "same");
+  const signs = groupedSigns(result.warnings);
+  // A term that is the same but has a sign stays in sight.
+  const isFolded = ({ row }: Term) => row.status === "same" && !signs.some((sign) => sign.facts.includes(row.fact));
+  const same = terms.filter(isFolded);
+  /** The term whose row explains the sign: the first one on the screen. */
+  const homeOf = (sign: Sign) => terms.find(({ row }) => sign.facts.includes(row.fact))?.row.fact;
   const languages: Languages = [result.documents?.promise.language ?? "en", result.documents?.contract.language ?? "en"];
   const rows = (list: Term[]) =>
-    list.map((term) => <Row key={term.row.fact} term={term} stored={stored} languages={languages} />);
+    list.map((term) => (
+      <Row
+        key={term.row.fact}
+        term={term}
+        stored={stored}
+        languages={languages}
+        signs={signs
+          .filter((sign) => sign.facts.includes(term.row.fact))
+          .map((sign) => ({ sign, home: homeOf(sign) ?? term.row.fact }))}
+      />
+    ));
 
   return (
     <div className={styles.comparison}>
@@ -46,7 +63,7 @@ export function Comparison({
         <span>{t.result.promised}</span>
         <span>{t.result.contract}</span>
       </div>
-      <ol className={styles.rows}>{rows(terms.filter(({ row }) => row.status !== "same"))}</ol>
+      <ol className={styles.rows}>{rows(terms.filter((term) => !isFolded(term)))}</ol>
       {same.length > 0 && (
         <details className={styles.same}>
           <summary className={styles.sameTitle}>
@@ -60,7 +77,17 @@ export function Comparison({
   );
 }
 
-function Row({ term: { row, kind }, stored, languages }: { term: Term; stored: boolean; languages: Languages }) {
+function Row({
+  term: { row, kind },
+  stored,
+  languages,
+  signs,
+}: {
+  term: Term;
+  stored: boolean;
+  languages: Languages;
+  signs: { sign: Sign; home: FactName }[];
+}) {
   const { t } = useLanguage();
   const rounding = row.currency_rounding;
 
@@ -68,7 +95,14 @@ function Row({ term: { row, kind }, stored, languages }: { term: Term; stored: b
     <li data-fact={row.fact} data-status={row.status} data-kind={kind}>
       <details className={styles.row}>
         <summary className={styles.closed}>
-          <span className={styles.name}>{t.facts[row.fact]}</span>
+          <span className={styles.name}>
+            {t.facts[row.fact]}
+            {signs.map(({ sign }, index) => (
+              <span key={index} className={styles.signName} data-sign={sign.indicator}>
+                {t.warning.title}: {t.warning.indicator[sign.indicator].name}
+              </span>
+            ))}
+          </span>
           {kind !== "neither" && (
             <span className={styles.values}>
               <ShortSide label={t.result.promised} fact={row.promise} />
@@ -101,6 +135,15 @@ function Row({ term: { row, kind }, stored, languages }: { term: Term; stored: b
               <Side label={t.result.promised} stored={stored} fact={row.promise} lang={languages[0]} />
               <Side label={t.result.contract} stored={stored} fact={row.contract} lang={languages[1]} />
             </div>
+          )}
+          {signs.map(({ sign, home }, index) =>
+            home === row.fact ? (
+              <SignText key={index} sign={sign} />
+            ) : (
+              <p key={index} className={styles.note}>
+                {t.warning.explainedUnder(t.warning.indicator[sign.indicator].name, t.facts[home])}
+              </p>
+            ),
           )}
         </div>
       </details>

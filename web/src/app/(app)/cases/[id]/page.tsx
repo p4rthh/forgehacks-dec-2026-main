@@ -7,7 +7,6 @@ import { Screen } from "@/components/screen";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { useLoad } from "@/components/use-load";
-import { WarningSigns } from "@/components/warning-signs";
 import { api } from "@/lib/api/client";
 
 export default function CasePage() {
@@ -50,7 +49,6 @@ export default function CasePage() {
 
       <p className="muted">{t.cases.savedNote}</p>
       <Comparison result={data.result} stored />
-      <WarningSigns warnings={data.result.warnings} />
       <p className="footnote">{t.notAdvice}</p>
     </div>
     </Screen>
