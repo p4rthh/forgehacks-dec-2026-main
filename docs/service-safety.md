@@ -18,16 +18,16 @@ Findings are ordered by harm to a worker first, then cost, then everything else.
 
 ## Found and still open
 
-1. **Instructions planted in a document.** If both readers obey one and quote it, the value is shown as read: for a photo there is no text to check the quote against. Shown with fake readers only, so whether real models obey is **unknown**. A quote that lacks the value is refused. This is in `reader/`.
+1. **Instructions planted in a document.** If both readers obey one and quote it, the value is shown as read: for a photo there is no text to check the quote against. Shown with fake readers only, so whether real models obey is **unknown**. Quote grounding is checked for numeric facts and `allowances="free housing"`, not for `passport_kept_by_employer` / `deductions_permitted` (only Arabic negations when `value is True` are guarded), `recruitment_fees_paid_by`, `job_title`, or recruiter name/license. This is in `reader/`.
 2. **A reply that lists only some facts** treats the rest as "not stated" (left open in #30, in `reader/`).
-3. **Memory.** Each request holds up to 20 MB before the rate limit and the check places are applied, and threads are not capped. Many large uploads at once could exhaust a small host. Read from the code, not load tested.
+3. **Memory.** Each request holds up to 20 MB before the per-visitor rate limit (`_check_visitor`) and check places (`check_slots` on `/api/checks` and `/api/message-check`, `market_slots` on `/api/job-market`) are applied, and threads are not capped. Many large uploads at once could exhaust a small host. Read from the code, not load tested.
 4. **Trickling headers** are limited only by 20 seconds of silence.
 5. **A PDF just under the drawing limit** is drawn again by the reader, so it can hold a place for about 40 seconds.
 6. **A PDF refused for being slow** is described as damaged. If the drawing process could not start at all, every PDF would be.
 7. **A PDF damaged in the middle** with its ending intact is not caught.
 8. **A killed server** can leave the upload it was reading in the system's temporary folder.
 9. **After the 145 second limit** the caller gets `timeout`, but the model calls already started run on and keep their check place until they return.
-10. **A message written to steer the translating model** could get warning signs left out of the translation, which is all Kariaa sees. The rule-based warnings still read the original. Read from the code, not tried against a model.
+10. **A message written to steer the translating model** could get warning signs left out of the translation, which is all Kariaa sees. For typed text, the rule-based warnings still read the original; for screenshot uploads to `/api/message-check`, `check_message` receives empty typed text, so local rules only see the model's translation. Read from the code, not tried against a model.
 
 ## Tried, and it held
 
