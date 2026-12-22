@@ -14,7 +14,7 @@ import styles from "./check.module.css";
 import { FileSheet } from "./file-sheet";
 import { Sheet } from "./sheet";
 
-type Problem = "notConnected" | "emptyPromise" | "emptyContract" | "wrongOfferFile" | "wrongContractFile" | "failed" | ServiceError;
+type Problem = "notConnected" | "emptyPromise" | "emptyContract" | "wrongOfferFile" | "wrongContractFile" | "oneFile" | "failed" | ServiceError;
 
 const PICTURES = ["image/png", "image/jpeg"];
 const CONTRACTS = [...PICTURES, "application/pdf"];
@@ -66,8 +66,10 @@ export default function NewCheckPage() {
   }, []);
 
   /** For files dropped or pasted. The file chooser offers only the right kinds, and the service checks every file. */
-  function take(file: File, kinds: string[], wrong: Problem, keep: (file: File) => void) {
-    if (!kinds.includes(file.type)) return setProblem(wrong);
+  function take(file: File, count: number, kinds: string[], wrong: Problem, keep: (file: File) => void) {
+    // Never keep the first page and drop the rest without a word.
+    if (count > 1) return setProblem("oneFile");
+    if (file.type && !kinds.includes(file.type)) return setProblem(wrong);
     setProblem(null);
     keep(file);
   }
@@ -101,6 +103,7 @@ export default function NewCheckPage() {
     return (
       <Screen ground="cobalt" className={styles.page}>
         <InventedBanner />
+        <h1 className="visually-hidden">{t.upload.title}</h1>
         <div className={styles.sheets}>
           <ExampleSheet title={t.upload.offerTitle} document={example.documents.promise} />
           <ExampleSheet title={t.upload.contractTitle} document={example.documents.contract} />
@@ -136,7 +139,7 @@ export default function NewCheckPage() {
       <h1 className={styles.title}>{t.upload.title}</h1>
       <form onSubmit={submit} noValidate>
         <div className={styles.sheets}>
-          <Sheet title={t.upload.offerTitle} onFile={(file) => take(file, PICTURES, "wrongOfferFile", setOfferPicture)}>
+          <Sheet title={t.upload.offerTitle} onFile={(file, count) => take(file, count, PICTURES, "wrongOfferFile", setOfferPicture)}>
             {offerPicture ? (
               <FileSheet file={offerPicture} onRemove={() => setOfferPicture(null)} />
             ) : (
@@ -169,7 +172,7 @@ export default function NewCheckPage() {
             )}
           </Sheet>
 
-          <Sheet title={t.upload.contractTitle} onFile={(file) => take(file, CONTRACTS, "wrongContractFile", setContract)}>
+          <Sheet title={t.upload.contractTitle} onFile={(file, count) => take(file, count, CONTRACTS, "wrongContractFile", setContract)}>
             {contract ? (
               <FileSheet file={contract} onRemove={() => setContract(null)} />
             ) : (

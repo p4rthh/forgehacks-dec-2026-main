@@ -17,17 +17,19 @@ export function summaryText(t: Copy, result: CheckResult): string {
   const ofKind = (kinds: RowKind[]) => terms.filter(({ kind }) => kinds.includes(kind));
   const compared = terms.some(({ row }) => row.status === "same" || row.status === "changed");
   const changed = ofKind(["worse", "undetermined", "better"]);
+  const omitted = ofKind(["omitted"]);
 
   return [
     t.summary.title,
     ...(result.invented ? [t.invented] : []),
     ...part(t.summary.changed, changed.map(both)),
-    ...(changed.length ? [] : compared ? [`${t.result.noChange}\n${t.result.noChangeNote}`] : [t.result.nothingCompared]),
-    ...part(t.summary.omitted, ofKind(["omitted"]).map(({ row }) => `${t.facts[row.fact]}: ${side(row.promise)}`)),
+    ...(changed.length || omitted.length ? [] : compared ? [`${t.result.noChange}\n${t.result.noChangeNote}`] : [t.result.nothingCompared]),
+    ...part(t.summary.omitted, omitted.map(({ row }) => `${t.facts[row.fact]}: ${side(row.promise)}`)),
     ...part(t.summary.contractOnly, ofKind(["contractOnly"]).map(({ row }) => `${t.facts[row.fact]}: ${side(row.contract)}`)),
     ...part(t.summary.cannotVerify, ofKind(["disagree", "unreadable", "uncomparable", "notSaved"]).map(nameOnly)),
     ...part(t.summary.neither, ofKind(["neither"]).map(nameOnly)),
-    ...part(t.summary.same, ofKind(["same", "rounding"]).map(both)),
+    ...part(t.summary.same, ofKind(["same"]).map(both)),
+    ...part(t.result.kind.rounding, ofKind(["rounding"]).map(both)),
     ...part(
       t.summary.warnings,
       groupedSigns(result.warnings).map(
@@ -36,6 +38,7 @@ export function summaryText(t: Copy, result: CheckResult): string {
           (source ? `. ${t.warning.source}: ${source.title}, ${source.url}` : ""),
       ),
     ),
+    ...(result.warnings.length ? [t.warning.notProof] : []),
     `${t.summary.help}: ${HELPLINE.tollFree}. ${t.nextSteps.helpline.overseas} ${HELPLINE.overseas}`,
     t.notAdvice,
   ].join("\n\n");

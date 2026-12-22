@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { formatValue } from "@/components/format";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { sideText } from "@/components/terms";
@@ -12,6 +13,11 @@ import styles from "./result.module.css";
 
 /** Links come from an outside service: only ordinary web addresses are ever opened. */
 const isWebLink = (url: string) => /^https?:\/\//i.test(url);
+
+/** A title fit to be filled in for the person. Anything long, with a number or not in English is left for them to write. */
+function plainTitle(value: Fact["value"]): string {
+  return typeof value === "string" && /^[A-Za-z][A-Za-z .,&/()'-]{1,59}$/.test(value.trim()) ? value.trim() : "";
+}
 
 /** The contract's basic pay, in the form the lookup takes. */
 function monthlyPay(fact: Fact | undefined) {
@@ -26,7 +32,7 @@ export function SimilarJobs({ result }: { result: CheckResult }) {
   const { t } = useLanguage();
   const pay = result.facts.find((row) => row.fact === "basic_pay")?.contract;
   const readTitle = result.facts.find((row) => row.fact === "job_title")?.contract;
-  const [title, setTitle] = useState(readTitle?.status === "read" && typeof readTitle.value === "string" ? readTitle.value : "");
+  const [title, setTitle] = useState(readTitle?.status === "read" ? plainTitle(readTitle.value) : "");
   const [country, setCountry] = useState<JobCountry>(likelyCountry(result.facts) ?? "SA");
   const [looking, setLooking] = useState(false);
   const [found, setFound] = useState<JobMarketResult | null>(null);
@@ -61,6 +67,7 @@ export function SimilarJobs({ result }: { result: CheckResult }) {
               className="input"
               lang="en"
               required
+              pattern=".*\S.*"
               maxLength={60}
               autoComplete="off"
               value={title}
@@ -104,16 +111,19 @@ export function SimilarJobs({ result }: { result: CheckResult }) {
 
 function Found({ found, pay, onAgain }: { found: JobMarketResult; pay: Fact | undefined; onAgain: () => void }) {
   const { lang, t } = useLanguage();
+  // The form that had the focus is gone.
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => top.current?.focus({ preventScroll: true }), []);
   const { range, status, reason, listings_found: count } = found.pay;
 
   return (
-    <div className={styles.found} data-testid="similar-jobs">
+    <div ref={top} tabIndex={-1} className={styles.found} data-testid="similar-jobs">
       {found.invented && <InventedBanner />}
       <div className={`card ${styles.payCard}`}>
         {range && (
           <>
             {count !== null && <p className={styles.payLabel}>{t.jobs.rangeLabel(count)}</p>}
-            <p className={styles.range}>{t.jobs.range(range.low.toLocaleString("en-IN"), range.high.toLocaleString("en-IN"), range.currency)}</p>
+            <p className={styles.range}>{t.jobs.range(range.low.toLocaleString("en-IN"), formatValue(t, "basic_pay", range.high, `${range.currency}/${range.period}`))}</p>
           </>
         )}
         <p>{t.jobs.status[status]}</p>

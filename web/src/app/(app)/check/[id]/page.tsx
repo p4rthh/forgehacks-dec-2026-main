@@ -55,7 +55,8 @@ export default function CheckingPage() {
     return (
       <Screen narrow>
         <div className="stack">
-          <p className="error">{t.progress.gone}</p>
+          <h1 className="visually-hidden">{t.progress.newCheck}</h1>
+          <p className="error" role="alert">{t.progress.gone}</p>
           <Link className="button primary" href="/check">
             {t.progress.newCheck}
           </Link>
@@ -86,7 +87,14 @@ export default function CheckingPage() {
             {sending && (
               <>
                 <p className={styles.time}>{t.progress.sending(percent)}</p>
-                <div className={styles.sent} aria-hidden="true">
+                <div
+                  className={styles.sent}
+                  role="progressbar"
+                  aria-label={t.progress.sendingTitle}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={percent}
+                >
                   <span style={{ transform: `scaleX(${percent / 100})` }} />
                 </div>
               </>

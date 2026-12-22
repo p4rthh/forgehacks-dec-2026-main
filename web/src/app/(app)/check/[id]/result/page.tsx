@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { Comparison } from "@/components/comparison";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
@@ -19,29 +20,23 @@ import { SimilarJobs } from "./similar-jobs";
 /** Five bands, the most important first: the biggest change, every term, what to do, keeping it, similar jobs. */
 export default function ResultPage() {
   const { t } = useLanguage();
+  const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const result = useLoad(id, () => api.getResult(id));
 
-  if (result.state === "loading") {
+  // The waiting screen knows what to say about a check that failed or is no longer in this tab.
+  const failed = result.state === "error";
+  useEffect(() => {
+    if (failed) router.replace(`/check/${id}`);
+  }, [failed, id, router]);
+
+  if (result.state !== "ready") {
     return (
       <Screen ground="cobalt">
         <p role="status">{t.loading}</p>
       </Screen>
     );
   }
-  if (result.state === "error") {
-    return (
-      <Screen narrow>
-        <div className="stack">
-          <p className="error">{t.progress.gone}</p>
-          <Link className="button primary" href="/check">
-            {t.progress.newCheck}
-          </Link>
-        </div>
-      </Screen>
-    );
-  }
-
   const { data } = result;
   return (
     <>

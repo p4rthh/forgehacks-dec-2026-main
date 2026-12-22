@@ -104,6 +104,7 @@ const en = {
     emptyPromise: "Paste or type what was promised, or add a picture of it.",
     emptyContract: "Add a photo or PDF of the contract.",
     wrongOfferFile: "The offer can be a PNG or JPG picture. That file is something else.",
+    oneFile: "Only one file fits here. If the contract has several pages, put them in one PDF.",
     wrongContractFile: "The contract can be a PNG or JPG picture, or a PDF. That file is something else.",
     notConnectedNotice:
       "This copy of SameDeal is not connected to a service that reads documents. Only the invented example works.",
@@ -219,7 +220,7 @@ const en = {
       better: "Changed: better",
       undetermined: "Changed",
       same: "Same",
-      rounding: "Same",
+      rounding: "Same, after conversion",
       disagree: "Cannot verify",
       unreadable: "Cannot verify",
       uncomparable: "Cannot verify",
@@ -251,7 +252,7 @@ const en = {
     more: (amount: string) => `${amount} more than promised.`,
     /** When nothing has changed. Never "all good": only some terms are checked. */
     noChange: "No differences found in the terms we could compare",
-    noChangeNote: "That does not mean the contract is safe. Look at the terms below that are not stated or that we could not verify.",
+    noChangeNote: "That does not mean the contract is safe. Look at every term below, and at any warning signs.",
     nothingCompared: "We could not compare any of the terms",
     nothingComparedNote: "This says nothing about the contract itself. The rows below say why.",
     everyTerm: "Every term",
@@ -302,12 +303,12 @@ const en = {
     job: "Job title, in English",
     jobHelp: "Write the title only: no names or numbers.",
     country: "Country",
-    consent: "This sends the job title and the country to Kariaa, an outside job search service. Your pay, names and papers are not sent to them.",
+    consent: "This sends the job title and the country to Kariaa, an outside job search service. Your pay goes only to SameDeal, to compare it. Your papers are not sent.",
     agree: "Agree and look",
     looking: "Looking. This can take a minute.",
     again: "Look for another job",
     yourPay: (pay: string) => `Your contract: ${pay}`,
-    range: (low: string, high: string, currency: string) => `${low} to ${high} ${currency}`,
+    range: (low: string, high: string) => `${low} to ${high}`,
     rangeLabel: (n: number) => (n === 1 ? "Advertised in 1 listing" : `Advertised in ${n} listings`),
     status: {
       below_typical_range: "The basic pay in your contract is below what these listings advertise.",
@@ -538,6 +539,7 @@ const hi: Copy = {
     emptyPromise: "जो वादा किया गया था, उसे चिपकाएँ या लिखें, या उसकी तस्वीर जोड़ें।", // REVIEW
     emptyContract: "अनुबंध की फ़ोटो या PDF जोड़ें।", // REVIEW
     wrongOfferFile: "ऑफ़र के लिए PNG या JPG तस्वीर चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
+    oneFile: "यहाँ एक ही फ़ाइल आ सकती है। अनुबंध के कई पेज हों तो उन्हें एक PDF में रखें।", // REVIEW
     wrongContractFile: "अनुबंध के लिए PNG या JPG तस्वीर, या PDF चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
     notConnectedNotice:
       "SameDeal की यह कॉपी दस्तावेज़ पढ़ने वाली सेवा से जुड़ी नहीं है। सिर्फ़ काल्पनिक उदाहरण चलता है।", // REVIEW
@@ -642,7 +644,7 @@ const hi: Copy = {
       better: "बदला: वादे से बेहतर", // REVIEW
       undetermined: "बदला", // REVIEW
       same: "वही",
-      rounding: "वही", // REVIEW
+      rounding: "वही, मुद्रा बदलने पर", // REVIEW
       disagree: "पुष्टि नहीं", // REVIEW
       unreadable: "पुष्टि नहीं", // REVIEW
       uncomparable: "पुष्टि नहीं", // REVIEW
@@ -672,7 +674,7 @@ const hi: Copy = {
     less: (amount) => `वादे से ${amount} कम।`, // REVIEW
     more: (amount) => `वादे से ${amount} ज़्यादा।`, // REVIEW
     noChange: "जिन बातों की तुलना हो सकी, उनमें कोई अंतर नहीं मिला", // REVIEW
-    noChangeNote: "इसका मतलब यह नहीं कि अनुबंध सुरक्षित है। नीचे वे बातें देखें जो नहीं लिखी हैं या जिनकी पुष्टि नहीं हो सकी।", // REVIEW
+    noChangeNote: "इसका मतलब यह नहीं कि अनुबंध सुरक्षित है। नीचे हर बात देखें, और अगर चेतावनी के संकेत हों तो उन्हें भी।", // REVIEW
     nothingCompared: "किसी भी बात की तुलना नहीं हो सकी", // REVIEW
     nothingComparedNote: "इससे अनुबंध के बारे में कुछ पता नहीं चलता। वजह नीचे की पंक्तियों में है।", // REVIEW
     everyTerm: "हर बात", // REVIEW
@@ -720,12 +722,12 @@ const hi: Copy = {
     job: "काम का नाम, अंग्रेज़ी में", // REVIEW
     jobHelp: "सिर्फ़ काम का नाम लिखें: कोई नाम या नंबर नहीं।", // REVIEW
     country: "देश", // REVIEW
-    consent: "इससे काम का नाम और देश Kariaa को भेजा जाता है, जो नौकरी खोजने की एक बाहरी सेवा है। आपका वेतन, नाम और कागज़ उन्हें नहीं भेजे जाते।", // REVIEW
+    consent: "इससे काम का नाम और देश Kariaa को भेजा जाता है, जो नौकरी खोजने की एक बाहरी सेवा है। आपका वेतन तुलना के लिए सिर्फ़ SameDeal को जाता है। आपके कागज़ नहीं भेजे जाते।", // REVIEW
     agree: "सहमत हूँ, खोजें", // REVIEW
     looking: "खोज रहे हैं। इसमें एक मिनट लग सकता है।", // REVIEW
     again: "दूसरा काम खोजें", // REVIEW
     yourPay: (pay) => `आपका अनुबंध: ${pay}`, // REVIEW
-    range: (low, high, currency) => `${low} से ${high} ${currency}`, // REVIEW
+    range: (low, high) => `${low} से ${high}`, // REVIEW
     rangeLabel: (n) => `${n} विज्ञापनों में लिखा वेतन`, // REVIEW
     status: {
       below_typical_range: "आपके अनुबंध का मूल वेतन इन विज्ञापनों में लिखे वेतन से कम है।", // REVIEW

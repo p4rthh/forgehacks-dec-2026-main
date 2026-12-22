@@ -10,7 +10,10 @@ import styles from "./result.module.css";
 export function BiggestChange({ result }: { result: CheckResult }) {
   const { t } = useLanguage();
   const terms = sortedTerms(result);
-  const first = terms.find(({ row }) => row.status === "changed") ?? terms.find(({ kind }) => kind === "omitted");
+  // A promise the contract leaves out matters more than a change for the better.
+  const first = (["worse", "undetermined", "omitted", "better"] as const)
+    .map((wanted) => terms.find(({ kind }) => kind === wanted))
+    .find((term) => term !== undefined);
 
   if (!first) {
     const compared = terms.some(({ row }) => row.status === "same");
@@ -48,6 +51,7 @@ export function BiggestChange({ result }: { result: CheckResult }) {
 /** Contract minus promise, only when both are printed amounts in the same currency and period. */
 function moneyGap({ promise, contract }: ComparedFact): number | null {
   if (promise.status !== "read" || contract.status !== "read") return null;
+  if (promise.worked_out || contract.worked_out) return null;
   if (typeof promise.value !== "number" || typeof contract.value !== "number") return null;
   if (!promise.unit || promise.unit !== contract.unit || !promise.unit.includes("/")) return null;
   if (!/^[A-Za-z]{3}\/(month|year)$/.test(promise.unit)) return null;

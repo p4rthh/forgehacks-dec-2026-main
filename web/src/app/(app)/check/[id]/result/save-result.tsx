@@ -9,7 +9,7 @@ import { likelyCountry } from "@/lib/countries";
 import { CASE_COUNTRIES, momen, MomenError, type CaseCountry } from "@/lib/momen";
 import styles from "./result.module.css";
 
-/** Results already saved from this tab, so that coming back does not offer to save them twice. */
+/** Results saved from this tab, by account, so that coming back does not offer to save them twice. */
 const saved = new Map<string, number>();
 
 const isCaseCountry = (value: string | null): value is CaseCountry =>
@@ -22,10 +22,16 @@ export function SaveResult({ result, path }: { result: CheckResult; path: string
   const [signedIn, setSignedIn] = useState(false);
   const [country, setCountry] = useState<CaseCountry | "">(isCaseCountry(likely) ? likely : "");
   const [saving, setSaving] = useState(false);
-  const [caseId, setCaseId] = useState<number | null>(saved.get(path) ?? null);
+  const [caseId, setCaseId] = useState<number | null>(null);
   const [problem, setProblem] = useState<"saveFailed" | "saveUnreachable" | "signInAgain" | "chooseCountry" | null>(null);
 
-  useEffect(() => setSignedIn(momen?.session() != null), []);
+  const savedKey = () => `${momen?.session()?.accountId} ${path}`;
+
+  useEffect(() => {
+    if (!momen?.session()) return;
+    setSignedIn(true);
+    setCaseId(saved.get(savedKey()) ?? null);
+  }, []);
 
   if (!momen) return null;
 
@@ -37,7 +43,7 @@ export function SaveResult({ result, path }: { result: CheckResult; path: string
     setSaving(true);
     try {
       const id = await momen.saveCase(result, country);
-      saved.set(path, id);
+      saved.set(savedKey(), id);
       setCaseId(id);
     } catch (error) {
       const signedOut = error instanceof MomenError && error.problem === "signed_out";

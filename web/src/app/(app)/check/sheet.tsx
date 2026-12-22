@@ -11,14 +11,14 @@ export function Sheet({
 }: {
   title: string;
   /** Not given for the example, whose papers cannot be changed. */
-  onFile?: (file: File) => void;
+  onFile?: (file: File, count: number) => void;
   children: ReactNode;
 }) {
   const [over, setOver] = useState(false);
 
   const take = (files: FileList) => {
     if (!files.length || !onFile) return false;
-    onFile(files[0]);
+    onFile(files[0], files.length);
     return true;
   };
 
@@ -36,6 +36,8 @@ export function Sheet({
       take(event.dataTransfer.files);
     },
     onPaste: (event: ClipboardEvent) => {
+      // Text copied from a document can carry a picture of itself: then the text is what was meant.
+      if (event.clipboardData.getData("text/plain")) return;
       if (take(event.clipboardData.files)) event.preventDefault();
     },
   };

@@ -254,3 +254,27 @@ test("similar jobs: an answer without consent is said plainly", async ({ page })
   await expect(page.getByTestId("similar-jobs")).toContainText("Nothing was looked up");
   await expect(page.getByTestId("similar-jobs")).toContainText("Nothing was sent to Kariaa.");
 });
+
+test("a promise the contract leaves out comes before a change for the better", async ({ page }) => {
+  const reply = structuredClone(REPLY);
+  // Only the better change (allowances) and the omission (days off) are left.
+  reply.facts = reply.facts.filter((row) => row.fact !== "basic_pay" && row.fact !== "job_title");
+  await page.route(CHECKS, (route) => route.fulfill({ status: 200, headers: CORS, json: reply }));
+  await fillForm(page);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await waitForResult(page);
+  await expect(page.locator("[data-biggest]")).toHaveAttribute("data-biggest", "days_off");
+  await expect(page.locator("[data-biggest]")).toContainText("Not written");
+});
+
+test("several files dropped at once are refused, not cut down to the first", async ({ page }) => {
+  await page.goto("http://localhost:3101/check");
+  const files = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    for (const name of ["page-1.png", "page-2.png"]) data.items.add(new File(["x"], name, { type: "image/png" }));
+    return data;
+  });
+  await page.locator("section", { hasText: "The contract" }).dispatchEvent("drop", { dataTransfer: files });
+  await expect(page.locator('p[role="alert"]')).toContainText("Only one file fits here.");
+  await expect(page.getByTestId("file")).toHaveCount(0);
+});

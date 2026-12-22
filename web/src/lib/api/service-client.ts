@@ -111,7 +111,8 @@ const sendForm: SendForm = (url, form, onSent) =>
     };
 
     request.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) onSent(event.loaded / event.total);
+      // Only `onload` below says that everything has left.
+      if (event.lengthComputable && event.total > 0) onSent(Math.min(event.loaded / event.total, 0.99));
     };
     request.upload.onload = () => {
       onSent(1);
@@ -119,7 +120,16 @@ const sendForm: SendForm = (url, form, onSent) =>
     };
     // A refused origin and a switched-off service look the same to the browser.
     request.onerror = () => reject(new ServiceError("unreachable"));
-    request.onload = () => resolve(new Response(request.responseText || null, { status: request.status }));
+    // The browser itself can stop a request, for example when the network changes. A timeout has already rejected.
+    request.onabort = () => reject(new ServiceError("unreachable"));
+    request.onload = () => {
+      try {
+        resolve(new Response(request.responseText || null, { status: request.status }));
+      } catch {
+        // A status that may not carry a body.
+        reject(new ServiceError("badReply", request.status || null));
+      }
+    };
     request.onloadend = () => clearTimeout(timer);
 
     request.open("POST", url);
