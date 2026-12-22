@@ -54,6 +54,8 @@ Each document is read twice, by models from two different companies. Both calls 
 | Primary | `gemini:gemini-3.5-flash-lite` | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` |
 | Backup | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` | `adaption:glm-5.3-flash`, `reasoning_effort: none` |
 
+**One retry.** A call that fails with HTTP 500, 502, 503 or 504, or loses its connection, is made once more after 1 second, for both providers, inside the same 35 seconds. A 429, a timeout, a refusal or a bad reply is never retried. A second failure is treated like a first.
+
 **The backup pair is off by default.** A failed Gemini call then returns the usual error (`reader_failed` or `timeout`). It stays off because it misses the 2% bar (below); `SAMEDEAL_BACKUP_READERS=1` turns it on, and that is the team lead's decision. Turned on, a document is read again by the backup pair when the Gemini call returns HTTP 429, 500, 502, 503 or 504, cannot connect, or passes the time limit. The primary pair is then dropped whole, its Adaption call with it, and nothing from it is used. Any other Gemini failure, or an Adaption failure while Gemini answers, is an error (`reader_failed`, `timeout`, or `reader_not_connected` for a missing key): a failed call is never a reading and never "not stated". If Adaption is down there is no valid pair. Each switch to the backup is printed to the service's error output.
 
 ### How the backup was chosen
@@ -86,8 +88,8 @@ The 5 seconds left cover checking and drawing the pages; a four-page contract to
 
 ### Provider limits
 
-- **Gemini free tier, 500 requests a day on Flash-Lite:** one check makes two (promise and contract), so **250 full checks a day**. The default `SAMEDEAL_DAILY_LIVE_LIMIT` of 200 uses at most 400. The count restarts with the service.
-- **Adaption, 25 requests a minute on the account:** a normal check makes 2, about 12 checks a minute. With the backup on, a check that falls back makes up to 6. Past the limit a check returns `reader_failed`.
+- **Gemini free tier, 500 requests a day on Flash-Lite:** one check makes two (promise and contract), and each can be retried once, so up to four. That guarantees **125 full checks a day**, which is the default `SAMEDEAL_DAILY_LIVE_LIMIT` (250 if nothing is ever retried). The count restarts with the service, and anything else using the same key spends the same 500.
+- **Adaption, 25 requests a minute on the account:** a normal check makes 2, about 12 checks a minute, or up to 4 if both are retried. With the backup on, a check that falls back makes up to 6, or 12 with retries. Past the limit a check returns `reader_failed`.
 
 
 ## Live timing, retakes and repeated demos
@@ -139,7 +141,7 @@ docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FA
 | `SAMEDEAL_VISITOR_LIMIT` | `60` | Requests one visitor may send in 10 minutes, over all three POST endpoints (`rate_limited`) |
 | `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups have the same number of places of their own (`service_busy`) |
 | `SAMEDEAL_MAX_UPLOAD_MB` | `80` | Upload data held at once, over all three POST endpoints, in MiB (at least 21). One address may hold half of it, and always one full request. An upload over the budget is read, thrown away and answered `service_busy`. Forms are also parsed one at a time, because parsing one takes about ten times its size in memory |
-| `SAMEDEAL_DAILY_LIVE_LIMIT` | `200` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
+| `SAMEDEAL_DAILY_LIVE_LIMIT` | `125` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
 | `SAMEDEAL_BACKUP_READERS` | not set | `1` lets the backup pair read a document when Gemini is down (see Live readers) |
 | `SAMEDEAL_CLIENT_IP_HEADER` | not set | The one header the host's proxy writes the visitor's address in |
 

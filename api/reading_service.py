@@ -8,9 +8,10 @@ from http.client import HTTPException
 import json
 import os
 from pathlib import Path
+from ssl import SSLError
 import sys
 from threading import Event, Thread
-from time import monotonic
+from time import monotonic, sleep
 from typing import TYPE_CHECKING, Any, Protocol, cast
 from urllib.error import HTTPError, URLError
 
@@ -50,6 +51,9 @@ BACKUP_READERS = (
 # "1" turns the backup pair on. It is off by default: it misses the 2% bar for silent errors.
 BACKUP_ENV = "SAMEDEAL_BACKUP_READERS"
 GEMINI_DOWN_STATUSES = frozenset({429, 500, 502, 503, 504})
+# A call that fails this way, or loses its connection, is made once more, for either provider.
+RETRY_STATUSES = frozenset({500, 502, 503, 504})
+RETRY_PAUSE_SECONDS = 1.0
 # The reader code checks companies by "family"; the reading names the provider again.
 _NAMES_BY_FAMILY = {
     f"{company_of(model.model_id)}:{model.model_id}": model.name
@@ -101,11 +105,22 @@ class GeminiUnavailable(Exception):
 def _gemini_is_down(error: BaseException) -> bool:
     if isinstance(error, HTTPError):
         return error.code in GEMINI_DOWN_STATUSES
-    return isinstance(error, (URLError, TimeoutError, HTTPException))
+    return isinstance(error, (URLError, TimeoutError, HTTPException, SSLError))
+
+
+def _worth_retrying(error: BaseException | None) -> bool:
+    """A server fault or a broken connection. Never a rate limit, a timeout or a bad reply."""
+    if isinstance(error, HTTPError):
+        return error.code in RETRY_STATUSES
+    if isinstance(error, URLError):
+        return not isinstance(error.reason, TimeoutError)
+    return isinstance(error, (ConnectionError, HTTPException, SSLError))
 
 
 class _ModelCall:
     """One model call on its own thread, with MODEL_TIMEOUT_SECONDS from start to finish.
+
+    A retry, at most one, shares that time.
 
     The adapters' own timeout limits each wait on the socket, not the whole call.
     """
@@ -116,24 +131,33 @@ class _ModelCall:
         self._result: Any = None
         self._error: BaseException | None = None
         self._deadline = monotonic() + MODEL_TIMEOUT_SECONDS
+        # No retry starts once this call's time is up, or the whole check's.
+        check_ends = check_deadline.get()
+        self._retry_before = self._deadline if check_ends is None else min(self._deadline, check_ends)
         Thread(target=self._run, args=(adapter, request), name=MODEL_CALL_THREAD, daemon=True).start()
 
     def _run(self, adapter: Any, request: dict[str, Any]) -> None:
-        started = monotonic()
         try:
-            self._result = adapter.read_document(**request)
-        except BaseException as error:  # handed to the thread that asked for the result
-            self._error = error
-        try:
-            observer = model_call_observer
-            if observer is not None:
-                meta = getattr(adapter, "last_call_meta", None) or {}
-                outcome = "ok" if self._error is None else type(self._error).__name__
-                if isinstance(self._error, HTTPError):
-                    outcome = f"HTTPError {self._error.code}"  # never the body: it can quote input
-                observer(self.model.name, monotonic() - started, outcome, meta.get("usage"))
+            self._attempt(adapter, request)
+            if _worth_retrying(self._error) and monotonic() + RETRY_PAUSE_SECONDS < self._retry_before:
+                sleep(RETRY_PAUSE_SECONDS)
+                self._attempt(adapter, request)
         finally:
             self._done.set()
+
+    def _attempt(self, adapter: Any, request: dict[str, Any]) -> None:
+        started = monotonic()
+        try:
+            self._result, self._error = adapter.read_document(**request), None
+        except BaseException as error:  # handed to the thread that asked for the result
+            self._error = error
+        observer = model_call_observer
+        if observer is not None:
+            meta = getattr(adapter, "last_call_meta", None) or {}
+            outcome = "ok" if self._error is None else type(self._error).__name__
+            if isinstance(self._error, HTTPError):
+                outcome = f"HTTPError {self._error.code}"  # never the body: it can quote input
+            observer(self.model.name, monotonic() - started, outcome, meta.get("usage"))
 
     def result(self) -> Any:
         try:
