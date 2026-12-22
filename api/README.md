@@ -54,9 +54,7 @@ Each document is read twice, by models from two different companies. Both calls 
 | Primary | `gemini:gemini-3.5-flash-lite` | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` |
 | Backup | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` | `adaption:glm-5.3-flash`, `reasoning_effort: none` |
 
-A document is read again by the backup pair when the Gemini call returns HTTP 429, 500, 502, 503 or 504, cannot connect, or passes the time limit. The primary pair is then dropped whole, its Adaption call with it, and nothing from it is used. Any other Gemini failure, or an Adaption failure while Gemini answers, is an error (`reader_failed`, `timeout`, or `reader_not_connected` for a missing key): a failed call is never a reading and never "not stated". If Adaption is down there is no valid pair. Each switch to the backup is printed to the service's error output.
-
-`SAMEDEAL_GEMINI_OFF=1` reads every document with the backup pair without trying Gemini. Use it if Gemini keeps timing out.
+**The backup pair is off by default.** A failed Gemini call then returns the usual error (`reader_failed` or `timeout`). It stays off because it misses the 2% bar (below); `SAMEDEAL_BACKUP_READERS=1` turns it on, and that is the team lead's decision. Turned on, a document is read again by the backup pair when the Gemini call returns HTTP 429, 500, 502, 503 or 504, cannot connect, or passes the time limit. The primary pair is then dropped whole, its Adaption call with it, and nothing from it is used. Any other Gemini failure, or an Adaption failure while Gemini answers, is an error (`reader_failed`, `timeout`, or `reader_not_connected` for a missing key): a failed call is never a reading and never "not stated". If Adaption is down there is no valid pair. Each switch to the backup is printed to the service's error output.
 
 ### How the backup was chosen
 
@@ -74,7 +72,7 @@ Replay of the saved readings of `testset/hard` (cases H01 to H20, 220 facts) wit
 
 ### Time limits
 
-Each model call has 35 seconds from start to finish, and one check has 145 seconds. In the worst case each document waits the full limit for its first pair, then the full limit for the backup:
+Each model call has 35 seconds from start to finish, and one check has 145 seconds. With the backup off, the worst case is 35 seconds a document, 70 in total. With it on, in the worst case each document waits the full limit for its first pair, then the full limit for the backup:
 
 | Step | Seconds |
 | --- | --- |
@@ -89,7 +87,7 @@ The 5 seconds left cover checking and drawing the pages; a four-page contract to
 ### Provider limits
 
 - **Gemini free tier, 500 requests a day on Flash-Lite:** one check makes two (promise and contract), so **250 full checks a day**. The default `SAMEDEAL_DAILY_LIVE_LIMIT` of 200 uses at most 400. The count restarts with the service.
-- **Adaption, 25 requests a minute on the account:** a normal check makes 2, about 12 checks a minute. A check that falls back makes up to 6, and one with Gemini switched off makes 4. Past the limit a check returns `reader_failed`.
+- **Adaption, 25 requests a minute on the account:** a normal check makes 2, about 12 checks a minute. With the backup on, a check that falls back makes up to 6. Past the limit a check returns `reader_failed`.
 
 
 ## Live timing, retakes and repeated demos
@@ -117,7 +115,7 @@ python -m api.live_smoke --live
 python -m api.live_smoke --live --gemini-off --pairs 1
 ```
 
-The second command proves the backup pair. `--port 8766` uses a service that is already running instead, without the model and credit lines.
+The second command proves the backup pair: it turns the backup on for that run and answers every Gemini call with a 503 without sending it. `--port 8766` uses a service that is already running instead, without the model and credit lines.
 
 ## Hosting
 
@@ -141,7 +139,7 @@ docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FA
 | `SAMEDEAL_VISITOR_LIMIT` | `60` | Requests one visitor may send in 10 minutes, over all three POST endpoints (`rate_limited`) |
 | `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups have the same number of places of their own (`service_busy`) |
 | `SAMEDEAL_DAILY_LIVE_LIMIT` | `200` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
-| `SAMEDEAL_GEMINI_OFF` | not set | `1` reads every document with the backup pair |
+| `SAMEDEAL_BACKUP_READERS` | not set | `1` lets the backup pair read a document when Gemini is down (see Live readers) |
 | `SAMEDEAL_CLIENT_IP_HEADER` | not set | The one header the host's proxy writes the visitor's address in |
 
 - **Set `SAMEDEAL_CLIENT_IP_HEADER` behind a proxy.** Without it every visitor appears to have the proxy's address and shares one limit. Name only a header the host's own documentation says its proxy writes (Railway: `X-Real-IP`). Only the last entry is read. Never set it when the service is reachable without that proxy, because a sender could then type any address.

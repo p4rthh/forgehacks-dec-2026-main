@@ -54,7 +54,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 - **Rule 22:** not met on the hard test set; the pairs in [#25] had 12.3% to 24.1% wrong without warning. Its 20 live promise-and-contract pairs had 1.4%.
 - **Rule 22, scope:** [method] counts the 640-pixel photos in the 2% bar; [`testset/hard_score.py`](../testset/hard_score.py) leaves them out. The service refuses photos under 900 pixels.
 - **Rule 23:** half of `testset/hard` was used to tune [#28] and the other half has since been seen. The passport-rule numbers in [#10] come from lines used to fix it.
-- **Which two readers:** the service uses Gemini and Claude ([`api/reading_service.py`](../api/reading_service.py)); [#25] recommends Gemini Flash-Lite with DeepSeek; [#28] measured Gemini Flash-Lite with Qwen.
+- **Which two readers:** the service uses Gemini Flash-Lite with DeepSeek ([`api/reading_service.py`](../api/reading_service.py)). A backup pair for when Gemini is down, DeepSeek with GLM, is behind `SAMEDEAL_BACKUP_READERS=1` and off by default because it misses the 2% bar of rule 22 ([API]); whether to turn it on is not decided.
 
 [#2]: https://github.com/p4rthh/forgehacks-dec-2026-main/issues/2
 [#10]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/10

@@ -17,7 +17,7 @@ from api import live_smoke, reading_service
 from api.check_server import CHECK_TIMEOUT_SECONDS
 from api.formats import FACT_NAMES
 from api.reading_service import (
-    BACKUP_READERS, GEMINI_OFF_ENV, MODEL_TIMEOUT_SECONDS, PRIMARY_READERS,
+    BACKUP_ENV, BACKUP_READERS, MODEL_TIMEOUT_SECONDS, PRIMARY_READERS,
     CheckReaders, LiveModel, _live_contract, _live_model_key, _live_promise, configured_readers,
 )
 from api.test_check_server import image, request, running
@@ -73,12 +73,12 @@ BACKUP_CALLS = [(DEEPSEEK, "direct_original"), (GLM, "via_english")]
 
 
 @contextmanager
-def fake_models(behaviour: dict | None = None, *, timeout: float = 5):
+def fake_models(behaviour: dict | None = None, *, timeout: float = 5, backup: bool = True):
     models = Models(behaviour)
     with (
         patch("api.reading_service._adapter", models.adapter),
         patch("api.reading_service.MODEL_TIMEOUT_SECONDS", timeout),
-        patch.dict(os.environ, {GEMINI_OFF_ENV: ""}),
+        patch.dict(os.environ, {BACKUP_ENV: "1" if backup else ""}),
     ):
         try:
             yield models
@@ -152,11 +152,28 @@ class BackupTests(unittest.TestCase):
             reading_service.check_deadline.reset(token)
         self.assertNotIn(BACKUP_CALLS[0], models.calls)
 
-    def test_the_off_switch_reads_with_the_backup_pair_and_never_calls_gemini(self):
-        with fake_models() as models, patch.dict(os.environ, {GEMINI_OFF_ENV: "1"}):
-            reading = promise_reading()
-        self.assertEqual((reading["model_a"], reading["model_b"]), (DEEPSEEK, GLM))
-        self.assertCountEqual(models.calls, BACKUP_CALLS)
+    def test_with_the_setting_off_a_gemini_failure_is_its_own_error(self):
+        for error in (status(429), status(503), URLError("invented"), TimeoutError()):
+            for read in (contract_reading, promise_reading):
+                with self.subTest(error=repr(error), read=read.__name__):
+                    with fake_models({GEMINI: error}, backup=False) as models:
+                        with self.assertRaises(type(error)) as raised:
+                            read()
+                    self.assertIs(raised.exception, error)
+                    self.assertNotIn(BACKUP_CALLS[0], models.calls)
+                    self.assertNotIn(BACKUP_CALLS[1], models.calls)
+
+    def test_with_the_setting_off_both_documents_are_still_read(self):
+        with fake_models(backup=False) as models:
+            reading = contract_reading()
+        self.assertEqual((reading["model_a"], reading["model_b"]), (GEMINI, DEEPSEEK))
+        self.assertCountEqual(models.calls, NORMAL_CALLS)
+
+    def test_the_backup_is_off_unless_the_setting_is_1(self):
+        for value, expected in ((None, False), ("", False), ("0", False), ("true", False), ("1", True)):
+            environ = {} if value is None else {BACKUP_ENV: value}
+            with self.subTest(value=value), patch.dict(os.environ, environ, clear=True):
+                self.assertIs(reading_service.backup_enabled(), expected)
 
     def test_the_agent_sees_the_readings_of_the_pair_that_answered(self):
         with fake_models({GEMINI: status(503)}), capture() as readings:
@@ -184,12 +201,12 @@ class BackupTests(unittest.TestCase):
 
     def test_the_cache_key_changes_with_the_models_and_settings(self):
         changed = (LiveModel("adaption", "glm-5.3-flash"), BACKUP_READERS[1])
-        with patch.dict(os.environ, {GEMINI_OFF_ENV: ""}):
+        with patch.dict(os.environ, {BACKUP_ENV: ""}):
             keys = {_live_model_key()}
             for name, value in (("PRIMARY_READERS", (PRIMARY_READERS[0], changed[0])), ("BACKUP_READERS", changed)):
                 with patch(f"api.reading_service.{name}", value):
                     keys.add(_live_model_key())
-            with patch.dict(os.environ, {GEMINI_OFF_ENV: "1"}):
+            with patch.dict(os.environ, {BACKUP_ENV: "1"}):
                 keys.add(_live_model_key())
         self.assertEqual(len(keys), 4)
 
@@ -228,9 +245,10 @@ class CheckTimeTests(unittest.TestCase):
         documents, pairs_per_document = 2, 2
         self.assertLessEqual(documents * pairs_per_document * MODEL_TIMEOUT_SECONDS, CHECK_TIMEOUT_SECONDS)
 
-    def check(self, behaviour: dict, *, scale: float):
+    def check(self, behaviour: dict, *, scale: float, backup: bool = True):
         parts = [("promise_text", b"Invented promise"), ("contract_file", image(size=(1200, 900)))]
-        with fake_models(behaviour, timeout=scale * MODEL_TIMEOUT_SECONDS), redirect_stderr(io.StringIO()):
+        limit = scale * MODEL_TIMEOUT_SECONDS
+        with fake_models(behaviour, timeout=limit, backup=backup), redirect_stderr(io.StringIO()):
             with running(configured_readers(fake=False), check_timeout=scale * CHECK_TIMEOUT_SECONDS) as server:
                 return request(server, parts=parts)[:2]
 
@@ -248,8 +266,24 @@ class CheckTimeTests(unittest.TestCase):
                 code, body = self.check({GEMINI: status(503), GLM: backup}, scale=1 / 35)
                 self.assertEqual((code, body), (expected[0], {"error": expected[1]}))
 
+    def test_with_the_setting_off_the_service_returns_the_existing_errors(self):
+        for gemini, expected in ((status(503), (502, "reader_failed")), ("hang", (504, "timeout"))):
+            with self.subTest(expected=expected):
+                code, body = self.check({GEMINI: gemini}, scale=1 / 35, backup=False)
+                self.assertEqual((code, body), (expected[0], {"error": expected[1]}))
+
 
 class SmokeRunTests(unittest.TestCase):
+    def test_gemini_forced_off_reads_with_the_backup_and_restores_the_setting(self):
+        output = io.StringIO()
+        with fake_models(backup=False) as models, redirect_stdout(output), redirect_stderr(io.StringIO()):
+            with live_smoke.gemini_off(), live_smoke.own_service() as (port, calls):
+                live_smoke.run(port, calls, (1,))
+            self.assertEqual(os.environ[BACKUP_ENV], "")
+        self.assertIn(f"call {GLM}", output.getvalue())
+        self.assertIn(f"call {GEMINI} 0.0s HTTPError", output.getvalue())
+        self.assertNotIn((GEMINI, "direct_original"), models.calls)
+
     def test_reports_models_truth_and_credits(self):
         output = io.StringIO()
         with fake_models(), redirect_stdout(output):

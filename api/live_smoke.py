@@ -5,7 +5,7 @@ models called and the credits they used. It is excluded from CI.
 """
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from http.client import HTTPConnection
 import json
 import os
@@ -14,6 +14,7 @@ import re
 from threading import Thread, enumerate as threads
 from time import monotonic
 from typing import Iterator
+from urllib.error import HTTPError
 from uuid import uuid4
 
 from agent.config import CREDITS_PER_MILLION
@@ -87,6 +88,29 @@ def multipart(fields: list[tuple[str, Path]]) -> tuple[str, bytes]:
         parts.extend([f"--{boundary}\r\n{name}\r\n\r\n".encode(), path.read_bytes(), b"\r\n"])
     parts.append(f"--{boundary}--\r\n".encode())
     return f"multipart/form-data; boundary={boundary}", b"".join(parts)
+
+
+class _GeminiDown:
+    """Stands in for Gemini: every call is turned away as unavailable, and none is sent."""
+
+    def read_document(self, **_request: object) -> None:
+        raise HTTPError("", 503, "forced off by the smoke run", {}, None)
+
+
+@contextmanager
+def gemini_off() -> Iterator[None]:
+    """Force Gemini down with the backup pair turned on, to prove the backup works."""
+    adapter, setting = reading_service._adapter, os.environ.get(reading_service.BACKUP_ENV)
+    reading_service._adapter = lambda model: _GeminiDown() if model.provider == "gemini" else adapter(model)
+    os.environ[reading_service.BACKUP_ENV] = "1"
+    try:
+        yield
+    finally:
+        reading_service._adapter = adapter
+        if setting is None:
+            del os.environ[reading_service.BACKUP_ENV]
+        else:
+            os.environ[reading_service.BACKUP_ENV] = setting
 
 
 @contextmanager
@@ -164,18 +188,18 @@ def main() -> None:
     parser.add_argument("--live", action="store_true", help="Confirm that paid model calls may be made.")
     parser.add_argument("--port", type=int, help="Use a service already running on this port.")
     parser.add_argument("--pairs", type=int, nargs="+", default=PAIRS, help="Invented pair numbers.")
-    parser.add_argument("--gemini-off", action="store_true", help="Read every document with the backup pair.")
+    parser.add_argument(
+        "--gemini-off", action="store_true", help="Force Gemini down with the backup pair turned on.",
+    )
     args = parser.parse_args()
     if not args.live:
         parser.error("--live is required")
     if args.port is not None:
         if args.gemini_off:
-            parser.error(f"set {reading_service.GEMINI_OFF_ENV}=1 on the running service instead")
+            parser.error("--gemini-off cannot reach into a running service; drop --port")
         run(args.port, pairs=tuple(args.pairs))
         return
-    if args.gemini_off:
-        os.environ[reading_service.GEMINI_OFF_ENV] = "1"
-    with own_service() as (port, calls):
+    with gemini_off() if args.gemini_off else nullcontext(), own_service() as (port, calls):
         run(port, calls, tuple(args.pairs))
 
 

@@ -42,13 +42,13 @@ PRIMARY_READERS = (
     LiveModel("gemini", "gemini-3.5-flash-lite"),
     LiveModel("adaption", "deepseek-v4.1-flash-1017", reasoning_effort="none"),
 )
-# Used for a document when Gemini is down. Chosen on the saved hard-set readings (README).
+# Can read a document when Gemini is down. Chosen on the saved hard-set readings (README).
 BACKUP_READERS = (
     LiveModel("adaption", "deepseek-v4.1-flash-1017", reasoning_effort="none"),
     LiveModel("adaption", "glm-5.3-flash", reasoning_effort="none"),
 )
-# "1" sends every document straight to the backup pair.
-GEMINI_OFF_ENV = "SAMEDEAL_GEMINI_OFF"
+# "1" turns the backup pair on. It is off by default: it misses the 2% bar for silent errors.
+BACKUP_ENV = "SAMEDEAL_BACKUP_READERS"
 GEMINI_DOWN_STATUSES = frozenset({429, 500, 502, 503, 504})
 # The reader code checks companies by "family"; the reading names the provider again.
 _NAMES_BY_FAMILY = {
@@ -225,21 +225,26 @@ def _named(reading: dict[str, Any]) -> DocumentReading:
     return cast(DocumentReading, reading)
 
 
+def backup_enabled() -> bool:
+    return os.environ.get(BACKUP_ENV) == "1"
+
+
 def _read_with_backup(read: Callable[[Any, Any], dict[str, Any]]) -> DocumentReading:
-    """Read one document with the primary pair, or with the backup pair if Gemini is down.
+    """Read one document with the primary pair, or, if turned on, the backup pair when Gemini is down.
 
     Any other failure is raised: a call that failed is never a reading.
     """
     from agent.capture import recording
 
-    if os.environ.get(GEMINI_OFF_ENV) != "1":
-        try:
-            return _named(read(*recording(_live_adapters())))
-        except GeminiUnavailable as error:
-            deadline = check_deadline.get()
-            if deadline is not None and monotonic() >= deadline:
-                raise TimeoutError from error  # the reply is already sent: spend nothing more
-            print(f"Gemini unavailable ({error}); using the backup readers", file=sys.stderr)
+    try:
+        return _named(read(*recording(_live_adapters())))
+    except GeminiUnavailable as error:
+        if not backup_enabled():
+            raise error.__cause__  # Gemini's own error: reader_failed or timeout
+        deadline = check_deadline.get()
+        if deadline is not None and monotonic() >= deadline:
+            raise TimeoutError from error  # the reply is already sent: spend nothing more
+        print(f"Gemini unavailable ({error}); using the backup readers", file=sys.stderr)
     return _named(read(*recording(_backup_adapters())))
 
 
@@ -253,7 +258,7 @@ def _live_model_key(
     versions = hashlib.sha256()
     config = {
         "readers": [asdict(model) for model in (*PRIMARY_READERS, *BACKUP_READERS)],
-        "gemini_off": os.environ.get(GEMINI_OFF_ENV) == "1",
+        "backup_readers": backup_enabled(),
         "include_recruiter_facts": (
             LIVE_INCLUDE_RECRUITER_FACTS if include_recruiter_facts is None else include_recruiter_facts
         ),
