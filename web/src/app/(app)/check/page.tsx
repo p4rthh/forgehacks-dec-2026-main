@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { Screen } from "@/components/screen";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { api, ReaderNotConnectedError, ServiceError, serviceConnected } from "@/lib/api/client";
@@ -96,7 +97,7 @@ export default function UploadPage() {
   );
 
   return (
-    <>
+    <Screen narrow>
       {example && (
         <div className="stack">
           <InventedBanner />
@@ -106,11 +107,12 @@ export default function UploadPage() {
           <ExampleDocument title={t.upload.examplePromise} document={example.documents.promise} />
           <ExampleDocument title={t.upload.exampleContract} document={example.documents.contract} />
           {problemText}
-          <button type="button" className="primary" disabled={starting} onClick={() => start({ kind: "example" })}>
+          <button type="button" className="button primary" disabled={starting} onClick={() => start({ kind: "example" })}>
             {t.upload.exampleSubmit}
           </button>
           <button
             type="button"
+            className="button"
             disabled={starting}
             onClick={() => {
               setProblem(null);
@@ -136,16 +138,17 @@ export default function UploadPage() {
             <legend>{t.upload.promiseTitle}</legend>
             <p className="muted">{t.upload.promiseHelp}</p>
             <div className="choices">
-              <button type="button" aria-pressed={promiseMode === "text"} onClick={() => choosePromiseMode("text")}>
+              <button type="button" className="button" aria-pressed={promiseMode === "text"} onClick={() => choosePromiseMode("text")}>
                 {t.upload.pasteText}
               </button>
-              <button type="button" aria-pressed={promiseMode === "image"} onClick={() => choosePromiseMode("image")}>
+              <button type="button" className="button" aria-pressed={promiseMode === "image"} onClick={() => choosePromiseMode("image")}>
                 {t.upload.addImage}
               </button>
             </div>
             <label className="field" hidden={promiseMode !== "text"}>
               <span>{t.upload.promiseTextLabel}</span>
               <textarea
+                className="input"
                 dir="auto"
                 required
                 disabled={promiseMode !== "text"}
@@ -160,6 +163,7 @@ export default function UploadPage() {
               <span>{t.upload.promiseImageLabel}</span>
               <input
                 type="file"
+                className="input"
                 accept="image/*"
                 required
                 disabled={promiseMode !== "image"}
@@ -175,6 +179,7 @@ export default function UploadPage() {
               <span>{t.upload.contractLabel}</span>
               <input
                 type="file"
+                className="input"
                 accept="image/*,application/pdf"
                 required
                 onChange={(e) => setContract(e.target.files?.[0] ?? null)}
@@ -188,15 +193,15 @@ export default function UploadPage() {
               {t.upload.reading}
             </p>
           )}
-          <button type="submit" className="primary" disabled={starting}>
+          <button type="submit" className="button primary" disabled={starting}>
             {t.upload.submit}
           </button>
         </form>
-        <button type="button" disabled={starting} onClick={showExample}>
+        <button type="button" className="button" disabled={starting} onClick={showExample}>
           {t.upload.tryExample}
         </button>
       </div>
-    </>
+    </Screen>
   );
 }
 

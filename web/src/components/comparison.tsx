@@ -5,6 +5,7 @@ import type { CheckResult, ComparedFact, DocumentLanguage, Fact, FactValue, Warn
 import { formatValue, pageOfSource, signedPercent } from "./format";
 import { useLanguage } from "./language";
 import { readingsDisagree, rowKind } from "./row-kind";
+import { StatusTag } from "./status-tag";
 
 const STATUS_ORDER = ["changed", "missing", "cannot_verify", "same"] as const;
 /** Within the changed rows, the ones that hurt the worker come first. */
@@ -70,7 +71,7 @@ function FactCard({
     <li className={`card fact status-${row.status}`} data-fact={row.fact} data-status={row.status} data-kind={kind}>
       <div className="fact-head">
         <h2>{t.facts[row.fact]}</h2>
-        <span className="tag">{t.result.kind[kind]}</span>
+        <StatusTag status={row.status}>{t.result.kind[kind]}</StatusTag>
       </div>
       <p className="explain">{t.result.explain[kind]}</p>
       {rounding && (

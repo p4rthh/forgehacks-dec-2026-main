@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Screen } from "@/components/screen";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { api } from "@/lib/api/client";
@@ -40,8 +41,8 @@ export default function ProgressPage() {
     };
   }, [id]);
 
-  if (failed) return <p className="error">{t.loadError}</p>;
-  if (!progress) return <p className="muted">{t.loading}</p>;
+  if (failed) return <Screen><p className="error">{t.loadError}</p></Screen>;
+  if (!progress) return <Screen><p className="muted">{t.loading}</p></Screen>;
 
   const done = progress.reading_a === "done" && progress.reading_b === "done";
   const readings = [
@@ -50,6 +51,7 @@ export default function ProgressPage() {
   ];
 
   return (
+    <Screen narrow>
     <div className="stack">
       {progress.invented && <InventedBanner />}
       <h1>{t.progress.title}</h1>
@@ -68,5 +70,6 @@ export default function ProgressPage() {
         </Link>
       )}
     </div>
+    </Screen>
   );
 }

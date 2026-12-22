@@ -37,7 +37,15 @@ export type RowKind = (typeof ROW_KINDS)[number];
 const en = {
   appName: "SameDeal",
   languageLabel: "Language",
-  nav: { check: "Check", cases: "Support group" },
+  nav: {
+    label: "Main",
+    check: "New check",
+    cases: "Cases",
+    login: "Log in",
+    logout: "Log out",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
+  },
   /** The home page. */
   home: {
     navLabel: "Main",
@@ -353,7 +361,15 @@ export type Copy = typeof en;
 const hi: Copy = {
   appName: "SameDeal",
   languageLabel: "भाषा",
-  nav: { check: "जाँच", cases: "सहायता समूह" },
+  nav: {
+    label: "मुख्य", // REVIEW
+    check: "नई जाँच", // REVIEW
+    cases: "मामले", // REVIEW
+    login: "लॉग इन", // REVIEW
+    logout: "लॉग आउट", // REVIEW
+    openMenu: "मेन्यू खोलें", // REVIEW
+    closeMenu: "मेन्यू बंद करें", // REVIEW
+  },
   home: {
     navLabel: "मुख्य", // REVIEW
     how: "यह कैसे काम करता है", // REVIEW

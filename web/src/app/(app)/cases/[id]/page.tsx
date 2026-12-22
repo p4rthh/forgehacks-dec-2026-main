@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Comparison } from "@/components/comparison";
+import { Screen } from "@/components/screen";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { useLoad } from "@/components/use-load";
@@ -13,13 +14,14 @@ export default function CasePage() {
   const { id } = useParams<{ id: string }>();
   const record = useLoad(id, () => api.getCase(id));
 
-  if (record.state === "loading") return <p className="muted">{t.loading}</p>;
-  if (record.state === "error") return <p className="error">{t.loadError}</p>;
-  if (!record.data) return <p className="error">{t.cases.notFound}</p>;
+  if (record.state === "loading") return <Screen><p className="muted">{t.loading}</p></Screen>;
+  if (record.state === "error") return <Screen><p className="error">{t.loadError}</p></Screen>;
+  if (!record.data) return <Screen><p className="error">{t.cases.notFound}</p></Screen>;
 
   const { data } = record;
 
   return (
+    <Screen narrow>
     <div className="stack">
       {data.invented && <InventedBanner />}
       <Link href="/cases">{t.cases.back}</Link>
@@ -49,5 +51,6 @@ export default function CasePage() {
       <Comparison result={data.result} stored />
       <p className="footnote">{t.notAdvice}</p>
     </div>
+    </Screen>
   );
 }

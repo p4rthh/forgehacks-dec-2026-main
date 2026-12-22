@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Comparison } from "@/components/comparison";
 import { NextSteps } from "@/components/next-steps";
+import { Screen } from "@/components/screen";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { useLoad } from "@/components/use-load";
@@ -14,10 +15,11 @@ export default function ResultPage() {
   const { id } = useParams<{ id: string }>();
   const result = useLoad(id, () => api.getResult(id));
 
-  if (result.state === "loading") return <p className="muted">{t.loading}</p>;
-  if (result.state === "error") return <p className="error">{t.loadError}</p>;
+  if (result.state === "loading") return <Screen><p className="muted">{t.loading}</p></Screen>;
+  if (result.state === "error") return <Screen><p className="error">{t.loadError}</p></Screen>;
 
   return (
+    <Screen narrow>
     <div className="stack">
       {result.data.invented && <InventedBanner />}
       <h1>{t.result.title}</h1>
@@ -28,5 +30,6 @@ export default function ResultPage() {
         {t.result.startOver}
       </Link>
     </div>
+    </Screen>
   );
 }
