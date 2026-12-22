@@ -23,7 +23,8 @@ if TYPE_CHECKING:
 
 REPO = Path(__file__).resolve().parents[1]
 TESTSET = REPO / "testset"
-MODEL_TIMEOUT_SECONDS = 35
+MODEL_TIMEOUT_SECONDS = 45
+BACKUP_MODEL_TIMEOUT_SECONDS = 35
 
 
 @dataclass(frozen=True)
@@ -120,7 +121,7 @@ def _worth_retrying(error: BaseException | None) -> bool:
 
 
 class _ModelCall:
-    """One model call on its own thread, with MODEL_TIMEOUT_SECONDS from start to finish.
+    """One model call on its own thread, with model_timeout_seconds() from start to finish.
 
     Retries, at most two, share that time.
 
@@ -132,7 +133,7 @@ class _ModelCall:
         self._done = Event()
         self._result: Any = None
         self._error: BaseException | None = None
-        self._deadline = monotonic() + MODEL_TIMEOUT_SECONDS
+        self._deadline = monotonic() + model_timeout_seconds()
         # No retry starts once this call's time is up, or the whole check's.
         check_ends = check_deadline.get()
         self._retry_before = self._deadline if check_ends is None else min(self._deadline, check_ends)
@@ -236,11 +237,12 @@ def _live_promise(text: str | None = None, path: Path | None = None) -> Document
 def _adapter(model: LiveModel):
     from reader.adapters import GeminiVisionAdapter, OpenAICompatibleVisionAdapter
 
+    timeout = model_timeout_seconds()
     if model.provider == "gemini":
-        return GeminiVisionAdapter(model_id=model.model_id, timeout_s=MODEL_TIMEOUT_SECONDS)
+        return GeminiVisionAdapter(model_id=model.model_id, timeout_s=timeout)
     if model.provider == "adaption":
         return OpenAICompatibleVisionAdapter(
-            model_id=model.model_id, timeout_s=MODEL_TIMEOUT_SECONDS,
+            model_id=model.model_id, timeout_s=timeout,
             reasoning_effort=model.reasoning_effort,
         )
     raise ValueError(f"No reader for provider {model.provider!r}")
@@ -271,6 +273,11 @@ def _named(reading: dict[str, Any]) -> DocumentReading:
 
 def backup_enabled() -> bool:
     return os.environ.get(BACKUP_ENV) == "1"
+
+
+def model_timeout_seconds() -> int:
+    """Per-call limit: 45 s with the backup off, 35 s with it on so four steps fit 145 s."""
+    return BACKUP_MODEL_TIMEOUT_SECONDS if backup_enabled() else MODEL_TIMEOUT_SECONDS
 
 
 def _read_with_backup(read: Callable[[Any, Any], dict[str, Any]]) -> DocumentReading:
@@ -306,7 +313,7 @@ def _live_model_key(
         "include_recruiter_facts": (
             LIVE_INCLUDE_RECRUITER_FACTS if include_recruiter_facts is None else include_recruiter_facts
         ),
-        "model_timeout_seconds": MODEL_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds,
+        "model_timeout_seconds": model_timeout_seconds() if timeout_seconds is None else timeout_seconds,
     }
     versions.update(json.dumps(config, sort_keys=True).encode("utf-8"))
     versions.update(b"\0")

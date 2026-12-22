@@ -40,7 +40,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 
 ## Time limits
 
-25. **A contract check ends within 145 seconds, or returns a timeout.** An upload may sit idle for 20 seconds; after 30 seconds it must average 8 KB/s, and take 300 seconds at most. Each model request has a 35-second socket timeout. A worker must not wait for ever. Code: [`api/check_server.py`](../api/check_server.py), [`api/reading_service.py`](../api/reading_service.py). Source: [API], [#34].
+25. **A contract check ends within 145 seconds, or returns a timeout.** An upload may sit idle for 20 seconds; after 30 seconds it must average 8 KB/s, and take 300 seconds at most. Each model request has a 45-second timeout with the backup off (35 seconds with it on, so four steps fit 145). A worker must not wait for ever. Code: [`api/check_server.py`](../api/check_server.py), [`api/reading_service.py`](../api/reading_service.py). Source: [API], [#34], [#58].
 26. **A case brief run has 150 seconds, 30 per model call; on failure code writes the brief alone.** Code: [`case_agent/agent.py`](../case_agent/agent.py). Source: [case brief].
 
 ## Not settled yet
@@ -70,6 +70,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 [#30]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/30
 [#34]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/34
 [#51]: https://github.com/p4rthh/forgehacks-dec-2026-main/issues/51
+[#58]: https://github.com/p4rthh/forgehacks-dec-2026-main/issues/58
 [API]: ../api/README.md
 [momen]: momen.md
 [limits]: message-check-limits.md

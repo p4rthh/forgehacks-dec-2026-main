@@ -200,7 +200,7 @@ def run(port: int, calls: list[tuple] | None = None, pairs: tuple[int, ...] = PA
         if calls is not None:  # a call the check gave up on is still spending: wait and count it
             for thread in threads():
                 if thread.name == reading_service.MODEL_CALL_THREAD:
-                    thread.join(reading_service.MODEL_TIMEOUT_SECONDS)
+                    thread.join(reading_service.model_timeout_seconds())
         made = calls[first_call:] if calls is not None else []
         print(f"Pair {index:02d} | {seconds:.1f}s | HTTP {response.status}")
         for name, call_seconds, outcome, _usage in made:

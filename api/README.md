@@ -62,7 +62,7 @@ Each document is read twice, by models from two different companies. Both calls 
 | Primary | `gemini:gemini-3.5-flash-lite` | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` |
 | Backup | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` | `adaption:glm-5.3-flash`, `reasoning_effort: none` |
 
-**Up to two retries.** A call that fails with HTTP 500, 502, 503 or 504, or loses its connection, is tried up to twice more — after 1 second, then after 3 seconds — for both providers, inside the same 35 seconds (and the same 145 seconds for the whole check). A retry that cannot start in time does not start. A 429, a timeout, a refusal or a bad reply is never retried. A third failure is treated like a first.
+**Up to two retries.** A call that fails with HTTP 500, 502, 503 or 504, or loses its connection, is tried up to twice more — after 1 second, then after 3 seconds — for both providers, inside the same 45 seconds (35 seconds with the backup on, and the same 145 seconds for the whole check). A retry that cannot start in time does not start. A 429, a timeout, a refusal or a bad reply is never retried. A third failure is treated like a first.
 
 A message check with consent retries the same failures only once, after 1 second, for its Adaption and Kariaa calls; a certificate error is not retried. A second failure is handled as a single failure was before, and never ends in a no-signs state. An Adaption call waits up to 20 seconds and a Kariaa exchange up to 15 (three requests of 5), so a check takes at most 55 seconds without retries and 113 with every call retried. A retry is skipped unless it and the calls after it fit in the 145 seconds a check has. These limits bound each wait for the network, so a reply that trickles in can take longer. The job-market lookup does not retry.
 
@@ -84,9 +84,9 @@ Replay of the saved readings of `testset/hard` (cases H01 to H20, 220 facts) wit
 
 ### Time limits
 
-Each model call has 35 seconds from start to finish, and one check has 145 seconds. With the backup off, the worst case is 35 seconds a document, 70 in total. With it on, in the worst case each document waits the full limit for its first pair, then the full limit for the backup:
+Each model call has 45 seconds from start to finish with the backup off (the default), or 35 seconds with the backup on, and one check has 145 seconds. With the backup off, the worst case is 45 seconds a document, 90 in total. With it on, in the worst case each document waits the full 35-second limit for its first pair, then the full 35-second limit for the backup (four steps of 45 would be 180 seconds, past 145):
 
-| Step | Seconds |
+| Step (backup on) | Seconds |
 | --- | --- |
 | Promise: primary pair, both calls at once, Gemini times out | 35 |
 | Promise: backup pair, both calls at once | 35 |
@@ -104,7 +104,7 @@ The 5 seconds left cover checking and drawing the pages; a four-page contract to
 
 ## Live timing, retakes and repeated demos
 
-The socket has a 20-second idle limit while receiving the upload. The upload as a whole may take 30 seconds plus one second for every 8 KiB received, and never more than 300 seconds, so a connection that trickles is cut off; the web app gives up sooner, at 180 seconds. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each model call has 35 seconds from start to finish (see Live readers). In-progress calls are limited to four, and an expired check starts no further document reads.
+The socket has a 20-second idle limit while receiving the upload. The upload as a whole may take 30 seconds plus one second for every 8 KiB received, and never more than 300 seconds, so a connection that trickles is cut off; the web app gives up sooner, at 180 seconds. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each model call has 45 seconds from start to finish with the backup off, or 35 seconds with it on (see Live readers). In-progress calls are limited to four, and an expired check starts no further document reads.
 
 A low-resolution retake response is:
 

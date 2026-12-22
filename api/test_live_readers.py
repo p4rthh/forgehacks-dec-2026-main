@@ -85,7 +85,7 @@ def fake_models(behaviour: dict | None = None, *, timeout: float = 5, backup: bo
     models = Models(behaviour)
     with (
         patch("api.reading_service._adapter", models.adapter),
-        patch("api.reading_service.MODEL_TIMEOUT_SECONDS", timeout),
+        patch("api.reading_service.model_timeout_seconds", lambda: timeout),
         patch.dict(os.environ, {BACKUP_ENV: "1" if backup else ""}),
         patch("api.reading_service.RETRY_PAUSES_SECONDS", (0.01, 0.01)),
     ):
@@ -339,7 +339,7 @@ class RetryTests(unittest.TestCase):
             token = reading_service.check_deadline.set(now[0] + check_remaining)
         try:
             with (
-                patch("api.reading_service.MODEL_TIMEOUT_SECONDS", limit),
+                patch("api.reading_service.model_timeout_seconds", lambda: limit),
                 patch("api.reading_service.RETRY_PAUSES_SECONDS", pauses),
                 patch("api.reading_service.monotonic", lambda: now[0]),
                 patch("api.reading_service.sleep", fake_sleep),
@@ -379,7 +379,7 @@ class RetryTests(unittest.TestCase):
 
         adapter = SlowFault()
         with (
-            patch("api.reading_service.MODEL_TIMEOUT_SECONDS", 0.30),
+            patch("api.reading_service.model_timeout_seconds", lambda: 0.30),
             patch("api.reading_service.RETRY_PAUSES_SECONDS", (0.01, 0.01)),
         ):
             started = monotonic()
@@ -471,6 +471,61 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(500 // (calls_per_check * max_tries), 83)
         self.assertLessEqual(83 * calls_per_check * max_tries, 500)
 
+    def test_a_third_try_ending_at_36_seconds_answers_with_backup_off(self):
+        now = [100.0]
+        durations = [1.5, 1.2, 29.3]  # 1.5 + 1.0 + 1.2 + 3.0 + 29.3 = 36.0 s
+
+        class SlowThirdSuccess:
+            tries = 0
+
+            def read_document(self, **_request):
+                self.tries += 1
+                now[0] += durations[self.tries - 1]
+                if self.tries < 3:
+                    raise status(503)
+                return {"ok": True}
+
+        def fake_sleep(seconds):
+            now[0] += seconds
+
+        adapter = SlowThirdSuccess()
+        with (
+            patch.dict(os.environ, {BACKUP_ENV: ""}),
+            patch("api.reading_service.RETRY_PAUSES_SECONDS", (1.0, 3.0)),
+            patch("api.reading_service.monotonic", lambda: now[0]),
+            patch("api.reading_service.sleep", fake_sleep),
+        ):
+            call = reading_service._ModelCall(PRIMARY_READERS[1], adapter, {})
+            result = call.result()
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(adapter.tries, 3)
+        self.assertAlmostEqual(now[0] - 100.0, 36.0)
+        self.assertLess(now[0], call._deadline)
+
+    def test_a_call_past_45_seconds_times_out_with_backup_off(self):
+        now = [100.0]
+        started = Event()
+        release = Event()
+
+        class Hung:
+            def read_document(self, **_request):
+                started.set()
+                release.wait(5)
+
+        try:
+            with (
+                patch.dict(os.environ, {BACKUP_ENV: ""}),
+                patch("api.reading_service.monotonic", lambda: now[0]),
+            ):
+                call = reading_service._ModelCall(PRIMARY_READERS[1], Hung(), {})
+                self.assertEqual(call._deadline, 145.0)
+                self.assertTrue(started.wait(5))
+                now[0] = 145.1
+                with self.assertRaises(TimeoutError):
+                    call.result()
+        finally:
+            release.set()
+
 
 def ask(server, parts):
     """One check, waiting longer for the reply than the shared helper does."""
@@ -491,11 +546,33 @@ class CheckTimeTests(unittest.TestCase):
 
     def test_the_sum_of_the_real_limits_fits_one_check(self):
         documents, pairs_per_document = 2, 2
-        self.assertLessEqual(documents * pairs_per_document * MODEL_TIMEOUT_SECONDS, CHECK_TIMEOUT_SECONDS)
+        with patch.dict(os.environ, {BACKUP_ENV: ""}):
+            self.assertEqual(reading_service.model_timeout_seconds(), 45)
+            self.assertLessEqual(documents * reading_service.model_timeout_seconds(), CHECK_TIMEOUT_SECONDS)
+        with patch.dict(os.environ, {BACKUP_ENV: "1"}):
+            self.assertEqual(reading_service.model_timeout_seconds(), 35)
+            self.assertLessEqual(
+                documents * pairs_per_document * reading_service.model_timeout_seconds(), CHECK_TIMEOUT_SECONDS,
+            )
+
+    def test_adapters_and_cache_key_use_the_active_timeout(self):
+        for backup_value, expected in (("", 45), ("1", 35)):
+            with self.subTest(backup=backup_value), patch.dict(os.environ, {BACKUP_ENV: backup_value}):
+                self.assertEqual(reading_service.model_timeout_seconds(), expected)
+                self.assertEqual(_live_model_key(), _live_model_key(timeout_seconds=expected))
+                with (
+                    patch("reader.adapters.GeminiVisionAdapter") as gemini,
+                    patch("reader.adapters.OpenAICompatibleVisionAdapter") as adaption,
+                ):
+                    reading_service._adapter(PRIMARY_READERS[0])
+                    reading_service._adapter(PRIMARY_READERS[1])
+                self.assertEqual(gemini.call_args.kwargs["timeout_s"], expected)
+                self.assertEqual(adaption.call_args.kwargs["timeout_s"], expected)
 
     def check(self, behaviour: dict, *, scale: float, backup: bool = True):
         parts = [("promise_text", b"Invented promise"), ("contract_file", image(size=(1200, 900)))]
-        limit = scale * MODEL_TIMEOUT_SECONDS
+        base = reading_service.BACKUP_MODEL_TIMEOUT_SECONDS if backup else MODEL_TIMEOUT_SECONDS
+        limit = scale * base
         with fake_models(behaviour, timeout=limit, backup=backup), redirect_stderr(io.StringIO()):
             with running(configured_readers(fake=False), check_timeout=scale * CHECK_TIMEOUT_SECONDS) as server:
                 return ask(server, parts)
@@ -663,6 +740,28 @@ class SmokeRunTests(unittest.TestCase):
         money = {"status": "read", "value": 1200, "unit": "SAR/month"}
         self.assertEqual(live_smoke.judge({"status": "read", "value": 1200.0, "unit": "SAR/month"}, money), "right")
         self.assertEqual(live_smoke.judge({"status": "read", "value": 1200, "unit": "QAR/month"}, money), "WRONG")
+
+    def test_smoke_run_joins_lingering_model_threads_with_the_active_timeout(self):
+        for backup_value, expected in (("", 45), ("1", 35)):
+            joined = []
+
+            class FakeThread:
+                name = reading_service.MODEL_CALL_THREAD
+
+                def join(self, timeout=None):
+                    joined.append(timeout)
+
+            with (
+                self.subTest(backup=backup_value),
+                patch.dict(os.environ, {BACKUP_ENV: backup_value}),
+                patch("api.reading_service._adapter", Models().adapter),
+                patch("api.reading_service.RETRY_PAUSES_SECONDS", (0.01, 0.01)),
+                patch("api.live_smoke.threads", lambda: [FakeThread()]),
+                redirect_stdout(io.StringIO()),
+            ):
+                with live_smoke.own_service() as (port, calls):
+                    live_smoke.run(port, calls, (1,))
+            self.assertEqual(joined, [expected])
 
 
 if __name__ == "__main__":
