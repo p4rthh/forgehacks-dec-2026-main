@@ -294,6 +294,55 @@ _PROMISE_FREE_HOUSING_VALUES = frozenset(
         "food & stay free",
     }
 )
+# Exact full phrases only; longer or mixed text ("no allowances except food") falls through unchanged.
+_NO_ALLOWANCES_PHRASES = frozenset(
+    {
+        "no allowances",
+        "no allowance",
+        "without allowances",
+        "zero allowances",
+        "कोई भत्ता नहीं",
+        "कोई भत्ते नहीं",
+        "बिना भत्ते",
+        "बिना भत्ता",
+        "भत्ता नहीं",
+        "भत्ते नहीं",
+        "لا توجد بدلات",
+        "لا يوجد بدل",
+        "لا يوجد بدلات",
+        "بدون بدلات",
+        "بلا بدلات",
+        "لا بدلات",
+    }
+)
+_NO_ALLOWANCES_VALUES = _NO_ALLOWANCES_PHRASES | frozenset({"none", "nil", "zero", "0", "0.0"})
+_WHOLE_CLAUSE_DELIMS = (".", "\n", ";", "!", "?", "؛", "।")
+
+
+def _normalize_no_allowances_text(text: str) -> str:
+    return re.sub(r"\s+", " ", strip_marks(text)).strip().rstrip(".।!?;؛:").strip().casefold()
+
+
+def _is_zero_or_no_allowances_value(value: FactValue) -> bool:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value == 0
+    if isinstance(value, str):
+        return _normalize_no_allowances_text(value) in _NO_ALLOWANCES_VALUES
+    return False
+
+
+def _quote_is_whole_clause_in_corpus(quote: str, corpus: str) -> bool:
+    norm_q = _normalize_no_allowances_text(quote)
+    norm_c = re.sub(
+        r"[ \t\f\v]+",
+        " ",
+        strip_marks(corpus).replace("\r\n", "\n").replace("\r", "\n"),
+    ).strip().casefold()
+    if not norm_q:
+        return False
+    # Split only on sentence/line delimiters so ", except ..." stays part of the clause.
+    clause_re = re.compile("[" + "".join(re.escape(d) for d in _WHOLE_CLAUSE_DELIMS) + "]")
+    return any(_normalize_no_allowances_text(part) == norm_q for part in clause_re.split(norm_c))
 _PROMISE_FREE_HOUSING_QUOTE_RE = re.compile(
     r"\b(?:"
     r"free\s+(?:food\s*(?:&|and)\s*)?(?:housing|accommodation|stay|room|board|lodging)"
@@ -807,6 +856,26 @@ def _normalize_single_extraction(
 
     norm_unit = normalize_unit(raw.unit)
     value = raw.value
+
+    if raw.fact == "allowances" and _normalize_no_allowances_text(quote) in _NO_ALLOWANCES_PHRASES:
+        if source_text_corpus is not None and not _quote_is_whole_clause_in_corpus(quote, source_text_corpus):
+            return RawFactExtraction(
+                fact=raw.fact,
+                status="cannot_verify",
+                value=None,
+                unit=norm_unit,
+                source_text=quote,
+                page=raw.page,
+            )
+        if _is_zero_or_no_allowances_value(value):
+            return RawFactExtraction(
+                fact=raw.fact,
+                status="read",
+                value=0,
+                unit=norm_unit,
+                source_text=quote,
+                page=raw.page,
+            )
 
     if raw.fact == "allowances" and isinstance(value, str):
         low_allow = re.sub(r"\s+", " ", value.strip().lower())
