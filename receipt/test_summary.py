@@ -487,6 +487,31 @@ class ReceiptSummaryTests(unittest.TestCase):
         hindi = _STRINGS["hi"]["rules"]
         self.assertEqual([r["id"] for r in rules if r["rule_says"] not in hindi], [])
 
+    def test_in_kind_benefits_do_not_show_unit_not_recorded(self) -> None:
+        cases = (
+            ("free food", "Free food", "मुफ़्त खाना"),
+            ("free transport", "Free transport", "मुफ़्त आने-जाने की सुविधा"),
+            ("free food and housing", "Free food and housing", "मुफ़्त खाना और रहने की जगह"),
+            ("Free meals and accommodation provided.", "Free food and housing", "मुफ़्त खाना और रहने की जगह"),
+            (
+                "free food, housing and transport",
+                "Free food, housing and transport",
+                "मुफ़्त खाना, रहने की जगह और आने-जाने की सुविधा",
+            ),
+        )
+        for raw, en_expected, hi_expected in cases:
+            with self.subTest(raw=raw):
+                result = _result(
+                    _reading({"allowances": _fact("allowances", "read", 500, "SAR/month")}),
+                    _reading({"allowances": _fact("allowances", "read", raw)}),
+                )
+                en_row = build_receipt(result, "en")["changed"][0]
+                hi_row = build_receipt(result, "hi")["changed"][0]
+                self.assertEqual(en_row["contract"], en_expected)
+                self.assertNotIn("unit not recorded", en_row["text"].lower())
+                self.assertEqual(hi_row["contract"], hi_expected)
+                self.assertNotIn("इकाई दर्ज नहीं", hi_row["text"])
+
 
 if __name__ == "__main__":
     unittest.main()
