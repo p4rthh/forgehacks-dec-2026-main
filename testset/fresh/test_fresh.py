@@ -12,6 +12,7 @@ from PIL import Image
 
 from engine.compare import compare
 from reader.schema import FACT_NAMES
+from testset import hard_score
 from testset.fresh.specs import CASES, NS, ORDER
 from testset.hard_score import convert_hard_value, evaluate_hard_live_pair
 
@@ -104,7 +105,7 @@ def test_total_pay_adds_up() -> None:
                 assert amount(values["total_pay"]) == amount(values["basic_pay"]) + amount(values["allowances"])
 
 
-def test_the_hard_set_scorer_reads_every_case(tmp_path: Path) -> None:
+def test_the_hard_set_scorer_reads_every_case(tmp_path: Path, monkeypatch) -> None:
     """Records built from the truth go through the real scorer and count every fact once."""
     runs = []
     for slot, model in (("a", "gemini:offline-a"), ("b", "adaption:claude-offline-b")):
@@ -118,8 +119,23 @@ def test_the_hard_set_scorer_reads_every_case(tmp_path: Path) -> None:
             record = {"case_id": case_id, "model": model, "facts": facts}
             (run / f"{case_id}.json").write_text(json.dumps(record), encoding="utf-8")
         runs.append(run)
+    payloads = []
+    check = hard_score.check_readings
+
+    def spy(*args, **kwargs):
+        payloads.append(check(*args, **kwargs))
+        return payloads[-1]
+
+    monkeypatch.setattr(hard_score, "check_readings", spy)
     result = evaluate_hard_live_pair(*runs, hard_dir=HERE)
     assert not result.missing_cases
     assert result.cases_scored == 12
     assert result.total.facts == 12 * len(FACT_NAMES)
-    assert result.total.correct == result.total.facts
+    assert result.total.wrong_without_warning == 0
+    assert result.total.wrong_with_warning == 0
+    assert result.total.correct + result.total.cannot_verify == result.total.facts
+    # The reader may refuse to call a term absent, but it may never refuse a term the case states.
+    for case_id, payload in zip(sorted(TRUTH), payloads, strict=True):
+        for row in payload["facts"]:
+            if hard_score._classify_outcome(row) == "cannot_verify":
+                assert TRUTH[case_id]["truth"][row["fact"]] == NS, (case_id, row["fact"])

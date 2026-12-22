@@ -276,6 +276,16 @@ class ScopeTest(unittest.TestCase):
         _, trace = run(agent(planner), source)
         self.assertEqual((trace, planner.offered), ([], []))
 
+    def test_a_term_neither_model_found_is_not_a_dispute(self):
+        # The reader answers "cannot verify" by its own rule when both models are silent on a form line.
+        silent = document([raw(value=1500)], [raw(value=1500)])
+        self.assertEqual(fact_of(silent.reading, "job_title")["status"], "cannot_verify")
+        self.assertEqual(eligible(silent), [])
+        # One model finding it is still a dispute.
+        title = raw("job_title", "Driver", None, "Job title: Driver")
+        one_sided = document([raw(value=1500), title], [raw(value=1500)])
+        self.assertEqual(eligible(one_sided), ["job_title"])
+
     def test_retake_documents_and_unrecorded_readings_are_left_alone(self):
         retake = disagreement()
         retake.reading["quality"]["needs_retake"] = True
