@@ -14,13 +14,21 @@ The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 
 
 `POST /api/message-check` is separate from a contract check. It accepts multipart `message_text` UTF-8 or a PNG/JPEG `message_file`, and a required `consent` field of `true` or `false`. It returns `MessageCheckResult` (`api/scam_check.py`).
 
-- Without consent nothing leaves the machine. Local passport-retention and personal-email rules still run.
-- With consent, a picture goes to Adaption as it is, and a typed message that does not positively read as English goes there redacted, to be put into English. Kariaa then receives the redacted English text. A reply that is missing or does not read as English is not sent on.
-- Redaction removes emails, link paths/queries, every word mixing letters and digits, and every number of 5 or more digits (any script, any separator except whole words), pay and fees included: Kariaa no longer sees amounts. Names may remain. Known limits: `docs/message-check-limits.md`.
-- `passport_line_to_check` (severity `low`) is raised instead of `original_passport_demand` when the passport rule cannot tell.
-- `state` is `could_not_check` when Kariaa or translation fails, times out or changes its format, and whenever nothing was found without Kariaa (no consent, or fixture mode): the two local rules alone never report `no_signs_found`. Local warnings are kept.
+- Without consent nothing leaves the machine. Local passport-retention, fee and personal-email rules still run on typed text.
+- With consent, an AI model on Adaption (`qwen3.5-397b`) reads the redacted message for warning signs, using the prompt, labels and quote check of [`warning_model/`](../warning_model/README.md). A sign counts only when plain code finds its quoted words in the message, or in the words read from the picture; the model writes nothing the worker sees. The local rules are the backup.
+- Kariaa receives redacted English. A picture goes to Adaption as it is, to be read and put into English in one call, and a typed message that does not positively read as English is translated there first, redacted. A reply that is unmarked, far shorter than the message, or has words left untranslated is not sent to Kariaa.
+- `state` is one of:
+  - `signs_found`: at least one warning sign.
+  - `no_signs_found`: typed text that passed the strict English check, was checked as typed by both the model and Kariaa, and showed no sign. Nothing else can produce it.
+  - `no_signs_in_translation`: the same for anything that was translated and for every picture. No sign was spotted in the translation, but parts may be missing. `no_signs_notice` says so.
+  - `could_not_check`: translation or Kariaa failed, or nothing was found without both the model and Kariaa checking (no consent, fixture mode, or a failed model call). Signs found anyway are listed.
+- `model_status` and `kariaa_status` are `not_sent`, `checked` or `could_not_check`. `model_status` is `could_not_check` when the call fails, the reply cannot be read, or it names a sign it cannot quote. `partial` is true unless both are `checked`.
+- Redaction removes emails, link paths/queries, every word mixing letters and digits, and every number of 5 or more digits (any script, any separator except whole words), pay and fees included: neither the model nor Kariaa sees amounts in typed text. Names may remain. Known limits: `docs/message-check-limits.md`.
+- `passport_line_to_check` and `fee_line_to_check` (severity `low`) are raised instead of `original_passport_demand` and `upfront_fee_demand` when the rule cannot tell. For a picture, the local rules run on the words read from it.
+- Model signs have `origin: "SameDeal"`, severity `high` or `elevated`, and the codes `debt_bondage` (fees and loans), `retention_of_identity_documents`, `withholding_of_wages`, `excessive_overtime`, `restriction_of_movement`, `isolation`, `intimidation_and_threats` and `deception`. The first two and `deception` carry an ILO `source`; the others have none yet. A model sign that a local rule already shows on the same line is left out.
+- Each warning has a `kind`: `warning_sign`, or `missing_information` (`no_company_named`). Missing information alone is not a sign.
 - `quote` is always the worker's own line or its translation (`quote_source`). A sign about something missing has an empty quote and `quote_source: "no_line"`.
-- `no_signs_found` carries the notice that this does not mean the job is genuine or safe. Every result carries `privacy_notice`.
+- Both no-signs states carry a notice that this does not mean the job is genuine or safe. Every result carries `privacy_notice`.
 
 Set `SAMEDEAL_FAKE_SCAM_CHECK=1` for the no-network demo/CI mode: local rules only, `kariaa_status: "not_sent"`.
 
@@ -89,7 +97,7 @@ The 5 seconds left cover checking and drawing the pages; a four-page contract to
 ### Provider limits
 
 - **Gemini free tier, 500 requests a day on Flash-Lite:** one check makes two (promise and contract), and each can be retried once, so up to four. That guarantees **125 full checks a day**, which is the default `SAMEDEAL_DAILY_LIVE_LIMIT` (250 if nothing is ever retried). The count restarts with the service, and anything else using the same key spends the same 500.
-- **Adaption, 25 requests a minute on the account:** a normal check makes 2, about 12 checks a minute, or up to 4 if both are retried. With the backup on, a check that falls back makes up to 6, or 12 with retries. Past the limit a check returns `reader_failed`.
+- **Adaption, 25 requests a minute on the account:** a normal contract check makes 2, about 12 checks a minute, or up to 4 if both are retried. A message check makes 1 (typed English) or 2 (anything translated, and every picture) and never retries. With the backup on, a check that falls back makes up to 6, or 12 with retries. Past the limit a check returns `reader_failed`.
 
 
 ## Live timing, retakes and repeated demos

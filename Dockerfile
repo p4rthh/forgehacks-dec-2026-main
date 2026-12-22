@@ -13,6 +13,8 @@ COPY agent ./agent
 COPY api ./api
 COPY engine ./engine
 COPY reader ./reader
+# The message check reuses this prompt and quote check. Its training data and test set stay out.
+COPY warning_model/__init__.py warning_model/check.py warning_model/labels.py ./warning_model/
 # Invented documents only: fixture mode replays them, and the optional cache accepts only them.
 COPY testset/cases ./testset/cases
 COPY testset/promises ./testset/promises

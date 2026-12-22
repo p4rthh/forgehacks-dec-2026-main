@@ -6,6 +6,8 @@ export interface ScamCheckWarning {
   origin: ScamCheckOrigin;
   code: string;
   severity: ScamCheckSeverity;
+  /** "missing_information": the message leaves something out. Show it apart from the warning signs. */
+  kind: "warning_sign" | "missing_information";
   quote: string;
   /** "no_line": a missing-information sign with no line to quote; `quote` is empty. */
   quote_source: "original_message" | "english_translation" | "no_line";

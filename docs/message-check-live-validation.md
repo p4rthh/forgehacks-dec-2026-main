@@ -1,33 +1,62 @@
-# Invented-message live run (21 Dec 2026)
+# Invented-message live run (22 Dec 2026)
 
-12 invented messages with consent, against the real Adaption translator and Kariaa's `check_job_post`.
-The image was the repository's invented Hinglish demo picture. "Expected" is what a careful reader would flag.
+All messages, people and companies are invented. Every check used the real Adaption model (`qwen3.5-397b`, for
+reading, translating and the warning signs) and Kariaa's `check_job_post`, with consent. Screenshots were drawn
+from invented text. "Expected" is what a careful reader would flag.
 
-| # | Message | Expected | Actual signs | State | Missed | False alarms |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | English, honest, company named | none | none | no signs found | none | none |
-| 2 | English upfront fee | fee | fee, no company | signs found | none | no company (Kariaa) |
-| 3 | English passport demand | passport | passport (SameDeal) | signs found | none | none |
-| 4 | English urgent fee, chat only | fee, urgency, chat only, no interview, no company | urgency, chat only, no interview, no company | signs found | fee | none |
-| 5 | English, "we never keep your passport" | none | none | no signs found | none | none |
-| 6 | English, asks for a passport copy | none | ID before offer | signs found | none | ID before offer (Kariaa) |
-| 7 | English, personal email and ID numbers | email, no company | email, check passport line, ID before offer | signs found | no company | check passport line (SameDeal), ID before offer (Kariaa) |
-| 8 | Hindi fee and passport | fee, passport, no company | passport, no company | signs found | fee | none |
-| 9 | Hindi, honest | none | no company | signs found | none | no company (Kariaa) |
-| 10 | Hinglish fee and hurry | fee, urgency, chat only, no company | none | could not check | all four | none |
-| 11 | Hinglish, honest | none | no company | signs found | none | no company (Kariaa) |
-| 12 | Image: honest Hinglish chat, says urgent | urgency | none | could not check | urgency | none |
+50 checks: the 20 saved messages twice, and 10 new ones once. The new ones were written, with their expected
+signs, before any of them was run. Three faults found in review were fixed afterwards (removal markers, one of
+them typed by the worker, and quotes over a line break); replaying the 48 recorded model replies through the
+fixed code gives the same model signs.
 
-9 of 17 expected signs were caught, 8 were missed, and there were 6 false alarms. No "could not check" or miss
-was shown as safe: the only two "no signs found" results are the honest messages 1 and 5.
+| | 20 saved, run 1 | 20 saved, run 2 | 10 new |
+| --- | --- | --- | --- |
+| Expected warning signs found | 22 of 32 | 22 of 32 | 9 of 11 |
+| Warning signs not expected | 7 | 8 | 1 |
+| Could not check | 3 of 20 | 2 of 20 | 3 of 10 |
+| Seconds per check, median / longest | 7.0 / 28.5 | 5.2 / 14.0 | 5.1 / 23.3 |
 
-## What the misses mean
+- **Credits:** about 0.04 (96 Adaption calls, estimated from token counts). No rate limit (429).
+- **Stable:** 18 of the 20 saved messages gave the same state and signs both times. The other two differ by one
+  extra model sign (17) and a network error in the first run (20).
 
-- **Messages 10 and 12:** the translator did its job, but the strict English check rejected the reply, so
-  nothing reached Kariaa. One short clause without a listed grammar word ("just send a WhatsApp message",
-  "Send Rs … fee today") or a list-style poster is enough. In repeats, the Hinglish message passed once in
-  three attempts, and a second, sentence-style invented picture was also rejected. **No picture reached Kariaa
-  in this run.**
-- **Messages 4 and 8 (fee):** not caused by removing amounts. Sent directly with and without the amount,
-  Kariaa returned identical signals for both messages, and no fee sign either way.
-- **Message 2** still raised the fee sign with the amount removed.
+## Signs
+
+- **Saved messages:** every fee (10 of 10), passport (4 of 4) and email (2 of 2) sign in both runs. The 10 misses
+  in each run are urgency, chat only and no interview, which only Kariaa looks for.
+- **New messages:** 9 of 11, and **7 of the 9 were found by the model alone**: a police threat, not allowed to go
+  home, phone not allowed, 14-hour days, a passport kept in "the company's locker", and two fee demands in
+  wording the rules do not know ("our office needs INR 6,500 from you", "service amount ... to be settled").
+  Missed: pay cut from salary (the model named the debt, not the wage cut) and one urgency sign.
+
+## Signs that were not expected
+
+- **`deception` and `isolation` from the model, on messages that do ask for money:** "no interview needed", "job
+  confirmed" and "contact only on WhatsApp" were labelled as deception or isolation (saved messages 3, 9, 12, 17,
+  19). The wording shown for isolation ("cut off from your family") would be wrong for these.
+- **`withholding_of_wages` on an honest message** (14, "Food deduction BHD 10 from salary"). The labelling guide
+  does count a food deduction.
+- **A fee sign from the word rules on an honest message** (204): the translation read "The owner will bear the
+  cost of the visa and ticket", and the rule does not know "owner" as the employer.
+- "No company named" (missing information, from Kariaa) was wrong on six messages that name a company.
+
+No honest message got a `deception` or `isolation` sign.
+
+## Could not check: 8 of 50
+
+| Message | Why | Signs still listed |
+| --- | --- | --- |
+| 11, both runs (honest English) | Failed the strict English check; the unchanged "translation" was refused for a company name | none expected |
+| 14, both runs (honest English) | The same | wage deduction |
+| 208 (Hinglish chat screenshot) | Translation refused: "supermarket" and "locker" stayed as written | overtime, passport |
+| 210 (English poster) | The same refusal as 11 | fee |
+| 20, run 1 (poster) | Network error on the model and Kariaa calls | passport, fee line, email |
+| 209 (honest Hindi screenshot) | The same network error | none expected |
+
+## States
+
+Of the 20 checks with no expected sign (the honest messages), 13 ended `no_signs_in_translation`, 5 `could_not_check`,
+1 `no_signs_found` (206, typed English) and 1 `signs_found` (204, the false fee sign).
+
+When a service fails the worker sees that the check was not complete, with SameDeal's own findings for typed text
+and for any words read from a picture. There is no automatic retry.

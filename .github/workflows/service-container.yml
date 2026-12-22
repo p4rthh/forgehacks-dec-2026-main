@@ -11,6 +11,9 @@ on:
       - "reader/**"
       - "testset/cases/**"
       - "testset/promises/**"
+      - "warning_model/__init__.py"
+      - "warning_model/check.py"
+      - "warning_model/labels.py"
       - ".github/workflows/service-container.yml"
   pull_request:
     paths: *paths
