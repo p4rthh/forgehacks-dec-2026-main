@@ -231,6 +231,7 @@ class ComparisonTests(unittest.TestCase):
         basic = fact("basic_pay", 1500, "AED/month", quote="basic 1500")
         for allowance, expected in (
             (fact("allowances", 0, "AED/month", quote="allowances 0"), 1500),
+            (fact("allowances", 0, None, quote="No allowances"), 1500),
             (fact("allowances", 300, "AED/month"), 1800),
             (fact("allowances", "free housing"), 1500),
         ):
@@ -260,6 +261,8 @@ class ComparisonTests(unittest.TestCase):
         unclear = {
             "allowances unverified": reading(basic, fact("allowances", None, status="cannot_verify")),
             "allowances without a quote": reading(basic, fact("allowances", 0, "AED/month", quote=None)),
+            "non-zero allowances without a unit": reading(basic, fact("allowances", 300, None)),
+            "zero allowances in another currency": reading(basic, fact("allowances", 0, "SAR/month")),
             "allowances in other words": reading(basic, fact("allowances", "as per company policy")),
             "basic pay unverified": reading(fact("basic_pay", None, status="cannot_verify"),
                                             fact("allowances", 0, "AED/month")),
