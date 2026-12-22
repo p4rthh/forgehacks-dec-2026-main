@@ -4,17 +4,17 @@ Tested on 2026-12-22 IST (2026-12-21 UTC) on one Windows machine, on loopback, w
 
 Findings are ordered by harm to a worker first, then cost, then everything else. A fix counts only once its PR is merged.
 
-## Broke, with a fix up for review
+## Broke (4 merged, 1 up for review)
 
-| # | What broke | Harm | Fix |
-|---|---|---|---|
-| 1 | An empty, refused or cut-off model reply was read as "not stated" on every fact. | A worker is told the contract leaves out what was promised. | #30 |
-| 2 | A PDF that stopped partway was "repaired", its lost pages drawn blank, and accepted. | Same as above. | #36 |
-| 3 | A caller hanging up during an error reply put the error's text, which can quote a document, in the server's error output. | Private text in host logs. | #33 |
-| 4 | A PDF under 1.5 KB took over a minute to draw and kept its check place. Four would stop all checks. | Service unusable. | #32 |
-| 5 | An upload sent a byte at a time was never cut off. | Connections and threads held for ever. | #34 |
+| # | What broke | Harm | Fix | Status |
+|---|---|---|---|---|
+| 1 | An empty, refused or cut-off model reply was read as "not stated" on every fact. | A worker is told the contract leaves out what was promised. | #30 | Merged |
+| 2 | A PDF that stopped partway was "repaired", its lost pages drawn blank, and accepted. | Same as above. | #36 | Open |
+| 3 | A caller hanging up during an error reply put the error's text, which can quote a document, in the server's error output. | Private text in host logs. | #33 | Merged |
+| 4 | A PDF under 1.5 KB took over a minute to draw and kept its check place. Four would stop all checks. | Service unusable. | #32 | Merged |
+| 5 | An upload sent a byte at a time was never cut off. | Connections and threads held for ever. | #34 | Merged |
 
-#32 and #34 are built on #27, so #27 merges first. None of the five has had its second-model review yet. #32 and #33 both add `import sys`, a one-line conflict for whichever lands second.
+#27 merged first, followed by #30, #32, #33 and #34. #36 is still under review (and open item 7 below applies to PDFs whose ending is intact).
 
 ## Found and still open
 
