@@ -336,6 +336,10 @@ class RetryTests(unittest.TestCase):
         self.assertEqual((adapter.tries, error), (1, HTTPError))
         self.assertLess(waited, 3)
 
+        # The pause alone would fit the limit, but not after the time the first try took.
+        adapter, error, _ = self.slow_fault(seconds=2, limit=3, pause=2)
+        self.assertEqual((adapter.tries, error), (1, HTTPError))
+
         # A second try that runs past the limit is cut off there.
         adapter, error, waited = self.slow_fault(seconds=2, limit=3, pause=0.05)
         self.assertEqual((adapter.tries, error), (2, TimeoutError))
