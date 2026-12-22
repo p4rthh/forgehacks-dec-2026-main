@@ -319,6 +319,24 @@ class SmokeRunTests(unittest.TestCase):
         self.assertIn("contract WRONG: 'not_stated' (truth 8)", text)
         self.assertIsNone(reading_service.model_call_observer)
 
+    def test_an_intended_retake_is_reported_and_the_run_goes_on(self):
+        output = io.StringIO()
+        with fake_models() as models, redirect_stdout(output):
+            with live_smoke.own_service() as (port, calls):
+                live_smoke.run(port, calls, (3, 1))
+        text = output.getvalue()
+        self.assertIn("needs_retake (contract glare_detected)", text)
+        self.assertIn("as intended", text)
+        self.assertIn("Pair 01", text)
+        self.assertEqual(len(models.calls), 4)  # both documents of pair 1, nothing for pair 3
+
+    def test_an_unintended_retake_stops_the_run(self):
+        output = io.StringIO()
+        with fake_models(), redirect_stdout(output), patch("api.live_smoke.expects_retake", lambda _: False):
+            with live_smoke.own_service() as (port, calls), self.assertRaises(SystemExit):
+                live_smoke.run(port, calls, (3,))
+        self.assertNotIn("as intended", output.getvalue())
+
     def test_a_worked_out_total_is_checked_as_a_sum_and_not_counted(self):
         real = check_server.check_readings
 

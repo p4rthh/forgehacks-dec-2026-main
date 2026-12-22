@@ -50,6 +50,14 @@ def truth(index: int) -> tuple[dict, dict]:
     return promise, contract["contract"]
 
 
+def expects_retake(index: int) -> bool:
+    """True when the pair's contract is a fixture photo that the service is meant to send back."""
+    directory = TESTSET / "promises" / f"promise_{index:03}"
+    case = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))["paired_contract_case"]
+    contract = json.loads((TESTSET / "cases" / case / "metadata.json").read_text(encoding="utf-8"))
+    return contract.get("expected_needs_retake") is True
+
+
 def _plain(value: object) -> object:
     if isinstance(value, bool) or value is None:
         return type(value).__name__, value  # True must not equal 1
@@ -188,8 +196,14 @@ def run(port: int, calls: list[tuple] | None = None, pairs: tuple[int, ...] = PA
         for name, call_seconds, outcome, _usage in made:
             print(f"  call {name} {call_seconds:.1f}s {outcome}")
         if response.status != 200:
-            print(f"  {payload['error']}")
+            issues = ", ".join(f"{issue['document']} {issue['code']}" for issue in payload.get("issues", []))
+            print(f"  {payload['error']}" + (f" ({issues})" if issues else ""))
+            if payload["error"] == "needs_retake" and expects_retake(index):
+                print("  as intended: this fixture's contract is a photo that must be taken again")
+                continue
             raise SystemExit(1)
+        if expects_retake(index):
+            print("  NOT AS INTENDED: this fixture's contract should have been sent back")
         if payload["invented"]:
             raise SystemExit("Server is in fixture mode; no live reading was run.")
         facts = {item["fact"]: item for item in payload["facts"]}
