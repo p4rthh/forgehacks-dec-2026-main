@@ -87,7 +87,7 @@ def fake_models(behaviour: dict | None = None, *, timeout: float = 5, backup: bo
         patch("api.reading_service._adapter", models.adapter),
         patch("api.reading_service.MODEL_TIMEOUT_SECONDS", timeout),
         patch.dict(os.environ, {BACKUP_ENV: "1" if backup else ""}),
-        patch("api.reading_service.RETRY_PAUSE_SECONDS", 0.01),
+        patch("api.reading_service.RETRY_PAUSES_SECONDS", (0.01, 0.01)),
     ):
         try:
             yield models
@@ -122,7 +122,7 @@ class BackupTests(unittest.TestCase):
                 with self.subTest(error=repr(error), read=read.__name__), fake_models({GEMINI: error}) as models:
                     reading = read()
                     self.assertEqual((reading["model_a"], reading["model_b"]), (DEEPSEEK, GLM))
-                    attempts = 1 if isinstance(error, TimeoutError) or getattr(error, "code", 0) == 429 else 2
+                    attempts = 1 if isinstance(error, TimeoutError) or getattr(error, "code", 0) == 429 else 3
                     self.assertEqual(models.calls.count((GEMINI, "direct_original")), attempts)
                     self.assertTrue(set(BACKUP_CALLS) <= set(models.calls))
 
@@ -250,7 +250,7 @@ class DeadlineWiringTests(unittest.TestCase):
 
 
 class RetryTests(unittest.TestCase):
-    """One more try after a server fault or a lost connection, and never otherwise."""
+    """Up to two more tries after a server fault or a lost connection, and never otherwise."""
 
     faults = (
         status(500), status(502), status(503), status(504), URLError("invented"),
@@ -267,12 +267,22 @@ class RetryTests(unittest.TestCase):
                     self.assertEqual(models.calls.count((model, mode)), 2)
                     self.assertEqual(len(models.calls), 3)
 
-    def test_a_second_fault_is_the_usual_error_and_there_is_no_third_try(self):
+    def test_two_faults_are_retried_and_the_third_answer_is_used(self):
+        for model, mode in NORMAL_CALLS:
+            for fault in self.faults:
+                with self.subTest(model=model, fault=repr(fault)):
+                    with fake_models({model: [fault, fault]}, backup=False) as models:
+                        reading = contract_reading()
+                    self.assertEqual((reading["model_a"], reading["model_b"]), (GEMINI, DEEPSEEK))
+                    self.assertEqual(models.calls.count((model, mode)), 3)
+                    self.assertEqual(len(models.calls), 4)
+
+    def test_a_third_fault_is_the_usual_error_and_there_is_no_fourth_try(self):
         for model, mode in NORMAL_CALLS:
             with self.subTest(model=model), fake_models({model: status(503)}, backup=False) as models:
                 with self.assertRaises(HTTPError):
                     contract_reading()
-                self.assertEqual(models.calls.count((model, mode)), 2)
+                self.assertEqual(models.calls.count((model, mode)), 3)
 
     def test_nothing_else_is_retried(self):
         never = (
@@ -287,80 +297,152 @@ class RetryTests(unittest.TestCase):
                             contract_reading()
                     self.assertEqual(models.calls.count((model, mode)), 1)
 
-    def test_what_fails_the_second_time_is_not_retried_again(self):
-        for second in (status(429), TimeoutError(), ValueError("bad reply")):
-            with self.subTest(second=repr(second)):
-                with fake_models({DEEPSEEK: [status(503), second]}, backup=False) as models:
-                    with self.assertRaises(type(second)):
-                        contract_reading()
-                self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 2)
+    def test_what_fails_on_a_retry_is_not_retried_again(self):
+        for prefix, expected_calls in (([status(503)], 2), ([status(503), status(503)], 3)):
+            for final in (status(429), TimeoutError(), ValueError("bad reply")):
+                with self.subTest(attempt=expected_calls, final=repr(final)):
+                    with fake_models({DEEPSEEK: [*prefix, final]}, backup=False) as models:
+                        with self.assertRaises(type(final)):
+                            contract_reading()
+                    self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), expected_calls)
 
-    def test_the_backup_reads_only_after_gemini_has_failed_twice(self):
-        with fake_models({GEMINI: [status(503)]}) as models:
+    def test_the_backup_reads_only_after_gemini_has_failed_three_times(self):
+        with fake_models({GEMINI: [status(503), status(503)]}) as models:
             self.assertEqual(contract_reading()["model_a"], GEMINI)
+        self.assertEqual(models.calls.count((GEMINI, "direct_original")), 3)
         self.assertNotIn(BACKUP_CALLS[0], models.calls)
-        with fake_models({GEMINI: status(503), GLM: [status(502)]}) as models:
+        with fake_models({GEMINI: status(503), GLM: [status(502), status(503)]}) as models:
             self.assertEqual(contract_reading()["model_b"], GLM)
-        self.assertEqual(models.calls.count((GEMINI, "direct_original")), 2)
-        self.assertEqual(models.calls.count((GLM, "via_english")), 2)
+        self.assertEqual(models.calls.count((GEMINI, "direct_original")), 3)
+        self.assertEqual(models.calls.count((GLM, "via_english")), 3)
 
-    def slow_fault(self, *, seconds, limit, pause):
-        """One call whose every try takes `seconds` and fails: (tries made, error, seconds waited)."""
+    def _clocked_fault(self, *, durations, limit=35.0, pauses=(1.0, 3.0), check_remaining=None):
+        """Run one failing _ModelCall on a fake clock with zero real waiting."""
+        now = [100.0]
+        slept = []
 
+        class ClockedFault:
+            tries = 0
+
+            def read_document(self, **_request):
+                self.tries += 1
+                now[0] += durations[self.tries - 1]
+                raise status(503)
+
+        def fake_sleep(seconds):
+            slept.append(seconds)
+            now[0] += seconds
+
+        adapter = ClockedFault()
+        token = None
+        if check_remaining is not None:
+            token = reading_service.check_deadline.set(now[0] + check_remaining)
+        try:
+            with (
+                patch("api.reading_service.MODEL_TIMEOUT_SECONDS", limit),
+                patch("api.reading_service.RETRY_PAUSES_SECONDS", pauses),
+                patch("api.reading_service.monotonic", lambda: now[0]),
+                patch("api.reading_service.sleep", fake_sleep),
+            ):
+                call = reading_service._ModelCall(PRIMARY_READERS[1], adapter, {})
+                with self.assertRaises(HTTPError):
+                    call.result()
+        finally:
+            if token is not None:
+                reading_service.check_deadline.reset(token)
+        return adapter.tries, slept
+
+    def test_the_retries_share_the_time_of_the_first_try(self):
+        # All three tries fit inside the 35 s call limit.
+        self.assertEqual(self._clocked_fault(durations=(5.0, 5.0, 5.0)), (3, [1.0, 3.0]))
+
+        # First pause would not fit in what is left, so the first failure is returned at once.
+        self.assertEqual(self._clocked_fault(durations=(34.5,)), (1, []))
+
+        # Second try fits, but the 3 s pause before the third try does not fit in 35 s.
+        self.assertEqual(self._clocked_fault(durations=(15.0, 17.0)), (2, [1.0]))
+
+        # Exact boundary: 15 + 1 + 16 + 3 == 35 does not start a third try.
+        self.assertEqual(self._clocked_fault(durations=(15.0, 16.0)), (2, [1.0]))
+
+        # Check deadline earlier than the 35 s call limit also stops the third try.
+        self.assertEqual(self._clocked_fault(durations=(10.0, 7.0), check_remaining=20.0), (2, [1.0]))
+
+    def test_a_third_try_that_runs_past_the_limit_times_out(self):
         class SlowFault:
             tries = 0
 
             def read_document(self, **_request):
                 self.tries += 1
-                sleep(seconds)
+                sleep(0.12)
                 raise status(503)
 
         adapter = SlowFault()
-        with patch("api.reading_service.MODEL_TIMEOUT_SECONDS", limit), patch(
-            "api.reading_service.RETRY_PAUSE_SECONDS", pause,
+        with (
+            patch("api.reading_service.MODEL_TIMEOUT_SECONDS", 0.30),
+            patch("api.reading_service.RETRY_PAUSES_SECONDS", (0.01, 0.01)),
         ):
             started = monotonic()
             call = reading_service._ModelCall(PRIMARY_READERS[1], adapter, {})
-            try:
+            with self.assertRaises(TimeoutError):
                 call.result()
-            except (TimeoutError, HTTPError) as error:
-                return adapter, type(error), monotonic() - started
-        self.fail("the call did not fail")
+            waited = monotonic() - started
+        self.assertEqual(adapter.tries, 3)
+        self.assertLess(waited, 1.0)
 
-    def test_the_retry_shares_the_time_of_the_first_try(self):
-        adapter, error, _ = self.slow_fault(seconds=0.05, limit=5, pause=0.05)
-        self.assertEqual((adapter.tries, error), (2, HTTPError))
-
-        # The pause would not fit in what is left, so the first failure is the answer at once.
-        adapter, error, waited = self.slow_fault(seconds=0.05, limit=5, pause=20)
-        self.assertEqual((adapter.tries, error), (1, HTTPError))
-        self.assertLess(waited, 3)
-
-        # The pause alone would fit the limit, but not after the time the first try took.
-        adapter, error, _ = self.slow_fault(seconds=2, limit=3, pause=2)
-        self.assertEqual((adapter.tries, error), (1, HTTPError))
-
-        # A second try that runs past the limit is cut off there.
-        adapter, error, waited = self.slow_fault(seconds=2, limit=3, pause=0.05)
-        self.assertEqual((adapter.tries, error), (2, TimeoutError))
-        self.assertLess(waited, 3.8)
-
-    def test_it_waits_a_second_before_the_second_try(self):
-        self.assertEqual(reading_service.RETRY_PAUSE_SECONDS, 1.0)
-        with fake_models({DEEPSEEK: [status(503)]}, backup=False) as models:
+    def test_it_waits_one_then_three_seconds_before_the_retries(self):
+        self.assertEqual(reading_service.RETRY_PAUSES_SECONDS, (1.0, 3.0))
+        with fake_models({DEEPSEEK: [status(503), status(503)]}, backup=False) as models:
             paused_after = []
-            with patch("api.reading_service.RETRY_PAUSE_SECONDS", 1.0), patch(
-                "api.reading_service.sleep",
-                lambda seconds: paused_after.append((seconds, models.calls.count((DEEPSEEK, "via_english")))),
+            with (
+                patch("api.reading_service.RETRY_PAUSES_SECONDS", (1.0, 3.0)),
+                patch(
+                    "api.reading_service.sleep",
+                    lambda seconds: paused_after.append((seconds, models.calls.count((DEEPSEEK, "via_english")))),
+                ),
             ):
                 contract_reading()
-        self.assertEqual(paused_after, [(1.0, 1)])
-        self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 2)
+        self.assertEqual(paused_after, [(1.0, 1), (3.0, 2)])
+        self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 3)
+
+    def test_give_up_during_either_pause_stops_it(self):
+        for stop_on_pause in (1, 2):
+            with self.subTest(stop_on_pause=stop_on_pause):
+                class AlwaysBusy:
+                    tries = 0
+
+                    def read_document(self, **_request):
+                        self.tries += 1
+                        raise status(503)
+
+                adapter = AlwaysBusy()
+                pauses = []
+                in_pause = Event()
+                resume_pause = Event()
+
+                def fake_sleep(seconds):
+                    pauses.append(seconds)
+                    if len(pauses) == stop_on_pause:
+                        in_pause.set()
+                        resume_pause.wait(5)
+
+                with (
+                    patch("api.reading_service.RETRY_PAUSES_SECONDS", (1.0, 3.0)),
+                    patch("api.reading_service.sleep", fake_sleep),
+                ):
+                    call = reading_service._ModelCall(PRIMARY_READERS[1], adapter, {})
+                    self.assertTrue(in_pause.wait(5))
+                    call.give_up()
+                    resume_pause.set()
+                    with self.assertRaises(HTTPError):
+                        call.result()
+                self.assertEqual(adapter.tries, stop_on_pause)
+                self.assertEqual(pauses, [1.0, 3.0][:stop_on_pause])
 
     def test_a_call_nobody_waits_for_is_not_retried(self):
         # Gemini is turned away at once, while the other call of the pair is still in its pause.
         behaviour = {GEMINI: status(429), DEEPSEEK: [status(503)]}
-        with fake_models(behaviour, backup=False) as models, patch("api.reading_service.RETRY_PAUSE_SECONDS", 0.5):
+        with fake_models(behaviour, backup=False) as models, patch("api.reading_service.RETRY_PAUSES_SECONDS", (0.5, 0.5)):
             with self.assertRaises(HTTPError):
                 contract_reading()
             sleep(1.0)
@@ -383,9 +465,11 @@ class RetryTests(unittest.TestCase):
             reading_service.check_deadline.reset(token)
         self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 1)
 
-    def test_the_default_daily_cap_fits_the_free_gemini_requests_with_every_call_retried(self):
-        calls_per_check, tries = 2, 2
-        self.assertLessEqual(DEFAULT_DAILY_LIVE_CHECKS * calls_per_check * tries, 500)
+    def test_the_default_daily_cap_stays_at_125_while_worst_case_fits_83(self):
+        calls_per_check, max_tries = 2, 1 + len(reading_service.RETRY_PAUSES_SECONDS)
+        self.assertEqual(DEFAULT_DAILY_LIVE_CHECKS, 125)
+        self.assertEqual(500 // (calls_per_check * max_tries), 83)
+        self.assertLessEqual(83 * calls_per_check * max_tries, 500)
 
 
 def ask(server, parts):

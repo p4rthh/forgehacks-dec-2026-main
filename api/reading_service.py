@@ -51,9 +51,9 @@ BACKUP_READERS = (
 # "1" turns the backup pair on. It is off by default: it misses the 2% bar for silent errors.
 BACKUP_ENV = "SAMEDEAL_BACKUP_READERS"
 GEMINI_DOWN_STATUSES = frozenset({429, 500, 502, 503, 504})
-# A call that fails this way, or loses its connection, is made once more, for either provider.
+# A call that fails this way, or loses its connection, is tried up to twice more, for either provider.
 RETRY_STATUSES = frozenset({500, 502, 503, 504})
-RETRY_PAUSE_SECONDS = 1.0
+RETRY_PAUSES_SECONDS = (1.0, 3.0)
 # The reader code checks companies by "family"; the reading names the provider again.
 _NAMES_BY_FAMILY = {
     f"{company_of(model.model_id)}:{model.model_id}": model.name
@@ -122,7 +122,7 @@ def _worth_retrying(error: BaseException | None) -> bool:
 class _ModelCall:
     """One model call on its own thread, with MODEL_TIMEOUT_SECONDS from start to finish.
 
-    A retry, at most one, shares that time.
+    Retries, at most two, share that time.
 
     The adapters' own timeout limits each wait on the socket, not the whole call.
     """
@@ -145,10 +145,13 @@ class _ModelCall:
     def _run(self, adapter: Any, request: dict[str, Any]) -> None:
         try:
             self._attempt(adapter, request)
-            if _worth_retrying(self._error) and monotonic() + RETRY_PAUSE_SECONDS < self._retry_before:
-                sleep(RETRY_PAUSE_SECONDS)
-                if monotonic() < self._retry_before:  # the pause may have overrun, or nobody is waiting
-                    self._attempt(adapter, request)
+            for pause in RETRY_PAUSES_SECONDS:
+                if not _worth_retrying(self._error) or monotonic() + pause >= self._retry_before:
+                    break
+                sleep(pause)
+                if monotonic() >= self._retry_before:  # the pause may have overrun, or nobody is waiting
+                    break
+                self._attempt(adapter, request)
         finally:
             self._done.set()
 
