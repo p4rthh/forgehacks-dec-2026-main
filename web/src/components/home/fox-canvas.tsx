@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { ARCTIC } from "@/fox/look";
 import type { FoxController } from "@/fox/stage";
+import type { StoryPage } from "@/fox/story/story";
 import styles from "./home.module.css";
 
 type Props = {
@@ -12,16 +13,19 @@ type Props = {
   text: RefObject<HTMLElement | null>;
   /** The links at the top. It ducks under them, or under the words when those are above it. */
   bar: RefObject<HTMLElement | null>;
+  /** The parts of the page the scroll story plays on, and everything it covers. */
+  story: () => (StoryPage & { within: HTMLElement }) | null;
   /** Hands over the running fox, and `null` when it goes. */
   onFox?: (fox: FoxController | null) => void;
 };
 
 /** The full-window canvas. Loads three.js after the page is readable; without WebGL it stays empty. */
-export function FoxCanvas({ spot, text, bar, onFox }: Props) {
+export function FoxCanvas({ spot, text, bar, story, onFox }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const fox = useRef<FoxController | null>(null);
   const latest = useRef(onFox);
+  const parts = useRef(story);
 
   useEffect(() => {
     latest.current = onFox;
@@ -40,9 +44,13 @@ export function FoxCanvas({ spot, text, bar, onFox }: Props) {
     async function begin() {
       const mine = ++run;
       stop();
-      const { createStage } = await import("@/fox/stage");
-      if (mine !== run || !canvas.current || !spot.current) return;
+      const page = parts.current();
+      // Nothing to draw with: the words, the buttons and the still pictures are the page.
+      const fail = () => page?.within.toggleAttribute("data-still", true);
+      page?.within.toggleAttribute("data-still", motion.matches);
       try {
+        const [{ createStage }, { foxStory }] = await Promise.all([import("@/fox/stage"), import("@/fox/story/story")]);
+        if (mine !== run || !canvas.current || !spot.current) return;
         fox.current = createStage(canvas.current, {
           look: ARCTIC,
           spot: spot.current,
@@ -54,11 +62,16 @@ export function FoxCanvas({ spot, text, bar, onFox }: Props) {
             return words && own && own.top > words.top + words.height / 2 ? words.bottom + 8 : links;
           },
           still: motion.matches,
+          story: page && !motion.matches ? { within: page.within, begin: foxStory(page) } : undefined,
           onReady: () => setReady(true),
+          onFail() {
+            stop();
+            fail();
+          },
         });
         latest.current?.(fox.current);
       } catch {
-        // No WebGL: the words and buttons are the page.
+        if (mine === run) fail();
       }
     }
 

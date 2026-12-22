@@ -50,6 +50,25 @@ const en = {
     headline: "Is it the\nsame deal?\nAsk AI.",
     line: "Add your job offer and your contract. See what changed, in your language, before you sign.",
     tryExample: "Try an example",
+    /** "How it works": three steps, each with one plain line. */
+    steps: [
+      { title: "Add the offer", line: "A WhatsApp message, poster or typed note, in Hindi or English." },
+      { title: "Add the contract", line: "A photo or PDF. Arabic is fine." },
+      { title: "See what changed", line: "Each change, next to the words in both documents." },
+    ],
+    /** What the big phone shows. The same invented case as "Try an example": testset/demo. */
+    film: {
+      /** An invented friend, in the chat. */
+      friend: "Asha",
+      asks: "What did they offer?",
+      offer: ["AC Technician", "2,200 SAR a month", "No fees"],
+      noFees: "No fees",
+      pay: "Pay a month",
+      fee: "Fee",
+      invented: "Invented example",
+      /** For screen readers, in place of the moving picture. */
+      told: "In this invented example the offer says 2,200 SAR a month and no fees. The contract says 1,600 SAR a month and a fee of 65,000 INR.",
+    },
   },
   invented: "Invented example. Not a real person, employer or contract.",
   loading: "Loading…",
@@ -345,6 +364,21 @@ const hi: Copy = {
     headline: "क्या यह वही\nसौदा है?\nAI से पूछें।", // REVIEW
     line: "अपनी नौकरी का ऑफ़र और अपना अनुबंध जोड़ें। साइन करने से पहले, अपनी भाषा में देखें कि क्या बदला।", // REVIEW
     tryExample: "एक उदाहरण देखें", // REVIEW
+    steps: [
+      { title: "ऑफ़र जोड़ें", line: "WhatsApp संदेश, पोस्टर या लिखा हुआ नोट, हिंदी या अंग्रेज़ी में।" }, // REVIEW
+      { title: "अनुबंध जोड़ें", line: "फ़ोटो या PDF। अरबी में भी चलेगा।" }, // REVIEW
+      { title: "देखें क्या बदला", line: "हर बदलाव, दोनों दस्तावेज़ों के शब्दों के साथ।" }, // REVIEW
+    ],
+    film: {
+      friend: "आशा", // REVIEW
+      asks: "क्या ऑफ़र मिला?", // REVIEW
+      offer: ["AC Technician", "2,200 SAR हर महीने", "कोई फ़ीस नहीं"], // REVIEW
+      noFees: "कोई फ़ीस नहीं", // REVIEW
+      pay: "हर महीने का वेतन", // REVIEW
+      fee: "फ़ीस", // REVIEW
+      invented: "काल्पनिक उदाहरण", // REVIEW
+      told: "इस काल्पनिक उदाहरण में ऑफ़र कहता है: 2,200 SAR हर महीने और कोई फ़ीस नहीं। अनुबंध कहता है: 1,600 SAR हर महीने और 65,000 INR की फ़ीस।", // REVIEW
+    },
   },
   invented: "काल्पनिक उदाहरण। कोई असली व्यक्ति, कंपनी या अनुबंध नहीं।",
   loading: "लोड हो रहा है…",
