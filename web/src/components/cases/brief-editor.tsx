@@ -6,12 +6,18 @@ import { useLanguage } from "@/components/language";
 import type { Lang } from "@/copy";
 import type { Brief } from "@/lib/brief";
 import styles from "./case.module.css";
+import { groupLines } from "./group-lines";
 
 /** One section as text, a line for each sentence, so it can be edited like a note. */
 type Part = { id: string; title: string; text: string };
 
 function partsOf(brief: Brief, lang: Lang): Part[] {
-  return brief.sections.map((s) => ({ id: s.id, title: s.title[lang], text: s.lines[lang].join("\n") }));
+  return brief.sections.map(({ id, title, lines }) => ({
+    id,
+    title: title[lang],
+    // The draft has one line for each term and sign. Here each sign is said once, with its terms.
+    text: (id === "warning_signs" ? groupLines(lines[lang]) : lines[lang]).join("\n"),
+  }));
 }
 const linesOf = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);
 

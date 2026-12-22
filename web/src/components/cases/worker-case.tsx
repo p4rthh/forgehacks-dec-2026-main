@@ -10,7 +10,6 @@ import { ChangeLine } from "./change-line";
 import { DeleteCase } from "./delete-case";
 import type { CaseView } from "./model";
 import { Sharing } from "./sharing";
-import { asResult } from "./as-result";
 import { showDate } from "./words";
 import styles from "./case.module.css";
 
@@ -29,7 +28,7 @@ export function WorkerCase({ view }: { view: CaseView }) {
         <ChangeLine view={view} size="page" as="h1" />
         <p className={styles.meta}>
           {copy.savedOn(showDate(lang, view.date))}
-          {view.country && <> · {copy.countries[view.country]}</>}
+          {view.country && <> · {t.countries[view.country]}</>}
           {view.changedCount > 0 && <> · {copy.changes(view.changedCount)}</>}
           {view.warningCount > 0 && <> · {copy.warnings(view.warningCount)}</>}
         </p>
@@ -43,7 +42,7 @@ export function WorkerCase({ view }: { view: CaseView }) {
           <section className={styles.result} aria-labelledby="all-terms">
             <h2 id="all-terms">{copy.allTerms}</h2>
             <p className="muted">{copy.savedNote}</p>
-            <Comparison result={asResult(view)} stored />
+            <Comparison result={view} stored />
             <DeleteCase id={view.savedId!} shared={shared} />
           </section>
         </div>

@@ -68,7 +68,7 @@ function Folder({ view }: { view: CaseView }) {
         {[
           view.changedCount > 0 && t.cases.changes(view.changedCount),
           view.warningCount > 0 && t.cases.warnings(view.warningCount),
-          view.country && t.cases.countries[view.country],
+          view.country && t.countries[view.country],
         ]
           .filter(Boolean)
           .join(" · ")}

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import demo from "../src/lib/api/demo-data.json";
 import { createMomenMock, SUPPORT, WORKER } from "./momen-mock";
+import { openRows, waitForResult } from "./steps";
 
 // Login and saved cases, against the offline stand-in for Momen. The service build (port 3101) points at
 // http://127.0.0.1:8767/graphql, where nothing listens: every request is answered here.
@@ -144,6 +146,10 @@ test("the support group sees shared cases only, and edits a case's progress", as
   await page.getByRole("button", { name: "In progress" }).click();
   await expect(page.getByRole("button", { name: "In progress" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("There is no draft brief for this case.")).toBeVisible();
+  // Six terms have a sign, and each of the three signs is explained once.
+  await expect(page.locator("[data-sign]")).toHaveCount(6);
+  await openRows(page);
+  await expect(page.locator("[data-indicator]")).toHaveCount(3);
   await expect(page.getByRole("switch")).toHaveCount(0);
   await fits(page);
 });
@@ -154,6 +160,11 @@ test("a person edits and approves the brief, and a later edit takes the approval
   await expect(page.getByText("Draft. Check it before you use it.")).toBeVisible();
   await expect(page.getByRole("button", { name: /send/i })).toHaveCount(0);
   await expect(page.getByText("Nothing is sent from here.")).toBeVisible();
+
+  // A sign seen in several terms is one line that names them all.
+  const signs = page.getByRole("region", { name: "Brief" }).getByRole("listitem").filter({ hasText: "Warning sign to look into" });
+  await expect(signs).toHaveCount(3);
+  await expect(signs.filter({ hasText: "deception" })).toContainText(/about “[^”]+”, “[^”]+”\. Source/);
 
   await page.getByRole("button", { name: "Approve this brief" }).click();
   await expect(page.getByText("A person has to approve the brief.")).toBeVisible();
@@ -188,4 +199,49 @@ test("no connection says so, and trying again works", async ({ page }) => {
   await connect(page);
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "Your saved checks" })).toBeVisible();
+});
+
+test("saving a result asks to log in, and comes back to the same unsaved result", async ({ page }) => {
+  const sent = await connect(page);
+  await page.route("http://127.0.0.1:8766/api/checks", (route) =>
+    route.fulfill({
+      status: 201,
+      headers: { "access-control-allow-origin": "*" },
+      json: { ...demo.result, id: "0123456789abcdef", invented: false },
+    }),
+  );
+  await page.goto("/check");
+  await page.getByLabel("Promise text").fill("Basic pay: AED 2,000 per month.");
+  await page.getByLabel("Photo or PDF of the contract").setInputFiles({
+    name: "contract.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4"),
+  });
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await waitForResult(page);
+  const path = new URL(page.url()).pathname;
+  const terms = await page.locator("[data-fact]").allTextContents();
+
+  await page.getByRole("main").getByRole("link", { name: "Save to my account" }).click();
+  await expect(page).toHaveURL(`/login?next=${encodeURIComponent(path)}`);
+  // One wrong try on the way must not lose the result either.
+  await page.getByLabel("Username").fill(WORKER.username);
+  await page.getByLabel("Password", { exact: true }).fill("wrong");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The username or the password is not right.")).toBeVisible();
+  await page.getByLabel("Password", { exact: true }).fill(WORKER.password);
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(path);
+  await expect(page.locator("[data-fact]")).toHaveCount(terms.length);
+  expect(await page.locator("[data-fact]").allTextContents()).toEqual(terms);
+  // Logging in saves nothing by itself.
+  expect(sent.some((s) => s.query.includes("insert_"))).toBe(false);
+
+  await page.getByLabel("Country of the job").selectOption("SA");
+  await page.getByRole("button", { name: "Save to my account" }).click();
+  await page.getByRole("link", { name: "Open the saved check" }).click();
+  await expect(page).toHaveURL(/\/cases\/\d+$/);
+  await expect(page.getByText("Only you", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-fact]")).toHaveCount(terms.length);
 });

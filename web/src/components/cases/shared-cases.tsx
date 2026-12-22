@@ -56,7 +56,7 @@ export function SharedCases({ cases }: { cases: SharedView[] }) {
                   <span className={styles.warnings} data-none={c.warningCount === 0 || undefined}>
                     <b>{c.warningCount}</b> <span className={styles.label}>{copy.warningsWord(c.warningCount)}</span>
                   </span>
-                  <span className={styles.cell}>{c.country ? copy.countries[c.country] : copy.countryUnknown}</span>
+                  <span className={styles.cell}>{c.country ? t.countries[c.country] : copy.countryUnknown}</span>
                   <span className={styles.cell}>{showDate(lang, c.date)}</span>
                   <span className={styles.cell}>
                     {c.matches.length > 0 && <span className={styles.match}>{copy.possibleMatch}</span>}

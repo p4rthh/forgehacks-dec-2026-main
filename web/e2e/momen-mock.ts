@@ -82,6 +82,21 @@ export function createMomenMock() {
     const support = me.roles.includes("support_group");
     const mine = (id: number) => cases.find((c) => c.id === id && c.owner === me.id);
 
+    if (query.includes("insert_saved_case_one")) {
+      const { owner_account_id, ...row } = v.object;
+      if (owner_account_id !== me.id) return failure("TABLE_ACCESS");
+      const id = 1 + Math.max(200, ...cases.map((c) => c.id));
+      cases = [
+        { id, owner: me.id, facts: [], share: null, row: { ...row, id, created_at: "2026-12-22T09:00:00Z", handling_status: "new" } },
+        ...cases,
+      ];
+      return { data: { insert_saved_case_one: { id } } };
+    }
+    if (query.includes("insert_case_fact")) {
+      if (v.objects.some((o: Row) => !mine(o.saved_case_id as number))) return failure("TABLE_ACCESS");
+      for (const { saved_case_id, ...fact } of v.objects) mine(saved_case_id)?.facts.push(fact);
+      return { data: { insert_case_fact: { affected_rows: v.objects.length } } };
+    }
     if (query.includes("delete_saved_case")) {
       const found = mine(v.id);
       cases = cases.filter((c) => c !== found);

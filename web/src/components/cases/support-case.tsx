@@ -11,7 +11,6 @@ import { HANDLING_STATUSES, momen, MomenError, type HandlingStatus } from "@/lib
 import { BriefEditor } from "./brief-editor";
 import { ChangeLine } from "./change-line";
 import type { SharedView } from "./model";
-import { asResult } from "./as-result";
 import { showDate } from "./words";
 import styles from "./case.module.css";
 
@@ -28,7 +27,7 @@ export function SupportCase({ view }: { view: SharedView }) {
         </Link>
         <p className={styles.meta}>
           {copy.caseTitle(view.id)} · {copy.savedOn(showDate(lang, view.date))}
-          {view.country && <> · {copy.countries[view.country]}</>}
+          {view.country && <> · {t.countries[view.country]}</>}
         </p>
         <ChangeLine view={view} size="page" as="h1" />
         {view.invented && <InventedBanner />}
@@ -45,7 +44,7 @@ export function SupportCase({ view }: { view: SharedView }) {
           <section className={styles.result} aria-labelledby="all-terms">
             <h2 id="all-terms">{copy.allTerms}</h2>
             <p className="muted">{copy.savedNoteStaff}</p>
-            <Comparison result={asResult(view)} stored />
+            <Comparison result={view} stored />
           </section>
           <section id="brief" className={styles.brief} aria-labelledby="brief-title">
             <h2 id="brief-title">{copy.brief.title}</h2>

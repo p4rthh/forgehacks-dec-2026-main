@@ -533,7 +533,6 @@ const en = {
     warnings: (n: number) => (n === 1 ? "1 warning sign" : `${n} warning signs`),
     warningsWord: (n: number): string => (n === 1 ? "warning sign" : "warning signs"),
     status: { new: "New", in_progress: "In progress", closed: "Closed" },
-    countries: { SA: "Saudi Arabia", QA: "Qatar", KW: "Kuwait", OM: "Oman", AE: "UAE" },
 
     /** One case. */
     backMine: "All your checks",
@@ -1084,7 +1083,6 @@ const hi: Copy = {
     warnings: (n: number) => `${n} चेतावनी संकेत`, // REVIEW
     warningsWord: (_n: number) => "चेतावनी संकेत", // REVIEW
     status: { new: "नया", in_progress: "काम चल रहा है", closed: "बंद" }, // REVIEW
-    countries: { SA: "सऊदी अरब", QA: "क़तर", KW: "कुवैत", OM: "ओमान", AE: "यूएई" }, // REVIEW
 
     backMine: "आपकी सभी जाँचें", // REVIEW
     backShared: "सभी साझा मामले", // REVIEW
