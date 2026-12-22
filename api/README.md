@@ -26,7 +26,7 @@ Set `SAMEDEAL_FAKE_SCAM_CHECK=1` for the no-network demo/CI mode: local rules on
 
 Responses use `CheckResult` (with optional `rule_flags` from published India-to-Gulf corridor rules and optional `recruiter_facts` carrying `recruiting_agent_name`, `recruiting_agent_license`, `recruitment_fee_amount` as read plus `fee_comparison` when recruiter facts are included; live mode enables `include_recruiter_facts=True`). Document text is blank and comparison facts carry their source quotes. The endpoint keeps no case record, raw text or quotes from ordinary uploads on disk and sends `Cache-Control: no-store`. The local support-group store is a separate call and applies its own field allowlist.
 
-Fixture mode always returns an explicitly invented result from the stored test set. It makes zero provider calls and does not treat uploaded inputs as fixture evidence. For live mode, remove `SAMEDEAL_FAKE_READERS` from the environment. It requires the merged promise reader and backend Gemini and Anthropic configuration through `reader/env.py`. Until available, requests return `reader_not_connected` with HTTP 503. The original sample server still runs separately with `python -m api.sample_server`.
+Fixture mode always returns an explicitly invented result from the stored test set. It makes zero provider calls and does not treat uploaded inputs as fixture evidence. For live mode, remove `SAMEDEAL_FAKE_READERS` from the environment. It needs `GEMINI_API_KEY` and `ADAPTION_API_KEY`, read through `reader/env.py`. Without them requests return `reader_not_connected` with HTTP 503. The original sample server still runs separately with `python -m api.sample_server`.
 
 `POST /api/job-market` is separate from a contract check. It accepts JSON (`{"job_title","country","city"?,"monthly_pay"?,"currency"?}`, max 4 KiB; unknown fields are refused) and sends Kariaa only the English job title and place (`sent_to_kariaa`). Hindi/Arabic or blank titles send nothing and return `not_enough_data` (`no_english_job_title`). Pay is compared in plain code only when currency and period match and at least three matching listings are returned; otherwise status is `not_enough_data`. Up to five similar jobs are returned and labelled as found online, not checked by us. Failures or timeouts return `could_not_check`. Set `SAMEDEAL_FAKE_JOB_MARKET=1` (or `SAMEDEAL_FAKE_READERS=1`) for no-network fixture mode.
 
@@ -43,12 +43,58 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | 429 | `rate_limited`, `daily_limit_reached` |
 | 502 / 503 / 504 | `reader_failed` / `reader_not_connected` or `service_busy` / `timeout` |
 
-Run the offline checks with `python -m unittest api.test_check_server api.test_scam_check api.test_job_market api.test_limits engine.test_compare -v`.
+Run the offline checks with `python -m unittest api.test_check_server api.test_live_readers api.test_scam_check api.test_job_market api.test_limits engine.test_compare -v`.
+
+## Live readers
+
+Each document is read twice, by models from two different companies. Both calls of a pair run at the same time. The pairs are named in one place, `PRIMARY_READERS` and `BACKUP_READERS` in [`reading_service.py`](reading_service.py).
+
+| Pair | Reading A (straight from the document) | Reading B (through English) |
+| --- | --- | --- |
+| Primary | `gemini:gemini-3.5-flash-lite` | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` |
+| Backup | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` | `adaption:glm-5.3-flash`, `reasoning_effort: none` |
+
+**One retry.** A call that fails with HTTP 500, 502, 503 or 504, or loses its connection, is made once more after 1 second, for both providers, inside the same 35 seconds. A 429, a timeout, a refusal or a bad reply is never retried. A second failure is treated like a first.
+
+**The backup pair is off by default.** A failed Gemini call then returns the usual error (`reader_failed` or `timeout`). It stays off because it misses the 2% bar (below); `SAMEDEAL_BACKUP_READERS=1` turns it on, and that is the team lead's decision. Turned on, a document is read again by the backup pair when the Gemini call returns HTTP 429, 500, 502, 503 or 504, cannot connect, or passes the time limit. The primary pair is then dropped whole, its Adaption call with it, and nothing from it is used. Any other Gemini failure, or an Adaption failure while Gemini answers, is an error (`reader_failed`, `timeout`, or `reader_not_connected` for a missing key): a failed call is never a reading and never "not stated". If Adaption is down there is no valid pair. Each switch to the backup is printed to the service's error output.
+
+### How the backup was chosen
+
+Replay of the saved readings of `testset/hard` (cases H01 to H20, 220 facts) with the fixed checks of [PR 39](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/39). "Silent" is wrong with no warning.
+
+| Reading A + reading B | Right | Cannot verify | Silent | Wrong with warning | Slowest call A / B |
+| --- | --- | --- | --- | --- | --- |
+| Primary, for comparison: Gemini Flash-Lite + DeepSeek | 116 | 102 | 1 | 1 | 11.9 s / 24.3 s |
+| **Backup: DeepSeek + GLM** | **62** | **151** | **5** | **2** | 16.6 s / 24.5 s |
+| GLM + DeepSeek | 62 | 149 | 8 | 1 | 28.6 s / 24.3 s |
+| DeepSeek + Qwen | 79 | 131 | 8 | 2 | 16.6 s / 78.4 s |
+| GLM + Qwen | 54 | 154 | 12 | 0 | 28.6 s / 78.4 s |
+
+**The backup is much weaker than the primary, and no pair without Gemini meets the 2% bar for silent errors on these cases.** DeepSeek + GLM is closest at 5 of 220 (2.3%); on the even-numbered cases alone it has 1 of 110. Four of its five silent errors are both models answering "not stated" for a term that is there. DeepSeek + Qwen reads more, but is wrong more often and once passed the 35-second limit.
+
+### Time limits
+
+Each model call has 35 seconds from start to finish, and one check has 145 seconds. With the backup off, the worst case is 35 seconds a document, 70 in total. With it on, in the worst case each document waits the full limit for its first pair, then the full limit for the backup:
+
+| Step | Seconds |
+| --- | --- |
+| Promise: primary pair, both calls at once, Gemini times out | 35 |
+| Promise: backup pair, both calls at once | 35 |
+| Contract: primary pair, Gemini times out | 35 |
+| Contract: backup pair | 35 |
+| Total, out of 145 | **140** |
+
+The 5 seconds left cover checking and drawing the pages; a four-page contract took about 1.1 seconds to check and 1.5 seconds each time it was drawn. A check that still passes 145 seconds returns `timeout`, and no backup call is started after that.
+
+### Provider limits
+
+- **Gemini free tier, 500 requests a day on Flash-Lite:** one check makes two (promise and contract), and each can be retried once, so up to four. That guarantees **125 full checks a day**, which is the default `SAMEDEAL_DAILY_LIVE_LIMIT` (250 if nothing is ever retried). The count restarts with the service, and anything else using the same key spends the same 500.
+- **Adaption, 25 requests a minute on the account:** a normal check makes 2, about 12 checks a minute, or up to 4 if both are retried. With the backup on, a check that falls back makes up to 6, or 12 with retries. Past the limit a check returns `reader_failed`.
 
 
 ## Live timing, retakes and repeated demos
 
-The socket has a 20-second idle limit while receiving the upload. The upload as a whole may take 30 seconds plus one second for every 8 KiB received, and never more than 300 seconds, so a connection that trickles is cut off; the web app gives up sooner, at 180 seconds. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each provider request has a 35-second socket timeout. In-progress calls are limited to four, and an expired check starts no further document reads.
+The socket has a 20-second idle limit while receiving the upload. The upload as a whole may take 30 seconds plus one second for every 8 KiB received, and never more than 300 seconds, so a connection that trickles is cut off; the web app gives up sooner, at 180 seconds. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each model call has 35 seconds from start to finish (see Live readers). In-progress calls are limited to four, and an expired check starts no further document reads.
 
 A low-resolution retake response is:
 
@@ -64,11 +110,14 @@ Set `SAMEDEAL_CACHE_READINGS=1` before launching the live server to enable the g
 
 Set `SAMEDEAL_AGENT=1` to let the agent in [`agent/`](../agent/README.md) take a second look at facts the two readings left as "Cannot verify". It is off by default. With it on, a response may carry the optional `agent_trace` field. The agent uses its own model names from `agent/config.py`, needs `ADAPTION_API_KEY` and sends the uploaded document to those providers. In fixture mode it only adds an invented trace and calls no provider.
 
-A team member authorized to use the configured live providers can run the following command against a live server. It uses invented pair 1 (text), pair 3 (poster), and pair 5 (screenshot), prints the request duration and fact verdicts, and can incur provider charges. It is excluded from CI.
+A team member authorized to use the live providers can run the following command. It starts the service itself, sends invented pair 1 (text), pair 3 (poster) and pair 5 (screenshot), and prints for each pair that is read the duration, the models called, every fact against the truth (a total pay the code worked out gets its own line, checked as basic pay plus stated cash allowances, and is not counted as a reading) and the credits used, estimated from token counts. It stops before the next pair at 10 credits. It spends credits and is excluded from CI.
 
 ```powershell
 python -m api.live_smoke --live
+python -m api.live_smoke --live --gemini-off --pairs 1
 ```
+
+Pair 3's contract is a glare photo that the service must send back (`needs_retake`), so no model reads that pair. The second command proves the backup pair: it turns the backup on for that run and answers every Gemini call with a 503 without sending it. `--port 8766` uses a service that is already running instead, without the model and credit lines.
 
 ## Hosting
 
@@ -92,7 +141,8 @@ docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FA
 | `SAMEDEAL_VISITOR_LIMIT` | `60` | Requests one visitor may send in 10 minutes, over all three POST endpoints (`rate_limited`) |
 | `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups have the same number of places of their own (`service_busy`) |
 | `SAMEDEAL_MAX_UPLOAD_MB` | `80` | Upload data held at once, over all three POST endpoints, in MiB (at least 21). One address may hold half of it, and always one full request. An upload over the budget is read, thrown away and answered `service_busy`. Forms are also parsed one at a time, because parsing one takes about ten times its size in memory |
-| `SAMEDEAL_DAILY_LIVE_LIMIT` | `200` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
+| `SAMEDEAL_DAILY_LIVE_LIMIT` | `125` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
+| `SAMEDEAL_BACKUP_READERS` | not set | `1` lets the backup pair read a document when Gemini is down (see Live readers) |
 | `SAMEDEAL_CLIENT_IP_HEADER` | not set | The one header the host's proxy writes the visitor's address in |
 
 - **Set `SAMEDEAL_CLIENT_IP_HEADER` behind a proxy.** Without it every visitor appears to have the proxy's address and shares one limit. Name only a header the host's own documentation says its proxy writes (Railway: `X-Real-IP`). Only the last entry is read. Never set it when the service is reachable without that proxy, because a sender could then type any address.

@@ -1,12 +1,21 @@
 """Server-side reader wiring and explicitly invented fixture replay."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from contextvars import ContextVar
+from dataclasses import asdict, dataclass
 import hashlib
+from http.client import HTTPException
 import json
+import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, cast
+from ssl import SSLCertVerificationError, SSLError
+import sys
+from threading import Event, Thread
+from time import monotonic, sleep
+from typing import TYPE_CHECKING, Any, Protocol, cast
+from urllib.error import HTTPError, URLError
 
+from agent.config import company_of
 from api.formats import FACT_NAMES, DocumentLanguage, DocumentReading, Fact, FactValue
 
 if TYPE_CHECKING:
@@ -15,6 +24,46 @@ if TYPE_CHECKING:
 REPO = Path(__file__).resolve().parents[1]
 TESTSET = REPO / "testset"
 MODEL_TIMEOUT_SECONDS = 35
+
+
+@dataclass(frozen=True)
+class LiveModel:
+    provider: str
+    model_id: str
+    reasoning_effort: str | None = None
+
+    @property
+    def name(self) -> str:
+        return f"{self.provider}:{self.model_id}"
+
+
+# The one place the live readers are named. A pair is (reading A, straight from the
+# document; reading B, through English), and its two models come from different companies.
+PRIMARY_READERS = (
+    LiveModel("gemini", "gemini-3.5-flash-lite"),
+    LiveModel("adaption", "deepseek-v4.1-flash-1017", reasoning_effort="none"),
+)
+# Can read a document when Gemini is down. Chosen on the saved hard-set readings (README).
+BACKUP_READERS = (
+    LiveModel("adaption", "deepseek-v4.1-flash-1017", reasoning_effort="none"),
+    LiveModel("adaption", "glm-5.3-flash", reasoning_effort="none"),
+)
+# "1" turns the backup pair on. It is off by default: it misses the 2% bar for silent errors.
+BACKUP_ENV = "SAMEDEAL_BACKUP_READERS"
+GEMINI_DOWN_STATUSES = frozenset({429, 500, 502, 503, 504})
+# A call that fails this way, or loses its connection, is made once more, for either provider.
+RETRY_STATUSES = frozenset({500, 502, 503, 504})
+RETRY_PAUSE_SECONDS = 1.0
+# The reader code checks companies by "family"; the reading names the provider again.
+_NAMES_BY_FAMILY = {
+    f"{company_of(model.model_id)}:{model.model_id}": model.name
+    for model in (*PRIMARY_READERS, *BACKUP_READERS)
+}
+# The smoke run sets this to see every call: (model, seconds, outcome, token usage).
+model_call_observer: Callable[[str, float, str, dict | None], None] | None = None
+MODEL_CALL_THREAD = "samedeal-model-call"
+# When the running check expires (monotonic seconds); the server sets it around each read.
+check_deadline: ContextVar[float | None] = ContextVar("samedeal_check_deadline", default=None)
 LIVE_INCLUDE_RECRUITER_FACTS = True
 _READER_CACHE_FILES = (
     "reader/adapters.py",
@@ -49,6 +98,122 @@ class CheckReaders:
     agent: "AgentHook | None" = None
 
 
+class GeminiUnavailable(Exception):
+    """Gemini could not be reached, was too slow or turned the call away."""
+
+
+def _gemini_is_down(error: BaseException) -> bool:
+    if isinstance(error, HTTPError):
+        return error.code in GEMINI_DOWN_STATUSES
+    return isinstance(error, (URLError, TimeoutError, HTTPException, SSLError))
+
+
+def _worth_retrying(error: BaseException | None) -> bool:
+    """A server fault or a broken connection. Never a rate limit, a timeout or a bad reply."""
+    if isinstance(error, HTTPError):
+        return error.code in RETRY_STATUSES
+    # A certificate that fails the check will fail it again.
+    cause = error.reason if isinstance(error, URLError) else error
+    if isinstance(cause, (TimeoutError, SSLCertVerificationError)):
+        return False
+    return isinstance(error, (URLError, ConnectionError, HTTPException, SSLError))
+
+
+class _ModelCall:
+    """One model call on its own thread, with MODEL_TIMEOUT_SECONDS from start to finish.
+
+    A retry, at most one, shares that time.
+
+    The adapters' own timeout limits each wait on the socket, not the whole call.
+    """
+
+    def __init__(self, model: LiveModel, adapter: Any, request: dict[str, Any]) -> None:
+        self.model = model
+        self._done = Event()
+        self._result: Any = None
+        self._error: BaseException | None = None
+        self._deadline = monotonic() + MODEL_TIMEOUT_SECONDS
+        # No retry starts once this call's time is up, or the whole check's.
+        check_ends = check_deadline.get()
+        self._retry_before = self._deadline if check_ends is None else min(self._deadline, check_ends)
+        Thread(target=self._run, args=(adapter, request), name=MODEL_CALL_THREAD, daemon=True).start()
+
+    def give_up(self) -> None:
+        """Nobody will use this call's answer, so it is not to be retried."""
+        self._retry_before = 0.0
+
+    def _run(self, adapter: Any, request: dict[str, Any]) -> None:
+        try:
+            self._attempt(adapter, request)
+            if _worth_retrying(self._error) and monotonic() + RETRY_PAUSE_SECONDS < self._retry_before:
+                sleep(RETRY_PAUSE_SECONDS)
+                if monotonic() < self._retry_before:  # the pause may have overrun, or nobody is waiting
+                    self._attempt(adapter, request)
+        finally:
+            self._done.set()
+
+    def _attempt(self, adapter: Any, request: dict[str, Any]) -> None:
+        started = monotonic()
+        try:
+            self._result, self._error = adapter.read_document(**request), None
+        except BaseException as error:  # handed to the thread that asked for the result
+            self._error = error
+        observer = model_call_observer
+        if observer is not None:
+            meta = getattr(adapter, "last_call_meta", None) or {}
+            outcome = "ok" if self._error is None else type(self._error).__name__
+            if isinstance(self._error, HTTPError):
+                outcome = f"HTTPError {self._error.code}"  # never the body: it can quote input
+            observer(self.model.name, monotonic() - started, outcome, meta.get("usage"))
+
+    def result(self) -> Any:
+        try:
+            if not self._done.wait(max(0.0, self._deadline - monotonic())):
+                raise TimeoutError
+            # The server takes a bare connection error to be its own caller hanging up,
+            # and sends no reply at all.
+            if isinstance(self._error, ConnectionError):
+                raise URLError(self._error) from self._error
+            if self._error is not None:
+                raise self._error
+        except Exception as error:
+            if self.model.provider == "gemini" and _gemini_is_down(error):
+                raise GeminiUnavailable(type(error).__name__) from error
+            raise
+        return self._result
+
+
+class _SecondReading:
+    """Reading B, as the reader pipeline sees it. Its call starts with reading A's."""
+
+    def __init__(self, model: LiveModel, adapter: Any) -> None:
+        self.model, self.adapter = model, adapter
+        self.family, self.model_id = company_of(model.model_id), model.model_id
+        self.pending: _ModelCall | None = None
+
+    def read_document(self, **_request: Any) -> Any:
+        call, self.pending = self.pending, None
+        assert call is not None, "reading A must be asked first"
+        return call.result()
+
+
+class _FirstReading:
+    """Reading A. It starts both calls, so the two run at the same time."""
+
+    def __init__(self, model: LiveModel, adapter: Any, second: _SecondReading) -> None:
+        self.model, self.adapter, self.second = model, adapter, second
+        self.family, self.model_id = company_of(model.model_id), model.model_id
+
+    def read_document(self, **request: Any) -> Any:
+        second = self.second
+        second.pending = _ModelCall(second.model, second.adapter, {**request, "mode": "via_english"})
+        try:
+            return _ModelCall(self.model, self.adapter, request).result()
+        except BaseException:
+            second.pending.give_up()
+            raise
+
+
 def _live_promise(text: str | None = None, path: Path | None = None) -> DocumentReading:
     try:
         from reader.promise import read_promise
@@ -56,10 +221,7 @@ def _live_promise(text: str | None = None, path: Path | None = None) -> Document
         if exc.name != "reader.promise":
             raise
         raise ReaderUnavailable from exc
-    from agent.capture import recording
-
-    direct, translated = recording(_live_adapters())
-    return cast(DocumentReading, read_promise(
+    return _read_with_backup(lambda direct, translated: read_promise(
         text=text,
         path=path,
         adapter_a=direct,
@@ -68,12 +230,63 @@ def _live_promise(text: str | None = None, path: Path | None = None) -> Document
     ).to_dict())
 
 
-def _live_adapters():
-    from reader.adapters import AnthropicVisionAdapter, GeminiVisionAdapter
+def _adapter(model: LiveModel):
+    from reader.adapters import GeminiVisionAdapter, OpenAICompatibleVisionAdapter
 
-    return GeminiVisionAdapter(timeout_s=MODEL_TIMEOUT_SECONDS), AnthropicVisionAdapter(
-        timeout_s=MODEL_TIMEOUT_SECONDS,
-    )
+    if model.provider == "gemini":
+        return GeminiVisionAdapter(model_id=model.model_id, timeout_s=MODEL_TIMEOUT_SECONDS)
+    if model.provider == "adaption":
+        return OpenAICompatibleVisionAdapter(
+            model_id=model.model_id, timeout_s=MODEL_TIMEOUT_SECONDS,
+            reasoning_effort=model.reasoning_effort,
+        )
+    raise ValueError(f"No reader for provider {model.provider!r}")
+
+
+def _pair(models: tuple[LiveModel, LiveModel]):
+    first, second = models
+    companies = {company_of(first.model_id), company_of(second.model_id)}
+    if None in companies or len(companies) != 2:
+        raise ValueError("The two readings must come from different companies")
+    reading_b = _SecondReading(second, _adapter(second))
+    return _FirstReading(first, _adapter(first), reading_b), reading_b
+
+
+def _live_adapters():
+    return _pair(PRIMARY_READERS)
+
+
+def _backup_adapters():
+    return _pair(BACKUP_READERS)
+
+
+def _named(reading: dict[str, Any]) -> DocumentReading:
+    for slot in ("model_a", "model_b"):
+        reading[slot] = _NAMES_BY_FAMILY.get(reading[slot], reading[slot])
+    return cast(DocumentReading, reading)
+
+
+def backup_enabled() -> bool:
+    return os.environ.get(BACKUP_ENV) == "1"
+
+
+def _read_with_backup(read: Callable[[Any, Any], dict[str, Any]]) -> DocumentReading:
+    """Read one document with the primary pair, or, if turned on, the backup pair when Gemini is down.
+
+    Any other failure is raised: a call that failed is never a reading.
+    """
+    from agent.capture import recording
+
+    try:
+        return _named(read(*recording(_live_adapters())))
+    except GeminiUnavailable as error:
+        if not backup_enabled():
+            raise error.__cause__  # Gemini's own error: reader_failed or timeout
+        deadline = check_deadline.get()
+        if deadline is not None and monotonic() >= deadline:
+            raise TimeoutError from error  # the reply is already sent: spend nothing more
+        print(f"Gemini unavailable ({error}); using the backup readers", file=sys.stderr)
+    return _named(read(*recording(_backup_adapters())))
 
 
 def _live_model_key(
@@ -82,11 +295,11 @@ def _live_model_key(
     include_recruiter_facts: bool | None = None,
     timeout_seconds: int | None = None,
 ) -> str:
-    direct, translated = _live_adapters()
+    direct, translated = PRIMARY_READERS
     versions = hashlib.sha256()
     config = {
-        "direct": f"{direct.family}:{direct.model_id}",
-        "translated": f"{translated.family}:{translated.model_id}",
+        "readers": [asdict(model) for model in (*PRIMARY_READERS, *BACKUP_READERS)],
+        "backup_readers": backup_enabled(),
         "include_recruiter_facts": (
             LIVE_INCLUDE_RECRUITER_FACTS if include_recruiter_facts is None else include_recruiter_facts
         ),
@@ -102,17 +315,15 @@ def _live_model_key(
         versions.update(b"\0")
         versions.update(data)
         versions.update(b"\0")
-    return f"{direct.family}:{direct.model_id},{translated.family}:{translated.model_id}:{versions.hexdigest()}"
+    return f"{direct.name},{translated.name}:{versions.hexdigest()}"
 
 
 def _live_contract(path: Path) -> DocumentReading:
-    from agent.capture import recording
     from reader.pipeline import DocumentReaderPipeline
 
-    pipeline = DocumentReaderPipeline(
-        *recording(_live_adapters()), include_recruiter_facts=LIVE_INCLUDE_RECRUITER_FACTS,
-    )
-    return cast(DocumentReading, pipeline.read(path).to_dict())
+    return _read_with_backup(lambda direct, translated: DocumentReaderPipeline(
+        direct, translated, include_recruiter_facts=LIVE_INCLUDE_RECRUITER_FACTS,
+    ).read(path).to_dict())
 
 
 def _fixture_reading(facts: list[Fact], language: DocumentLanguage) -> DocumentReading:
