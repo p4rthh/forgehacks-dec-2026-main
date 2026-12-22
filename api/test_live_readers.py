@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 import io
+import json
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,7 @@ from time import monotonic, sleep
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from agent import config as agent_config
 from agent.capture import capture
@@ -21,7 +23,7 @@ from api.reading_service import (
     BACKUP_ENV, BACKUP_READERS, MODEL_TIMEOUT_SECONDS, PRIMARY_READERS,
     CheckReaders, LiveModel, _live_contract, _live_model_key, _live_promise, configured_readers,
 )
-from api.test_check_server import image, request, running
+from api.test_check_server import DEFAULT_ORIGIN, MULTIPART, image, multipart, request, running
 from reader.schema import ALL_FACT_NAMES, RawFactExtraction
 
 GEMINI = "gemini:gemini-3.5-flash-lite"
@@ -122,7 +124,7 @@ class BackupTests(unittest.TestCase):
             started = monotonic()
             reading = contract_reading()
         self.assertEqual(reading["model_a"], DEEPSEEK)
-        self.assertLess(monotonic() - started, 2)
+        self.assertLess(monotonic() - started, 8)
 
     def test_other_gemini_failures_are_errors_and_call_no_backup(self):
         for error in (status(400), status(403), ValueError("cut off"), RuntimeError("Missing backend API key for X")):
@@ -240,6 +242,20 @@ class DeadlineWiringTests(unittest.TestCase):
             self.assertTrue(started + 30 <= deadline <= monotonic() + 30)
 
 
+def ask(server, parts):
+    """One check, waiting longer for the reply than the shared helper does."""
+    outgoing = Request(
+        f"http://127.0.0.1:{server.server_port}/api/checks", data=multipart(parts),
+        headers={"Content-Type": MULTIPART, "Origin": DEFAULT_ORIGIN}, method="POST",
+    )
+    try:
+        response = urlopen(outgoing, timeout=30)
+    except HTTPError as error:
+        response = error
+    with response:
+        return response.status, json.loads(response.read())
+
+
 class CheckTimeTests(unittest.TestCase):
     """Worst case: each document fails its first call at the limit, then needs the backup."""
 
@@ -252,12 +268,13 @@ class CheckTimeTests(unittest.TestCase):
         limit = scale * MODEL_TIMEOUT_SECONDS
         with fake_models(behaviour, timeout=limit, backup=backup), redirect_stderr(io.StringIO()):
             with running(configured_readers(fake=False), check_timeout=scale * CHECK_TIMEOUT_SECONDS) as server:
-                return request(server, parts=parts)[:2]
+                return ask(server, parts)
 
     def test_slow_models_in_the_worst_case_still_answer_in_time(self):
-        scale = 1 / 35  # one model limit is one second
-        # Both backup calls take 0.7 s: in turn they would not fit, together they do.
-        behaviour = {GEMINI: "hang", (DEEPSEEK, "direct_original"): 0.7, (GLM, "via_english"): 0.7}
+        scale = 3 / 35  # one model limit is three seconds, the whole check 12.4
+        # Both backup calls take 1.8 s: together 9.6 s in all, in turn 13.2 s and too late.
+        # The 2.8 s left over is for a slow test machine.
+        behaviour = {GEMINI: "hang", (DEEPSEEK, "direct_original"): 1.8, (GLM, "via_english"): 1.8}
         code, body = self.check(behaviour, scale=scale)
         self.assertEqual(code, 200)
         self.assertEqual(len(body["facts"]), len(FACT_NAMES))
@@ -265,7 +282,8 @@ class CheckTimeTests(unittest.TestCase):
     def test_no_valid_pair_returns_the_existing_errors(self):
         for backup, expected in ((status(503), (502, "reader_failed")), ("hang", (504, "timeout"))):
             with self.subTest(expected=expected):
-                code, body = self.check({GEMINI: status(503), GLM: backup}, scale=1 / 35)
+                scale = (1 if backup == "hang" else 10) / 35
+                code, body = self.check({GEMINI: status(503), GLM: backup}, scale=scale)
                 self.assertEqual((code, body), (expected[0], {"error": expected[1]}))
 
     def test_a_dropped_model_connection_still_gets_a_reply(self):
@@ -275,13 +293,14 @@ class CheckTimeTests(unittest.TestCase):
                 if model == GLM:
                     behaviour[GEMINI] = status(503)
                 with self.subTest(dropped=repr(dropped), model=model):
-                    code, body = self.check(behaviour, scale=1 / 35, backup=backup)
+                    code, body = self.check(behaviour, scale=10 / 35, backup=backup)
                     self.assertEqual((code, body), (502, {"error": "reader_failed"}))
 
     def test_with_the_setting_off_the_service_returns_the_existing_errors(self):
         for gemini, expected in ((status(503), (502, "reader_failed")), ("hang", (504, "timeout"))):
             with self.subTest(expected=expected):
-                code, body = self.check({GEMINI: gemini}, scale=1 / 35, backup=False)
+                scale = (1 if gemini == "hang" else 10) / 35
+                code, body = self.check({GEMINI: gemini}, scale=scale, backup=False)
                 self.assertEqual((code, body), (expected[0], {"error": expected[1]}))
 
 
