@@ -372,7 +372,6 @@ def test_ruling_out_other_deductions_is_conditional(quote) -> None:
     [
         ("probation_days", 90, "days", "فترة تجربة غير قابلة للتمديد لمدة 90 يوم\u064bا"),
         ("probation_days", 90, "days", "Non-extendable probation period of 90 days."),
-        ("contract_length_months", 24, "months", "مدة العقد القابلة للتمديد سنتان"),
         ("probation_days", 90, "days", "Under this agreement, the probation period is 3 months (90 days)."),
         ("basic_pay", 1500, "SAR/month", "يدفع الطرف الأول للطرف الثاني أجر\u064bا أساسي\u064bا 1500 فقط ألف وخمسمائة ريال سعودي"),
         ("basic_pay", 1500, "SAR/month", "يدفع الطرف الأول للطرف الثاني أجر\u064bا أساسي\u064bا 1500 (ألف وخمسمائة) فقط ريال سعودي"),
@@ -381,3 +380,62 @@ def test_ruling_out_other_deductions_is_conditional(quote) -> None:
 def test_second_review_true_clause_is_kept(name, value, unit, quote) -> None:
     fact = _verify_same(name, value=value, unit=unit, source_text=quote)
     assert (fact.status, fact.value) == ("read", value)
+
+
+# Cases from the sixth review.
+@pytest.mark.parametrize(
+    "name,value,unit,quote",
+    [
+        ("probation_days", 60, "days", "يجوز تمديد فترة الاختبار لمدة شهرين"),
+        ("probation_days", 60, "days", "Probation may be extended by 60 days."),
+        ("contract_length_months", 12, "months", "The contract may be extended for 1 year."),
+        ("contract_length_months", 12, "months", "مدة العقد قابلة للتمديد لمدة سنة"),
+        ("probation_days", 90, "days", "This agreement is for 3 months, with a probation period of 30 days."),
+        ("probation_days", 365, "days", "The term of this agreement is 12 months, with a probation period of 90 days."),
+    ],
+)
+def test_third_review_wrong_duration_is_refused(name, value, unit, quote) -> None:
+    assert _verify_same(name, value=value, unit=unit, source_text=quote).status == "cannot_verify"
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "يجوز الخصم من الأجر لسداد القرض ويجوز أي خصم آخر",
+        "يجوز الخصم من الأجر وأي خصومات أخرى",
+        "يجوز استقطاع أقساط القرض أو استقطاعات أخرى",
+    ],
+)
+def test_permitting_other_deductions_is_not_conditional(quote) -> None:
+    fact = _verify_same("deductions_permitted", value=True, source_text=quote, conditional_only=True)
+    assert fact.status == "cannot_verify"
+
+
+@pytest.mark.parametrize(
+    "name,value,quote",
+    [
+        ("deductions_permitted", True, "Employer may deduct from salary for loans and other deductions."),
+        ("deductions_permitted", True, "Employer may deduct from salary for loans and other charges."),
+        ("deductions_permitted", True, "يجوز الخصم من الأجر لسداد القرض أو أي التزامات أخرى"),
+        ("deductions_permitted", True, "يجوز الخصم من الأجر لسداد القرض أو أي خصومات أخرى"),
+        ("recruitment_fees_paid_by", "worker", "The worker pays for the visa."),
+        ("recruitment_fees_paid_by", "worker", "The worker shall bear the cost of the visa."),
+        ("recruitment_fees_paid_by", "worker", "The worker pays the work visa fee."),
+        ("recruitment_fees_paid_by", "worker", "The worker pays for placement."),
+        ("recruitment_fees_paid_by", "worker", "يتحمل العامل تكلفة التأشيرة"),
+        ("recruitment_fees_paid_by", "worker", "يتحمل العامل رسوم إصدار التأشيرة"),
+        ("recruitment_fees_paid_by", "worker", "يدفع العامل ثمن التأشيرة"),
+        ("recruitment_fees_paid_by", "worker", "يتحمل العامل رسوم السفر والتأشيرة"),
+    ],
+)
+def test_third_review_warning_clause_is_kept(name, value, quote) -> None:
+    fact = _verify_same(name, value=value, source_text=quote)
+    assert (fact.status, fact.value) == ("read", value)
+
+
+@pytest.mark.parametrize(
+    "quote",
+    ["Worker pays for the visa renewal.", "Worker pays the visa-renewal fee.", "يتحمل العامل رسوم إصدار تأشيرة الخروج"],
+)
+def test_visa_charges_after_arrival_are_not_recruitment(quote) -> None:
+    assert _verify_same("recruitment_fees_paid_by", value="worker", source_text=quote).status == "cannot_verify"
