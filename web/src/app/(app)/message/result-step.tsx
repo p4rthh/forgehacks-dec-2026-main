@@ -90,7 +90,7 @@ export function ResultStep({
               </div>
             )}
             {isExample(message) && <InventedBanner />}
-            {!signs.length && missing.length > 0 && <Missing signs={missing} />}
+            {!signs.length && missing.length > 0 && <Missing signs={missing} fromPicture={message.picture !== null} />}
           </div>
 
           <div className={styles.letters}>
@@ -103,7 +103,7 @@ export function ResultStep({
               </div>
             )}
           </div>
-          {signs.length > 0 && missing.length > 0 && <Missing signs={missing} />}
+          {signs.length > 0 && missing.length > 0 && <Missing signs={missing} fromPicture={message.picture !== null} />}
         </div>
       </Screen>
 
@@ -125,14 +125,25 @@ export function ResultStep({
 }
 
 /** What the message leaves out. Not a warning sign, so it stands apart and is not marked. */
-function Missing({ signs }: { signs: MessageCheckResult["warnings"] }) {
+function Missing({ signs, fromPicture }: { signs: MessageCheckResult["warnings"]; fromPicture: boolean }) {
   const { t } = useLanguage();
   return (
     <section className={styles.missing}>
       <h2>{t.message.missing}</h2>
       <div className={styles.loose}>
         {signs.map((sign, index) => (
-          <SignNote key={index} sign={sign} part={sign.quote} />
+          <SignNote
+            key={index}
+            sign={sign}
+            part={sign.quote}
+            partFrom={
+              sign.quote_source === "english_translation"
+                ? t.message.fromTranslation
+                : fromPicture
+                  ? t.message.fromPicture
+                  : undefined
+            }
+          />
         ))}
       </div>
     </section>

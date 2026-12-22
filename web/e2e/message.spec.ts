@@ -123,7 +123,7 @@ test("a translated line is labelled, and the message itself stays", async ({ pag
 
 test("an Arabic line reads right to left, and a quote that is nowhere in the message is still shown", async ({ page }) => {
   const [sign] = REPLIES.signs_found_without_consent.warnings;
-  const arabic = "سلم جواز سفرك الأصلي للوكيل.";
+  const arabic = "سلم جواز سفرك الأصلي للوكيل على WhatsApp.";
   await serve(page, { ...REPLIES.signs_found_by_all, warnings: [{ ...sign, quote: arabic }, { ...sign, quote: "Not in the message" }] });
   await write(page, `مطلوب سائقون في دبي.\n\n  ${arabic}  `);
   await agree(page);

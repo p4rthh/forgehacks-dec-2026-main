@@ -5,8 +5,9 @@ import type { Passage } from "./find-lines";
 import styles from "./message.module.css";
 import { SignNote } from "./sign-note";
 
-/** Letters that need the Arabic font. It is not named as Arabic: it can be Urdu. */
-const isArabicScript = (text: string) => /\p{Script=Arabic}/u.test(text) && !/\p{Script=Latin}/u.test(text);
+/** Mostly letters that need the Arabic font. Not called Arabic for a screen reader: it can be Urdu. */
+const isArabicScript = (text: string) =>
+  (text.match(/\p{Script=Arabic}/gu)?.length ?? 0) > (text.match(/\p{L}/gu)?.length ?? 0) / 2;
 
 /** The message as a sheet of paper: found lines marked, each sign beside its line (under it on a phone). */
 export function Letter({ title, passages, firstMark = 0 }: { title: string; passages: Passage[]; firstMark?: number }) {
