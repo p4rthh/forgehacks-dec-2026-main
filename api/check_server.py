@@ -12,16 +12,21 @@ import math
 import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
 from time import monotonic
-from typing import Callable
+from typing import Callable, Mapping
 from urllib.error import URLError
 from urllib.parse import urlsplit
 
 from api.checks import check_readings
 from api.formats import CheckResult, DocumentReading, Documents
-from api.job_market import JOB_MARKET_PATH, MAX_REQUEST_BYTES, JobMarketInputError, job_market_from_env
+from api.job_market import (
+    JOB_MARKET_PATH, MAX_REQUEST_BYTES, JobMarketInputError, job_market_from_env, parse_request,
+)
+from api.limits import Limits, limits_from_env, visitor_key
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
 from api.reading_service import CheckReaders, ReaderUnavailable, configured_readers
 from api.scam_check import MessageCheckResult, check_message
@@ -32,12 +37,20 @@ MAX_PDF_PAGES = 4
 MAX_PAGE_PIXELS = 20_000_000
 MIN_PHOTO_LONG_SIDE = 900
 UPLOAD_IDLE_SECONDS = 20
+# The idle limit alone lets a trickling upload hold its connection for ever. After the grace
+# period a body must average this rate, and none may take longer than the maximum.
+UPLOAD_GRACE_SECONDS = 30
+UPLOAD_MIN_BYTES_PER_SECOND = 8 * 1024
+UPLOAD_MAX_SECONDS = 300
 CHECK_TIMEOUT_SECONDS = 145
-MAX_CONCURRENT_CHECKS = 4
+# A normal four-page contract opens and draws in about a second.
+PDF_CHECK_SECONDS = 20
+REPO_ROOT = Path(__file__).resolve().parent.parent
 REJECT_DRAIN_BYTES = 64 * 1024
 REJECT_DRAIN_SECONDS = 0.25
 PATH = "/api/checks"
 MESSAGE_CHECK_PATH = "/api/message-check"
+HEALTH_PATH = "/healthz"
 DEFAULT_ORIGIN = "http://localhost:3000"
 FIELDS = {"promise_text", "promise_file", "contract_file"}
 MESSAGE_CHECK_FIELDS = {"message_text", "message_file", "consent"}
@@ -55,6 +68,7 @@ class CheckError(Exception):
 class Upload:
     contents: bytes
     extension: str
+    pdf_issues: tuple[dict, ...] = ()
 
 
 def _parse_form(content_type: str, body: bytes, *, fields: set[str] = FIELDS) -> dict[str, bytes]:
@@ -136,8 +150,7 @@ def _upload(contents: bytes, *, allow_pdf: bool, document: str) -> Upload:
     if not contents:
         raise CheckError("empty_file", HTTPStatus.BAD_REQUEST)
     if contents.startswith(b"%PDF-") and allow_pdf:
-        _validate_pdf(contents)
-        return Upload(contents, ".pdf")
+        return Upload(contents, ".pdf", _check_pdf(contents, document))
     if contents.startswith(b"\x89PNG\r\n\x1a\n"):
         kind, suffix = "PNG", ".png"
     elif contents.startswith(b"\xff\xd8\xff"):
@@ -204,33 +217,63 @@ def _reading_retake_issues(document: str, reading: DocumentReading) -> list[dict
     return issues
 
 
-def _offline_retake_issues(upload: Upload, *, document: str) -> list[dict[str, object]]:
+def _check_pdf(contents: bytes, document: str) -> tuple[dict, ...]:
+    """Open and draw a PDF in a process that can be stopped, and return its page problems.
+
+    A PDF of a few kilobytes can take hours to draw, and a thread cannot be stopped.
+    """
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "api.pdf_check", document], input=contents,
+            capture_output=True, timeout=PDF_CHECK_SECONDS, cwd=REPO_ROOT,
+        )
+        result = json.loads(done.stdout)
+    except (subprocess.TimeoutExpired, ValueError):
+        # Too slow to draw, or the PDF library crashed on it.
+        raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY) from None
+    if "error" in result:
+        raise CheckError(result["error"], HTTPStatus(result["status"]))
+    return tuple(result["issues"])
+
+
+def _pdf_page_issues(contents: bytes, *, document: str) -> list[dict[str, object]]:
+    """Runs inside api.pdf_check."""
+    import pymupdf
+    from PIL import Image
+
     from reader.preprocess import DEFAULT_PDF_DPI, check_page_quality
 
-    check_completeness = document == "contract"
     raw_issues = []
-    if upload.extension == ".pdf":
-        import pymupdf
-        from PIL import Image
-
-        with pymupdf.open(stream=upload.contents, filetype="pdf") as doc:
-            total_pages = doc.page_count
-            for idx, page in enumerate(doc, start=1):
-                pix = page.get_pixmap(dpi=DEFAULT_PDF_DPI, alpha=False)
-                pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                pdf_text = (page.get_text("text").strip() or None) if total_pages == 1 else None
-                raw_issues.extend(check_page_quality(
-                    pil_img, idx, total_pages=total_pages,
-                    check_completeness=check_completeness, pdf_page_text=pdf_text,
-                ))
-    else:
-        from PIL import Image, ImageOps
-
-        with Image.open(io.BytesIO(upload.contents)) as raw_img:
-            pil_img = ImageOps.exif_transpose(raw_img)
+    with pymupdf.open(stream=contents, filetype="pdf") as doc:
+        total_pages = doc.page_count
+        for idx, page in enumerate(doc, start=1):
+            pix = page.get_pixmap(dpi=DEFAULT_PDF_DPI, alpha=False)
+            pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+            pdf_text = (page.get_text("text").strip() or None) if total_pages == 1 else None
             raw_issues.extend(check_page_quality(
-                pil_img, 1, total_pages=1, check_completeness=check_completeness,
+                pil_img, idx, total_pages=total_pages,
+                check_completeness=document == "contract", pdf_page_text=pdf_text,
             ))
+    return _as_issues(document, raw_issues)
+
+
+def _offline_retake_issues(upload: Upload, *, document: str) -> list[dict[str, object]]:
+    if upload.extension == ".pdf":
+        return list(upload.pdf_issues)
+
+    from PIL import Image, ImageOps
+
+    from reader.preprocess import check_page_quality
+
+    with Image.open(io.BytesIO(upload.contents)) as raw_img:
+        pil_img = ImageOps.exif_transpose(raw_img)
+        raw_issues = check_page_quality(
+            pil_img, 1, total_pages=1, check_completeness=document == "contract",
+        )
+    return _as_issues(document, raw_issues)
+
+
+def _as_issues(document: str, raw_issues: list) -> list[dict[str, object]]:
     return [
         _normalize_issue(
             document,
@@ -260,17 +303,24 @@ def _read_file(upload: Upload, reader: Callable[[Path], DocumentReading]) -> Doc
 
 def _run_check(
     parts: dict[str, bytes], readers: CheckReaders, cache: ReadingsCache | None = None,
-    *, deadline: float | None = None,
+    *, deadline: float | None = None, before_live: Callable[[], None] | None = None,
 ) -> CheckResult:
     if "contract_file" not in parts:
         raise CheckError("missing_contract_file", HTTPStatus.BAD_REQUEST)
     if ("promise_text" in parts) == ("promise_file" in parts):
         raise CheckError("exactly_one_promise_required", HTTPStatus.BAD_REQUEST)
 
+    counted = False
+
     def read(kind: str, contents: bytes, callback: Callable[[], DocumentReading]) -> DocumentReading:
         def before_deadline() -> DocumentReading:
+            nonlocal counted
             if deadline is not None and monotonic() >= deadline:
                 raise TimeoutError
+            # Only a check that reaches a reader counts: not a refused upload or a cached reading.
+            if before_live is not None and not counted:
+                before_live()
+                counted = True
             return callback()
 
         return cache.read(kind, contents, before_deadline) if cache is not None else before_deadline()
@@ -312,7 +362,9 @@ def _run_check(
     return check_readings(promise_reading, contract_reading, documents, invented=readers.invented)
 
 
-def _run_message_check(parts: dict[str, bytes], *, fixture_mode: bool = False) -> MessageCheckResult:
+def _run_message_check(
+    parts: dict[str, bytes], *, fixture_mode: bool = False, before_live: Callable[[], None] | None = None,
+) -> MessageCheckResult:
     if ("message_text" in parts) == ("message_file" in parts) or "consent" not in parts:
         raise CheckError("exactly_one_message_and_consent_required", HTTPStatus.BAD_REQUEST)
     consent = parts["consent"].decode("ascii", "replace").strip().lower()
@@ -325,25 +377,43 @@ def _run_message_check(parts: dict[str, bytes], *, fixture_mode: bool = False) -
             raise CheckError("invalid_message_text", HTTPStatus.BAD_REQUEST) from None
         if not text:
             raise CheckError("empty_message_text", HTTPStatus.BAD_REQUEST)
+        if before_live is not None and consent == "true" and not fixture_mode:
+            before_live()
         return check_message(text, consent=consent == "true", fixture_mode=fixture_mode)
     upload = _upload(parts["message_file"], allow_pdf=False, document="message")
     mime = "image/png" if upload.extension == ".png" else "image/jpeg"
+    if before_live is not None and consent == "true" and not fixture_mode:
+        before_live()
     return check_message("", consent=consent == "true", image=upload.contents, image_mime=mime, fixture_mode=fixture_mode)
 
 
 class CheckServer(ThreadingHTTPServer):
+    def handle_error(self, request: object, client_address: object) -> None:
+        # The default prints the whole traceback, and an error's text can quote a document or a
+        # model reply. A caller that hangs up during an error reply is enough to get here.
+        error = sys.exc_info()[0]
+        print(f"request failed: {error.__name__ if error else 'unknown error'}", file=sys.stderr)
+
     def __init__(
         self, address: tuple[str, int], readers: CheckReaders, allowed_origins: frozenset[str],
         *, check_timeout: float = CHECK_TIMEOUT_SECONDS, cache: ReadingsCache | None = None,
+        limits: Limits = Limits(),
     ) -> None:
         self.readers = readers
         self.allowed_origins = allowed_origins
         self.check_timeout = check_timeout
         self.cache = cache
         self.job_market = job_market_from_env()
-        self.check_slots = BoundedSemaphore(MAX_CONCURRENT_CHECKS)
-        self.pool = ThreadPoolExecutor(max_workers=MAX_CONCURRENT_CHECKS, thread_name_prefix="samedeal")
+        self.limits = limits
+        self.check_slots = BoundedSemaphore(limits.concurrent_checks)
+        # Job-market lookups are slow too, but must not take the places of document checks.
+        self.market_slots = BoundedSemaphore(limits.concurrent_checks)
+        self.pool = ThreadPoolExecutor(max_workers=limits.concurrent_checks, thread_name_prefix="samedeal")
         super().__init__(address, CheckHandler)
+
+    def count_live_check(self) -> None:
+        if self.limits.daily is not None and not self.limits.daily.take():
+            raise CheckError("daily_limit_reached", HTTPStatus.TOO_MANY_REQUESTS)
 
     def run_check(self, parts: dict[str, bytes]) -> CheckResult:
         if not self.check_slots.acquire(blocking=False):
@@ -351,6 +421,7 @@ class CheckServer(ThreadingHTTPServer):
         try:
             pending = self.pool.submit(
                 _run_check, parts, self.readers, self.cache, deadline=monotonic() + self.check_timeout,
+                before_live=None if self.readers.invented else self.count_live_check,
             )
         except RuntimeError:
             self.check_slots.release()
@@ -362,9 +433,23 @@ class CheckServer(ThreadingHTTPServer):
         if not self.check_slots.acquire(blocking=False):
             raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
         try:
-            return _run_message_check(parts, fixture_mode=os.environ.get("SAMEDEAL_FAKE_SCAM_CHECK") == "1")
+            return _run_message_check(
+                parts, fixture_mode=os.environ.get("SAMEDEAL_FAKE_SCAM_CHECK") == "1",
+                before_live=self.count_live_check,
+            )
         finally:
             self.check_slots.release()
+
+    def run_job_market(self, body: bytes, content_type: str) -> dict:
+        if not self.market_slots.acquire(blocking=False):
+            raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
+        try:
+            # A title that cannot be sent to Kariaa costs nothing, so it is not counted.
+            if not self.job_market.invented and parse_request(body, content_type).job_title is not None:
+                self.count_live_check()
+            return self.job_market.lookup(body, content_type)
+        finally:
+            self.market_slots.release()
 
     def server_close(self) -> None:
         super().server_close()
@@ -454,6 +539,40 @@ class CheckHandler(BaseHTTPRequestHandler):
                 return
             self._reply(HTTPStatus.NO_CONTENT, preflight=True)
 
+    def do_GET(self) -> None:
+        # For the host's health check: it reads no document and calls no model.
+        if self.path == HEALTH_PATH:
+            self._reply(HTTPStatus.OK, {"status": "ok"})
+        else:
+            self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+
+    def _check_visitor(self) -> None:
+        limits = self.server.limits
+        if limits.visitors is None:
+            return
+        header = limits.client_ip_header
+        values = self.headers.get_all(header, []) if header else []
+        if not limits.visitors.allow(visitor_key(self.client_address[0], values)):
+            raise CheckError("rate_limited", HTTPStatus.TOO_MANY_REQUESTS)
+
+    def _read_body(self, size: int) -> bytes:
+        started = monotonic()
+        body = bytearray()
+        try:
+            while len(body) < size:
+                allowed = min(UPLOAD_MAX_SECONDS, UPLOAD_GRACE_SECONDS + len(body) / UPLOAD_MIN_BYTES_PER_SECOND)
+                left = allowed - (monotonic() - started)
+                if left <= 0:
+                    raise TimeoutError
+                self.connection.settimeout(min(UPLOAD_IDLE_SECONDS, left))
+                chunk = self.rfile.read1(min(size - len(body), 65536))
+                if not chunk:
+                    break
+                body += chunk
+        finally:
+            self.connection.settimeout(UPLOAD_IDLE_SECONDS)
+        return bytes(body)
+
     def do_POST(self) -> None:
         if not self._route():
             return
@@ -466,11 +585,13 @@ class CheckHandler(BaseHTTPRequestHandler):
                 raise CheckError("payload_too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
             if size == 0:
                 raise CheckError("empty_request", HTTPStatus.BAD_REQUEST)
-            body = self.rfile.read(size)
+            body = self._read_body(size)
             if len(body) != size:
                 raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
+            # Checked after the body is read, so the browser receives the code instead of a reset.
+            self._check_visitor()
             if self.path == JOB_MARKET_PATH:
-                self._reply(HTTPStatus.OK, self.server.job_market.lookup(body, self.headers.get("Content-Type", "")))
+                self._reply(HTTPStatus.OK, self.server.run_job_market(body, self.headers.get("Content-Type", "")))
                 return
             fields = MESSAGE_CHECK_FIELDS if self.path == MESSAGE_CHECK_PATH else FIELDS
             form = _parse_form(self.headers.get("Content-Type", ""), body, fields=fields)
@@ -510,6 +631,13 @@ def _allowed_origins(value: str) -> frozenset[str]:
     return origins
 
 
+def _address(environ: Mapping[str, str]) -> tuple[str, int]:
+    # Loopback unless a host is named, so a local run is never open to the network.
+    host = environ.get("HOST", "").strip() or "127.0.0.1"
+    port = environ.get("PORT", "").strip() or environ.get("SAMEDEAL_CHECK_PORT", "").strip() or "8766"
+    return host, int(port)
+
+
 def main() -> None:
     origins = _allowed_origins(os.environ.get("SAMEDEAL_ALLOWED_ORIGINS", DEFAULT_ORIGIN))
     fake = os.environ.get("SAMEDEAL_FAKE_READERS") == "1"
@@ -518,8 +646,9 @@ def main() -> None:
     cache = None
     if readers.model_key is not None:
         cache = ReadingsCache(CACHE_DIRECTORY / "readings.sqlite3", readers.model_key, demo_inputs())
-    port = int(os.environ.get("SAMEDEAL_CHECK_PORT", "8766"))
-    with CheckServer(("127.0.0.1", port), readers, origins, cache=cache) as server:
+    with CheckServer(
+        _address(os.environ), readers, origins, cache=cache, limits=limits_from_env(os.environ),
+    ) as server:
         server.serve_forever()
 
 

@@ -1,0 +1,134 @@
+"""Limits that protect provider credits when the check service is on a public link.
+
+Counts live in this process's memory: they start again when the service restarts,
+and two instances count separately. Run one instance.
+"""
+
+from collections import deque
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from ipaddress import ip_address, ip_network
+import re
+from threading import Lock
+from time import monotonic
+from typing import Callable, Mapping
+
+VISITOR_WINDOW_SECONDS = 600
+DEFAULT_VISITOR_REQUESTS = 60
+DEFAULT_CONCURRENT_CHECKS = 4
+DEFAULT_DAILY_LIVE_CHECKS = 200
+MAX_TRACKED_VISITORS = 10_000
+
+
+def visitor_key(peer: str, header_values: list[str]) -> str:
+    """The address to count a request against.
+
+    header_values holds what arrived in the one trusted proxy header, and is empty
+    when no header is trusted. A proxy adds its own entry last, so only the last
+    one is read: anything before it may have been typed by the sender.
+    """
+    candidates = [header_values[-1].rsplit(",", 1)[-1].strip()] if header_values else []
+    for text in (*candidates, peer):
+        try:
+            address = ip_address(text)
+        except ValueError:
+            continue
+        if address.version == 4:
+            return str(address)
+        if address.ipv4_mapped is not None:
+            return str(address.ipv4_mapped)
+        # One connection usually owns a whole /64, so count the /64.
+        return str(ip_network((int(address) >> 64 << 64, 64)))
+    return peer
+
+
+class VisitorLimit:
+    """At most `limit` requests from one address in any `window` seconds."""
+
+    def __init__(
+        self, limit: int, window: float = VISITOR_WINDOW_SECONDS, *,
+        clock: Callable[[], float] = monotonic, max_visitors: int = MAX_TRACKED_VISITORS,
+    ) -> None:
+        self.limit = limit
+        self.window = window
+        self.clock = clock
+        self.max_visitors = max_visitors
+        self._seen: dict[str, deque[float]] = {}
+        self._lock = Lock()
+
+    def allow(self, key: str) -> bool:
+        with self._lock:
+            now = self.clock()
+            times = self._seen.get(key)
+            if times is None:
+                if len(self._seen) >= self.max_visitors:
+                    self._make_room(now)
+                times = self._seen[key] = deque()
+            while times and now - times[0] >= self.window:
+                times.popleft()
+            if len(times) >= self.limit:
+                return False
+            times.append(now)
+            return True
+
+    def _make_room(self, now: float) -> None:
+        for key in [key for key, times in self._seen.items() if now - times[-1] >= self.window]:
+            del self._seen[key]
+        if len(self._seen) >= self.max_visitors:
+            for key in list(self._seen)[:max(1, self.max_visitors // 10)]:
+                del self._seen[key]
+
+
+def _utc_today() -> date:
+    return datetime.now(timezone.utc).date()
+
+
+class DailyCap:
+    """At most `limit` live checks in one UTC day."""
+
+    def __init__(self, limit: int, *, today: Callable[[], date] = _utc_today) -> None:
+        self.limit = limit
+        self.today = today
+        self._day: date | None = None
+        self._used = 0
+        self._lock = Lock()
+
+    def take(self) -> bool:
+        with self._lock:
+            day = self.today()
+            if day != self._day:
+                self._day, self._used = day, 0
+            if self._used >= self.limit:
+                return False
+            self._used += 1
+            return True
+
+
+@dataclass(frozen=True)
+class Limits:
+    """What the server enforces. The bare default caps only the checks running at once."""
+
+    visitors: VisitorLimit | None = None
+    daily: DailyCap | None = None
+    concurrent_checks: int = DEFAULT_CONCURRENT_CHECKS
+    client_ip_header: str | None = None
+
+
+def limits_from_env(environ: Mapping[str, str]) -> Limits:
+    def number(name: str, default: int, *, lowest: int) -> int:
+        text = environ.get(name, "").strip()
+        if not text:
+            return default
+        if not re.fullmatch(r"[0-9]{1,6}", text) or int(text) < lowest:
+            raise ValueError(f"{name} must be a whole number from {lowest} to 999999")
+        return int(text)
+
+    header = environ.get("SAMEDEAL_CLIENT_IP_HEADER", "").strip()
+    if header and not re.fullmatch(r"[A-Za-z0-9-]{1,64}", header):
+        raise ValueError("SAMEDEAL_CLIENT_IP_HEADER must be one header name")
+    return Limits(
+        visitors=VisitorLimit(number("SAMEDEAL_VISITOR_LIMIT", DEFAULT_VISITOR_REQUESTS, lowest=1)),
+        daily=DailyCap(number("SAMEDEAL_DAILY_LIVE_LIMIT", DEFAULT_DAILY_LIVE_CHECKS, lowest=0)),
+        concurrent_checks=number("SAMEDEAL_MAX_CHECKS", DEFAULT_CONCURRENT_CHECKS, lowest=1),
+        client_ip_header=header or None,
+    )
