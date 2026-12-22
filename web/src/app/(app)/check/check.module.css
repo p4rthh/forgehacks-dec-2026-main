@@ -1,0 +1,269 @@
+/* The new-check screen. Colours and shared sizes come from src/app/tokens.css. */
+.page {
+  --sheet-height: 25rem;
+  --sheet-height-phone: 13.5rem;
+  --sheet-pad: clamp(1.125rem, 2vw, 2rem);
+  --title-size: clamp(2.6rem, 1.7rem + 3.7vw, 5rem);
+}
+
+.title {
+  font-size: var(--title-size);
+}
+
+.sheets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.875rem, 1.8vw, 1.75rem);
+  margin-top: clamp(1.25rem, 3vw, 2.25rem);
+}
+
+/* One paper. It rises a little when a file is held over it. */
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: var(--sheet-height);
+  padding: var(--sheet-pad);
+  border-radius: var(--radius-large);
+  box-shadow: 0 1rem 2.5rem rgb(6 10 28 / 0.22);
+  transition:
+    transform var(--quick) var(--ease-out),
+    box-shadow var(--quick) var(--ease-out);
+}
+
+.sheet[data-over] {
+  transform: translateY(-0.375rem);
+  box-shadow:
+    0 0 0 4px var(--amber),
+    0 1.5rem 3rem rgb(6 10 28 / 0.32);
+}
+
+.sheetTitle {
+  font-size: clamp(1.75rem, 1.4rem + 1vw, 2.375rem);
+}
+
+/* The offer: writing goes straight on the paper. */
+.writing {
+  flex: 1;
+  width: 100%;
+  min-height: 6rem;
+  margin-top: var(--space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  resize: none;
+}
+
+.writing::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.writing:focus-visible {
+  outline: none;
+}
+
+.sheet:has(.writing:focus-visible) {
+  box-shadow:
+    0 0 0 4px var(--scan),
+    0 1rem 2.5rem rgb(6 10 28 / 0.22);
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* A file button is a label over its hidden input, so the whole of it can be pressed. */
+.pickButton {
+  cursor: pointer;
+}
+
+.pickButton:focus-within {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+/* The contract: the whole paper opens the file chooser. */
+.drop {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+.drop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.drop input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.drop input::file-selector-button {
+  cursor: pointer;
+}
+
+.photo {
+  position: relative;
+  z-index: 1;
+  display: none;
+}
+
+/* Only a device held in the hand gets a button that opens the camera. */
+@media (pointer: coarse) {
+  .photo {
+    display: inline-flex;
+  }
+}
+
+.help {
+  margin-top: var(--space-3);
+  color: var(--ink-soft);
+  font-size: 1.1875rem;
+}
+
+/* The chosen file, as a small sheet. */
+.file {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  margin: auto 0;
+  animation: land 260ms var(--ease-out);
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem) rotate(-1.5deg);
+  }
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  width: clamp(4.75rem, 9vw, 9rem);
+  aspect-ratio: 1 / 1.32;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background: var(--paper);
+  color: var(--cobalt);
+  box-shadow:
+    0 0 0 1px var(--sky-line),
+    0 0.5rem 1.25rem rgb(11 20 48 / 0.16);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.thumb svg {
+  width: 40%;
+}
+
+.fileName {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.fileSize {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.remove {
+  margin-top: var(--space-2);
+  min-height: var(--tap-target);
+}
+
+/* The example's two documents */
+.words {
+  flex: 1;
+  margin-top: var(--space-3);
+}
+
+.words:lang(ar) {
+  direction: rtl;
+}
+
+.problem {
+  max-width: 46rem;
+  margin-top: var(--space-5);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: clamp(1.25rem, 2.4vw, 2rem);
+}
+
+.compare {
+  min-width: 13rem;
+  min-height: 3.75rem;
+  font-size: 1.3125rem;
+}
+
+.small {
+  max-width: 44em;
+  margin-top: var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+@media (max-width: 40rem) {
+  .sheets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sheet {
+    min-height: var(--sheet-height-phone);
+  }
+
+  .compare,
+  .second {
+    width: 100%;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transition: none;
+  }
+
+  .sheet[data-over] {
+    transform: none;
+  }
+
+  .file {
+    animation: none;
+  }
+}

@@ -2,6 +2,8 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { COPY } from "../src/copy";
 import demo from "../src/lib/api/demo-data.json";
 import { SERVICE_CODES } from "../src/lib/api/types";
+import replies from "../src/lib/service-replies.json";
+import { openRows, waitForResult } from "./steps";
 
 // This build of the app has NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766
 // (npm run build:service), where the real check service runs in e2e/endpoint.spec.ts.
@@ -19,7 +21,6 @@ async function fillForm(page: Page, promise: "text" | "image" = "text") {
   if (promise === "text") {
     await page.getByLabel("Promise text").fill("Basic pay: AED 2,000 per month.");
   } else {
-    await page.getByRole("button", { name: "Add a picture" }).click();
     await page.getByLabel("Picture of the promise").setInputFiles({
       name: "promise.png",
       mimeType: "image/png",
@@ -48,18 +49,17 @@ test("sends the documents to POST /api/checks and shows the engine's answer", as
   await expect(page.getByTestId("not-connected")).toHaveCount(0);
   await page.getByRole("button", { name: "Compare", exact: true }).click();
 
-  await expect(page.getByRole("link", { name: "See what changed" })).toBeVisible();
+  await waitForResult(page);
   expect(contentType).toContain("multipart/form-data");
   expect(body).toContain('name="promise_text"');
   expect(body).toContain("Basic pay: AED 2,000 per month.");
   expect(body).toContain('name="contract_file"; filename="contract.pdf"');
   expect(body).not.toContain('name="promise_file"');
 
-  await page.getByRole("link", { name: "See what changed" }).click();
   await expect(page.locator("[data-fact]")).toHaveCount(11);
   // The service said this is not an invented example, so no banner.
   await expect(page.getByText("Invented example.", { exact: false })).toHaveCount(0);
-  await expect(page.locator('[data-fact="basic_pay"]')).toContainText("Changed: worse than promised");
+  await expect(page.locator('[data-fact="basic_pay"]')).toContainText("Changed: worse");
   await page.screenshot({ path: `screens/${testInfo.project.name}-9-uploaded-result.png`, fullPage: true });
 });
 
@@ -71,7 +71,7 @@ test("sends a picture of the promise as promise_file", async ({ page }) => {
   });
   await fillForm(page, "image");
   await page.getByRole("button", { name: "Compare", exact: true }).click();
-  await expect(page.getByRole("link", { name: "See what changed" })).toBeVisible();
+  await waitForResult(page);
   expect(body).toContain('name="promise_file"; filename="promise.png"');
   expect(body).not.toContain('name="promise_text"');
 });
@@ -138,8 +138,10 @@ for (const [status, code, message] of CODES) {
     await expect(alert).not.toContainText(UNKNOWN);
     // For whoever runs the service: the status and the code.
     await expect(alert).toContainText(`HTTP ${status}, ${code}`);
-    // Nothing was invented: still on the upload screen, and the form can be used again.
+    // Nothing was invented, and nothing has to be chosen again: back on the upload screen, and the form can be used again.
     await expect(page).toHaveURL("/check");
+    await expect(page.getByLabel("Promise text")).toHaveValue("Basic pay: AED 2,000 per month.");
+    await expect(page.getByTestId("file")).toContainText("contract.pdf");
     await expect(page.getByRole("button", { name: "Compare", exact: true })).toBeEnabled();
   });
 }
@@ -207,4 +209,48 @@ test("says so when the reply is not a check result", async ({ page }) => {
   await fillForm(page);
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(page.locator('p[role="alert"]')).toContainText("reply this app cannot understand");
+});
+
+test("a total nobody printed is shown as worked out", async ({ page }) => {
+  await page.route(CHECKS, (route) => route.fulfill({ status: 200, headers: CORS, json: replies.contract_check }));
+  await fillForm(page);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(page).toHaveURL(/\/result$/, { timeout: 15_000 });
+  await openRows(page);
+  await expect(page.locator('[data-fact="total_pay"]')).toContainText("Worked out by us, not printed");
+  await expect(page.locator('[data-fact="total_pay"]')).toContainText("No total is printed in this document.");
+});
+
+test("similar jobs: nothing is sent before the person agrees, and invented listings say so", async ({ page }) => {
+  const sent: unknown[] = [];
+  await page.route(CHECKS, (route) => route.fulfill({ status: 200, headers: CORS, json: REPLY }));
+  await page.route("http://127.0.0.1:8766/api/job-market", async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ status: 200, headers: CORS, json: replies.job_market.found });
+  });
+  await fillForm(page);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await waitForResult(page);
+  await expect(page.getByText("This sends the job title and the country to Kariaa", { exact: false })).toBeVisible();
+  expect(sent).toEqual([]);
+
+  await page.getByRole("button", { name: "Agree and look" }).click();
+  const found = page.getByTestId("similar-jobs");
+  await expect(found).toContainText("2,500 to 3,500 AED");
+  await expect(found.getByText("Invented listing").first()).toBeVisible();
+  await expect(found.getByRole("link")).toHaveCount(0);
+  expect(sent).toEqual([{ job_title: "Cleaner", country: "AE", monthly_pay: 1200, currency: "AED", consent: true }]);
+});
+
+test("similar jobs: an answer without consent is said plainly", async ({ page }) => {
+  await page.route(CHECKS, (route) => route.fulfill({ status: 200, headers: CORS, json: REPLY }));
+  await page.route("http://127.0.0.1:8766/api/job-market", (route) =>
+    route.fulfill({ status: 200, headers: CORS, json: replies.job_market.without_consent }),
+  );
+  await fillForm(page);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await waitForResult(page);
+  await page.getByRole("button", { name: "Agree and look" }).click();
+  await expect(page.getByTestId("similar-jobs")).toContainText("Nothing was looked up");
+  await expect(page.getByTestId("similar-jobs")).toContainText("Nothing was sent to Kariaa.");
 });

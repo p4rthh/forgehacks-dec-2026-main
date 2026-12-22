@@ -1,13 +1,25 @@
 // Talks to the real check service: POST /api/checks (GitHub issue #19).
 // Sends multipart with promise_text or promise_file, plus contract_file.
 // Replies with the CheckResult shape from api/formats.py.
-// Results are kept in memory only. Documents and quotes are never written to storage.
+// Checks and results are kept in memory only. Documents and quotes are never written to storage.
 
 import type { CheckInput, CheckProgress, CheckResult, CheckStarted, RetakeIssue } from "./types";
 import { isServiceCode, ServiceError } from "./types";
 
-const TIMEOUT_MS = 180_000;
-const results = new Map<string, CheckResult>();
+/** The upload has a limit of its own, the longest the service allows one (api/README.md, "Live timing"). */
+const UPLOAD_TIMEOUT_MS = 300_000;
+/** Starts when the last byte has left, so a slow connection takes nothing away from the reading. */
+const CHECK_TIMEOUT_MS = 180_000;
+
+/** One check, from pressing Compare until the tab is closed. */
+interface Job {
+  /** Part of the documents that has left, 0 to 1. */
+  sent: number;
+  result: CheckResult | null;
+  /** Settles with the result or a ServiceError. */
+  finished: Promise<CheckResult>;
+}
+const jobs = new Map<string, Job>();
 
 /** The service names every refusal in an `error` field (api/README.md). Anything else has no code. */
 const CODE_SHAPE = /^[a-z0-9_]{1,64}$/;
@@ -82,51 +94,95 @@ function formFor(input: Extract<CheckInput, { kind: "upload" }>): FormData {
   return form;
 }
 
-export function createServiceClient(baseUrl: string) {
+/** Sends the form and answers with the reply. `onSent` hears how much has left, 0 to 1. */
+export type SendForm = (url: string, form: FormData, onSent: (part: number) => void) => Promise<Response>;
+
+/** XMLHttpRequest, because fetch cannot tell when an upload ends. */
+const sendForm: SendForm = (url, form, onSent) =>
+  new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    let timer: ReturnType<typeof setTimeout>;
+    const limit = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        reject(new ServiceError("timeout"));
+        request.abort();
+      }, ms);
+    };
+
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onSent(event.loaded / event.total);
+    };
+    request.upload.onload = () => {
+      onSent(1);
+      limit(CHECK_TIMEOUT_MS);
+    };
+    // A refused origin and a switched-off service look the same to the browser.
+    request.onerror = () => reject(new ServiceError("unreachable"));
+    request.onload = () => resolve(new Response(request.responseText || null, { status: request.status }));
+    request.onloadend = () => clearTimeout(timer);
+
+    request.open("POST", url);
+    request.send(form);
+    limit(UPLOAD_TIMEOUT_MS);
+  });
+
+let lastId = 0;
+
+export function createServiceClient(baseUrl: string, send: SendForm = sendForm) {
+  async function check(input: Extract<CheckInput, { kind: "upload" }>, onSent: (part: number) => void) {
+    const response = await send(`${baseUrl}/api/checks`, formFor(input), onSent);
+    if (!response.ok) throw await errorFrom(response);
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      throw new ServiceError("badReply", response.status);
+    }
+    if (!isCheckResult(body)) throw new ServiceError("badReply", response.status);
+    return body;
+  }
+
+  function jobOf(id: string): Job {
+    const job = jobs.get(id);
+    if (!job) throw new Error(`No check ${id} in this tab`);
+    return job;
+  }
+
   return {
+    /** Answers at once; getProgress and getResult follow the check. The id is this tab's own. */
     async startCheck(input: Extract<CheckInput, { kind: "upload" }>): Promise<CheckStarted> {
-      let response: Response;
-      try {
-        response = await fetch(`${baseUrl}/api/checks`, {
-          method: "POST",
-          body: formFor(input),
-          credentials: "omit",
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
-      } catch (error) {
-        // A refused origin and a switched-off service look the same to the browser.
-        throw new ServiceError(error instanceof DOMException && error.name === "TimeoutError" ? "timeout" : "unreachable");
-      }
-      if (!response.ok) throw await errorFrom(response);
-      let body: unknown;
-      try {
-        body = await response.json();
-      } catch {
-        throw new ServiceError("badReply", response.status);
-      }
-      if (!isCheckResult(body)) throw new ServiceError("badReply", response.status);
-      results.set(body.id, body);
-      return { id: body.id };
+      const id = `${Date.now().toString(36)}-${++lastId}`;
+      const job: Job = {
+        sent: 0,
+        result: null,
+        finished: check(input, (part) => {
+          job.sent = part;
+        }).then((result) => (job.result = result)),
+      };
+      // A failure is told to whoever asks next, not to the console.
+      job.finished.catch(() => {});
+      jobs.set(id, job);
+      return { id };
     },
 
     owns(id: string): boolean {
-      return results.has(id);
+      return jobs.has(id);
     },
 
+    /** Throws the ServiceError when the check has failed. */
     async getProgress(id: string): Promise<CheckProgress> {
-      const result = this.require(id);
-      // The service answers once both readings are finished.
-      return { id, invented: result.invented, reading_a: "done", reading_b: "done" };
+      const job = jobOf(id);
+      if (job.result) return { id, invented: job.result.invented, reading_a: "done", reading_b: "done" };
+      // The check may just have failed. Without a failure this carries on at once.
+      await Promise.race([job.finished, Promise.resolve()]);
+      // The service answers once, when both readings are finished, so neither is ever shown as done before.
+      const state = job.sent < 1 ? "waiting" : "reading";
+      return { id, invented: false, reading_a: state, reading_b: state, ...(job.sent < 1 && { sent: job.sent }) };
     },
 
     async getResult(id: string): Promise<CheckResult> {
-      return this.require(id);
-    },
-
-    require(id: string): CheckResult {
-      const result = results.get(id);
-      if (!result) throw new Error(`No result for ${id} on this device`);
-      return result;
+      return jobOf(id).finished;
     },
   };
 }

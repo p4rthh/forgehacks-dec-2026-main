@@ -192,7 +192,7 @@ summary {
 }
 
 /* The bar takes the colour of the screen below it. */
-.app:has(.main > .ground-night) .header {
+.app:has(.main > .ground-night:first-child) .header {
   background: var(--night-near);
 }
 
@@ -462,9 +462,8 @@ summary {
 }
 
 .primary {
-  border-color: transparent;
+  border: 0;
   background: var(--color-accent);
-  background-clip: padding-box;
   color: var(--color-accent-text);
   font-size: 1.1875rem;
 }
@@ -619,7 +618,7 @@ textarea.input {
 @media (forced-colors: active) {
   .tag,
   .primary {
-    border-color: currentColor;
+    border: 2px solid currentColor;
   }
 }
 
@@ -637,133 +636,7 @@ textarea.input {
   }
 }
 
-/* Older styles, still used by screens that are not redone yet */
-
-.reading-row {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.reading-row[data-state="done"] {
-  border-color: var(--color-same);
-}
-
-.reading-state {
-  white-space: nowrap;
-  color: var(--color-muted);
-}
-
-/* Comparison */
-
-.status-changed {
-  --status: var(--color-changed);
-  --status-bg: var(--color-changed-bg);
-}
-
-.status-missing {
-  --status: var(--color-missing);
-  --status-bg: var(--color-missing-bg);
-}
-
-.status-cannot_verify {
-  --status: var(--color-unverified);
-  --status-bg: var(--color-unverified-bg);
-}
-
-.status-same {
-  --status: var(--color-same);
-  --status-bg: var(--color-same-bg);
-}
-
-.counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.count {
-  background: var(--status-bg);
-  color: var(--status);
-  border-radius: var(--radius);
-  padding: var(--space-1) var(--space-3);
-}
-
-.facts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.fact {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.fact-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-/* Promise beside contract, on phones too. */
-.sides {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.value {
-  font-size: var(--text-value);
-  font-weight: 600;
-}
-
-.value.muted {
-  font-size: var(--text-body);
-  font-weight: 400;
-}
-
-.note {
-  font-size: var(--text-small);
-}
-
-.warning,
-.note-box {
-  border: 1px solid var(--status);
-  background: var(--status-bg);
-  border-radius: var(--radius);
-  padding: var(--space-3);
-}
-
-.warning {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.warning-title {
-  font-weight: 700;
-  color: var(--status);
-}
-
-.source {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-small);
-}
-
-/* Cases */
+/* The cases screens, until they are redone */
 
 .case-link {
   display: flex;

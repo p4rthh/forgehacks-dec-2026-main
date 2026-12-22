@@ -206,8 +206,8 @@ test("similar jobs: an error keeps the service's code", async () => {
 });
 
 test("contract check: a worked-out total keeps its mark when the result is read back", async () => {
-  serve(replies.contract_check);
-  const client = createServiceClient(URL_BASE);
+  // The browser's own sender needs XMLHttpRequest, which Node does not have; e2e/upload.spec.ts covers it.
+  const client = createServiceClient(URL_BASE, async () => Response.json(replies.contract_check));
   const { id } = await client.startCheck({
     kind: "upload",
     promise: { text: "Invented offer" },

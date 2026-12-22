@@ -10,10 +10,10 @@ import type {
   ComparisonStatus,
   FactName,
   Indicator,
-  ReadingState,
   RetakeDocument,
   ServiceProblem,
 } from "@/lib/api/types";
+import type { PayComparisonStatus, PayReason } from "@/lib/job-market";
 
 export type Lang = "en" | "hi";
 
@@ -84,30 +84,34 @@ const en = {
   notAdvice: "SameDeal shows differences between two documents. It is not legal advice.",
 
   upload: {
-    title: "Is it the same job you were promised?",
-    intro: "Add the job promise and the contract. We show what changed, next to the words in each document.",
-    promiseTitle: "1. The promise",
-    promiseHelp: "A WhatsApp message, poster or typed note, in Hindi or English.",
-    pasteText: "Paste text",
-    addImage: "Add a picture",
+    title: "Is it the job you were promised?",
+    offerTitle: "The offer",
+    offerPlaceholder: "Paste the message, or type what you were promised",
     promiseTextLabel: "Promise text",
+    addImage: "Add a picture",
     promiseImageLabel: "Picture of the promise",
-    contractTitle: "2. The contract",
-    contractHelp: "A photo or PDF. Arabic is fine.",
+    contractTitle: "The contract",
+    contractHelp: "A photo or a PDF, up to 4 pages. Arabic is fine.",
     contractLabel: "Photo or PDF of the contract",
+    takePhoto: "Take a photo",
+    chooseFile: "Choose a file",
+    remove: "Remove",
+    removeFile: (name: string) => `Remove ${name}`,
+    fileSize: (bytes: number) =>
+      bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`,
     submit: "Compare",
-    reading: "Reading your documents. This can take a minute.",
-    emptyPromise: "Write or paste what was promised.",
+    privacy: "To read your papers we send them to AI services from two companies. We do not keep them.",
+    emptyPromise: "Paste or type what was promised, or add a picture of it.",
+    emptyContract: "Add a photo or PDF of the contract.",
+    wrongOfferFile: "The offer can be a PNG or JPG picture. That file is something else.",
+    wrongContractFile: "The contract can be a PNG or JPG picture, or a PDF. That file is something else.",
     notConnectedNotice:
       "This copy of SameDeal is not connected to a service that reads documents. Only the invented example works.",
     notConnected:
       "Reading your own documents is not connected yet. Nothing was read or sent. You can try the invented example.",
     tryExample: "Try the example",
-    exampleWorker: "Worker",
-    examplePromise: "The promise (WhatsApp message)",
-    exampleContract: "The contract (Arabic)",
     exampleSubmit: "Compare these two",
-    exampleClear: "Use my own documents",
+    exampleClear: "Use my own papers",
   },
 
   /**
@@ -176,12 +180,16 @@ const en = {
   },
 
   progress: {
-    title: "Reading both documents twice",
-    intro: "The two readings are done separately. Where they disagree, we do not guess.",
-    readingA: "Reading 1: straight from the original language",
-    readingB: "Reading 2: through an English translation",
-    states: { waiting: "Waiting", reading: "Reading…", done: "Done" } satisfies Record<ReadingState, string>,
-    seeResult: "See what changed",
+    title: "Reading both papers",
+    sendingTitle: "Sending your papers",
+    sending: (percent: number) => `${percent}% sent`,
+    sendingHelp: "On slow internet this takes longer. Keep this page open.",
+    reading: "Each paper is read twice, separately. Where the two readings disagree, we do not guess.",
+    time: "This can take up to two and a half minutes.",
+    elapsed: (clock: string) => `${clock} so far`,
+    done: "Done. Opening the result.",
+    gone: "This check is not in this browser any more. Checks are not kept: closing or reloading the page clears them.",
+    newCheck: "Start a new check",
   },
 
   result: {
@@ -196,29 +204,31 @@ const en = {
     unreadableSide: "This part could not be read.",
     disagreeSide: "The two readings did not match.",
     notSavedSide: "This part could not be checked. Saved cases do not keep the reason.",
+    workedOut: "Worked out by us, not printed",
+    workedOutHelp: "No total is printed in this document. We added the basic pay and the cash allowances written in it.",
     page: (n: number) => `Page ${n}`,
     status: {
       changed: "Changed",
-      missing: "Missing",
+      missing: "Not stated",
       cannot_verify: "Cannot verify",
       same: "Same",
     } satisfies Record<ComparisonStatus, string>,
-    /** The label on each row. */
+    /** The short label on each row. */
     kind: {
-      worse: "Changed: worse than promised",
-      better: "Changed: better than promised",
-      undetermined: "Different, direction unclear",
+      worse: "Changed: worse",
+      better: "Changed: better",
+      undetermined: "Changed",
       same: "Same",
-      rounding: "Same within currency rounding",
-      disagree: "Cannot verify: the two readings disagreed",
-      unreadable: "Cannot verify: the text could not be read",
-      uncomparable: "Cannot verify: cannot be compared",
+      rounding: "Same",
+      disagree: "Cannot verify",
+      unreadable: "Cannot verify",
+      uncomparable: "Cannot verify",
       notSaved: "Cannot verify",
-      omitted: "Missing: the contract leaves it out",
-      neither: "Missing: neither document mentions it",
-      contractOnly: "Missing from the promise: only the contract has it",
+      omitted: "Not in the contract",
+      neither: "Not stated",
+      contractOnly: "Only in the contract",
     } satisfies Record<RowKind, string>,
-    /** One plain sentence under the label. */
+    /** One plain sentence in the opened row. */
     explain: {
       worse: "The contract is worse for the worker than the promise.",
       better: "The contract is better for the worker than the promise.",
@@ -233,12 +243,118 @@ const en = {
       neither: "Neither document says this.",
       contractOnly: "The contract says this. It was not in the promise.",
     } satisfies Record<RowKind, string>,
+    /** In the closed row, where a value would stand. */
+    short: { notWritten: "Not written", cannotVerify: "Cannot verify" },
     rounding: (percent: string, date: string, allowance: string) =>
       `In the contract the amount is ${percent} compared with the promise, at exchange rates of ${date}. A difference up to ${allowance} is treated as currency rounding, not a change.`,
-    startOver: "Check other documents",
+    less: (amount: string) => `${amount} less than promised.`,
+    more: (amount: string) => `${amount} more than promised.`,
+    /** When nothing has changed. Never "all good": only some terms are checked. */
+    noChange: "No differences found in the terms we could compare",
+    noChangeNote: "That does not mean the contract is safe. Look at the terms below that are not stated or that we could not verify.",
+    nothingCompared: "We could not compare any of the terms",
+    nothingComparedNote: "This says nothing about the contract itself. The rows below say why.",
+    everyTerm: "Every term",
+    everyTermHelp: "Open a row to see the exact words.",
+    sameCount: (n: number) => (n === 1 ? "1 term is the same" : `${n} terms are the same`),
+    startOver: "Check other papers",
+  },
+
+  /** Keeping, sharing and saving a result. */
+  keep: {
+    title: "Keep this result",
+    lost: "This result is only in this browser tab. If you close or reload the page, it is lost.",
+    share: "Share",
+    copy: "Copy",
+    copied: "Copied",
+    copyFailed: "Copying did not work. Select the text and copy it yourself.",
+    print: "Print or save as PDF",
+    summaryLabel: "Summary of the result",
+    save: "Save to my account",
+    saveHelp: "Saving is your choice. It keeps the terms and amounts, never your papers or their words.",
+    country: "Country of the job",
+    chooseCountry: "Choose a country",
+    saving: "Saving…",
+    saved: "Saved. Only you can see it, until you choose to share it.",
+    openSaved: "Open the saved check",
+    saveFailed: "It was not saved. Try again.",
+    saveUnreachable: "It was not saved: the account service could not be reached. Try again.",
+    signInAgain: "You are logged out. Log in again to save.",
+  },
+
+  /** The text that is shared, copied or printed. The headings match receipt/summary.py. */
+  summary: {
+    title: "SameDeal: what changed",
+    changed: "Changed from the promise",
+    omitted: "Promised, but not in the contract",
+    contractOnly: "Only in the contract, not in the promise",
+    neither: "Not mentioned in either document",
+    cannotVerify: "Could not verify (we do not guess)",
+    same: "The same",
+    warnings: "Warning signs to look into (not proof)",
+    help: "Helpline for Indian workers abroad",
+  },
+
+  /** Similar jobs, looked up through Kariaa. */
+  jobs: {
+    title: "Pay for similar jobs",
+    intro: "See what employers advertise for the same job.",
+    job: "Job title, in English",
+    jobHelp: "Write the title only: no names or numbers.",
+    country: "Country",
+    consent: "This sends the job title and the country to Kariaa, an outside job search service. Your pay, names and papers are not sent to them.",
+    agree: "Agree and look",
+    looking: "Looking. This can take a minute.",
+    again: "Look for another job",
+    yourPay: (pay: string) => `Your contract: ${pay}`,
+    range: (low: string, high: string, currency: string) => `${low} to ${high} ${currency}`,
+    rangeLabel: (n: number) => (n === 1 ? "Advertised in 1 listing" : `Advertised in ${n} listings`),
+    status: {
+      below_typical_range: "The basic pay in your contract is below what these listings advertise.",
+      within_typical_range: "The basic pay in your contract is within what these listings advertise.",
+      above_typical_range: "The basic pay in your contract is above what these listings advertise.",
+      not_enough_data: "There was not enough to compare the pay.",
+      could_not_check: "Advertised pay could not be checked. Try again later.",
+    } satisfies Record<PayComparisonStatus, string>,
+    reason: {
+      consent_needed: "Nothing was looked up, because sending the job title was not agreed.",
+      no_english_job_title: "The job title must be in English.",
+      too_few_listings: "Too few listings were found for this job.",
+      too_few_links: "Too few of the listings could be opened and checked.",
+      different_jobs_in_listings: "The listings found were for different jobs.",
+      no_pay_given: "There was no basic pay to compare.",
+      period_differs: "The pay is given for different periods, such as a month and a year.",
+      currency_differs: "The pay is given in different currencies.",
+    } satisfies Record<PayReason, string>,
+    listings: "Listings found online",
+    noListings: "No similar jobs were found.",
+    listingsFailed: "Similar jobs could not be looked up. Try again later.",
+    invented: "Invented listing",
+    signs: "Warning signs in this listing",
+    open: "Open the listing",
+    posted: (date: string) => `Posted ${date}`,
+    failed: {
+      unreachable: "The service could not be reached. Try again.",
+      invalid_job_title: "That job title cannot be sent. Use a short title in English, without names or numbers.",
+      rate_limited: "Too many searches from this connection. Wait a few minutes and try again.",
+      daily_limit_reached: "The service has reached its limit for today. Try again tomorrow.",
+      service_busy: "The service is busy. Wait a minute and try again.",
+      other: "The search did not work. Try again.",
+    },
+  },
+
+  countries: {
+    SA: "Saudi Arabia",
+    AE: "United Arab Emirates",
+    QA: "Qatar",
+    KW: "Kuwait",
+    OM: "Oman",
+    BH: "Bahrain",
+    IN: "India",
   },
 
   warning: {
+    heading: "Warning signs",
     title: "Warning sign",
     notProof: "This is a sign to look into. It is not proof.",
     ilo: "ILO indicator of forced labour (2025 edition)",
@@ -402,30 +518,34 @@ const hi: Copy = {
   notAdvice: "SameDeal दो दस्तावेज़ों के बीच का अंतर दिखाता है। यह कानूनी सलाह नहीं है।",
 
   upload: {
-    title: "क्या यह वही नौकरी है जिसका वादा किया गया था?",
-    intro: "नौकरी का वादा और अनुबंध जोड़ें। हम दिखाते हैं कि क्या बदला, हर दस्तावेज़ के शब्दों के साथ।",
-    promiseTitle: "1. वादा",
-    promiseHelp: "WhatsApp संदेश, पोस्टर या लिखा हुआ नोट, हिंदी या अंग्रेज़ी में।",
-    pasteText: "टेक्स्ट चिपकाएँ",
-    addImage: "तस्वीर जोड़ें",
+    title: "क्या यह वही नौकरी है जिसका वादा था?", // REVIEW
+    offerTitle: "ऑफ़र", // REVIEW
+    offerPlaceholder: "संदेश चिपकाएँ, या जो वादा किया गया था उसे लिखें", // REVIEW
     promiseTextLabel: "वादे का टेक्स्ट",
+    addImage: "तस्वीर जोड़ें",
     promiseImageLabel: "वादे की तस्वीर",
-    contractTitle: "2. अनुबंध",
-    contractHelp: "फ़ोटो या PDF। अरबी में भी चलेगा।",
+    contractTitle: "अनुबंध",
+    contractHelp: "फ़ोटो या PDF, ज़्यादा से ज़्यादा 4 पेज। अरबी में भी चलेगा।", // REVIEW
     contractLabel: "अनुबंध की फ़ोटो या PDF",
+    takePhoto: "फ़ोटो लें", // REVIEW
+    chooseFile: "फ़ाइल चुनें", // REVIEW
+    remove: "हटाएँ", // REVIEW
+    removeFile: (name) => `${name} हटाएँ`, // REVIEW
+    fileSize: (bytes) =>
+      bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`,
     submit: "तुलना करें",
-    reading: "आपके दस्तावेज़ पढ़े जा रहे हैं। इसमें एक मिनट लग सकता है।", // REVIEW
-    emptyPromise: "जो वादा किया गया था, उसे लिखें या चिपकाएँ।",
+    privacy: "आपके कागज़ पढ़ने के लिए हम उन्हें दो कंपनियों की AI सेवाओं को भेजते हैं। हम उन्हें अपने पास नहीं रखते।", // REVIEW
+    emptyPromise: "जो वादा किया गया था, उसे चिपकाएँ या लिखें, या उसकी तस्वीर जोड़ें।", // REVIEW
+    emptyContract: "अनुबंध की फ़ोटो या PDF जोड़ें।", // REVIEW
+    wrongOfferFile: "ऑफ़र के लिए PNG या JPG तस्वीर चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
+    wrongContractFile: "अनुबंध के लिए PNG या JPG तस्वीर, या PDF चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
     notConnectedNotice:
       "SameDeal की यह कॉपी दस्तावेज़ पढ़ने वाली सेवा से जुड़ी नहीं है। सिर्फ़ काल्पनिक उदाहरण चलता है।", // REVIEW
     notConnected:
       "आपके अपने दस्तावेज़ पढ़ने की सुविधा अभी जुड़ी नहीं है। कुछ भी पढ़ा या भेजा नहीं गया। आप काल्पनिक उदाहरण देख सकते हैं।",
     tryExample: "उदाहरण देखें",
-    exampleWorker: "मज़दूर",
-    examplePromise: "वादा (WhatsApp संदेश)",
-    exampleContract: "अनुबंध (अरबी)",
     exampleSubmit: "इन दोनों की तुलना करें",
-    exampleClear: "अपने दस्तावेज़ इस्तेमाल करें",
+    exampleClear: "अपने कागज़ इस्तेमाल करें", // REVIEW
   },
 
   problems: {
@@ -484,12 +604,16 @@ const hi: Copy = {
   },
 
   progress: {
-    title: "दोनों दस्तावेज़ दो बार पढ़े जा रहे हैं",
-    intro: "दोनों बार अलग-अलग पढ़ा जाता है। जहाँ नतीजे मेल नहीं खाते, हम अंदाज़ा नहीं लगाते।",
-    readingA: "पहली बार: सीधे मूल भाषा से",
-    readingB: "दूसरी बार: अंग्रेज़ी अनुवाद से",
-    states: { waiting: "इंतज़ार में", reading: "पढ़ रहे हैं…", done: "पूरा हुआ" },
-    seeResult: "देखें क्या बदला",
+    title: "दोनों कागज़ पढ़े जा रहे हैं", // REVIEW
+    sendingTitle: "कागज़ भेजे जा रहे हैं", // REVIEW
+    sending: (percent) => `${percent}% भेजा गया`, // REVIEW
+    sendingHelp: "इंटरनेट धीमा हो तो ज़्यादा समय लगता है। यह पेज खुला रखें।", // REVIEW
+    reading: "हर कागज़ दो बार, अलग-अलग पढ़ा जाता है। जहाँ नतीजे मेल नहीं खाते, हम अंदाज़ा नहीं लगाते।", // REVIEW
+    time: "इसमें ढाई मिनट तक लग सकते हैं।", // REVIEW
+    elapsed: (clock) => `अब तक ${clock}`, // REVIEW
+    done: "पूरा हुआ। नतीजा खुल रहा है।", // REVIEW
+    gone: "यह जाँच अब इस ब्राउज़र में नहीं है। जाँच रखी नहीं जाती: पेज बंद या रीलोड करने पर वह मिट जाती है।", // REVIEW
+    newCheck: "नई जाँच शुरू करें", // REVIEW
   },
 
   result: {
@@ -504,21 +628,28 @@ const hi: Copy = {
     unreadableSide: "यह हिस्सा पढ़ा नहीं जा सका।", // REVIEW
     disagreeSide: "दोनों बार के नतीजे मेल नहीं खाए।", // REVIEW
     notSavedSide: "इस हिस्से की जाँच नहीं हो सकी। सहेजे गए मामलों में वजह नहीं रखी जाती।", // REVIEW
+    workedOut: "हमने जोड़ा है, छपा हुआ नहीं", // REVIEW
+    workedOutHelp: "इस दस्तावेज़ में कुल रकम नहीं छपी है। हमने इसमें लिखा मूल वेतन और नक़द भत्ते जोड़े हैं।", // REVIEW
     page: (n) => `पेज ${n}`,
-    status: { changed: "बदला", missing: "गायब", cannot_verify: "पुष्टि नहीं", same: "वही" },
+    status: {
+      changed: "बदला",
+      missing: "नहीं लिखा", // REVIEW
+      cannot_verify: "पुष्टि नहीं",
+      same: "वही",
+    },
     kind: {
       worse: "बदला: वादे से बुरा", // REVIEW
       better: "बदला: वादे से बेहतर", // REVIEW
-      undetermined: "अलग है, पर कौन बेहतर है साफ़ नहीं", // REVIEW
+      undetermined: "बदला", // REVIEW
       same: "वही",
-      rounding: "मुद्रा बदलने के गोल-अंतर के भीतर वही", // REVIEW
-      disagree: "पुष्टि नहीं: दोनों बार के नतीजे अलग थे", // REVIEW
-      unreadable: "पुष्टि नहीं: लिखावट पढ़ी नहीं जा सकी", // REVIEW
-      uncomparable: "पुष्टि नहीं: तुलना नहीं हो सकती", // REVIEW
+      rounding: "वही", // REVIEW
+      disagree: "पुष्टि नहीं", // REVIEW
+      unreadable: "पुष्टि नहीं", // REVIEW
+      uncomparable: "पुष्टि नहीं", // REVIEW
       notSaved: "पुष्टि नहीं", // REVIEW
-      omitted: "गायब: अनुबंध में नहीं है", // REVIEW
-      neither: "गायब: किसी दस्तावेज़ में नहीं है", // REVIEW
-      contractOnly: "वादे में नहीं: सिर्फ़ अनुबंध में है", // REVIEW
+      omitted: "अनुबंध में नहीं", // REVIEW
+      neither: "नहीं लिखा", // REVIEW
+      contractOnly: "सिर्फ़ अनुबंध में", // REVIEW
     },
     explain: {
       worse: "अनुबंध मज़दूर के लिए वादे से बुरा है।", // REVIEW
@@ -535,12 +666,113 @@ const hi: Copy = {
       neither: "किसी भी दस्तावेज़ में यह नहीं लिखा।", // REVIEW
       contractOnly: "अनुबंध में यह लिखा है। वादे में नहीं था।", // REVIEW
     },
+    short: { notWritten: "नहीं लिखा", cannotVerify: "पुष्टि नहीं" }, // REVIEW
     rounding: (percent, date, allowance) =>
       `अनुबंध में रकम वादे से ${percent} है, ${date} की विनिमय दर पर। ${allowance} तक का अंतर मुद्रा बदलने का गोल-अंतर माना जाता है, बदलाव नहीं।`, // REVIEW
-    startOver: "दूसरे दस्तावेज़ जाँचें",
+    less: (amount) => `वादे से ${amount} कम।`, // REVIEW
+    more: (amount) => `वादे से ${amount} ज़्यादा।`, // REVIEW
+    noChange: "जिन बातों की तुलना हो सकी, उनमें कोई अंतर नहीं मिला", // REVIEW
+    noChangeNote: "इसका मतलब यह नहीं कि अनुबंध सुरक्षित है। नीचे वे बातें देखें जो नहीं लिखी हैं या जिनकी पुष्टि नहीं हो सकी।", // REVIEW
+    nothingCompared: "किसी भी बात की तुलना नहीं हो सकी", // REVIEW
+    nothingComparedNote: "इससे अनुबंध के बारे में कुछ पता नहीं चलता। वजह नीचे की पंक्तियों में है।", // REVIEW
+    everyTerm: "हर बात", // REVIEW
+    everyTermHelp: "असली शब्द देखने के लिए पंक्ति खोलें।", // REVIEW
+    sameCount: (n) => (n === 1 ? "1 बात वही है" : `${n} बातें वही हैं`), // REVIEW
+    startOver: "दूसरे कागज़ जाँचें", // REVIEW
+  },
+
+  keep: {
+    title: "यह नतीजा अपने पास रखें", // REVIEW
+    lost: "यह नतीजा सिर्फ़ इस ब्राउज़र टैब में है। पेज बंद या रीलोड करने पर यह मिट जाएगा।", // REVIEW
+    share: "साझा करें", // REVIEW
+    copy: "कॉपी करें", // REVIEW
+    copied: "कॉपी हो गया", // REVIEW
+    copyFailed: "कॉपी नहीं हो सका। टेक्स्ट चुनकर खुद कॉपी करें।", // REVIEW
+    print: "प्रिंट करें या PDF में सहेजें", // REVIEW
+    summaryLabel: "नतीजे का सारांश", // REVIEW
+    save: "मेरे खाते में सहेजें", // REVIEW
+    saveHelp: "सहेजना आपकी मर्ज़ी है। इसमें बातें और रकम रखी जाती हैं, आपके कागज़ या उनके शब्द कभी नहीं।", // REVIEW
+    country: "नौकरी का देश", // REVIEW
+    chooseCountry: "देश चुनें", // REVIEW
+    saving: "सहेजा जा रहा है…", // REVIEW
+    saved: "सहेज लिया। जब तक आप साझा न करें, इसे सिर्फ़ आप देख सकते हैं।", // REVIEW
+    openSaved: "सहेजी हुई जाँच खोलें", // REVIEW
+    saveFailed: "सहेजा नहीं जा सका। फिर कोशिश करें।", // REVIEW
+    saveUnreachable: "सहेजा नहीं जा सका: खाता सेवा तक नहीं पहुँच सके। फिर कोशिश करें।", // REVIEW
+    signInAgain: "आप लॉग आउट हो गए हैं। सहेजने के लिए फिर से लॉग इन करें।", // REVIEW
+  },
+
+  summary: {
+    title: "SameDeal: क्या बदला", // REVIEW
+    changed: "वादे से बदला हुआ", // REVIEW
+    omitted: "वादा था, पर अनुबंध में नहीं", // REVIEW
+    contractOnly: "सिर्फ़ अनुबंध में, वादे में नहीं था", // REVIEW
+    neither: "किसी भी दस्तावेज़ में नहीं लिखा", // REVIEW
+    cannotVerify: "पुष्टि नहीं हो सकी (हम अंदाज़ा नहीं लगाते)", // REVIEW
+    same: "वही", // REVIEW
+    warnings: "जाँचने लायक चेतावनी संकेत (सबूत नहीं)", // REVIEW
+    help: "विदेश में भारतीय कामगारों की हेल्पलाइन", // REVIEW
+  },
+
+  jobs: {
+    title: "ऐसी ही नौकरियों का वेतन", // REVIEW
+    intro: "देखें कि इसी काम के लिए कंपनियाँ विज्ञापन में कितना वेतन लिखती हैं।", // REVIEW
+    job: "काम का नाम, अंग्रेज़ी में", // REVIEW
+    jobHelp: "सिर्फ़ काम का नाम लिखें: कोई नाम या नंबर नहीं।", // REVIEW
+    country: "देश", // REVIEW
+    consent: "इससे काम का नाम और देश Kariaa को भेजा जाता है, जो नौकरी खोजने की एक बाहरी सेवा है। आपका वेतन, नाम और कागज़ उन्हें नहीं भेजे जाते।", // REVIEW
+    agree: "सहमत हूँ, खोजें", // REVIEW
+    looking: "खोज रहे हैं। इसमें एक मिनट लग सकता है।", // REVIEW
+    again: "दूसरा काम खोजें", // REVIEW
+    yourPay: (pay) => `आपका अनुबंध: ${pay}`, // REVIEW
+    range: (low, high, currency) => `${low} से ${high} ${currency}`, // REVIEW
+    rangeLabel: (n) => `${n} विज्ञापनों में लिखा वेतन`, // REVIEW
+    status: {
+      below_typical_range: "आपके अनुबंध का मूल वेतन इन विज्ञापनों में लिखे वेतन से कम है।", // REVIEW
+      within_typical_range: "आपके अनुबंध का मूल वेतन इन विज्ञापनों में लिखे वेतन के बीच में है।", // REVIEW
+      above_typical_range: "आपके अनुबंध का मूल वेतन इन विज्ञापनों में लिखे वेतन से ज़्यादा है।", // REVIEW
+      not_enough_data: "वेतन की तुलना के लिए काफ़ी जानकारी नहीं मिली।", // REVIEW
+      could_not_check: "विज्ञापनों का वेतन जाँचा नहीं जा सका। बाद में फिर कोशिश करें।", // REVIEW
+    },
+    reason: {
+      consent_needed: "कुछ नहीं खोजा गया, क्योंकि काम का नाम भेजने की सहमति नहीं दी गई।", // REVIEW
+      no_english_job_title: "काम का नाम अंग्रेज़ी में होना चाहिए।", // REVIEW
+      too_few_listings: "इस काम के बहुत कम विज्ञापन मिले।", // REVIEW
+      too_few_links: "बहुत कम विज्ञापन खोलकर जाँचे जा सके।", // REVIEW
+      different_jobs_in_listings: "जो विज्ञापन मिले वे अलग-अलग कामों के थे।", // REVIEW
+      no_pay_given: "तुलना के लिए मूल वेतन नहीं था।", // REVIEW
+      period_differs: "वेतन अलग-अलग समय के लिए लिखा है, जैसे महीना और साल।", // REVIEW
+      currency_differs: "वेतन अलग-अलग मुद्राओं में लिखा है।", // REVIEW
+    },
+    listings: "ऑनलाइन मिले विज्ञापन", // REVIEW
+    noListings: "ऐसी कोई नौकरी नहीं मिली।", // REVIEW
+    listingsFailed: "ऐसी नौकरियाँ खोजी नहीं जा सकीं। बाद में फिर कोशिश करें।", // REVIEW
+    invented: "काल्पनिक विज्ञापन", // REVIEW
+    signs: "इस विज्ञापन में चेतावनी के संकेत", // REVIEW
+    open: "विज्ञापन खोलें", // REVIEW
+    posted: (date) => `${date} को डाला गया`, // REVIEW
+    failed: {
+      unreachable: "सेवा तक नहीं पहुँच सके। फिर कोशिश करें।", // REVIEW
+      invalid_job_title: "काम का यह नाम भेजा नहीं जा सकता। अंग्रेज़ी में छोटा नाम लिखें, बिना किसी नाम या नंबर के।", // REVIEW
+      rate_limited: "इस कनेक्शन से बहुत ज़्यादा खोज हुई हैं। कुछ मिनट रुककर फिर कोशिश करें।", // REVIEW
+      daily_limit_reached: "सेवा की आज की सीमा पूरी हो गई है। कल फिर कोशिश करें।", // REVIEW
+      service_busy: "सेवा अभी व्यस्त है। एक मिनट रुककर फिर कोशिश करें।", // REVIEW
+      other: "खोज नहीं हो सकी। फिर कोशिश करें।", // REVIEW
+    },
+  },
+
+  countries: {
+    SA: "सऊदी अरब", // REVIEW
+    AE: "संयुक्त अरब अमीरात", // REVIEW
+    QA: "क़तर", // REVIEW
+    KW: "कुवैत", // REVIEW
+    OM: "ओमान", // REVIEW
+    BH: "बहरीन", // REVIEW
+    IN: "भारत", // REVIEW
   },
 
   warning: {
+    heading: "चेतावनी के संकेत", // REVIEW
     title: "चेतावनी का संकेत",
     notProof: "यह जाँचने लायक संकेत है। यह सबूत नहीं है।", // REVIEW
     ilo: "ILO का जबरन मज़दूरी का संकेतक (2025 संस्करण)", // REVIEW

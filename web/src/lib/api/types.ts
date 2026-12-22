@@ -130,6 +130,8 @@ export interface CheckProgress {
   reading_a: ReadingState;
   /** Through an English translation. */
   reading_b: ReadingState;
+  /** Web app only: how much of the documents has left this device, 0 to 1. Absent once all of it has. */
+  sent?: number;
 }
 
 export interface CheckResult {

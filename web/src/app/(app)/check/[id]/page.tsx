@@ -1,36 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Screen } from "@/components/screen";
+import { FlatFox } from "@/components/flat-fox";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
-import { api } from "@/lib/api/client";
+import { Screen } from "@/components/screen";
+import { api, ServiceError } from "@/lib/api/client";
 import type { CheckProgress } from "@/lib/api/types";
+import { keepDraft } from "@/lib/check-draft";
+import styles from "./checking.module.css";
 
 const POLL_MS = 300;
+/** Long enough to read that it is done. */
+const DONE_MS = 500;
 
-export default function ProgressPage() {
+export default function CheckingPage() {
   const { t } = useLanguage();
+  const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const [progress, setProgress] = useState<CheckProgress | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [gone, setGone] = useState(false);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     let cancelled = false;
-    setProgress(null);
-    setFailed(false);
 
     async function poll() {
       try {
         const next = await api.getProgress(id);
         if (cancelled) return;
         setProgress(next);
-        if (next.reading_a !== "done" || next.reading_b !== "done") timer = setTimeout(poll, POLL_MS);
-      } catch {
-        if (!cancelled) setFailed(true);
+        const done = next.reading_a === "done" && next.reading_b === "done";
+        // Replaced, not added: Back goes to the papers, not to this wait.
+        timer = done ? setTimeout(() => router.replace(`/check/${id}/result`), DONE_MS) : setTimeout(poll, POLL_MS);
+      } catch (error) {
+        if (cancelled) return;
+        if (!(error instanceof ServiceError)) return setGone(true);
+        // Back to the papers, all still chosen, with the reason.
+        keepDraft({ problem: error });
+        router.replace("/check");
       }
     }
 
@@ -39,37 +49,77 @@ export default function ProgressPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [id]);
+  }, [id, router]);
 
-  if (failed) return <Screen><p className="error">{t.loadError}</p></Screen>;
-  if (!progress) return <Screen><p className="muted">{t.loading}</p></Screen>;
+  if (gone) {
+    return (
+      <Screen narrow>
+        <div className="stack">
+          <p className="error">{t.progress.gone}</p>
+          <Link className="button primary" href="/check">
+            {t.progress.newCheck}
+          </Link>
+        </div>
+      </Screen>
+    );
+  }
 
-  const done = progress.reading_a === "done" && progress.reading_b === "done";
-  const readings = [
-    { label: t.progress.readingA, state: progress.reading_a },
-    { label: t.progress.readingB, state: progress.reading_b },
-  ];
+  const sending = progress?.sent !== undefined;
+  const done = progress?.reading_a === "done" && progress.reading_b === "done";
+  // Rounded down, so 100% is only said when everything has left.
+  const percent = Math.floor((progress?.sent ?? 0) * 100);
 
   return (
-    <Screen narrow>
-    <div className="stack">
-      {progress.invented && <InventedBanner />}
-      <h1>{t.progress.title}</h1>
-      <p>{t.progress.intro}</p>
-      <ul className="stack" aria-live="polite">
-        {readings.map((reading) => (
-          <li key={reading.label} className="card reading-row" data-state={reading.state}>
-            <span>{reading.label}</span>
-            <strong className="reading-state">{t.progress.states[reading.state]}</strong>
-          </li>
-        ))}
-      </ul>
-      {done && (
-        <Link className="button primary" href={`/check/${id}/result`}>
-          {t.progress.seeResult}
-        </Link>
-      )}
-    </div>
+    <Screen ground="night" className={styles.page}>
+      <div className={styles.scene}>
+        <div>
+          {progress?.invented && (
+            <div className={styles.invented}>
+              <InventedBanner />
+            </div>
+          )}
+          <h1 className={styles.title}>{sending ? t.progress.sendingTitle : t.progress.title}</h1>
+          <div className={styles.now}>
+            <p className="lead" role="status">
+              {done ? t.progress.done : sending ? t.progress.sendingHelp : t.progress.reading}
+            </p>
+            {sending && (
+              <>
+                <p className={styles.time}>{t.progress.sending(percent)}</p>
+                <div className={styles.sent} aria-hidden="true">
+                  <span style={{ transform: `scaleX(${percent / 100})` }} />
+                </div>
+              </>
+            )}
+          </div>
+          {!sending && !done && progress && !progress.invented && (
+            <p className={styles.time}>
+              {t.progress.time} <Clock />
+            </p>
+          )}
+        </div>
+        <FlatFox className={styles.fox} />
+      </div>
     </Screen>
+  );
+}
+
+/** Minutes and seconds since the reading began. */
+function Clock() {
+  const { t } = useLanguage();
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  // Not read out every second.
+  return (
+    <span className={styles.clock} aria-hidden="true">
+      {t.progress.elapsed(clock)}
+    </span>
   );
 }
