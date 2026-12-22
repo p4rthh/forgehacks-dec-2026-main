@@ -327,15 +327,40 @@ class SmokeRunTests(unittest.TestCase):
         text = output.getvalue()
         self.assertIn("needs_retake (contract glare_detected)", text)
         self.assertIn("as intended", text)
+        self.assertNotIn("NOT AS INTENDED", text)
         self.assertIn("Pair 01", text)
         self.assertEqual(len(models.calls), 4)  # both documents of pair 1, nothing for pair 3
+
+    def test_only_a_contract_retake_of_a_retake_fixture_is_intended(self):
+        self.assertEqual([live_smoke.expects_retake(index) for index in live_smoke.PAIRS], [False, True, False])
+
+        def intended(index=3, status=422, error="needs_retake", documents=("contract",)):
+            issues = [{"document": document, "code": "glare_detected"} for document in documents]
+            return live_smoke.intended_retake(index, status, {"error": error, "issues": issues})
+
+        self.assertTrue(intended())
+        for wrong in (
+            {"index": 1}, {"status": 500}, {"error": "reader_failed"}, {"documents": ()},
+            {"documents": ("promise",)}, {"documents": ("promise", "contract")},
+        ):
+            with self.subTest(wrong=wrong):
+                self.assertFalse(intended(**wrong))
 
     def test_an_unintended_retake_stops_the_run(self):
         output = io.StringIO()
         with fake_models(), redirect_stdout(output), patch("api.live_smoke.expects_retake", lambda _: False):
-            with live_smoke.own_service() as (port, calls), self.assertRaises(SystemExit):
-                live_smoke.run(port, calls, (3,))
-        self.assertNotIn("as intended", output.getvalue())
+            with live_smoke.own_service() as (port, calls), self.assertRaises(SystemExit) as stopped:
+                live_smoke.run(port, calls, (3, 1))
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertNotIn("Pair 01", output.getvalue())
+
+    def test_a_retake_fixture_that_gets_read_fails_the_run(self):
+        output = io.StringIO()
+        with fake_models(), redirect_stdout(output), patch("api.live_smoke.expects_retake", lambda _: True):
+            with live_smoke.own_service() as (port, calls), self.assertRaises(SystemExit) as stopped:
+                live_smoke.run(port, calls, (1,))
+        self.assertIn("pairs [1]", str(stopped.exception.code))
+        self.assertIn("NOT AS INTENDED", output.getvalue())
 
     def test_a_worked_out_total_is_checked_as_a_sum_and_not_counted(self):
         real = check_server.check_readings

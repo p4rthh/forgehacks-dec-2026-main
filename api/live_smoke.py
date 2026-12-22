@@ -58,6 +58,15 @@ def expects_retake(index: int) -> bool:
     return contract.get("expected_needs_retake") is True
 
 
+def intended_retake(index: int, status: int, payload: dict) -> bool:
+    """True only for a retake of the contract alone, on a fixture made to be retaken."""
+    documents = {issue["document"] for issue in payload.get("issues", [])}
+    return (
+        status == 422 and payload.get("error") == "needs_retake"
+        and documents == {"contract"} and expects_retake(index)
+    )
+
+
 def _plain(value: object) -> object:
     if isinstance(value, bool) or value is None:
         return type(value).__name__, value  # True must not equal 1
@@ -173,6 +182,7 @@ def own_service() -> Iterator[tuple[int, list[tuple]]]:
 
 def run(port: int, calls: list[tuple] | None = None, pairs: tuple[int, ...] = PAIRS) -> None:
     totals = dict.fromkeys(("right", "cannot_verify", "WRONG"), 0)
+    missed_retakes = []
     for index in pairs:
         if calls is not None and credits(calls) >= MAX_CREDITS:
             raise SystemExit(f"Stopped: {credits(calls):.4f} credits used, the limit is {MAX_CREDITS}.")
@@ -198,11 +208,12 @@ def run(port: int, calls: list[tuple] | None = None, pairs: tuple[int, ...] = PA
         if response.status != 200:
             issues = ", ".join(f"{issue['document']} {issue['code']}" for issue in payload.get("issues", []))
             print(f"  {payload['error']}" + (f" ({issues})" if issues else ""))
-            if payload["error"] == "needs_retake" and expects_retake(index):
+            if intended_retake(index, response.status, payload):
                 print("  as intended: this fixture's contract is a photo that must be taken again")
                 continue
             raise SystemExit(1)
         if expects_retake(index):
+            missed_retakes.append(index)
             print("  NOT AS INTENDED: this fixture's contract should have been sent back")
         if payload["invented"]:
             raise SystemExit("Server is in fixture mode; no live reading was run.")
@@ -234,6 +245,8 @@ def run(port: int, calls: list[tuple] | None = None, pairs: tuple[int, ...] = PA
     print(f"Readings: {totals['right']} right, {totals['cannot_verify']} cannot verify, {totals['WRONG']} WRONG")
     if calls is not None:
         print(f"Credits in this run (estimated from tokens): {credits(calls):.4f}")
+    if missed_retakes:
+        raise SystemExit(f"Not sent back for a retake: pairs {missed_retakes}")
 
 
 def main() -> None:

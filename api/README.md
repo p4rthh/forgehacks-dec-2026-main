@@ -108,7 +108,7 @@ Set `SAMEDEAL_CACHE_READINGS=1` before launching the live server to enable the g
 
 Set `SAMEDEAL_AGENT=1` to let the agent in [`agent/`](../agent/README.md) take a second look at facts the two readings left as "Cannot verify". It is off by default. With it on, a response may carry the optional `agent_trace` field. The agent uses its own model names from `agent/config.py`, needs `ADAPTION_API_KEY` and sends the uploaded document to those providers. In fixture mode it only adds an invented trace and calls no provider.
 
-A team member authorized to use the live providers can run the following command. It starts the service itself, sends invented pair 1 (text), pair 3 (poster) and pair 5 (screenshot), and prints for each the duration, the models called, every fact against the truth (a total pay the code worked out gets its own line, checked as basic pay plus stated cash allowances, and is not counted as a reading) and the credits used, estimated from token counts. It stops before the next pair at 10 credits. It spends credits and is excluded from CI.
+A team member authorized to use the live providers can run the following command. It starts the service itself, sends invented pair 1 (text), pair 3 (poster) and pair 5 (screenshot), and prints for each pair that is read the duration, the models called, every fact against the truth (a total pay the code worked out gets its own line, checked as basic pay plus stated cash allowances, and is not counted as a reading) and the credits used, estimated from token counts. It stops before the next pair at 10 credits. It spends credits and is excluded from CI.
 
 ```powershell
 python -m api.live_smoke --live
