@@ -138,11 +138,12 @@ def _derive_total(facts: dict[FactName, Fact]) -> None:
         return
     basic = facts.get("basic_pay", _unverified_fact("basic_pay"))
     allowance = facts.get("allowances", _unverified_fact("allowances"))
-    if basic["status"] == "not_stated" and allowance["status"] != "cannot_verify":
-        return  # no pay line to work from
+    parts = (basic["status"], allowance["status"])
+    if "cannot_verify" not in parts and "not_stated" in parts:
+        return  # basic pay alone is not a total: the document may give allowances it does not list
     cash = _cash_total(basic, allowance)
     if cash is None:
-        # There is pay, so "not stated" would tell the worker that no total follows from it.
+        # A part is unverified, or both are there and cannot be added.
         facts["total_pay"] = {**total, "status": "cannot_verify"}
         return
     amount, currency, period = cash

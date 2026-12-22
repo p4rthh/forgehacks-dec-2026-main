@@ -247,11 +247,17 @@ class ComparisonTests(unittest.TestCase):
         self.assertNotIn("worked_out", row["promise"])
         self.assertNotIn("worked_out", row["contract"])
 
-    def test_without_clear_allowances_the_total_cannot_be_verified(self):
+    def test_basic_pay_alone_is_never_turned_into_a_total(self):
+        alone = reading(fact("basic_pay", 1500, "AED/month"))
+        row = self.total_row(alone, alone)
+        for side in ("promise", "contract"):
+            self.assertEqual((row[side]["status"], row[side]["value"]), ("not_stated", None))
+            self.assertNotIn("worked_out", row[side])
+
+    def test_with_an_unverified_part_the_total_cannot_be_verified(self):
         basic = fact("basic_pay", 1500, "AED/month")
         stated = reading(fact("total_pay", 1500, "AED/month"))
         unclear = {
-            "allowances not found": reading(basic),
             "allowances unverified": reading(basic, fact("allowances", None, status="cannot_verify")),
             "allowances without a quote": reading(basic, fact("allowances", 0, "AED/month", quote=None)),
             "allowances in other words": reading(basic, fact("allowances", "as per company policy")),
@@ -275,7 +281,7 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(row["contract"]["status"], "not_stated")
 
     def test_the_reader_and_the_engine_together(self):
-        """A total the reader refused stays refused; only a clear allowance line lets one be worked out."""
+        """A total the reader refused stays refused, and only a clear allowance line gives a worked-out one."""
         def raw(name, value, unit, quote):
             return RawFactExtraction(fact=name, status="read", value=value, unit=unit, source_text=quote, page=1)
 
@@ -283,7 +289,7 @@ class ComparisonTests(unittest.TestCase):
         for label, allowance, status, value in (
             ("a printed zero", raw("allowances", 0, "SAR/month", "Allowances: 0 SAR per month"), "read", 1500),
             ("none, in words", raw("allowances", "none", None, "Allowances: none"), "cannot_verify", None),
-            ("no allowance line", None, "cannot_verify", None),
+            ("no allowance line", None, "not_stated", None),
         ):
             with self.subTest(label=label):
                 found = {"basic_pay": basic, **({"allowances": allowance} if allowance else {})}
