@@ -362,16 +362,14 @@ def test_second_review_wrong_value_is_refused(name, value, quote) -> None:
     "quote",
     ["Employer may deduct for loans; no other deductions are permitted.", "يجوز الخصم من الأجر لسداد القرض ولا يجوز أي خصم آخر"],
 )
-def test_ruling_out_other_deductions_is_conditional(quote) -> None:
+def test_ruling_out_other_deductions_is_refused(quote) -> None:
     fact = _verify_same("deductions_permitted", value=True, source_text=quote, conditional_only=True)
-    assert (fact.status, fact.value) == ("read", "conditional")
+    assert fact.status == "cannot_verify"
 
 
 @pytest.mark.parametrize(
     "name,value,unit,quote",
     [
-        ("probation_days", 90, "days", "فترة تجربة غير قابلة للتمديد لمدة 90 يوم\u064bا"),
-        ("probation_days", 90, "days", "Non-extendable probation period of 90 days."),
         ("probation_days", 90, "days", "Under this agreement, the probation period is 3 months (90 days)."),
         ("basic_pay", 1500, "SAR/month", "يدفع الطرف الأول للطرف الثاني أجر\u064bا أساسي\u064bا 1500 فقط ألف وخمسمائة ريال سعودي"),
         ("basic_pay", 1500, "SAR/month", "يدفع الطرف الأول للطرف الثاني أجر\u064bا أساسي\u064bا 1500 (ألف وخمسمائة) فقط ريال سعودي"),
@@ -439,3 +437,34 @@ def test_third_review_warning_clause_is_kept(name, value, quote) -> None:
 )
 def test_visa_charges_after_arrival_are_not_recruitment(quote) -> None:
     assert _verify_same("recruitment_fees_paid_by", value="worker", source_text=quote).status == "cannot_verify"
+
+
+# Cases from the seventh review. Each is fixed by refusing more.
+@pytest.mark.parametrize(
+    "name,value,unit,quote",
+    [
+        ("probation_days", 60, "days", "لا يجوز تمديد فترة التجربة إلا لمدة 60 يوم\u064bا بعد مدتها الأصلية البالغة 90 يوم\u064bا"),
+        ("contract_length_months", 6, "months", "لا يجوز تمديد مدة العقد لأكثر من 6 أشهر بعد مدته الأساسية البالغة 12 شهر\u064bا"),
+        ("contract_length_months", 6, "months", "مدة العقد ؟ أشهر. لا يجوز تمديده لأكثر من 6 أشهر"),
+        ("probation_days", 60, "days", "The probation period shall not be extended for more than 60 days beyond the initial 90 days."),
+        ("contract_length_months", 6, "months", "The initial term shall not be extended by more than 6 months beyond the original 12 months."),
+        ("probation_days", 60, "days", "shall not be extended by more than 60 days"),
+        ("probation_days", 90, "days", "فترة تجربة غير قابلة للتمديد لمدة 90 يوم\u064bا"),
+        ("probation_days", 90, "days", "Non-extendable probation period of 90 days."),
+        ("probation_days", 60, "days", "Probation may be extended by 60."),
+    ],
+)
+def test_any_extension_before_the_amount_is_refused(name, value, unit, quote) -> None:
+    assert _verify_same(name, value=value, unit=unit, source_text=quote).status == "cannot_verify"
+
+
+@pytest.mark.parametrize(
+    "value,quote",
+    [
+        (True, "Employer may deduct from salary for loans and no other deductions."),
+        (True, "يجوز الخصم من الأجر لسداد القرض ولا يجوز أي خصومات أخرى"),
+        (False, "No other deductions are permitted."),
+    ],
+)
+def test_other_deductions_with_a_negation_are_refused(value, quote) -> None:
+    assert _verify_same("deductions_permitted", value=value, source_text=quote).status == "cannot_verify"

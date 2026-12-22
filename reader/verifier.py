@@ -154,11 +154,11 @@ _DEDUCTION_WORDS_RE = re.compile(
     r"خصم|خصوم|حسم|حسوم|استقطاع|قتطاع|قتطع|\bdeduct|कटौती|\bkatauti\b|\bcut\b", re.IGNORECASE
 )
 _EXCEPTION_WORDS_RE = re.compile(
-    r"(?<!\w)(?:إلا|الا|فقط|سوى)(?!\w)|(?<!not )\bonly\b|\bexcept\b|\bunless\b|केवल|सिर्फ|\b(?:sirf|keval)\b"
-    r"|\bno\s+other\s+deductions?\b"
-    r"|(?<!\w)و?(?:لا\s+(?:يجوز|تجوز)|دون|بدون|عدم)\s+(?:أي\s+)?(?:(?:خصم|استقطاع)\s+آخر|(?:خصومات|استقطاعات)\s+أخرى)",
+    r"(?<!\w)(?:إلا|الا|فقط|سوى)(?!\w)|(?<!not )\bonly\b|\bexcept\b|\bunless\b|केवल|सिर्फ|\b(?:sirf|keval)\b",
     re.IGNORECASE,
 )
+# "Other deductions" beside a negation may permit them or rule them out, so neither is claimed.
+_OTHER_WORD_RE = re.compile(r"\bother\b|(?<!\w)(?:ال)?(?:أخرى|اخرى|آخر|اخر)(?!\w)|अन्य", re.IGNORECASE)
 # A reason to deduct that is not loan repayment.
 _OTHER_DEDUCTION_REASON_RE = re.compile(
     r"\b(?:fines?|penalt(?:y|ies)|loss(?:es)?|damages?|violations?)\b"
@@ -169,10 +169,6 @@ _OTHER_DEDUCTION_REASON_RE = re.compile(
 _PROBATION_WORDS_RE = re.compile(r"تجربة|التجربه|اختبار|\bprobation|\btrial\b|परिवीक्षा", re.IGNORECASE)
 _TERM_WORDS_RE = re.compile(r"مدة\s+(?:هذا\s+)?العقد|العقد\s+لمدة|\bcontract\b|\bagreement\b|अनुबंध", re.IGNORECASE)
 _EXTENSION_WORDS_RE = re.compile(r"تمديد|\bextend|\bextension", re.IGNORECASE)
-_NOT_EXTENDABLE_RE = re.compile(
-    r"غير\s+قابل[ةه]?\s+للتمديد|(?<!\w)لا\s+(?:يجوز\s+|يمكن\s+)?تمديد|\bnon[\s\-]?extend|\bnot\s+(?:be\s+)?extend",
-    re.IGNORECASE,
-)
 # Only these may stand between two amounts that form one range or sum.
 _JOINED_DURATIONS_RE = re.compile(
     r"[\s\-–—/,،+&]*(?:(?:to|or|and|plus|se)\b|से|या|और|إلى|الى|أو|او|حتى|و)?[\s\-–—/,،]*"
@@ -226,8 +222,8 @@ def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> 
         if not same and _JOINED_DURATIONS_RE.fullmatch(text[end:start]):
             return False
     # "may be extended by two months": the first amount belongs to the extension, not the period.
-    lead = text[: mentions[0][0]] if mentions else ""
-    if _EXTENSION_WORDS_RE.search(lead) and not _NOT_EXTENDABLE_RE.search(lead):
+    lead = text[: mentions[0][0]] if mentions else text
+    if _EXTENSION_WORDS_RE.search(lead):
         return False
     durations = [(amount, unit) for _, _, amount, unit in mentions]
     # A clause stating both the term and the probation period: order does not say which is which.
@@ -786,6 +782,13 @@ def _normalize_single_extraction(
 
     if raw.fact == "job_title" and (raw.from_header or _is_header_boilerplate(quote)):
         return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
+
+    if raw.fact == "deductions_permitted":
+        cleaned = clean_quote(quote)
+        if all(
+            words.search(cleaned) for words in (_OTHER_WORD_RE, _DEDUCTION_WORDS_RE, _NEGATION_WORDS_RE)
+        ):
+            return RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=quote, page=raw.page)
 
     claims_conditional = raw.conditional_only or str(raw.value).strip().lower() == "conditional"
     if raw.fact == "deductions_permitted" and claims_conditional:
