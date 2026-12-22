@@ -101,7 +101,7 @@ class GeminiUnavailable(Exception):
 def _gemini_is_down(error: BaseException) -> bool:
     if isinstance(error, HTTPError):
         return error.code in GEMINI_DOWN_STATUSES
-    return isinstance(error, (URLError, TimeoutError, ConnectionError, HTTPException))
+    return isinstance(error, (URLError, TimeoutError, HTTPException))
 
 
 class _ModelCall:
@@ -137,6 +137,10 @@ class _ModelCall:
         try:
             if not self._done.wait(max(0.0, self._deadline - monotonic())):
                 raise TimeoutError
+            # The server takes a bare connection error to be its own caller hanging up,
+            # and sends no reply at all.
+            if isinstance(self._error, ConnectionError):
+                raise URLError(self._error) from self._error
             if self._error is not None:
                 raise self._error
         except Exception as error:

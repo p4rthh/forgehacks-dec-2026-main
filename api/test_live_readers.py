@@ -164,10 +164,11 @@ class BackupTests(unittest.TestCase):
                     self.assertNotIn(BACKUP_CALLS[1], models.calls)
 
     def test_with_the_setting_off_both_documents_are_still_read(self):
-        with fake_models(backup=False) as models:
-            reading = contract_reading()
-        self.assertEqual((reading["model_a"], reading["model_b"]), (GEMINI, DEEPSEEK))
-        self.assertCountEqual(models.calls, NORMAL_CALLS)
+        for read in (contract_reading, promise_reading):
+            with self.subTest(read=read.__name__), fake_models(backup=False) as models:
+                reading = read()
+                self.assertEqual((reading["model_a"], reading["model_b"]), (GEMINI, DEEPSEEK))
+                self.assertCountEqual(models.calls, NORMAL_CALLS)
 
     def test_the_backup_is_off_unless_the_setting_is_1(self):
         for value, expected in ((None, False), ("", False), ("0", False), ("true", False), ("1", True)):
@@ -266,6 +267,16 @@ class CheckTimeTests(unittest.TestCase):
                 code, body = self.check({GEMINI: status(503), GLM: backup}, scale=1 / 35)
                 self.assertEqual((code, body), (expected[0], {"error": expected[1]}))
 
+    def test_a_dropped_model_connection_still_gets_a_reply(self):
+        for dropped in (ConnectionResetError(), BrokenPipeError()):
+            for model, backup in ((GEMINI, False), (DEEPSEEK, False), (GLM, True)):
+                behaviour = {model: dropped}
+                if model == GLM:
+                    behaviour[GEMINI] = status(503)
+                with self.subTest(dropped=repr(dropped), model=model):
+                    code, body = self.check(behaviour, scale=1 / 35, backup=backup)
+                    self.assertEqual((code, body), (502, {"error": "reader_failed"}))
+
     def test_with_the_setting_off_the_service_returns_the_existing_errors(self):
         for gemini, expected in ((status(503), (502, "reader_failed")), ("hang", (504, "timeout"))):
             with self.subTest(expected=expected):
@@ -274,6 +285,16 @@ class CheckTimeTests(unittest.TestCase):
 
 
 class SmokeRunTests(unittest.TestCase):
+    def test_forcing_gemini_off_leaves_nothing_behind(self):
+        adapter = reading_service._adapter
+        for before in ({}, {BACKUP_ENV: "0"}):
+            with self.subTest(before=before), patch.dict(os.environ, before, clear=True):
+                with self.assertRaises(KeyError), live_smoke.gemini_off():
+                    self.assertTrue(reading_service.backup_enabled())
+                    raise KeyError("the run failed")
+                self.assertEqual(dict(os.environ), before)
+                self.assertIs(reading_service._adapter, adapter)
+
     def test_gemini_forced_off_reads_with_the_backup_and_restores_the_setting(self):
         output = io.StringIO()
         with fake_models(backup=False) as models, redirect_stdout(output), redirect_stderr(io.StringIO()):
