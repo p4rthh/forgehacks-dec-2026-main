@@ -78,6 +78,39 @@ const en = {
       told: "In this invented example the offer says 2,200 SAR a month and no fees. The contract says 1,600 SAR a month and a fee of 65,000 INR.",
     },
   },
+  /** The login screen. */
+  login: {
+    titleIn: "Log in",
+    titleUp: "Make an account",
+    why: "An account is only for saving or sharing a check. Checking needs no account.",
+    username: "Username",
+    usernameHelp: "Make one up. Do not use your real name or phone number.",
+    password: "Password",
+    show: "Show",
+    hide: "Hide",
+    showLabel: "Show password",
+    noResetTitle: "Write your password down.",
+    noReset: "We cannot reset it. If you forget it, you cannot open your saved checks again.",
+    submitIn: "Log in",
+    submitUp: "Make my account",
+    sending: "One moment…",
+    done: "You are in",
+    needOne: "New here? Make an account",
+    haveOne: "I have an account. Log in",
+    skip: "Check without an account",
+    alreadyTitle: "You are logged in",
+    alreadyText: "You stay logged in until you close this tab, for one day at most.",
+    goOn: "Go on",
+    logOut: "Log out",
+    notConnected: "This copy of SameDeal has no accounts, so nothing can be saved. Checking still works.",
+    problems: {
+      empty: "Write your username and your password.",
+      taken: "Someone already uses this username. Choose another one.",
+      wrong: "The username or the password is not right. Try again.",
+      unreachable: "We could not connect. Check your internet and try again.",
+      failed: "Something went wrong and you are not logged in. Try again.",
+    },
+  },
   invented: "Invented example. Not a real person, employer or contract.",
   loading: "Loading…",
   loadError: "Something went wrong. Go back and try again.",
@@ -516,6 +549,38 @@ const hi: Copy = {
       fee: "फ़ीस", // REVIEW
       invented: "काल्पनिक उदाहरण", // REVIEW
       told: "इस काल्पनिक उदाहरण में ऑफ़र कहता है: 2,200 SAR हर महीने और कोई फ़ीस नहीं। अनुबंध कहता है: 1,600 SAR हर महीने और 65,000 INR की फ़ीस।", // REVIEW
+    },
+  },
+  login: {
+    titleIn: "लॉग इन करें", // REVIEW
+    titleUp: "खाता बनाएँ", // REVIEW
+    why: "खाता सिर्फ़ जाँच को सेव या साझा करने के लिए है। जाँच के लिए खाता नहीं चाहिए।", // REVIEW
+    username: "यूज़रनेम", // REVIEW
+    usernameHelp: "कोई भी नाम बना लें। अपना असली नाम या फ़ोन नंबर न लिखें।", // REVIEW
+    password: "पासवर्ड", // REVIEW
+    show: "दिखाएँ", // REVIEW
+    hide: "छिपाएँ", // REVIEW
+    showLabel: "पासवर्ड दिखाएँ", // REVIEW
+    noResetTitle: "अपना पासवर्ड लिखकर रख लें।", // REVIEW
+    noReset: "हम इसे बदल नहीं सकते। भूल गए, तो अपनी सेव की हुई जाँचें फिर नहीं खोल पाएँगे।", // REVIEW
+    submitIn: "लॉग इन करें", // REVIEW
+    submitUp: "मेरा खाता बनाएँ", // REVIEW
+    sending: "एक पल…", // REVIEW
+    done: "आप अंदर हैं", // REVIEW
+    needOne: "नए हैं? खाता बनाएँ", // REVIEW
+    haveOne: "मेरा खाता है। लॉग इन करें", // REVIEW
+    skip: "बिना खाते के जाँचें", // REVIEW
+    alreadyTitle: "आप लॉग इन हैं", // REVIEW
+    alreadyText: "यह टैब बंद करने तक आप लॉग इन रहेंगे, ज़्यादा से ज़्यादा एक दिन।", // REVIEW
+    goOn: "आगे बढ़ें", // REVIEW
+    logOut: "लॉग आउट करें", // REVIEW
+    notConnected: "SameDeal की इस कॉपी में खाते नहीं हैं, इसलिए कुछ सेव नहीं हो सकता। जाँच फिर भी चलती है।", // REVIEW
+    problems: {
+      empty: "अपना यूज़रनेम और पासवर्ड लिखें।", // REVIEW
+      taken: "यह यूज़रनेम कोई और इस्तेमाल कर रहा है। दूसरा चुनें।", // REVIEW
+      wrong: "यूज़रनेम या पासवर्ड सही नहीं है। फिर कोशिश करें।", // REVIEW
+      unreachable: "कनेक्शन नहीं हो पाया। अपना इंटरनेट देखें और फिर कोशिश करें।", // REVIEW
+      failed: "कुछ गड़बड़ हुई और आप लॉग इन नहीं हुए। फिर कोशिश करें।", // REVIEW
     },
   },
   invented: "काल्पनिक उदाहरण। कोई असली व्यक्ति, कंपनी या अनुबंध नहीं।",
