@@ -55,7 +55,8 @@ turn one into the other. It can still be wrong:
 
 - **Adaption is busy** (HTTP 429) or down. A typed English message still reaches Kariaa, and ends as "could not
   check" only when nothing is found. Anything that needs translating, and every picture, ends as "could not check"
-  with SameDeal's own findings for typed text. There is no automatic retry.
+  with SameDeal's own findings for typed text. A busy reply (429) or a timeout is not retried. A server error
+  (500, 502, 503 or 504) or a dropped connection is retried once, after 1 second.
 - **English that the strict check does not recognise** is sent to the translator, and can then end no better than
   `no_signs_in_translation`. An unchanged reply goes on only if every word is in a short list of job-message and
   place words, so one unlisted word stops it. Names of people and

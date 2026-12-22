@@ -19,9 +19,11 @@ from http.client import HTTPException
 import json
 import os
 import re
-from typing import Callable, Literal, NamedTuple, NotRequired, TypedDict
+from ssl import SSLCertVerificationError, SSLError
+from time import monotonic, sleep
+from typing import Callable, Literal, NamedTuple, NotRequired, TypedDict, TypeVar
 import unicodedata
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -29,6 +31,7 @@ from engine.warnings import INDICATOR_SOURCES
 from warning_model.check import apply_check, build_prompt, find_quote
 
 ADAPTION_MODEL = "qwen3.5-397b"
+ADAPTION_TIMEOUT_SECONDS = 20
 _TRANSLATION_MARK = "TRANSLATION:"
 _READ_MARK = "READ:"
 KARIAA_URL = "https://agent.kariaa.com/mcp"
@@ -36,6 +39,14 @@ KARIAA_TOOL = "check_job_post"
 KARIAA_TIMEOUT_SECONDS = 5
 MIN_KARIAA_TEXT = 30
 MAX_KARIAA_TEXT = 20_000
+# Kariaa takes three requests to answer once, and a retry starts again from the first.
+_KARIAA_ATTEMPT_SECONDS = 3 * KARIAA_TIMEOUT_SECONDS
+
+# The service's time for one check. A retry starts only if it and the calls after it can still end inside it.
+MESSAGE_CHECK_SECONDS = 145
+RETRY_PAUSE_SECONDS = 1.0
+_RETRY_STATUSES = frozenset({500, 502, 503, 504})
+_Answer = TypeVar("_Answer")
 
 ILO_PASSPORT_SOURCE = {
     "title": "ILO indicators of forced labour, 2025 revised edition, section 3.7",
@@ -274,6 +285,34 @@ class UpstreamUnavailable(Exception):
 class PictureText(NamedTuple):
     read: str
     english: str
+
+
+def _worth_retrying(error: BaseException | None) -> bool:
+    """A server fault or a broken connection. Never a rate limit, a timeout or a bad reply."""
+    if isinstance(error, HTTPError):
+        return error.code in _RETRY_STATUSES
+    # A certificate that fails the check will fail it again.
+    cause = error.reason if isinstance(error, URLError) else error
+    if isinstance(cause, (TimeoutError, SSLCertVerificationError)):
+        return False
+    return isinstance(error, (URLError, ConnectionError, HTTPException, SSLError))
+
+
+def _once_more(
+    call: Callable[..., _Answer], attempt_seconds: float, still_to_come: float, ends: float,
+) -> Callable[..., _Answer]:
+    """The same call, made once more after a server fault or a dropped connection, if there is time."""
+    def made(*args: object, **kwargs: object) -> _Answer:
+        try:
+            return call(*args, **kwargs)
+        except UpstreamUnavailable as exc:
+            needed = RETRY_PAUSE_SECONDS + attempt_seconds + still_to_come
+            if not _worth_retrying(exc.__cause__) or monotonic() + needed > ends:
+                raise
+        sleep(RETRY_PAUSE_SECONDS)
+        return call(*args, **kwargs)
+
+    return made
 
 
 def _lines(text: str) -> list[str]:
@@ -748,7 +787,7 @@ def _adaption_request(content: list[dict[str, object]]) -> str:
         "Authorization": f"Bearer {key}", "Content-Type": "application/json",
     })
     try:
-        with urlopen(request, timeout=20) as response:
+        with urlopen(request, timeout=ADAPTION_TIMEOUT_SECONDS) as response:
             payload = json.loads(response.read())
     except (OSError, HTTPException, ValueError) as exc:
         raise UpstreamUnavailable from exc
@@ -1129,12 +1168,16 @@ def check_message(
     consent = consent is True
     if fixture_mode or not consent:
         return _result(local_warnings(original_text, original_text), consent, "not_sent", "not_sent")
-    ask = model or _ask_model
+    # Each call is retried here, not where it is made: the job-market lookup shares check_kariaa.
+    ends = monotonic() + MESSAGE_CHECK_SECONDS
+    ask = _once_more(model or _ask_model, ADAPTION_TIMEOUT_SECONDS, _KARIAA_ATTEMPT_SECONDS, ends)
+    translate = _once_more(translator, ADAPTION_TIMEOUT_SECONDS, ADAPTION_TIMEOUT_SECONDS + _KARIAA_ATTEMPT_SECONDS, ends)
+    ask_kariaa = _once_more(kariaa, _KARIAA_ATTEMPT_SECONDS, 0, ends)
     as_typed = image is None and _looks_english(original_text)
     try:
         if len(original_text) > MAX_KARIAA_TEXT:
             raise UpstreamUnavailable
-        english = original_text if as_typed else translator(
+        english = original_text if as_typed else translate(
             text=None if image is not None else original_text, image=image, image_mime=image_mime,
         )
     except (UpstreamUnavailable, RuntimeError, ImportError) as exc:
@@ -1151,7 +1194,7 @@ def check_message(
     sent_lines = [" ".join(line.split()) for line in redact("\n".join(lines)).split("\n")]
     quote_source = "original_message" if lines == _lines(written) else "english_translation"
     try:
-        signals = kariaa("\n".join(sent_lines))
+        signals = ask_kariaa("\n".join(sent_lines))
     except UpstreamUnavailable:
         return _result(warnings, consent, "could_not_check", model_status, failed=True)
     # Kariaa's fee sign says more than "check this line".

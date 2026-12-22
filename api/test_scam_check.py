@@ -3,21 +3,24 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from http.client import IncompleteRead, RemoteDisconnected
 from io import BytesIO
 import json
 from random import Random
 import re
+from ssl import SSLCertVerificationError, SSLError
 from threading import Thread
 from time import monotonic
 import unittest
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from api.check_server import CheckServer, DEFAULT_ORIGIN
+from api.check_server import CHECK_TIMEOUT_SECONDS, CheckServer, DEFAULT_ORIGIN
 from api.message_cases import measure
 from api.reading_service import configured_readers
 from api.scam_check import (
+    MESSAGE_CHECK_SECONDS,
     KariaaSignal,
     UpstreamUnavailable,
     check_message,
@@ -28,6 +31,10 @@ from api.scam_check import (
 
 
 NO_SIGNS_REPLY = '{"signs": []}'
+
+
+def _refused(**_):
+    raise UpstreamUnavailable
 
 
 class ScamCheckTests(unittest.TestCase):
@@ -622,8 +629,8 @@ class ScamCheckTests(unittest.TestCase):
         down = lambda _: (_ for _ in ()).throw(UpstreamUnavailable())
         for result in (
             check_message("Work as a cook.", consent=False),
-            check_message("Work as a cook.", consent=True, kariaa=lambda _: []),
-            check_message("Work as a cook.", consent=True, kariaa=down),
+            check_message("Work as a cook.", consent=True, translator=_refused, kariaa=lambda _: []),
+            check_message("Work as a cook.", consent=True, translator=_refused, kariaa=down),
         ):
             self.assertIn("Names may remain", result["privacy_notice"])
 
@@ -1221,6 +1228,149 @@ class ScamCheckTests(unittest.TestCase):
                                        translator=lambda **kwargs: kwargs["text"], kariaa=lambda _: [])
                 self.assertEqual([item["quote"] for item in result["warnings"]
                                   if item["code"] == "intimidation_and_threats"], [second])
+
+
+def _status(code: int) -> HTTPError:
+    return HTTPError("https://invented.example", code, "invented", None, None)
+
+
+def _failed(cause: BaseException | None) -> UpstreamUnavailable:
+    """What a service call raises: the reason it failed is chained to it."""
+    error = UpstreamUnavailable()
+    error.__cause__ = cause
+    return error
+
+
+# Typed English goes to the model and Kariaa; the Hindi line goes to the translator first. No word rule fires on
+# either, so a failed service cannot be hidden behind a sign.
+ENGLISH = "You will work as a cook in Dubai, and the company will give you food and a room."
+HINDI = "दुबई में रसोइया का काम है, खाना कंपनी देगी।"
+TRANSLATED = "There is work for a cook in Dubai, and the company will give food."
+DROPPED = (
+    _status(500), _status(502), _status(503), _status(504),
+    URLError(ConnectionRefusedError()), ConnectionResetError(), RemoteDisconnected("invented"),
+    IncompleteRead(b""), SSLError("invented"),
+)
+NOT_RETRIED = (
+    _status(400), _status(401), _status(429), TimeoutError(), URLError(TimeoutError()),
+    URLError(SSLCertVerificationError()), SSLCertVerificationError(), ValueError("bad reply"), None,
+)
+SERVICES = ("translator", "model", "kariaa")
+
+
+class MessageCheckRetryTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 0.0
+        self.pauses: list[float] = []
+        for name, fake in (
+            ("sleep", self.pauses.append),
+            ("monotonic", lambda: self.now),
+            ("urlopen", AssertionError("a test reached the network")),
+        ):
+            patcher = patch(f"api.scam_check.{name}", side_effect=fake)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _check(self, service: str, failures: list[BaseException], *, consent: bool = True, took: float = 0.0):
+        """One check in which `service` fails with each of `failures` in turn, then answers."""
+        calls = {name: 0 for name in SERVICES}
+
+        def call(name: str, answer):
+            calls[name] += 1
+            if name == service and failures:
+                self.now += took
+                raise failures.pop(0)
+            return answer
+
+        result = check_message(
+            HINDI if service == "translator" else ENGLISH, consent=consent,
+            translator=lambda **_: call("translator", TRANSLATED),
+            model=lambda _: call("model", NO_SIGNS_REPLY),
+            kariaa=lambda _: call("kariaa", []),
+        )
+        return result, calls
+
+    def test_a_server_fault_or_dropped_connection_is_tried_once_more(self):
+        for service in SERVICES:
+            for cause in DROPPED:
+                with self.subTest(service=service, cause=cause):
+                    self.pauses.clear()
+                    result, calls = self._check(service, [_failed(cause)])
+                    self.assertEqual(calls[service], 2)
+                    self.assertEqual(self.pauses, [1.0])
+                    self.assertFalse(result["partial"])
+                    self.assertNotEqual(result["state"], "could_not_check")
+
+    def test_a_second_failure_ends_as_could_not_check(self):
+        for service in SERVICES:
+            with self.subTest(service=service):
+                result, calls = self._check(service, [_failed(_status(503)), _failed(_status(503)), _failed(_status(503))])
+                self.assertEqual(calls[service], 2)
+                self.assertEqual(result["state"], "could_not_check")
+
+    def test_a_rate_limit_timeout_certificate_error_or_refused_reply_is_not_retried(self):
+        for service in SERVICES:
+            for cause in NOT_RETRIED:
+                with self.subTest(service=service, cause=cause):
+                    result, calls = self._check(service, [_failed(cause)])
+                    self.assertEqual(calls[service], 1)
+                    self.assertEqual(self.pauses, [])
+                    self.assertEqual(result["state"], "could_not_check")
+
+    def test_without_consent_nothing_is_called(self):
+        for service in SERVICES:
+            with self.subTest(service=service):
+                result, calls = self._check(service, [_failed(_status(503))], consent=False)
+                self.assertEqual(calls, {name: 0 for name in SERVICES})
+                self.assertEqual(result["kariaa_status"], "not_sent")
+
+    def test_no_retry_that_could_run_past_the_time_for_a_check(self):
+        # The retry and the calls still to come need 1 + 20 + 35, 1 + 20 + 15 and 1 + 15 seconds.
+        for service, needed in (("translator", 56), ("model", 36), ("kariaa", 16)):
+            for took, tries in ((MESSAGE_CHECK_SECONDS - needed, 2), (MESSAGE_CHECK_SECONDS - needed + 1, 1)):
+                with self.subTest(service=service, took=took):
+                    _, calls = self._check(service, [_failed(_status(503))], took=took)
+                    self.assertEqual(calls[service], tries)
+
+    def test_the_time_for_a_check_is_the_services(self):
+        self.assertEqual(MESSAGE_CHECK_SECONDS, CHECK_TIMEOUT_SECONDS)
+
+    def test_the_real_calls_say_why_they_failed(self):
+        reply = {"choices": [{"message": {"content": NO_SIGNS_REPLY}, "finish_reason": "stop"}]}
+        kariaa_replies = [
+            {"result": {}}, {}, {"result": {"structuredContent": {"risk": "low", "signals": []}}},
+        ]
+        sent: list[str] = []
+
+        class Reply(BytesIO):
+            headers: dict[str, str] = {}
+
+        def fake(request, timeout):
+            name = "kariaa" if "kariaa" in request.full_url else "model"
+            sent.append(name)
+            if sent.count(name) == 1:
+                raise _status(503) if name == "model" else URLError(ConnectionResetError())
+            body = reply if name == "model" else kariaa_replies[sent.count(name) - 2]
+            return Reply(json.dumps(body).encode())
+
+        with patch("reader.env.get_backend_api_key", return_value="invented"), \
+                patch("api.scam_check.urlopen", side_effect=fake):
+            result = check_message(ENGLISH, consent=True)
+        self.assertEqual(sent, ["model", "model", "kariaa", "kariaa", "kariaa", "kariaa"])
+        self.assertEqual((result["model_status"], result["kariaa_status"]), ("checked", "checked"))
+
+    def test_the_job_market_lookup_does_not_retry(self):
+        # It shares check_kariaa, which this ticket leaves as it was.
+        sent: list[str] = []
+
+        def fake(request, timeout):
+            sent.append(request.full_url)
+            raise _status(503)
+
+        with patch("api.scam_check.urlopen", side_effect=fake):
+            with self.assertRaises(UpstreamUnavailable):
+                check_kariaa("This invented job message has enough characters for Kariaa.")
+        self.assertEqual(len(sent), 1)
 
 
 if __name__ == "__main__":

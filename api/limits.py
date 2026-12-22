@@ -16,7 +16,8 @@ from typing import Callable, Mapping
 VISITOR_WINDOW_SECONDS = 600
 DEFAULT_VISITOR_REQUESTS = 60
 DEFAULT_CONCURRENT_CHECKS = 4
-# A check makes two Gemini calls, each retried at most once: 125 checks fit 500 free requests a day.
+# A check makes two Gemini calls, each retried up to twice: 500 free requests a day are sure to cover 83 checks,
+# and 125 only while the two calls need no more than two retries between them.
 DEFAULT_DAILY_LIVE_CHECKS = 125
 DEFAULT_UPLOAD_MB = 80
 # One request can be a little over 20 MiB, so a smaller budget could never take it.
