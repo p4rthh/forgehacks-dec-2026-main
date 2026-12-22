@@ -133,6 +133,21 @@ The hosted `qwen3.5-397b` answered the same kind of message in about 1.4 s, so o
 this laptop a small model is not the faster choice. What it can offer is that the
 message never leaves the machine and costs nothing per call.
 
+## Scoring before and after training
+
+Serve one model at a time and ask both with the prompt the trained model gets
+(`--prompt short`; without it `run.py` sends the long one). Different names keep
+the replies apart:
+
+```sh
+python -m warning_model.run local:4b-untrained --url http://127.0.0.1:8080/v1 --workers 1 --sample 120 --prompt short
+python -m warning_model.run local:4b-trained   --url http://127.0.0.1:8080/v1 --workers 1 --sample 120 --prompt short
+python -m warning_model.score --sample 120
+```
+
+Also run the untrained model once without `--prompt short`: the long prompt is
+its best chance, and the fairer number to beat.
+
 ## Running a trained model for the demo
 
 Not tried: there is no trained model yet.
