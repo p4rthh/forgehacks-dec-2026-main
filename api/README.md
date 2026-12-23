@@ -58,7 +58,7 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | 404 | `not_found` |
 | 413 | `payload_too_large`, `file_too_large`, `image_size_limit` |
 | 415 | `unsupported_media_type`, `unsupported_file_type` |
-| 422 | `invalid_image`, `invalid_pdf`, `too_many_pages`, `needs_retake` |
+| 422 | `invalid_image`, `invalid_pdf`, `pdf_too_slow` (took too long to open and draw; not the same as damaged), `too_many_pages`, `needs_retake` |
 | 429 | `rate_limited`, `daily_limit_reached` |
 | 502 / 503 / 504 | `reader_failed` / `reader_not_connected` or `service_busy` / `timeout` |
 
@@ -115,7 +115,7 @@ The 5 seconds left cover checking and drawing the pages; a four-page contract to
 
 ## Live timing, retakes and repeated demos
 
-The socket has a 20-second idle limit while receiving the upload. The upload as a whole may take 30 seconds plus one second for every 8 KiB received, and never more than 300 seconds, so a connection that trickles is cut off; the web app gives up sooner, at 180 seconds. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each model call has 45 seconds from start to finish with the backup off, or 35 seconds with it on (see Live readers). In-progress calls are limited to four, and an expired check starts no further document reads.
+The socket has a 20-second idle limit while receiving the upload. The upload as a whole may take 30 seconds plus one second for every 8 KiB received, and never more than 300 seconds. After the first 30 seconds, each further 30 seconds must also bring at least 2 KiB a second, so bytes sent now and then do not hold a place. The web app gives up sooner, at 180 seconds. Once the upload is complete, the API allows up to 145 seconds for the check and returns HTTP 504 with error timeout if it exceeds the budget. Each model call has 45 seconds from start to finish with the backup off, or 35 seconds with it on (see Live readers). In-progress calls are limited to four. A model call gets only the time its check has left, and an expired check starts none. An upload is written to the service's own temporary folder and deleted once read; a killed service's folder is cleared at the next start.
 
 A low-resolution retake response is:
 
@@ -161,7 +161,7 @@ docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FA
 | `SAMEDEAL_ALLOWED_ORIGINS` | `http://localhost:3000` | Exact origins of the web app, comma-separated, no trailing slash |
 | `SAMEDEAL_VISITOR_LIMIT` | `60` | Requests one visitor may send in 10 minutes, over all four POST endpoints (`rate_limited`) |
 | `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups and model-written case briefs each have the same number of places of their own |
-| `SAMEDEAL_MAX_UPLOAD_MB` | `80` | Upload data held at once, over all four POST endpoints, in MiB (at least 21). One address may hold half of it, and always one full request. An upload over the budget is read, thrown away and answered `service_busy`. Forms are also parsed one at a time, because parsing one takes about ten times its size in memory |
+| `SAMEDEAL_MAX_UPLOAD_MB` | `80` | Upload data held at once, over all four POST endpoints, in MiB (at least 21). One address may hold half of it, or a quarter when `SAMEDEAL_CLIENT_IP_HEADER` is set, and always one full request. An upload over the budget is read, thrown away and answered `service_busy`. Forms are also parsed one at a time, because parsing one takes about ten times its size in memory |
 | `SAMEDEAL_DAILY_LIVE_LIMIT` | `125` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
 | `SAMEDEAL_DAILY_BRIEF_LIMIT` | `25` | Model-written case briefs in one UTC day; `0` leaves every brief to code |
 | `SAMEDEAL_BACKUP_READERS` | not set | `1` lets the backup pair read a document when Gemini is down (see Live readers) |

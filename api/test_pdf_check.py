@@ -38,7 +38,7 @@ class SlowPdfTests(unittest.TestCase):
                     )
                     response = connection.getresponse()
                     self.assertEqual(response.status, 422)
-                    self.assertIn(b"invalid_pdf", response.read())
+                    self.assertIn(b"pdf_too_slow", response.read())
                     self.assertLess(time.monotonic() - started, 30)
                     connection.close()
 
