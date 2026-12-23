@@ -512,7 +512,7 @@ class CheckServer(ThreadingHTTPServer):
             # With no place or no allowance left, code writes the brief: the helper still gets one.
             nonlocal held
             held = self.brief_slots.acquire(blocking=False)
-            return held and (self.limits.daily is None or self.limits.daily.take())
+            return held and (self.limits.briefs is None or self.limits.briefs.take())
 
         try:
             return self.briefs.brief(raw, take_live=take_live)

@@ -67,7 +67,8 @@ every case it is linked to are.
 
 The check service offers this as `POST /api/case-brief` ([`api/README.md`](../api/README.md)).
 There the model is used only when every case in the request is one of the invented cases in
-`samples.py`: code compares the values itself and does not trust the `invented` flag.
+`samples.py`: code compares the values itself and does not trust the `invented` flag. The same
+holds for the "Invented example" notice and `invented` in its reply.
 
 Other fields are ignored (the service refuses them). Values and units that are not numbers,
 booleans, listed choices or listed job titles are dropped on the way in.

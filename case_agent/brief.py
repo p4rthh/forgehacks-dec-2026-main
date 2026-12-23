@@ -148,7 +148,9 @@ def _strict_equal(given: object, stored: object) -> bool:
 class Builder:
     """Collects checked sentences for one case."""
 
-    def __init__(self, data: BriefInput):
+    def __init__(self, data: BriefInput, *, invented: bool | None = None):
+        """``invented`` is for a caller who cannot trust the cases' own flags."""
+        self.invented = invented
         self.case: BriefCase = data["case"]
         self.facts = {row["fact"]: row for row in self.case["facts"]}
         # Only earlier or same-day cases that share a recruiter detail count as related.
@@ -395,7 +397,9 @@ class Builder:
         by_agent = sum(s["by"] == "agent" for s in every)
         dated = _fill(text.CASE_DATE, case_id=self.case["id"], date=self.case["openedOn"])
         # Called invented only when this case and every case it is linked to are.
-        invented = all(c["invented"] for c in (self.case, *(other for _, other, _ in self.related)))
+        invented = self.invented
+        if invented is None:
+            invented = all(c["invented"] for c in (self.case, *(other for _, other, _ in self.related)))
         label = tuple(f"{text.INVENTED[i]} " if invented else "" for i in range(2))
         return {
             "case_id": self.case["id"],

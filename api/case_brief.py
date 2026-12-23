@@ -29,6 +29,9 @@ MAX_MATCHES = 30
 MAX_WARNINGS = 30
 MAX_TEXT = 1000
 MAX_NUMBER = 1e12
+MAX_DATE_TEXT = 40
+MAX_COUNT = 100
+MAX_PAGE = 1000
 
 _INPUT_FIELDS = {"case", "matches"}
 # The last three are part of a saved case in the web client; the brief does not use them.
@@ -42,6 +45,8 @@ _SIDE_FIELDS = {
     "fact", "status", "value", "unit", "source_text", "page", "reading_a", "reading_b", "worked_out",
 }
 _WARNING_FIELDS = {"fact", "indicator", "source"}
+_ROUNDING_FIELDS = {"rate_date", "allowance_percent", "change_percent"}
+_SOURCE_FIELDS = {"title", "url", "quote"}
 
 
 class CaseBriefError(ValueError):
@@ -95,34 +100,56 @@ def _bounded(ok: bool) -> None:
         raise CaseBriefError("invalid_case")
 
 
+def _plain(value: object) -> bool:
+    """Nothing, a yes/no, a number in bounds or a short text: never a list or an object."""
+    if value is None or isinstance(value, bool):
+        return True
+    if isinstance(value, (int, float)):
+        return -MAX_NUMBER <= value <= MAX_NUMBER
+    return isinstance(value, str) and len(value) <= MAX_TEXT
+
+
+def _flat(value: object, fields: set[str]) -> None:
+    """Nothing, or an object of the named fields holding plain values."""
+    if value is None:
+        return
+    _bounded(isinstance(value, dict))
+    _known(value, fields)
+    _bounded(all(_plain(item) for item in value.values()))
+
+
 def _check_case(case: object) -> None:
     """Unknown fields and sizes. ``parse_input`` checks the values themselves."""
     if not isinstance(case, dict):
         return
     _known(case, _CASE_FIELDS)
+    for name in ("id", "openedOn", "country", "contractLanguage", "invented", "status"):
+        _bounded(_plain(case.get(name)))
     for count in ("changedCount", "warningCount"):
-        _bounded(case.get(count) is None or type(case[count]) is int)
-    _bounded(case.get("sharedAt") is None or isinstance(case["sharedAt"], str))
-    recruiter = case.get("recruiter")
-    _known(recruiter, _RECRUITER_FIELDS)
-    if isinstance(recruiter, dict):
-        _bounded(all(not isinstance(v, str) or len(v) <= MAX_TEXT for v in recruiter.values()))
+        _bounded(case.get(count) is None or (type(case[count]) is int and 0 <= case[count] <= MAX_COUNT))
+    shared = case.get("sharedAt")
+    _bounded(shared is None or (isinstance(shared, str) and len(shared) <= MAX_DATE_TEXT))
+    _flat(case.get("recruiter"), _RECRUITER_FIELDS)
     facts, warnings = case.get("facts"), case.get("warnings")
     if isinstance(warnings, list):
         _bounded(len(warnings) <= MAX_WARNINGS)
         for warning in warnings:
             _known(warning, _WARNING_FIELDS)
+            if isinstance(warning, dict):
+                _bounded(_plain(warning.get("fact")) and _plain(warning.get("indicator")))
+                _flat(warning.get("source"), _SOURCE_FIELDS)
     if isinstance(facts, list):
         _bounded(len(facts) <= len(FACT_NAMES))
         for row in facts:
             _known(row, _FACT_FIELDS)
+            if not isinstance(row, dict):
+                continue
+            _bounded(all(_plain(row.get(name)) for name in ("fact", "status", "change_direction")))
+            _flat(row.get("currency_rounding"), _ROUNDING_FIELDS)
             for side in ("promise", "contract"):
-                fact = row.get(side) if isinstance(row, dict) else None
-                _known(fact, _SIDE_FIELDS)
-                value = fact.get("value") if isinstance(fact, dict) else None
-                if isinstance(value, (int, float)):
-                    _bounded(-MAX_NUMBER <= value <= MAX_NUMBER)
-                _bounded(not isinstance(value, str) or len(value) <= MAX_TEXT)
+                _flat(row.get(side), _SIDE_FIELDS)
+                page = row[side].get("page") if isinstance(row.get(side), dict) else None
+                _bounded(page is None or (type(page) is int and 0 <= page <= MAX_PAGE))
 
 
 def check_case_input(raw: object) -> None:
@@ -150,13 +177,15 @@ class CaseBriefs:
     def brief(self, raw: object, *, take_live: Callable[[], bool] | None = None) -> Brief:
         """One draft brief. ``take_live`` is asked before the model is used and may say no."""
         check_case_input(raw)
-        if (
-            self.model is not None
-            and samples.is_stored(parse_input(raw, allow_real=True))
-            and (take_live is None or take_live())
-        ):
+        # A request can say "invented" about anything. Only the stored samples are known to be.
+        stored = samples.is_stored(parse_input(raw, allow_real=True))
+        if self.model is None or not stored:
+            return code_brief(raw, invented=stored)
+        if take_live is None or take_live():
             return run_agent(raw, self.model, search=self.search, max_seconds=self.max_seconds)
-        return code_brief(raw)
+        brief = code_brief(raw, invented=True)
+        brief["run"]["outcome"] = "limit_reached"  # a model would have helped, but a limit was hit
+        return brief
 
 
 def briefs_from_env(environ: Mapping[str, str]) -> CaseBriefs:

@@ -148,7 +148,11 @@ class RealCaseTests(unittest.TestCase):
         changed = sample()
         side = next(row for row in changed["case"]["facts"] if row["fact"] == "basic_pay")["contract"]
         side["value"] = 1199
-        self.assertTrue(self.assert_code_only(changed)["invented"])
+        brief = self.assert_code_only(changed)
+        # Code cannot tell that it is invented, so it does not say so.
+        self.assertFalse(brief["invented"])
+        self.assertNotIn(text.INVENTED[0], brief["notice_en"])
+        self.assertNotIn(text.INVENTED[1], brief["notice_hi"])
 
     def test_one_unknown_or_real_related_case_keeps_the_model_out(self):
         unknown = sample()
@@ -231,6 +235,16 @@ class RefusalTests(unittest.TestCase):
             "long recruiter": bad(lambda r: r["case"]["recruiter"].update(name="a" * 1001)),
             "huge number": bad(lambda r: r["case"]["facts"][0]["promise"].update(value=10 ** 400)),
             "count as text": bad(lambda r: r["case"].update(changedCount="4")),
+            "negative count": bad(lambda r: r["case"].update(changedCount=-1)),
+            "huge count": bad(lambda r: r["case"].update(warningCount=10 ** 9)),
+            "long shared date": bad(lambda r: r["case"].update(sharedAt="2" * 41)),
+            "list as a source text": bad(lambda r: r["case"]["facts"][0]["promise"].update(source_text=["x"])),
+            "long source text": bad(lambda r: r["case"]["facts"][0]["promise"].update(source_text="a" * 1001)),
+            "object as a reading": bad(lambda r: r["case"]["facts"][0]["contract"].update(reading_a={"a": 1})),
+            "page as text": bad(lambda r: r["case"]["facts"][0]["contract"].update(page="1")),
+            "rounding as a list": bad(lambda r: r["case"]["facts"][0].update(currency_rounding=[1])),
+            "source as text": bad(lambda r: r["case"]["warnings"][0].update(source="x")),
+            "recruiter as a list": bad(lambda r: r["case"].update(recruiter=["x"])),
         }
         for name, raw in cases.items():
             with self.subTest(name):
@@ -280,15 +294,16 @@ class LimitTests(unittest.TestCase):
             self.assertEqual(post(server, sample())[0], 200)
             self.assertEqual(post(server, sample())[:2], (429, {"error": "rate_limited"}))
 
-    def test_only_a_model_run_counts_toward_the_daily_limit(self):
-        model, daily = FinishingModel(), DailyCap(1)
-        with serving(model, limits=Limits(daily=daily)) as server:
+    def test_briefs_have_a_limit_of_their_own_and_say_when_it_is_reached(self):
+        model, checks = FinishingModel(), DailyCap(1)
+        with serving(model, limits=Limits(daily=checks, briefs=DailyCap(1))) as server:
             self.assertEqual(post(server, real())[1]["run"]["outcome"], "code_only")
             self.assertEqual(post(server, sample())[1]["run"]["outcome"], "finished")
             calls = len(model.seen)
             # With the day's allowance used up the helper still gets the code-written draft.
             status, brief, _ = post(server, sample())
-        self.assertEqual((status, brief["run"]["outcome"], len(model.seen)), (200, "code_only", calls))
+        self.assertEqual((status, brief["run"]["outcome"], len(model.seen)), (200, "limit_reached", calls))
+        self.assertTrue(checks.take(), "a brief used up a contract check")
 
     def test_only_so_many_model_runs_at_once(self):
         release, started = Event(), Event()
@@ -304,7 +319,7 @@ class LimitTests(unittest.TestCase):
             try:
                 self.assertTrue(started.wait(5))
                 status, brief, _ = post(server, sample())
-                self.assertEqual((status, brief["run"]["outcome"]), (200, "code_only"))
+                self.assertEqual((status, brief["run"]["outcome"]), (200, "limit_reached"))
             finally:
                 release.set()
                 first.join()

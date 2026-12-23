@@ -44,7 +44,8 @@ Fixture mode always returns an explicitly invented result from the stored test s
 - **The reply** is the brief: `case_id`, `case_date`, `invented`, `status: "draft"`, `approved_by: null`, `notice_en`, `notice_hi`, `sections` (each line has `en`, `hi`, `ids` and `by`), `stats` and `run`. A person edits and approves it; the service cannot send or file it.
 - **Nothing is stored or logged:** no case, brief or recruiter name. The recruiter is only compared, never written into the brief.
 - **Refusals:** unknown fields anywhere, duplicate JSON keys, NaN and Infinity, and numbers or text out of bounds.
-- **Limits:** the visitor limit counts every request. A run that uses the model also counts toward the daily limit and takes one of `SAMEDEAL_MAX_CHECKS` places of its own; when either is used up, code writes the brief instead of an error.
+- **Limits:** the visitor limit counts every request. A run that uses the model also counts toward a daily limit of its own (`SAMEDEAL_DAILY_BRIEF_LIMIT`, apart from the one for checks) and takes one of `SAMEDEAL_MAX_CHECKS` places of its own; when either is used up, code writes the brief instead of an error, with `run.outcome: "limit_reached"`.
+- **Invented or not:** `invented` in the reply and the "Invented example" notice are true only for the stored samples, whatever the request says.
 - **Longest it can take:** 150 seconds with the model (30 per model call), after which code finishes it. A code-written brief takes well under a second.
 
 | HTTP | Error codes |
@@ -162,12 +163,13 @@ docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FA
 | `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups and model-written case briefs each have the same number of places of their own |
 | `SAMEDEAL_MAX_UPLOAD_MB` | `80` | Upload data held at once, over all four POST endpoints, in MiB (at least 21). One address may hold half of it, and always one full request. An upload over the budget is read, thrown away and answered `service_busy`. Forms are also parsed one at a time, because parsing one takes about ten times its size in memory |
 | `SAMEDEAL_DAILY_LIVE_LIMIT` | `125` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
+| `SAMEDEAL_DAILY_BRIEF_LIMIT` | `25` | Model-written case briefs in one UTC day; `0` leaves every brief to code |
 | `SAMEDEAL_BACKUP_READERS` | not set | `1` lets the backup pair read a document when Gemini is down (see Live readers) |
 | `SAMEDEAL_SOURCES_DATASET_ID` | not set | Adaption dataset of the official passages, for the case brief's hosted search |
 | `SAMEDEAL_CLIENT_IP_HEADER` | not set | The one header the host's proxy writes the visitor's address in |
 
 - **Set `SAMEDEAL_CLIENT_IP_HEADER` behind a proxy.** Without it every visitor appears to have the proxy's address and shares one limit. Name only a header the host's own documentation says its proxy writes (Railway: `X-Real-IP`). Only the last entry is read. Never set it when the service is reachable without that proxy, because a sender could then type any address.
-- **The daily limit counts** a contract check that reaches a reader, a message check with consent, a job-market lookup that sends a title, and a case brief that uses the model. It does not count refused uploads, cached readings or fixture mode. A check that fails at the provider still counts.
+- **The daily limit counts** a contract check that reaches a reader, a message check with consent, and a job-market lookup that sends a title (model-written case briefs have their own count). It does not count refused uploads, cached readings or fixture mode. A check that fails at the provider still counts.
 - **Counts are kept in memory.** A restart or a sleep starts them again, and two instances count separately: run one instance, and also set a spending limit with each provider.
 - **The browser must send uploads straight to this service**, not through the web host. Build the web app with `NEXT_PUBLIC_SAMEDEAL_API_URL` set to the service's HTTPS address and list the web app's origin in `SAMEDEAL_ALLOWED_ORIGINS`.
 - **Allowed origins stop other websites, not scripts:** a request with no `Origin` header is accepted, so the limits above are what protects the credits.
