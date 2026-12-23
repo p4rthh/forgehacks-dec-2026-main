@@ -213,15 +213,82 @@ const DELETE_PARTS = (id) => ({
   "its facts": `mutation { delete_case_fact(where: { saved_case_id: { _eq: ${id} } }) { affected_rows } }`,
   "its share": `mutation { delete_case_share(where: { saved_case_id: { _eq: ${id} } }) { affected_rows } }`,
 });
-const ALL_FACTS = "id saved_case_id fact promise_number contract_number";
+// The columns added for the fee amount and the worked-out mark (#66).
+const FEE_COLUMNS =
+  "fee_status fee_change_direction promise_fee_status promise_fee_number promise_fee_number_max promise_fee_approx promise_fee_currency promise_worked_out contract_fee_status contract_fee_number contract_fee_number_max contract_fee_approx contract_fee_currency contract_worked_out";
+const ALL_FACTS = `id saved_case_id fact promise_number contract_number ${FEE_COLUMNS}`;
+// Amounts no other row holds, so finding one in a reply means it was read.
+const PROMISE_FEE = 65417;
+const CONTRACT_FEE = 71923;
+const FEE_ROW = (id) => `{ saved_case_id: ${id}, fact: recruitment_fees_paid_by, status: changed, fee_status: changed,
+  fee_change_direction: worse, promise_status: read, promise_fee_status: read, promise_fee_number: ${PROMISE_FEE},
+  promise_fee_number_max: ${PROMISE_FEE + 1000}, promise_fee_approx: false, promise_fee_currency: INR,
+  promise_worked_out: false, contract_status: read, contract_fee_status: read, contract_fee_number: ${CONTRACT_FEE},
+  contract_fee_approx: true, contract_fee_currency: INR, contract_worked_out: false }`;
+const INSERT_FEE = (id) => `mutation { insert_case_fact(objects: [${FEE_ROW(id)}]) { affected_rows } }`;
 // Inserts that turn into updates when the row is already there.
 const UPSERTS = (id) => ({
   "a fact": `mutation { insert_case_fact(objects: [{ saved_case_id: ${id}, fact: basic_pay, status: same,
     promise_status: read, contract_status: read }],
     on_conflict: { constraint: case_fact_one_per_fact, update_columns: [status] }) { affected_rows } }`,
+  "a fee amount": `mutation { insert_case_fact(objects: [${FEE_ROW(id)}], on_conflict: { constraint: case_fact_one_per_fact,
+    update_columns: [contract_fee_number, contract_worked_out, fee_status] }) { affected_rows } }`,
   "the share": `mutation { insert_case_share_one(object: { saved_case_id: ${id}, recruiter_name: "Other" },
     on_conflict: { constraint: case_share_saved_case_id_key, update_columns: [recruiter_name] }) { id } }`,
 });
+
+/** Replaces the fee row the client saved with one that fills every new column. A worker may do both. */
+async function addFee(who, id) {
+  const reply = await gql(who.token, `mutation {
+    delete_case_fact(where: { saved_case_id: { _eq: ${id} }, fact: { _eq: recruitment_fees_paid_by } }) { affected_rows }
+    insert_case_fact(objects: [${FEE_ROW(id)}]) { affected_rows }
+  }`);
+  note(reply.body.data?.insert_case_fact?.affected_rows === 1, who.label, "setup", "(allowed) save the new columns", evidence(reply));
+}
+
+const holdsFee = (text) => text.includes(String(PROMISE_FEE)) || text.includes(String(CONTRACT_FEE));
+
+/** The new columns, for someone who must see none of another person's amounts. */
+async function noFees(who, token, id) {
+  await refused(who, "read the new columns", token,
+    `{ case_fact(where: { saved_case_id: { _eq: ${id} } }) { ${FEE_COLUMNS} } }`);
+  await refused(who, "find a case by its fee amount", token,
+    `{ case_fact(where: { saved_case_id: { _eq: ${id} }, contract_fee_number: { _eq: ${CONTRACT_FEE} } }) { saved_case_id } }`);
+  await refused(who, "read the largest fee by aggregate", token,
+    `{ case_fact_aggregate(where: { saved_case_id: { _eq: ${id} } }) { aggregate { max { contract_fee_number } } } }`);
+  await refused(who, "change a fee amount", token,
+    `mutation { update_case_fact(where: { saved_case_id: { _eq: ${id} } }, _set: { contract_fee_number: 1 }) { affected_rows } }`);
+  await refused(who, "add a fee row", token, INSERT_FEE(id));
+  const through = await gql(token, `{ saved_case(where: { id: { _eq: ${id} } }) { facts { ${FEE_COLUMNS} } } }`);
+  note(!holdsFee(through.text), who, "raw", "read the fees through the case", evidence(through));
+  const watched = await subscribe(token, `subscription { case_fact { saved_case_id contract_fee_number } }`, 5000);
+  note(!watched.includes(`"saved_case_id":${id},`) && !watched.includes(`"saved_case_id":${id}}`),
+    who, "subscription", "watch the fees", watched.slice(0, 160));
+}
+
+async function newColumns(privateCase, sharedCase, otherShared) {
+  const read = (id) => `{ case_fact(where: { saved_case_id: { _eq: ${id} }, fact: { _eq: recruitment_fees_paid_by } }) { ${FEE_COLUMNS} } }`;
+  const intact = (reply) => {
+    const row = reply.body.data?.case_fact?.[0];
+    return !!row && Number(row.promise_fee_number) === PROMISE_FEE && Number(row.contract_fee_number) === CONTRACT_FEE &&
+      row.contract_fee_approx === true && row.fee_status === "changed";
+  };
+  await noFees("signed-out", null, privateCase);
+  await noFees("signed-out", null, sharedCase);
+  await noFees("worker B", B.token, privateCase);
+  await noFees("worker B", B.token, sharedCase);
+  await noFees("support", S.token, privateCase);
+
+  const own = await gql(A.token, read(privateCase));
+  note(intact(own), "worker A", "raw", "(allowed) read back own fee columns", evidence(own));
+  const shared = await gql(S.token, read(sharedCase));
+  note(intact(shared), "support", "raw", "(allowed) read the fees of a shared case", evidence(shared));
+  const others = await gql(B.token, read(otherShared));
+  note(intact(others), "worker B", "raw", "(allowed) read own fees", evidence(others));
+  await refused("support", "change a shared fee amount", S.token,
+    `mutation { update_case_fact(where: { saved_case_id: { _eq: ${sharedCase} } }, _set: { contract_fee_number: 1 }) { affected_rows } }`);
+  await refused("support", "add a fee row to a shared case", S.token, INSERT_FEE(sharedCase));
+}
 
 async function signedOut(privateCase, sharedCase) {
   const who = "signed-out";
@@ -464,6 +531,8 @@ async function supportBeforeAndAfter(privateCase, sharedCase, otherShared) {
   await returns(who, "delete a worker's shared case", () => S.api.deleteCase(sharedCase), (value) => value === false);
   await returns("worker A", "case is intact afterwards", () => A.api.getCase(sharedCase),
     (c) => !!c?.sharedAt && c.facts.length === result.facts.length);
+  const fees = await gql(A.token, `{ case_fact(where: { saved_case_id: { _eq: ${sharedCase} } }) { ${FEE_COLUMNS} } }`);
+  note(holdsFee(fees.text), "worker A", "raw", "the fee amounts are intact afterwards", evidence(fees));
 }
 
 async function sharingOff(sharedCase) {
@@ -591,6 +660,11 @@ try {
   await A.api.setSharing(sharedCase, { shared: true, recruiter: { name: RECRUITER, licence: LICENCE_A } });
   await B.api.setSharing(otherShared, { shared: true, recruiter: { name: RECRUITER.toUpperCase(), licence: LICENCE_B } });
 
+  await addFee(A, privateCase);
+  await addFee(A, sharedCase);
+  await addFee(B, otherShared);
+
+  await newColumns(privateCase, sharedCase, otherShared);
   await signedOut(privateCase, sharedCase);
   await otherWorker(privateCase, sharedCase, otherShared);
   await ownCase(privateCase, sharedCase);
