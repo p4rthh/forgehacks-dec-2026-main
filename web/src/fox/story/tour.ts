@@ -53,6 +53,8 @@ export class Tour {
   /** Where the screen with the papers begins on the page, how long it stays in place, and where the light falls if it does not. */
   private begins = 0;
   private stay = 0;
+  /** How much taller than the window it is, with large letters. That much goes by before it stays. */
+  private skip = 0;
   private line = 0;
   private spots: { check: Spot; end: Spot };
   private papers: Paper[];
@@ -82,9 +84,12 @@ export class Tour {
     this.height = height;
     const y = window.scrollY;
     // Everything on the screen with the papers is kept by its place on that screen, which itself may stay for a while.
-    const track = this.track.getBoundingClientRect(), screen = this.screen.getBoundingClientRect();
-    this.begins = track.top + y;
-    this.stay = track.height - screen.height > 2 ? track.height - screen.height : 0;
+    const tall = this.screen.offsetHeight, extra = this.track.offsetHeight - tall;
+    this.stay = extra > 2 ? extra : 0;
+    this.skip = this.stay ? Math.max(0, tall - height) : 0;
+    this.screen.style.top = this.skip ? `${-this.skip}px` : "";
+    const screen = this.screen.getBoundingClientRect();
+    this.begins = this.track.getBoundingClientRect().top + y + this.skip;
     for (const spot of Object.values(this.spots)) {
       const box = spot.el.getBoundingClientRect(), from = spot === this.spots.end ? -y : screen.top;
       Object.assign(spot, { left: box.left, width: box.width, bottom: box.bottom - from, height: box.height });
@@ -111,7 +116,7 @@ export class Tour {
   }
   /** The upper edge of the screen with the papers, in the window. */
   private top(s: number) {
-    return this.begins - s + clamp(s - this.begins, 0, this.stay);
+    return this.begins - this.skip - s + clamp(s - this.begins, 0, this.stay);
   }
   /** Where the scroll wants the reading to be. Below 0 it has not begun, above 1 it is over. */
   private wanted(s: number) {
@@ -323,6 +328,7 @@ export class Tour {
   dispose() {
     this.page.removeAttribute("data-unread");
     this.page.removeAttribute("data-read");
+    this.screen.style.top = "";
     for (const { rows } of this.papers) for (const { el } of rows) el.removeAttribute("data-lit");
   }
 }

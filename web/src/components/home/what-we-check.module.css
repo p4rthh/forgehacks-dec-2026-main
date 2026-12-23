@@ -32,8 +32,10 @@
     linear-gradient(in oklab, #060a1c, color-mix(in oklab, #060a1c 45%, var(--ground)) calc(var(--dawn) * 0.55), var(--ground-far) calc(var(--dawn) * 1.15), var(--ground));
 }
 
-.track {
-  height: calc(100svh + var(--reading));
+.track::after {
+  content: "";
+  display: block;
+  height: var(--reading);
 }
 
 .screen {
@@ -262,8 +264,11 @@
   }
 
   /* Higher than the window, so they simply scroll by, and are read as they do. */
+  .track::after {
+    display: none;
+  }
+
   .track {
-    height: auto;
     /* A link to it brings the fox along. */
     scroll-margin-top: calc(var(--dawn) * 0.6);
   }
@@ -333,8 +338,11 @@
 
 /* A window too low for the whole papers. */
 @media (max-height: 40rem) {
+  .track::after {
+    display: none;
+  }
+
   .track {
-    height: auto;
     scroll-margin-top: calc(var(--dawn) * 0.6);
   }
 
@@ -348,8 +356,8 @@
   --glow: 0%;
 }
 
-:global([data-still]) .track {
-  height: auto;
+:global([data-still]) .track::after {
+  display: none;
 }
 
 :global([data-still]) .spot {

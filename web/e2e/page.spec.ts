@@ -133,6 +133,24 @@ test.describe("with motion", () => {
     await litIs(page, (n) => n === lines);
   });
 
+  test("with large letters the last line is in the window when it is read", async ({ page }) => {
+    if (page.viewportSize()!.width <= 1024) return;
+    await page.setViewportSize({ width: 1280, height: 660 });
+    await page.goto("/#what-we-check");
+    await ready(page);
+    await page.addStyleTag({ content: "[data-term] { min-height: 3.4rem !important; }" });
+    await page.waitForTimeout(500);
+    const taller = await page.locator("[data-screen]").evaluate((e) => (e as HTMLElement).offsetHeight - innerHeight);
+    expect(taller).toBeGreaterThan(20);
+    // What hangs over goes by first, then the papers stay.
+    await page.locator("#what-we-check").evaluate((track: HTMLElement, by) => {
+      const stay = track.offsetHeight - (track.firstElementChild as HTMLElement).offsetHeight;
+      window.scrollTo({ top: track.getBoundingClientRect().top + scrollY + by + 0.95 * stay, behavior: "instant" });
+    }, taller);
+    await expect(page.locator("[data-read]")).toHaveCount(1, { timeout: 15_000 });
+    await expect(page.locator('[data-paper="contract"] [data-term]').last()).toBeInViewport({ ratio: 1 });
+  });
+
   test("the case is handed over once, and not behind the reader's back", async ({ page }) => {
     await page.goto("/");
     await ready(page);
