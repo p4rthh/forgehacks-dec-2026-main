@@ -44,7 +44,7 @@ class BriefCase(TypedDict):
     openedOn: str  # YYYY-MM-DD, the date the case was saved
     country: Country
     contractLanguage: DocumentLanguage
-    invented: bool  # must be True: the demo holds no real people
+    invented: bool  # only code_brief takes False: the model sees invented cases alone
     status: HandlingStatus
     facts: list[ComparedFact]
     warnings: list[WarningSign]
@@ -106,13 +106,15 @@ def _confirm(facts: list[ComparedFact]) -> None:
             row["change_direction"] = "undetermined"
 
 
-def _case(raw: object) -> BriefCase:
+def _case(raw: object, allow_real: bool) -> BriefCase:
     _require(isinstance(raw, dict), "a case must be an object")
     case_id = raw.get("id")
     if type(case_id) is int:
         case_id = str(case_id)
     _require(isinstance(case_id, str) and _CASE_ID.fullmatch(case_id) is not None, "id is not valid")
-    _require(raw.get("invented") is True, "only invented cases are accepted")
+    invented = raw.get("invented")
+    _require(invented is True or (allow_real and invented is False),
+             "invented must be true or false" if allow_real else "only invented cases are accepted")
     opened = raw.get("openedOn")
     _require(isinstance(opened, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", opened) is not None,
              "openedOn must be YYYY-MM-DD")
@@ -158,7 +160,7 @@ def _case(raw: object) -> BriefCase:
         "openedOn": opened,
         "country": _one_of(raw.get("country"), get_args(Country), "country"),
         "contractLanguage": _one_of(raw.get("contractLanguage"), get_args(DocumentLanguage), "contractLanguage"),
-        "invented": True,
+        "invented": invented,
         "status": _one_of(raw.get("status"), get_args(HandlingStatus), "status"),
         "facts": facts,
         "warnings": warnings,
@@ -176,13 +178,17 @@ def _case(raw: object) -> BriefCase:
     return case
 
 
-def parse_input(raw: object) -> BriefInput:
-    """Validate and sanitize one case with its possible matches. Raises ValueError."""
+def parse_input(raw: object, *, allow_real: bool = False) -> BriefInput:
+    """Validate and sanitize one case with its possible matches. Raises ValueError.
+
+    Only invented cases are accepted unless ``allow_real`` is set, which is for
+    the brief that code writes alone.
+    """
     _require(isinstance(raw, dict), "the input must be an object")
     matches = raw.get("matches", [])
     _require(isinstance(matches, list), "matches must be a list")
-    case = _case(raw.get("case"))
-    parsed = [_case(item) for item in matches]
+    case = _case(raw.get("case"), allow_real)
+    parsed = [_case(item, allow_real) for item in matches]
     ids = [case["id"], *(item["id"] for item in parsed)]
     _require(len(ids) == len(set(ids)), "case ids must be different")
     return {"case": case, "matches": parsed}

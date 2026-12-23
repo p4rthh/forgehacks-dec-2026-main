@@ -38,10 +38,21 @@ Fixture mode always returns an explicitly invented result from the stored test s
 
 `POST /api/job-market` is separate from a contract check. It accepts JSON (`{"job_title","country","city"?,"monthly_pay"?,"currency"?,"consent"?}`, max 4 KiB; unknown fields are refused) and sends Kariaa only the English job title and place (`sent_to_kariaa`). Only a real JSON `consent: true` counts as consent; `"true"`, `1`, a missing field or any other value means no. Without consent, nothing is sent to Kariaa and the cache is not used: it returns a normal HTTP 200 result with `sent_to_kariaa: null`, `pay.status: "not_enough_data"`, `pay.reason: "consent_needed"`, `jobs.status: "not_enough_data"`, and the `nothing_sent` and `consent_needed` notices. Hindi/Arabic or blank titles send nothing and return `not_enough_data` (`no_english_job_title`). Pay is compared in plain code only when currency and period match and at least three matching listings are returned; otherwise status is `not_enough_data`. Up to five similar jobs are returned and labelled as found online, not checked by us. Failures or timeouts return `could_not_check`. Set `SAMEDEAL_FAKE_JOB_MARKET=1` (or `SAMEDEAL_FAKE_READERS=1`) for no-network fixture mode; invented demo mode sends nothing, so it returns `sent_to_kariaa: null` with the `nothing_sent` notice and keeps working without consent.
 
+`POST /api/case-brief` returns a **draft** brief about one shared case for a support group helper, in English and Hindi (`case_agent/`). It accepts JSON (`application/json`, max 256 KiB): `{"case": {...}, "matches": [...]}` as described under "Input" in [`case_agent/README.md`](../case_agent/README.md). `matches` may be left out and holds at most 30 cases.
+
+- **Who writes it.** A model helps only when every case in the request is one of the invented cases stored in `case_agent/samples.py`; code checks the values itself, so `invented: true` alone is not enough. Any other case is written by code alone and nothing is sent anywhere (`run.outcome: "code_only"`). Fixture mode and a service without `ADAPTION_API_KEY` always write by code.
+- **The reply** is the brief: `case_id`, `case_date`, `invented`, `status: "draft"`, `approved_by: null`, `notice_en`, `notice_hi`, `sections` (each line has `en`, `hi`, `ids` and `by`), `stats` and `run`. A person edits and approves it; the service cannot send or file it.
+- **Nothing is stored or logged:** no case, brief or recruiter name. The recruiter is only compared, never written into the brief.
+- **Refusals:** unknown fields anywhere, duplicate JSON keys, NaN and Infinity, and numbers or text out of bounds.
+- **Limits:** the visitor limit counts every request. A run that uses the model also counts toward a daily limit of its own (`SAMEDEAL_DAILY_BRIEF_LIMIT`, apart from the one for checks) and takes one of `SAMEDEAL_MAX_CHECKS` places of its own; when either is used up, code writes the brief instead of an error, with `run.outcome: "limit_reached"`.
+- **Invented or not:** `invented` in the reply and the "Invented example" notice are true only for the stored samples, whatever the request says.
+- **Longest it can take:** 150 seconds with the model (30 per model call), after which code finishes it. A code-written brief takes well under a second.
+
 | HTTP | Error codes |
 | --- | --- |
 | 400 | `invalid_request_length`, `invalid_multipart`, `empty_request`, `missing_contract_file`, `exactly_one_promise_required`, `empty_file`, `empty_promise_text`, `invalid_promise_text` |
 | 400 (message check) | `exactly_one_message_and_consent_required`, `invalid_consent`, `empty_message_text`, `invalid_message_text` |
+| 400 (case brief) | `empty_request`, `invalid_json`, `unexpected_field`, `invalid_case` |
 | 400 (job market) | `invalid_json`, `unexpected_field`, `unsupported_country`, `invalid_city`, `invalid_pay`, `invalid_currency`, `invalid_job_title` |
 | 403 | `origin_refused`, `cors_preflight_refused` |
 | 404 | `not_found` |
@@ -51,7 +62,7 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | 429 | `rate_limited`, `daily_limit_reached` |
 | 502 / 503 / 504 | `reader_failed` / `reader_not_connected` or `service_busy` / `timeout` |
 
-Run the offline checks with `python -m unittest api.test_check_server api.test_live_readers api.test_scam_check api.test_job_market api.test_limits engine.test_compare -v`.
+Run the offline checks with `python -m unittest api.test_check_server api.test_live_readers api.test_scam_check api.test_job_market api.test_limits api.test_case_brief case_agent.test_case_agent engine.test_compare -v`.
 
 ## Live readers
 
@@ -148,15 +159,17 @@ docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FA
 | `HOST` | `127.0.0.1` (the container sets `0.0.0.0`) | Address to listen on |
 | `PORT` | `SAMEDEAL_CHECK_PORT`, else `8766` | Port; most hosts set it themselves |
 | `SAMEDEAL_ALLOWED_ORIGINS` | `http://localhost:3000` | Exact origins of the web app, comma-separated, no trailing slash |
-| `SAMEDEAL_VISITOR_LIMIT` | `60` | Requests one visitor may send in 10 minutes, over all three POST endpoints (`rate_limited`) |
-| `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups have the same number of places of their own (`service_busy`) |
-| `SAMEDEAL_MAX_UPLOAD_MB` | `80` | Upload data held at once, over all three POST endpoints, in MiB (at least 21). One address may hold half of it, and always one full request. An upload over the budget is read, thrown away and answered `service_busy`. Forms are also parsed one at a time, because parsing one takes about ten times its size in memory |
+| `SAMEDEAL_VISITOR_LIMIT` | `60` | Requests one visitor may send in 10 minutes, over all four POST endpoints (`rate_limited`) |
+| `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups and model-written case briefs each have the same number of places of their own |
+| `SAMEDEAL_MAX_UPLOAD_MB` | `80` | Upload data held at once, over all four POST endpoints, in MiB (at least 21). One address may hold half of it, and always one full request. An upload over the budget is read, thrown away and answered `service_busy`. Forms are also parsed one at a time, because parsing one takes about ten times its size in memory |
 | `SAMEDEAL_DAILY_LIVE_LIMIT` | `125` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
+| `SAMEDEAL_DAILY_BRIEF_LIMIT` | `25` | Model-written case briefs in one UTC day; `0` leaves every brief to code |
 | `SAMEDEAL_BACKUP_READERS` | not set | `1` lets the backup pair read a document when Gemini is down (see Live readers) |
+| `SAMEDEAL_SOURCES_DATASET_ID` | not set | Adaption dataset of the official passages, for the case brief's hosted search |
 | `SAMEDEAL_CLIENT_IP_HEADER` | not set | The one header the host's proxy writes the visitor's address in |
 
 - **Set `SAMEDEAL_CLIENT_IP_HEADER` behind a proxy.** Without it every visitor appears to have the proxy's address and shares one limit. Name only a header the host's own documentation says its proxy writes (Railway: `X-Real-IP`). Only the last entry is read. Never set it when the service is reachable without that proxy, because a sender could then type any address.
-- **The daily limit counts** a contract check that reaches a reader, a message check with consent, and a job-market lookup that sends a title. It does not count refused uploads, cached readings or fixture mode. A check that fails at the provider still counts.
+- **The daily limit counts** a contract check that reaches a reader, a message check with consent, and a job-market lookup that sends a title (model-written case briefs have their own count). It does not count refused uploads, cached readings or fixture mode. A check that fails at the provider still counts.
 - **Counts are kept in memory.** A restart or a sleep starts them again, and two instances count separately: run one instance, and also set a spending limit with each provider.
 - **The browser must send uploads straight to this service**, not through the web host. Build the web app with `NEXT_PUBLIC_SAMEDEAL_API_URL` set to the service's HTTPS address and list the web app's origin in `SAMEDEAL_ALLOWED_ORIGINS`.
 - **Allowed origins stop other websites, not scripts:** a request with no `Origin` header is accepted, so the limits above are what protects the credits.

@@ -2,6 +2,7 @@
 *
 !agent
 !api
+!case_agent
 !engine
 !reader
 !testset/cases
