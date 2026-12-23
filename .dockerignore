@@ -1,6 +1,7 @@
 # Send the build only what the Dockerfile copies.
 *
 !agent
+!agent_guard
 !api
 !case_agent
 !engine

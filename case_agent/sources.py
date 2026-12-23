@@ -19,6 +19,7 @@ import time
 from typing import Callable, TypedDict
 import urllib.request
 
+from agent_guard import Sealed
 from engine.corridor_rules import load_rules
 from engine.warnings import INDICATOR_SOURCES
 from reader.adapters import DEFAULT_ADAPTION_BASE_URL
@@ -31,6 +32,8 @@ RULE_INDICATORS = {
 SEARCH_MODEL = "qwen4-35b-a3b"
 DATASET_ENV = "SAMEDEAL_SOURCES_DATASET_ID"
 MAX_RESULTS = 3
+MAX_REPLY_BYTES = 1_000_000
+MAX_FOUND = 20  # passages read from one hosted search
 
 
 class Passage(TypedDict):
@@ -101,14 +104,31 @@ def look_up(query: str, country: str, search: Search | None = None) -> tuple[lis
     return local_search(query, pool), "local"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the key to whatever address the reply names."""
+
+    def redirect_request(self, *args, **kwargs) -> None:
+        return None
+
+
+def open_fixed(request: urllib.request.Request, timeout: float):
+    """Open a request to an address written in code: HTTPS only, no redirects."""
+    if not request.full_url.startswith("https://"):
+        raise ValueError("only HTTPS addresses are opened")
+    return urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout)
+
+
 def _call(method: str, path: str, key: str, payload: dict | None = None, timeout: float = 60) -> dict:
     request = urllib.request.Request(
         DEFAULT_ADAPTION_BASE_URL + path, method=method,
         data=None if payload is None else json.dumps(payload).encode(),
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read() or b"{}")
+    with open_fixed(request, timeout) as response:
+        body = response.read(MAX_REPLY_BYTES + 1)
+    if len(body) > MAX_REPLY_BYTES:
+        raise ValueError("the reply was too large")
+    return json.loads(body or b"{}")
 
 
 def adaption_search(dataset_id: str, key: str, timeout: float = 20) -> Search:
@@ -127,8 +147,8 @@ def adaption_search(dataset_id: str, key: str, timeout: float = 20) -> Search:
             result["text"]
             for item in answer.get("output", []) if item.get("type") == "file_search_call"
             for result in item.get("results") or [] if isinstance(result.get("text"), str)
-        ]
-    return search
+        ][:MAX_FOUND]
+    return Sealed(search)
 
 
 def search_from_env() -> Search | None:
@@ -149,8 +169,7 @@ def upload(key: str) -> str:
         "column_mapping": {"prompt": "source_id", "completion": "passage"},
     }})
     dataset_id, target = created["dataset_id"], created["upload_instructions"]
-    with urllib.request.urlopen(
-            urllib.request.Request(target["url"], data=body, method=target["method"]), timeout=60):
+    with open_fixed(urllib.request.Request(target["url"], data=body, method=target["method"]), 60):
         pass
     _call("POST", f"/datasets/{dataset_id}/upload/complete", key, {"file_size_bytes": len(body)})
 
