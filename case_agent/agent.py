@@ -274,6 +274,13 @@ def run_agent(
     return brief
 
 
+def code_brief(raw: object) -> Brief:
+    """The draft written by code alone, for any case. It takes no model, so it sends nothing."""
+    brief = Builder(parse_input(raw, allow_real=True)).build()
+    brief["run"] = {"outcome": "code_only", "error": None, "steps": 0, "seconds": 0.0, "searches": {}}
+    return brief
+
+
 def adaption_model(key: str, model: str = DEFAULT_MODEL, usage: list | None = None) -> Model:
     """Adaption chat completions with native tools, on the fast setting."""
     def call(messages: list[dict], tools: list[dict]) -> dict:

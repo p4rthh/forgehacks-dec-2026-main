@@ -394,14 +394,17 @@ class Builder:
         every = [s for rows in sections.values() for s in rows]
         by_agent = sum(s["by"] == "agent" for s in every)
         dated = _fill(text.CASE_DATE, case_id=self.case["id"], date=self.case["openedOn"])
+        # Called invented only when this case and every case it is linked to are.
+        invented = all(c["invented"] for c in (self.case, *(other for _, other, _ in self.related)))
+        label = tuple(f"{text.INVENTED[i]} " if invented else "" for i in range(2))
         return {
             "case_id": self.case["id"],
             "case_date": self.case["openedOn"],
-            "invented": True,
+            "invented": invented,
             "status": "draft",
             "approved_by": None,
-            "notice_en": f"{text.INVENTED[0]} {dated[0]} {text.NOTICE[0]}",
-            "notice_hi": f"{text.INVENTED[1]} {dated[1]} {text.NOTICE[1]}",
+            "notice_en": f"{label[0]}{dated[0]} {text.NOTICE[0]}",
+            "notice_hi": f"{label[1]}{dated[1]} {text.NOTICE[1]}",
             "sections": sections,
             "stats": {
                 "written": len(every), "by_agent": by_agent, "by_code": len(every) - by_agent,

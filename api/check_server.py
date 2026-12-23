@@ -23,6 +23,9 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 
 from agent import config as agent_config
+from api.case_brief import (
+    CASE_BRIEF_PATH, MAX_BRIEF_BYTES, CaseBriefError, CaseBriefs, briefs_from_env, read_request,
+)
 from api.checks import check_readings
 from api.formats import CheckResult, DocumentReading, Documents
 from api.job_market import (
@@ -439,13 +442,15 @@ class CheckServer(ThreadingHTTPServer):
     def __init__(
         self, address: tuple[str, int], readers: CheckReaders, allowed_origins: frozenset[str],
         *, check_timeout: float = CHECK_TIMEOUT_SECONDS, cache: ReadingsCache | None = None,
-        limits: Limits = Limits(),
+        limits: Limits = Limits(), briefs: CaseBriefs = CaseBriefs(),
     ) -> None:
         self.readers = readers
         self.allowed_origins = allowed_origins
         self.check_timeout = check_timeout
         self.cache = cache
         self.job_market = job_market_from_env()
+        # Without one, code writes every brief: a server never finds a model by itself.
+        self.briefs = briefs
         self.limits = limits
         # One address may hold half of the budget, and always at least one full request.
         self.upload_budget = UploadBudget(limits.upload_bytes, max(MAX_BODY_BYTES, limits.upload_bytes // 2))
@@ -454,6 +459,7 @@ class CheckServer(ThreadingHTTPServer):
         self.check_slots = BoundedSemaphore(limits.concurrent_checks)
         # Job-market lookups are slow too, but must not take the places of document checks.
         self.market_slots = BoundedSemaphore(limits.concurrent_checks)
+        self.brief_slots = BoundedSemaphore(limits.concurrent_checks)
         self.pool = ThreadPoolExecutor(max_workers=limits.concurrent_checks, thread_name_prefix="samedeal")
         super().__init__(address, CheckHandler)
 
@@ -497,6 +503,22 @@ class CheckServer(ThreadingHTTPServer):
             return self.job_market.lookup(body, content_type)
         finally:
             self.market_slots.release()
+
+    def run_case_brief(self, body: bytes, content_type: str) -> dict:
+        raw = read_request(body, content_type)
+        held = False
+
+        def take_live() -> bool:
+            # With no place or no allowance left, code writes the brief: the helper still gets one.
+            nonlocal held
+            held = self.brief_slots.acquire(blocking=False)
+            return held and (self.limits.daily is None or self.limits.daily.take())
+
+        try:
+            return self.briefs.brief(raw, take_live=take_live)
+        finally:
+            if held:
+                self.brief_slots.release()
 
     def server_close(self) -> None:
         super().server_close()
@@ -569,7 +591,7 @@ class CheckHandler(BaseHTTPRequestHandler):
         ):
             self._drain_small_rejected_post()
             self._reply(HTTPStatus.FORBIDDEN, {"error": "origin_refused"})
-        elif self.path not in (PATH, MESSAGE_CHECK_PATH, JOB_MARKET_PATH):
+        elif self.path not in (PATH, MESSAGE_CHECK_PATH, JOB_MARKET_PATH, CASE_BRIEF_PATH):
             self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
         else:
             return True
@@ -653,7 +675,8 @@ class CheckHandler(BaseHTTPRequestHandler):
             if self.headers.get("Transfer-Encoding") or len(length) != 1 or not re.fullmatch(r"[0-9]{1,12}", length[0]):
                 raise CheckError("invalid_request_length", HTTPStatus.BAD_REQUEST)
             size = int(length[0])
-            if size > (MAX_REQUEST_BYTES if self.path == JOB_MARKET_PATH else MAX_BODY_BYTES):
+            json_limits = {JOB_MARKET_PATH: MAX_REQUEST_BYTES, CASE_BRIEF_PATH: MAX_BRIEF_BYTES}
+            if size > json_limits.get(self.path, MAX_BODY_BYTES):
                 raise CheckError("payload_too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
             if size == 0:
                 raise CheckError("empty_request", HTTPStatus.BAD_REQUEST)
@@ -668,6 +691,9 @@ class CheckHandler(BaseHTTPRequestHandler):
             if self.path == JOB_MARKET_PATH:
                 self._reply(HTTPStatus.OK, self.server.run_job_market(body, self.headers.get("Content-Type", "")))
                 return
+            if self.path == CASE_BRIEF_PATH:
+                self._reply(HTTPStatus.OK, self.server.run_case_brief(body, self.headers.get("Content-Type", "")))
+                return
             fields = MESSAGE_CHECK_FIELDS if self.path == MESSAGE_CHECK_PATH else FIELDS
             with self.server.parse_lock:
                 form = _parse_form(self.headers.get("Content-Type", ""), body, fields=fields)
@@ -676,7 +702,7 @@ class CheckHandler(BaseHTTPRequestHandler):
             self._reply(HTTPStatus.OK, result)
         except CheckError as exc:
             self._reply(exc.status, {"error": exc.code, **exc.details})
-        except JobMarketInputError as exc:
+        except (JobMarketInputError, CaseBriefError) as exc:
             self._reply(exc.status, {"error": exc.code})
         except (BrokenPipeError, ConnectionResetError):
             return
@@ -727,6 +753,7 @@ def main() -> None:
         cache = ReadingsCache(CACHE_DIRECTORY / "readings.sqlite3", readers.model_key, demo_inputs())
     with CheckServer(
         _address(os.environ), readers, origins, cache=cache, limits=limits_from_env(os.environ),
+        briefs=briefs_from_env(os.environ),
     ) as server:
         server.serve_forever()
 

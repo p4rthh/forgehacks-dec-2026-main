@@ -60,7 +60,16 @@ One JSON object. A case uses the field names of `SharedCase` and `SavedCaseDetai
 | `recruiter` | only when the worker agreed to share it |
 | `matches` | the other shared cases from `recruiterMatches(id)`, each loaded in this same shape |
 
-Other fields are ignored. Only invented cases are accepted. Values and units that are not numbers,
+`invented` must be true for `run_agent`, so a model never sees another case. `code_brief(data)`
+also takes a case with `invented: false`, takes no model, and writes the whole brief by code
+(`run.outcome = "code_only"`). The brief says it is an invented example only when the case and
+every case it is linked to are.
+
+The check service offers this as `POST /api/case-brief` ([`api/README.md`](../api/README.md)).
+There the model is used only when every case in the request is one of the invented cases in
+`samples.py`: code compares the values itself and does not trust the `invented` flag.
+
+Other fields are ignored (the service refuses them). Values and units that are not numbers,
 booleans, listed choices or listed job titles are dropped on the way in.
 
 A worker can overwrite their own shared case, so the engine compares the saved values again. A saved
