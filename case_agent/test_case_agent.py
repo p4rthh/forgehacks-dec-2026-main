@@ -452,9 +452,17 @@ class LimitTests(unittest.TestCase):
         self.assertEqual(brief["sections"], run_agent(data(102), None)["sections"])
 
     def test_a_reply_of_the_wrong_shape_gives_the_template_brief(self):
-        for reply in (None, {"tool_calls": "x"}, {"tool_calls": [{}]}):
+        template = run_agent(data(102), None)["sections"]
+        for reply in (None, {"tool_calls": "x"}):
             brief = run_agent(data(102), lambda messages, tools: reply)
             self.assertEqual(brief["run"]["outcome"], "model_failed", reply)
+            self.assertEqual(brief["run"]["guard"]["refused"], 1, reply)
+        # A call that is not a call counts as a refused step, and three of those drop the model.
+        for reply in ({"tool_calls": [{}]}, {"tool_calls": [None]}, {"tool_calls": [{"id": "1"}]}):
+            brief = run_agent(data(102), lambda messages, tools: reply)
+            self.assertEqual(brief["run"]["outcome"], "model_dropped", reply)
+            self.assertEqual(brief["run"]["guard"]["refused"], 3, reply)
+            self.assertEqual(brief["sections"], template)
 
     def test_the_step_limit_keeps_checked_items_and_code_completes(self):
         model = FakeModel(look("fact:basic_pay") + [write("key_changes", self.ITEM)],

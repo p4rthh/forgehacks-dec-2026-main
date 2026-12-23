@@ -63,7 +63,7 @@ _TYPES = {
     "boolean": lambda v: isinstance(v, bool),
     # True is not a number.
     "integer": lambda v: type(v) is int,
-    "number": lambda v: type(v) in (int, float),
+    "number": lambda v: type(v) is int or (type(v) is float and math.isfinite(v)),
     "null": lambda v: v is None,
 }
 

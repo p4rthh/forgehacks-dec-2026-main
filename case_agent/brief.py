@@ -431,6 +431,10 @@ class Builder:
         }
 
 
+def _as_plain(row: Sentence) -> Sentence:
+    return {**row, "en": plain_text(row["en"]), "hi": plain_text(row["hi"])}
+
+
 def check_output(brief: Brief, data: BriefInput, guard: Guard) -> Brief:
     """The last look before a brief is returned.
 
@@ -445,14 +449,15 @@ def check_output(brief: Brief, data: BriefInput, guard: Guard) -> Brief:
         kept = []
         for row in rows:
             if _holds(row, fresh):
-                kept.append({**row, "en": plain_text(row["en"]), "hi": plain_text(row["hi"])})
+                kept.append(_as_plain(row))
             else:
                 bad += 1
                 guard.refuse("output_item", 15)
         brief["sections"][name] = kept
     if bad:
         if bad > MAX_BAD_OUTPUT:
-            brief["sections"] = Builder(data).build()["sections"]
+            written = Builder(data).build()["sections"]
+            brief["sections"] = {name: [_as_plain(row) for row in rows] for name, rows in written.items()}
         stats = brief["stats"]
         every = [s for rows in brief["sections"].values() for s in rows]
         stats["written"], stats["by_agent"] = len(every), sum(s["by"] == "agent" for s in every)

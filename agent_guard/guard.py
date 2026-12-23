@@ -223,9 +223,10 @@ class Guard:
     def _kept(self, value: Any) -> Any:
         """A model's own arguments with every string that is not on the list left out."""
         if isinstance(value, dict):
-            return {k: self._kept(v) for k, v in value.items() if self._sendable({k: self._kept(v)})}
+            kept = {k: self._kept(v) for k, v in value.items()}
+            return {k: v for k, v in kept.items() if self._sendable({k: v})}
         if isinstance(value, list):
-            return [self._kept(v) for v in value if self._sendable(self._kept(v))]
+            return [v for v in map(self._kept, value) if self._sendable(v)]
         return value
 
     def _data(self, value: Any) -> str:
@@ -269,20 +270,27 @@ class Guard:
             raise Refused(18 if self.model_allowed(name) else 21)
         call = model._open() if isinstance(model, Sealed) else model
         reply = bounded(call, timeout, [dict(m) for m in self._messages], tools)
-        requested = reply.get("tool_calls") or []
+        requested = (reply.get("tool_calls") or []) if isinstance(reply, dict) else None
         if not isinstance(requested, list):
-            raise ValueError("tool_calls is not a list")
+            self._note("reply", 1)
+            raise ValueError("the reply holds no list of tool calls")
         content = reply.get("content")
-        size = len(content) if isinstance(content, str) else 0
-        size += sum(len(str(c.get("function", {}).get("arguments") or "")) for c in requested
-                    if isinstance(c, dict) and isinstance(c.get("function"), dict))
+        try:  # the whole of every call counts, not only its arguments
+            size = len(json.dumps(requested, ensure_ascii=False))
+        except (TypeError, ValueError, RecursionError):
+            self._note("reply", 1)
+            raise Refused(1) from None
+        size += len(content) if isinstance(content, str) else 0
         if size > self.policy.max_reply_chars or len(requested) > self.policy.max_steps:
             self._note("reply", 18)
             raise Refused(18)
 
         calls, echoed = [], []
         for number, item in enumerate(requested, 1):
-            function = item["function"]
+            function = item.get("function") if isinstance(item, dict) else None
+            if not isinstance(function, dict):
+                self._note("unknown", 7)
+                continue
             tool = function.get("name")
             tool = tool if isinstance(tool, str) and tool in self.policy.tools else None
             text = function.get("arguments") or "{}"

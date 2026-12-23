@@ -83,6 +83,8 @@ _INSTRUCTIONS = tuple(re.compile(unicodedata.normalize("NFKC", p)) for p in (
 # Letters split by spaces or punctuation: at least five in a row.
 _SPACED = re.compile(r"(?<![^\W_])(?:[^\W\d_][ .\-_*]{1,3}){4,}[^\W\d_](?![^\W_])")
 _ENCODED = re.compile(r"[A-Za-z0-9+/_-]{24,}={0,2}")
+# Joiners, the Arabic stretching stroke and Arabic vowel marks: they change how a word looks, not the word.
+_DECORATION = re.compile("[\u200c\u200d\u0640\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]")
 
 
 def _matches(text: str) -> bool:
@@ -110,7 +112,7 @@ def looks_like_instruction(text: str) -> bool:
     joined = _SPACED.sub(lambda m: " ".join(
         re.sub(r"[ .\-_*]", "", word) for word in re.split(r"\s{2,}", m.group())), plain)
     squeezed = " ".join(joined.split())
-    forms = [plain, joined, squeezed, squeezed[::-1]]
+    forms = [plain, joined, squeezed, squeezed[::-1], _DECORATION.sub("", squeezed)]
     forms += [clean_text(t).casefold() for t in _decoded(clean_text(text))]
     if any(_matches(form) for form in forms):
         return True
@@ -124,4 +126,4 @@ def plain_text(text: str) -> str:
     """Output that cannot act as HTML, a link scheme or a spreadsheet formula."""
     text = clean_text(text).replace("<", "‹").replace(">", "›")
     text = re.sub(r"(?i)\b(javascript|data|vbscript|file):(?=\S)", r"\1 :", text)
-    return f"'{text}" if text.startswith(("=", "+", "-", "@", "\t")) else text
+    return re.sub("(^|[\n\u2028\u2029])(?=[=+\\-@\t])", r"\1'", text)
