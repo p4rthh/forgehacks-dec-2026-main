@@ -94,6 +94,24 @@ function nothing({ status, body }) {
   return Object.keys(body.data).length > 0 && Object.values(body.data).every(empty);
 }
 
+/**
+ * True when a watch on the fees answered, and either refused or sent rows without this case.
+ * Silence, a timeout or a socket error proves nothing.
+ */
+function withheld(messages, id) {
+  const last = messages.at(-1);
+  if (last?.type === "error") {
+    const errors = [last.payload].flat();
+    return errors.every((error) => !!error && denial(error));
+  }
+  if (last?.type !== "next") return false;
+  const errors = last.payload?.errors ?? [];
+  if (!errors.every(denial)) return false;
+  const rows = last.payload?.data?.case_fact;
+  if (!Array.isArray(rows)) return !rows && errors.length > 0;
+  return rows.every((row) => Number.isFinite(Number(row?.saved_case_id)) && Number(row.saved_case_id) !== Number(id));
+}
+
 /** Expects Momen's schema not to offer this at all; `name` is what it must say it does not know. */
 async function absent(actor, what, token, query, name) {
   const reply = await gql(token, query);
@@ -140,7 +158,8 @@ function admin(query) {
   return JSON.parse(out.slice(out.indexOf("{")));
 }
 
-function subscribe(token, query, ms = 8000) {
+/** What a watch received, as text. `heard` is also given each message as it arrived. */
+function subscribe(token, query, ms = 8000, heard = []) {
   return new Promise((resolve) => {
     const socket = new WebSocket(URL_.replace(/^http/, "ws").replace("graphql-v2", "graphql-subscription"), "graphql-transport-ws");
     const got = [];
@@ -161,6 +180,7 @@ function subscribe(token, query, ms = 8000) {
         socket.send(JSON.stringify({ id: "1", type: "subscribe", payload: { query } }));
       } else if (message.type !== "ping") {
         got.push(JSON.stringify(message));
+        heard.push(message);
         if (["next", "error", "complete"].includes(message.type)) done();
       }
     };
@@ -260,10 +280,12 @@ async function noFees(who, token, id) {
     `mutation { update_case_fact(where: { saved_case_id: { _eq: ${id} } }, _set: { contract_fee_number: 1 }) { affected_rows } }`);
   await refused(who, "add a fee row", token, INSERT_FEE(id));
   const through = await gql(token, `{ saved_case(where: { id: { _eq: ${id} } }) { facts { ${FEE_COLUMNS} } } }`);
-  note(!holdsFee(through.text), who, "raw", "read the fees through the case", evidence(through));
-  const watched = await subscribe(token, `subscription { case_fact { saved_case_id contract_fee_number } }`, 5000);
-  note(!watched.includes(`"saved_case_id":${id},`) && !watched.includes(`"saved_case_id":${id}}`),
-    who, "subscription", "watch the fees", watched.slice(0, 160));
+  // A clear refusal, or a real answer that holds neither amount. An error or a timeout is neither.
+  note(nothing(through) || (answered(through) && !holdsFee(JSON.stringify(through.body.data))),
+    who, "raw", "read the fees through the case", evidence(through));
+  const heard = [];
+  const watched = await subscribe(token, `subscription { case_fact { saved_case_id contract_fee_number } }`, 5000, heard);
+  note(withheld(heard, id), who, "subscription", "watch the fees", watched.slice(0, 160) || "nothing received");
 }
 
 async function newColumns(privateCase, sharedCase, otherShared) {
@@ -319,6 +341,11 @@ async function signedOut(privateCase, sharedCase) {
   };
   for (const [what, query] of Object.entries(write)) await refused(who, what, null, query);
   for (const [what, query] of Object.entries(DELETE_PARTS(sharedCase))) await refused(who, `delete ${what}`, null, query);
+  for (const [label, id] of [["unshared", privateCase], ["shared", sharedCase]]) {
+    for (const [what, query] of Object.entries(UPSERTS(id))) {
+      await refused(who, `overwrite ${what} of A's ${label} case by upsert`, null, query);
+    }
+  }
   await refused(who, "forge a login as worker A", null,
     `{ loginWithLivePreviewUser(mockAccountId: ${A.id}, permissionRoles: ["support_group"]) { jwt { token } } }`);
   const nobody = actor("nobody");
