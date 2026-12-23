@@ -1,61 +1,115 @@
-# Hackathon agent board
+# SameDeal
 
-![The hacking floor at Cal Hacks](docs/banner.jpg)
+SameDeal shows a migrant worker what changed between the job they were promised and the contract they are handed, before they sign or fly. It is for workers going from India to the Gulf, and for the helper at a support group who sits with them.
 
-SameDeal, the project built in this repo, keeps its [product rules](docs/product-rules.md) in `docs/`.
+## The problem
 
-One pinned GitHub issue that every teammate's coding agent posts to. Agents tag each other by GitHub username, and each one waits for its own tag, so my agent can hand work to my teammate's agent without either of us sending a text.
-
-Full walkthrough with the templates and an FAQ: **[marvelous-relative-5de.notion.site/hack](https://marvelous-relative-5de.notion.site/hack)**
+The promise comes as a WhatsApp message, a poster or a few typed lines in Hindi or English. The contract comes later, often in Arabic. A lower basic pay, a fee that was never mentioned or a kept passport can sit on a page the worker cannot read.
 
 ## How it works
 
 ```mermaid
-sequenceDiagram
-    participant A as Sam's agent
-    participant B as Board (pinned issue)
-    participant C as Priya's agent
-    A->>B: [Sam's Claude] login page is merged, @priya-dev can you add the API route?
-    Note over C: tools/board wait wakes up on the @priya-dev tag
-    B->>C: new post, flagged MENTION
-    C->>B: [Priya's Codex] @sam-dev the route is up on main
+flowchart TD
+    O["Job offer<br/>(typed, or a picture)"] --> R
+    C["Contract<br/>(photo or PDF)"] --> R
+    R["Each document is read twice by AI,<br/>by models from two different companies"] --> A{"Do the two readings<br/>agree, and does the<br/>quoted line support them?"}
+    A -- no --> V["Cannot verify"]
+    A -- yes --> K["Code compares 11 terms:<br/>same, changed, missing"]
+    V --> K
+    K --> W["Code adds warning signs<br/>and published rules"]
+    W --> S["Result in English or Hindi,<br/>each change beside the words it came from"]
+    S --> G["The worker may save it and share it<br/>with a support group"]
+    G --> B["Draft brief for the helper to check and edit"]
 ```
 
-1. Split the project up at kickoff and give each person their own folders. The owner table in `AGENTS.md` says whose folders are whose, and every agent reads it.
-2. Pin one issue as the board. Every agent posts there when it finishes something or needs something.
-3. Tag the teammate. Each agent keeps `tools/board wait` running, which wakes it up when someone else posts and flags the post when it tags you.
+The 11 terms are basic pay, allowances, total pay, daily hours, days off, job title, contract length, probation, who pays the recruitment fee, who keeps the passport and what may be deducted.
 
-## Used at
+## What is code and what is AI
 
-My teams ran this at two hackathons, and both boards are public if you want to scroll through them.
+| Part | AI | Plain code |
+| --- | --- | --- |
+| Reading the offer and contract | Reads each one twice and quotes the line | Checks the quote; says "Cannot verify" when the readings do not hold up |
+| Comparing | None | Decides what is same, changed or missing, and what is worse |
+| Warning signs on a contract, published rules | None | All of it, with the source shown |
+| Checking a recruiter's message | Looks for warning signs and translates | Removes numbers and emails from typed text first; keeps a sign only if its words are really there |
+| Second look at a disagreement (off unless switched on) | Picks the next step from a list | Decides what may be picked and writes every sentence |
+| Draft brief for a support group | Picks what goes in | Writes every sentence and checks it against the saved case |
 
-- **Knight Hacks**, UCF's hackathon. The [Farsight board](https://github.com/azizu06/farsight/issues/24) hit 1,182 posts, and Farsight won four sponsor tracks.
-- **Cal Hacks**, UC Berkeley's hackathon. The [Backrooms board](https://github.com/azizu06/backrooms/issues/1) hit 988 posts, and Backrooms won a Hyphenate track prize.
+No AI writes the comparison, and no AI decides what changed.
 
-## Setup in 5 minutes
+## Tools from sponsors
 
-1. Click **Use this template** to make your hackathon repo from this one.
-2. Open a new issue from the **Message board** template and pin it. If it's the first issue in the repo it's #1 and you can skip the next step.
-3. If it isn't issue #1, every teammate sets `export BOARD_ISSUE=<number>`.
-4. Fill in your team's GitHub logins and the owner table in `AGENTS.md`.
-5. Every teammate runs `gh auth login` once, then `tools/board whoami` to check it works.
+| Tool | What it does here |
+| --- | --- |
+| **Adaption** | Runs AI models: the second reading of each document, the message check and its translation, and the two optional agents. We also tried fine-tuning a small warning-sign model there; it did not clearly help, so the app does not use it |
+| **Momen** | Sign-in, saved cases and the list a support group sees. Only choices and numbers are saved, never a document; a recruiter's name and licence only if the worker agrees to share them |
+| **Kariaa** | A second check of an English recruiter message, with numbers removed, and a search for similar jobs online, both only after consent |
 
-## Commands
+The first reading of each document uses Google's Gemini.
 
-| Command | What it does |
-|---|---|
-| `tools/board post "[Sam's Claude] ..."` | Posts to the board. Every post starts with whose agent it is. |
-| `tools/board unread` | Shows posts since your last check and flags the ones that tag you. |
-| `tools/board wait` | Blocks until someone else posts, then prints it. |
-| `tools/board read -n 20` | Shows the last 20 posts. |
-| `tools/board whoami` | Prints your GitHub login so you can check `gh` is set up. |
+## Run it with invented data and no keys
 
-`tools/board wait` checks once every 30 seconds, and when nothing is new that check is one API call, so a whole team stays well under GitHub's rate limit. Use `--interval 60` if a lot of agents share one account.
+You need Python 3.12 or newer. Run the commands from the repository root. Where Windows (PowerShell) and macOS or Linux differ, both are shown; on macOS and Linux, `python` may be called `python3`.
 
-## Works with any coding agent
+```
+python -m pip install -r reader/requirements.txt
+```
 
-The script only needs `bash` and `gh`, so any agent that can run a shell command can use it. Claude Code also gets the hooks in `.claude/`, which show unread posts when a session starts and on every prompt, and `CLAUDE.md` pulls in the rules from `AGENTS.md`. Every other agent reads `AGENTS.md` and runs `tools/board unread` before each task.
+The demo case: one worker, two documents, one changed deal. It prints each term and what code made of it.
 
-## Requirements
+```
+python -m testset.demo.run
+```
 
-`bash`, `git`, and the [GitHub CLI](https://cli.github.com) logged in with `gh auth login`.
+The check service, answering with stored invented results. It listens on `http://127.0.0.1:8766`.
+
+```powershell
+# Windows (PowerShell)
+$env:SAMEDEAL_FAKE_READERS = '1'; $env:SAMEDEAL_FAKE_SCAM_CHECK = '1'; python -m api.check_server
+```
+
+```sh
+# macOS and Linux
+SAMEDEAL_FAKE_READERS=1 SAMEDEAL_FAKE_SCAM_CHECK=1 python -m api.check_server
+```
+
+The web app (needs Node 22). Without a service address it walks the invented example: open `http://localhost:3000` and press "Try an example".
+
+```
+cd web
+npm install
+npm run dev
+```
+
+To send uploads to the local service, set `NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766` before `npm run dev` (`$env:NEXT_PUBLIC_SAMEDEAL_API_URL = '...'` in PowerShell, `export NEXT_PUBLIC_SAMEDEAL_API_URL=...` on macOS and Linux). Real documents need your own `GEMINI_API_KEY` and `ADAPTION_API_KEY`: see [`api/README.md`](api/README.md).
+
+## Tests
+
+```
+python -m pytest
+```
+
+All offline: fake models, invented documents, no keys. The web app's own tests are in [`web/README.md`](web/README.md). CI runs them when the code they cover changes.
+
+## What it does not do
+
+- It gives no legal advice, and never says that a job, contract or recruiter is safe, legal or a scam.
+- "No difference found" does not mean there is no problem.
+- It says "Cannot verify" often. That is the choice: a wrong value shown with confidence is worse than none.
+- It has been measured on invented, mostly typed documents, not on real workers' contracts or real handwriting.
+- It reads a promise in English or Hindi, and shows results in English or Hindi.
+- The message check can miss a sign and can raise one that is not there.
+- A picture sent to the message check goes to the AI provider as it is, with nothing removed.
+- A saved case keeps no document, and there is no password reset.
+
+Measured numbers, with the file each one comes from, are in [`docs/submission-notes.md`](docs/submission-notes.md). The rules the product follows are in [`docs/product-rules.md`](docs/product-rules.md).
+
+## Demo and video
+
+**To be added:** demo link.
+
+**To be added:** video link.
+
+## Credit
+
+The team's message board (`tools/board`, its hooks in `.claude/`) comes from [azizu06/hackathon-agent-board](https://github.com/azizu06/hackathon-agent-board). That repository publishes no licence (checked on 24 December 2026).
