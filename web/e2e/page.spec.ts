@@ -44,80 +44,125 @@ test.describe("with motion", () => {
     await page.addInitScript(drawNothing);
   });
 
-  test("a link lands on the papers, they are read line by line, and stay read", async ({ page }) => {
+  /** To a share of the reading: while the papers stay in place, or as they pass by on a phone. */
+  const readTo = (page: Page, share: number) =>
+    page.locator("#what-we-check").evaluate((track, share) => {
+      const stay = track.getBoundingClientRect().height - track.firstElementChild!.getBoundingClientRect().height;
+      const rows = [...track.querySelectorAll("[data-paper=offer] [data-term]")].map((e) => e.getBoundingClientRect().top);
+      const from = track.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(track).scrollMarginTop) || 0);
+      window.scrollTo({ top: from + share * (stay > 2 ? stay : rows[rows.length - 1] - rows[0]), behavior: "instant" });
+    }, share);
+  const litIs = (page: Page, test: (n: number) => boolean) => expect.poll(async () => test(await lit(page)), { timeout: 30_000 }).toBe(true);
+  /** The number of lines that are lit once it no longer changes. */
+  const settled = async (page: Page) => {
+    let before = -1;
+    await expect.poll(async () => { const same = before === (before = await lit(page)); return same; }, { intervals: [400], timeout: 30_000 }).toBe(true);
+    return before;
+  };
+
+  test("a link lands where the reading starts, and nothing is read until one scrolls", async ({ page }) => {
     await page.goto("/#what-we-check");
     await ready(page);
     await expect(page.getByRole("heading", { name: "What we check" })).toBeInViewport();
-    // Some and not all of them at one and the same moment.
-    await page.waitForFunction((all) => {
-      const n = document.querySelectorAll("[data-term][data-lit]").length;
-      return n > 0 && n < all;
-    }, lines, { timeout: 30_000 });
-    await expect(page.locator("[data-read]")).toHaveCount(1, { timeout: 40_000 });
+    await page.waitForTimeout(2_000);
+    expect(await lit(page)).toBe(0);
+  });
+
+  test("the reading follows the scroll: it stops half-way, goes back, and is whole at the end", async ({ page }) => {
+    await page.goto("/#what-we-check");
+    await ready(page);
+    await readTo(page, 0.6);
+    await litIs(page, (n) => n > 0);
+    const half = await settled(page);
+    expect(half).toBeLessThan(lines);
+    // Nobody scrolls: nothing goes on by itself.
+    await page.waitForTimeout(1_500);
+    expect(await lit(page)).toBe(half);
+    await expect(page.locator("[data-read]")).toHaveCount(0);
+
+    await readTo(page, 0.25);
+    await litIs(page, (n) => n > 0 && n < half);
+    await readTo(page, 0);
+    await litIs(page, (n) => n === 0);
+
+    await readTo(page, 0.95);
+    if (page.viewportSize()!.width <= 1024) await readTo(page, 1.1);
+    await expect(page.locator("[data-read]")).toHaveCount(1);
     expect(await lit(page)).toBe(lines);
     await marked(page, "contract", "basic_pay", true);
     await marked(page, "contract", "daily_hours", false);
-    await jump(page, "#support-groups");
-    await page.waitForTimeout(300);
-    await jump(page, "#what-we-check");
-    expect(await lit(page)).toBe(lines);
+    // Still in the window, whole.
+    await expect(page.locator('[data-paper="contract"]')).toBeInViewport({ ratio: 0.5 });
   });
 
-  test("papers left half read are finished", async ({ page }) => {
+  test("flicked past, every line is finished at once and stays so", async ({ page }) => {
     await page.goto("/#what-we-check");
     await ready(page);
-    await expect.poll(() => lit(page), { timeout: 30_000 }).toBeGreaterThan(0);
-    await jump(page, "footer");
+    await readTo(page, 0.3);
+    await litIs(page, (n) => n > 0);
+    // Counted in the page, a few frames after the flick.
+    const after = await page.evaluate(async () => {
+      const groups = document.querySelector("#support-groups")!;
+      window.scrollTo({ top: groups.getBoundingClientRect().top + scrollY, behavior: "instant" });
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+      return document.querySelectorAll("[data-term][data-lit]").length;
+    });
+    expect(after).toBe(lines);
     await expect(page.locator("[data-read]")).toHaveCount(1);
-    expect(await lit(page)).toBe(lines);
   });
 
-  test("papers passed unseen wait, and are read when the reader comes up to them", async ({ page }) => {
+  test("a link past the papers finds them finished, and scrolling back up un-reads them", async ({ page }) => {
     await page.goto("/#support-groups");
     await ready(page);
-    await jump(page, "footer");
-    await page.waitForTimeout(500);
-    expect(await lit(page)).toBe(0);
-    await jump(page, "#what-we-check");
-    await expect(page.locator("[data-read]")).toHaveCount(1, { timeout: 60_000 });
+    await litIs(page, (n) => n === lines);
+    await readTo(page, 0.5);
+    await litIs(page, (n) => n > 0 && n < lines);
   });
 
-  test("the last lines are still read one by one when the fox has left a small window", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 600 });
+  test("in a low window the papers are not held, and are read all the same", async ({ page }) => {
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 600 });
     await page.goto("/#what-we-check");
     await ready(page);
-    await expect.poll(() => lit(page), { timeout: 30_000 }).toBeGreaterThan(0);
-    // The top of the papers at the top of the window: the fox is above it.
-    await page.locator("[data-paper]").first().evaluate((e) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY, behavior: "instant" }));
-    await page.waitForTimeout(150);
-    expect(await lit(page)).toBeLessThan(lines);
-    await expect(page.locator("[data-read]")).toHaveCount(1, { timeout: 40_000 });
+    const [track, screen] = await page.locator("#what-we-check").evaluate((e) => [e.getBoundingClientRect().height, e.firstElementChild!.getBoundingClientRect().height]);
+    expect(Math.abs(track - screen)).toBeLessThan(2);
+    await page.waitForTimeout(1_000);
+    expect(await lit(page)).toBe(0);
+    await readTo(page, 0.5);
+    await litIs(page, (n) => n > 0 && n < lines);
+    await readTo(page, 1.2);
+    await litIs(page, (n) => n === lines);
   });
 
-  test("the case is handed over once", async ({ page }) => {
+  test("the case is handed over once, and not behind the reader's back", async ({ page }) => {
     await page.goto("/");
     await ready(page);
     const picture = page.locator("[data-play]"), card = page.locator("#support-groups ul").last();
+    const there = () => card.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).isIdentity);
     await expect(picture).toHaveAttribute("data-play", "wait");
     // On a phone this link is behind the menu.
     await page.locator("a[href='#support-groups']").first().evaluate((link: HTMLElement) => link.click());
     await expect(picture).toHaveAttribute("data-play", "on", { timeout: 15_000 });
-    await expect.poll(() => card.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).isIdentity), { timeout: 15_000 }).toBe(true);
+    // Left while the card is still on its way: it is there, and nothing moves any more.
     await jump(page, "footer");
+    await expect(picture).toHaveAttribute("data-play", "done");
+    expect(await there()).toBe(true);
+    expect(await page.locator("#support-groups").evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
     await jump(page, "#support-groups");
-    await expect(picture).toHaveAttribute("data-play", "on");
+    await expect(picture).toHaveAttribute("data-play", "done");
+    expect(await there()).toBe(true);
   });
 
-  test("changing the language while the papers are read changes the words and keeps the marks", async ({ page }) => {
+  test("changing the language half-way changes the words and keeps the place", async ({ page }) => {
     await page.goto("/#what-we-check");
     await ready(page);
-    await expect.poll(() => lit(page), { timeout: 30_000 }).toBeGreaterThan(0);
-    const before = await lit(page);
+    await readTo(page, 0.5);
+    await litIs(page, (n) => n > 0);
     // The switch is in the bar, which has left the screen.
     await page.getByRole("button", { name: "हिन्दी" }).dispatchEvent("click");
     await expect(page.locator("#check-title")).toHaveText("हम क्या जाँचते हैं");
-    expect(await lit(page)).toBeGreaterThanOrEqual(before);
-    await expect(page.locator("[data-read]")).toHaveCount(1, { timeout: 40_000 });
+    const now = await settled(page);
+    expect(now).toBeGreaterThan(0);
+    expect(now).toBeLessThan(lines);
   });
 
   test("the last button works while the fox is there", async ({ page }) => {
@@ -161,6 +206,14 @@ test.describe("without motion or 3D", () => {
 
 test.describe("the ways around", () => {
   test.use({ reducedMotion: "reduce" });
+
+  test("the last screen has a way to the message check, before the button", async ({ page }) => {
+    await page.goto("/");
+    const links = page.locator("[aria-labelledby='finale-title'] a");
+    await expect(links).toHaveText(["Check it first.", "Try now"]);
+    await expect(links.first()).toHaveAttribute("href", "/message");
+    await expect(page.getByText("Got a message from a recruiter?")).toBeVisible();
+  });
 
   test("the footer leads to a message, a new check and logging in", async ({ page }) => {
     await page.goto("/");
