@@ -56,8 +56,9 @@
 }
 
 .message a {
-  /* A finger needs more than the height of the words. */
-  padding-block: 0.6em;
+  /* A finger needs more than the height of the words, but not the line above. */
+  display: inline-block;
+  padding-block: 0.35em;
   color: #ffffff;
   font-weight: 600;
   text-decoration: underline;
