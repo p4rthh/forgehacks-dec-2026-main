@@ -1,167 +1,223 @@
 "use client";
 
-import type { RowKind } from "@/copy";
-import type { CheckResult, ComparedFact, DocumentLanguage, Fact, FactValue, WarningSign } from "@/lib/api/types";
-import { formatValue, pageOfSource, signedPercent } from "./format";
+import type { CheckResult, DocumentLanguage, Fact, FactName, FactValue, FeeAmount } from "@/lib/api/types";
+import styles from "./comparison.module.css";
+import { formatValue, signedPercent } from "./format";
+import { ArrowIcon, ChevronIcon } from "./icons";
 import { useLanguage } from "./language";
-import { readingsDisagree, rowKind } from "./row-kind";
+import { readingsDisagree } from "./row-kind";
+import { StatusTag } from "./status-tag";
+import { groupedSigns, SignText, type Sign } from "./warning-signs";
+import { feeText, sideText, sortedTerms, STATUS_ORDER, type Term } from "./terms";
 
-const STATUS_ORDER = ["changed", "missing", "cannot_verify", "same"] as const;
-/** Within the changed rows, the ones that hurt the worker come first. */
-const KIND_ORDER: RowKind[] = ["worse", "undetermined", "better"];
-
-function rank(row: ComparedFact, kind: RowKind): number {
-  const within = KIND_ORDER.indexOf(kind);
-  return STATUS_ORDER.indexOf(row.status) * 10 + (within === -1 ? 0 : within);
-}
+type Languages = [promise: DocumentLanguage, contract: DocumentLanguage];
 
 /**
- * The counts and the fact cards, changed facts first. Used by the result and case screens.
- * `stored` is true for support-group cases, which keep no quotes and no reason for a failed reading.
+ * How many terms got each answer, then one row a term, changed ones first and the same ones folded away.
+ * Opening a row shows the words of both documents. A warning sign is one quiet line in the rows it was seen in,
+ * and is explained once, inside the first of them. Used by the result and the case screens.
+ * `stored` is true for saved cases, which keep no quotes and no reason for a failed reading.
  */
-export function Comparison({ result, stored = false }: { result: CheckResult; stored?: boolean }) {
+export function Comparison({
+  result,
+  stored = false,
+}: {
+  result: Pick<CheckResult, "facts" | "warnings" | "recruiter_facts"> & { documents?: CheckResult["documents"] };
+  stored?: boolean;
+}) {
   const { t } = useLanguage();
-  const rows = result.facts
-    .map((row) => ({ row, kind: rowKind(row, stored) }))
-    .sort((a, b) => rank(a.row, a.kind) - rank(b.row, b.kind));
+  const terms = sortedTerms(result, stored);
+  const signs = groupedSigns(result.warnings);
+  // A term that is the same but has a sign stays in sight.
+  const isFolded = ({ row }: Term) => row.status === "same" && !signs.some((sign) => sign.facts.includes(row.fact));
+  const same = terms.filter(isFolded);
+  /** The term whose row explains the sign: the first one on the screen. */
+  const homeOf = (sign: Sign) => terms.find(({ row }) => sign.facts.includes(row.fact))?.row.fact;
+  const languages: Languages = [result.documents?.promise.language ?? "en", result.documents?.contract.language ?? "en"];
+  const rows = (list: Term[]) =>
+    list.map((term) => (
+      <Row
+        key={term.row.fact}
+        term={term}
+        stored={stored}
+        languages={languages}
+        signs={signs
+          .filter((sign) => sign.facts.includes(term.row.fact))
+          .map((sign) => ({ sign, home: homeOf(sign) ?? term.row.fact }))}
+      />
+    ));
 
   return (
-    <>
-      <ul className="counts">
+    <div className={styles.comparison}>
+      <ul className={styles.counts}>
         {STATUS_ORDER.map((status) => (
-          <li key={status} className={`count status-${status}`}>
-            <strong>{result.facts.filter((f) => f.status === status).length}</strong> {t.result.status[status]}
+          <li key={status} data-count={status}>
+            <StatusTag status={status}>
+              <strong>{terms.filter(({ row }) => row.status === status).length}</strong> {t.result.status[status]}
+            </StatusTag>
           </li>
         ))}
       </ul>
-      <ol className="facts">
-        {rows.map(({ row, kind }) => (
-          <FactCard
-            key={row.fact}
-            row={row}
-            kind={kind}
-            stored={stored}
-            languages={[result.documents.promise.language, result.documents.contract.language]}
-            warnings={result.warnings.filter((w) => w.fact === row.fact)}
-          />
-        ))}
-      </ol>
-    </>
+      {/* On a wide screen. Every value also carries its own name for a screen reader. */}
+      <div className={styles.headings} aria-hidden="true">
+        <span>{t.result.promised}</span>
+        <span>{t.result.contract}</span>
+      </div>
+      <ol className={styles.rows}>{rows(terms.filter((term) => !isFolded(term)))}</ol>
+      {same.length > 0 && (
+        <details className={styles.same}>
+          <summary className={styles.sameTitle}>
+            {t.result.sameCount(same.length)}
+            <ChevronIcon />
+          </summary>
+          <ol className={styles.rows}>{rows(same)}</ol>
+        </details>
+      )}
+    </div>
   );
 }
 
-function FactCard({
-  row,
-  kind,
+function Row({
+  term: { row, kind, fee },
   stored,
-  languages: [promiseLang, contractLang],
-  warnings,
+  languages,
+  signs,
 }: {
-  row: ComparedFact;
-  kind: RowKind;
+  term: Term;
   stored: boolean;
-  languages: [DocumentLanguage, DocumentLanguage];
-  warnings: WarningSign[];
+  languages: Languages;
+  signs: { sign: Sign; home: FactName }[];
 }) {
   const { t } = useLanguage();
   const rounding = row.currency_rounding;
 
   return (
-    <li className={`card fact status-${row.status}`} data-fact={row.fact} data-status={row.status} data-kind={kind}>
-      <div className="fact-head">
-        <h2>{t.facts[row.fact]}</h2>
-        <span className="tag">{t.result.kind[kind]}</span>
-      </div>
-      <p className="explain">{t.result.explain[kind]}</p>
-      {rounding && (
-        <p className="note" data-rounding>
-          {t.result.rounding(
-            signedPercent(rounding.change_percent),
-            rounding.rate_date,
-            `${rounding.allowance_percent}%`,
+    <li data-fact={row.fact} data-status={row.status} data-kind={kind}>
+      <details className={styles.row}>
+        <summary className={styles.closed}>
+          <span className={styles.name}>
+            {t.facts[row.fact]}
+            {signs.map(({ sign }, index) => (
+              <span key={index} className={styles.signName} data-sign={sign.indicator}>
+                {t.warning.title}: {t.warning.indicator[sign.indicator].name}
+              </span>
+            ))}
+          </span>
+          {kind !== "neither" && (
+            <span className={styles.values}>
+              <ShortSide label={t.result.promised} fact={row.promise} fee={fee?.promise} />
+              <span className={styles.arrow}>
+                <ArrowIcon />
+              </span>
+              <ShortSide label={t.result.contract} fact={row.contract} fee={fee?.contract} marked={row.status === "changed"} />
+            </span>
           )}
-        </p>
-      )}
-      {kind !== "neither" && (
-        <div className="sides">
-          <Side label={t.result.promised} stored={stored} fact={row.promise} lang={promiseLang} />
-          <Side label={t.result.contract} stored={stored} fact={row.contract} lang={contractLang} />
+          <span className={styles.answer}>
+            <StatusTag status={row.status}>{t.result.kind[kind]}</StatusTag>
+          </span>
+          <span className={styles.chevron}>
+            <ChevronIcon />
+          </span>
+        </summary>
+        <div className={styles.open}>
+          <p>{t.result.explain[kind]}</p>
+          {rounding && (
+            <p className={styles.note} data-rounding>
+              {t.result.rounding(
+                signedPercent(rounding.change_percent),
+                rounding.rate_date,
+                `${rounding.allowance_percent}%`,
+              )}
+            </p>
+          )}
+          {kind !== "neither" && (
+            <div className={styles.sides}>
+              <Side label={t.result.promised} stored={stored} fact={row.promise} fee={fee?.promise} lang={languages[0]} />
+              <Side label={t.result.contract} stored={stored} fact={row.contract} fee={fee?.contract} lang={languages[1]} />
+            </div>
+          )}
+          {signs.map(({ sign, home }, index) =>
+            home === row.fact ? (
+              <SignText key={index} sign={sign} />
+            ) : (
+              <p key={index} className={styles.note}>
+                {t.warning.explainedUnder(t.warning.indicator[sign.indicator].name, t.facts[home])}
+              </p>
+            ),
+          )}
         </div>
-      )}
-      {warnings.map((warning, i) => (
-        <Warning key={i} warning={warning} />
-      ))}
+      </details>
     </li>
   );
 }
 
-function Side({ label, stored, fact, lang }: { label: string; stored: boolean; fact: Fact; lang: DocumentLanguage }) {
+/** One document's value in the closed row. */
+function ShortSide({ label, fact, fee, marked = false }: { label: string; fact: Fact; fee?: FeeAmount; marked?: boolean }) {
   const { t } = useLanguage();
-  const show = (value: FactValue) =>
-    value === null ? t.result.nothingFound : formatValue(t, fact.fact, value, fact.unit) || t.result.notRecorded;
+  return (
+    <span className={styles.value} data-read={fact.status === "read" || undefined}>
+      <span className="visually-hidden">{label}: </span>
+      <span className={marked ? styles.marked : undefined}>{sideText(t, fact, fee)}</span>
+      {fact.worked_out && <small className={styles.workedOut}>{t.result.workedOut}</small>}
+    </span>
+  );
+}
+
+/** One document in the opened row: its value, its exact words and the page. */
+function Side({
+  label,
+  stored,
+  fact,
+  fee,
+  lang,
+}: {
+  label: string;
+  stored: boolean;
+  fact: Fact;
+  fee?: FeeAmount;
+  lang: DocumentLanguage;
+}) {
+  const { t } = useLanguage();
+  const show = (value: FactValue, unit: string | null) =>
+    value === null ? t.result.nothingFound : formatValue(t, fact.fact, value, unit) || t.result.notRecorded;
+  const unverified = [fact, fee].filter((read) => read?.status === "cannot_verify") as Pick<Fact, "status" | "reading_a" | "reading_b" | "unit">[];
 
   return (
-    <div className="side" data-side-status={fact.status}>
+    <div className={styles.side} data-side-status={fact.status}>
       <h3>{label}</h3>
-      {fact.status === "read" && (
-        <p className="value">{formatValue(t, fact.fact, fact.value, fact.unit) || t.result.notRecorded}</p>
-      )}
-      {fact.status === "not_stated" && <p className="value muted">{t.result.notStated}</p>}
-      {fact.status === "cannot_verify" && (
-        <>
-          <p className="value">{t.result.status.cannot_verify}</p>
-          {readingsDisagree(fact) ? (
-            <p className="note">
-              {t.result.disagreeSide} {t.result.readingsDiffer(show(fact.reading_a), show(fact.reading_b))}{" "}
-              {t.result.clearerPhoto}
-            </p>
+      <p className={styles.sideValue}>{fact.status === "not_stated" && !feeText(t, fact, fee) ? t.result.notStated : sideText(t, fact, fee)}</p>
+      {fact.worked_out && <p className={styles.note}>{t.result.workedOutHelp}</p>}
+      {unverified.map((read, index) => (
+        <p key={index} className={styles.note}>
+          {readingsDisagree(read) ? (
+            <>
+              {t.result.disagreeSide} {t.result.readingsDiffer(show(read.reading_a, read.unit), show(read.reading_b, read.unit))}
+            </>
+          ) : stored ? (
+            t.result.notSavedSide
           ) : (
-            <p className="note">
-              {stored ? t.result.notSavedSide : t.result.unreadableSide} {t.result.clearerPhoto}
-            </p>
-          )}
-        </>
-      )}
-      {fact.source_text && (
-        <>
-          <blockquote lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-            {fact.source_text}
-          </blockquote>
-          {fact.page !== null && <p className="page">{t.result.page(fact.page)}</p>}
-        </>
-      )}
+            t.result.unreadableSide
+          )}{" "}
+          {t.result.clearerPhoto}
+        </p>
+      ))}
+      <Quote source={fact} lang={lang} />
+      {/* The amount of a fee is often printed on a line of its own. */}
+      {fee && fee.source_text !== fact.source_text && <Quote source={fee} lang={lang} />}
     </div>
   );
 }
 
-function Warning({ warning }: { warning: WarningSign }) {
+/** The exact words of a document and their page. */
+function Quote({ source, lang }: { source: Pick<Fact, "source_text" | "page">; lang: DocumentLanguage }) {
   const { t } = useLanguage();
-  // A warning with no indicator says nothing the worker can use.
-  if (!warning.indicator) return null;
-  const indicator = t.warning.indicator[warning.indicator];
-  const page = warning.source ? pageOfSource(warning.source.url) : null;
-
+  if (!source.source_text) return null;
   return (
-    <div className="warning" data-indicator={warning.indicator}>
-      <p className="warning-title">
-        {t.warning.title}: {indicator.name}
-      </p>
-      <p>{indicator.text}</p>
-      <p className="note">{t.warning.notProof}</p>
-      {warning.source && (
-        <div className="source">
-          <p>
-            {t.warning.ilo}. {t.warning.source}:{" "}
-            <a href={warning.source.url} target="_blank" rel="noreferrer">
-              {warning.source.title}
-            </a>
-            {page !== null && <> · {t.warning.page(page)}</>}
-          </p>
-          <blockquote lang="en" dir="ltr" aria-label={t.warning.quoteLabel}>
-            {warning.source.quote}
-          </blockquote>
-        </div>
-      )}
-    </div>
+    <>
+      <blockquote lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+        {source.source_text}
+      </blockquote>
+      {source.page !== null && <p className={styles.note}>{t.result.page(source.page)}</p>}
+    </>
   );
 }

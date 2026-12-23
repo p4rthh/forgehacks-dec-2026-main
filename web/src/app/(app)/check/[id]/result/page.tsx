@@ -1,32 +1,68 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { Comparison } from "@/components/comparison";
-import { NextSteps } from "@/components/next-steps";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
+import { NextSteps } from "@/components/next-steps";
+import { Screen } from "@/components/screen";
 import { useLoad } from "@/components/use-load";
-import { api } from "@/lib/api/client";
+import { api, serviceConnected } from "@/lib/api/client";
+import { clearDraft } from "@/lib/check-draft";
+import { BiggestChange } from "./biggest-change";
+import { KeepResult } from "./keep-result";
+import styles from "./result.module.css";
+import { SimilarJobs } from "./similar-jobs";
 
+/** Five bands: the biggest change, every term, keeping the result, similar jobs, what to do next. */
 export default function ResultPage() {
   const { t } = useLanguage();
+  const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const result = useLoad(id, () => api.getResult(id));
 
-  if (result.state === "loading") return <p className="muted">{t.loading}</p>;
-  if (result.state === "error") return <p className="error">{t.loadError}</p>;
+  // The waiting screen knows what to say about a check that failed or is no longer in this tab.
+  const failed = result.state === "error";
+  useEffect(() => {
+    if (failed) router.replace(`/check/${id}`);
+  }, [failed, id, router]);
 
+  if (result.state !== "ready") {
+    return (
+      <Screen ground="cobalt">
+        <p role="status">{t.loading}</p>
+      </Screen>
+    );
+  }
+  const { data } = result;
   return (
-    <div className="stack">
-      {result.data.invented && <InventedBanner />}
-      <h1>{t.result.title}</h1>
-      <Comparison result={result.data} />
-      <NextSteps />
-      <p className="footnote">{t.notAdvice}</p>
-      <Link className="button" href="/check">
-        {t.result.startOver}
-      </Link>
-    </div>
+    <>
+      <Screen ground="cobalt" className={styles.top}>
+        {data.invented && <InventedBanner />}
+        <h1 className={styles.title}>{t.result.title}</h1>
+        <BiggestChange result={data} />
+      </Screen>
+      <Screen className={styles.band}>
+        <h2>{t.result.everyTerm}</h2>
+        <p className={styles.help}>{t.result.everyTermHelp}</p>
+        <Comparison result={data} />
+      </Screen>
+      <Screen className={`${styles.band} ${styles.keepBand}`}>
+        <KeepResult result={data} path={`/check/${id}/result`} />
+      </Screen>
+      {serviceConnected && (
+        <Screen className={styles.band}>
+          <SimilarJobs result={data} />
+        </Screen>
+      )}
+      <Screen ground="night" className={`${styles.band} ${styles.last}`}>
+        <NextSteps />
+        <Link className={`button ${styles.startOver}`} href="/check" onClick={clearDraft}>
+          {t.result.startOver}
+        </Link>
+      </Screen>
+    </>
   );
 }

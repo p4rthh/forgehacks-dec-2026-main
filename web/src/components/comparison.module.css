@@ -1,0 +1,295 @@
+/* The rows of a comparison, on the result and the case screens. They follow the width of the column they stand in,
+   not of the window. */
+.comparison {
+  --name-size: 1.125rem;
+  --value-size: 1.25rem;
+  container-type: inline-size;
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.headings {
+  display: none;
+}
+
+.rows {
+  margin-top: var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-large);
+  background: var(--white);
+  color: var(--ink);
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--sky-line);
+}
+
+.closed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: 1.125rem 1.25rem;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color var(--quick) ease;
+}
+
+.closed::-webkit-details-marker,
+.sameTitle::-webkit-details-marker {
+  display: none;
+}
+
+.closed:focus-visible,
+.sameTitle:focus-visible {
+  outline-offset: -3px;
+}
+
+.closed:active {
+  background: var(--sky);
+}
+
+.name {
+  font-size: var(--name-size);
+  font-weight: 600;
+}
+
+/* One quiet line. The explanation is in the opened row. */
+.signName {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.chevron,
+.sameTitle svg {
+  transition: transform var(--quick) var(--ease-out);
+}
+
+.chevron {
+  grid-area: 1 / 2;
+}
+
+.chevron svg,
+.sameTitle svg {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--cobalt);
+}
+
+.row[open] .chevron,
+.same[open] > .sameTitle svg {
+  transform: rotate(180deg);
+}
+
+.values {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  font-size: var(--value-size);
+  line-height: 1.35;
+}
+
+.value {
+  color: var(--ink-soft);
+}
+
+.value[data-read] {
+  color: var(--ink);
+}
+
+/* The new value, as if gone over with a marker. */
+.marked {
+  padding: 0 0.2em;
+  margin: 0 -0.2em;
+  background: linear-gradient(transparent 58%, var(--amber) 58%, var(--amber) 94%, transparent 94%);
+  font-weight: 700;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.workedOut {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.arrow svg {
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--ink-soft);
+  transform: translateY(0.15em);
+}
+
+.answer {
+  grid-column: 1 / -1;
+}
+
+.open {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 1.25rem var(--space-5);
+}
+
+.row[open] > .open {
+  animation: show var(--quick) var(--ease-out);
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+  }
+}
+
+.sides {
+  display: grid;
+  gap: var(--space-4) var(--space-5);
+}
+
+.side {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+}
+
+.side h3 {
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.sideValue {
+  font-weight: 600;
+}
+
+.note {
+  max-width: 40em;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.same {
+  margin-top: var(--space-3);
+}
+
+.sameTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  min-height: var(--button-height);
+  list-style: none;
+  color: var(--color-link);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sameTitle svg {
+  color: inherit;
+}
+
+.same .rows {
+  margin-top: var(--space-1);
+}
+
+@container (min-width: 42rem) {
+  .sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Wide enough for one line a term: name, promised, contract, answer. */
+@container (min-width: 58rem) {
+  .closed {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) 13rem auto;
+    gap: var(--space-5);
+    min-height: 4.75rem;
+    padding: var(--space-3) var(--space-5);
+  }
+
+  .values {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .answer {
+    grid-column: 3;
+  }
+
+  .chevron {
+    grid-area: 1 / 4;
+  }
+
+  /* What the two columns are, once above all rows. */
+  .headings {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) minmax(0, 1fr) 13rem 1.5rem;
+    gap: var(--space-5);
+    margin-top: var(--space-5);
+    padding: 0 var(--space-5);
+    color: var(--color-muted);
+    font-size: var(--text-small);
+    font-weight: 600;
+  }
+
+  .headings > :first-child {
+    grid-column: 2;
+  }
+
+  /* Over the second value, past the arrow. */
+  .headings > :last-child {
+    padding-left: 1.7rem;
+  }
+
+  .headings + .rows {
+    margin-top: var(--space-2);
+  }
+
+  .open {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-2) var(--space-5) var(--space-6);
+  }
+
+  .open > * {
+    grid-column: 2;
+  }
+
+  .open > p:first-child {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    color: var(--ink-soft);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .closed:hover {
+    background: color-mix(in srgb, var(--sky) 45%, var(--white));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .sameTitle svg {
+    transition: none;
+  }
+
+  .row[open] > .open {
+    animation: none;
+  }
+}

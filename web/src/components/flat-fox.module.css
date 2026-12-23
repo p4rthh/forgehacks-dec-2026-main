@@ -1,0 +1,108 @@
+/* The fox reads the left paper, then the right one, and again. Slow the whole scene down or up with this one time. */
+.head,
+.pupils,
+.offer .light,
+.contract .light {
+  --round: 6s;
+  animation: var(--round) var(--ease-in-out) infinite;
+}
+
+.head {
+  transform-origin: 16px 28px;
+  animation-name: turn;
+}
+
+.pupils {
+  animation-name: look;
+}
+
+.light {
+  opacity: 0;
+  mix-blend-mode: multiply;
+}
+
+.offer .light {
+  animation-name: read-first;
+}
+
+.contract .light {
+  animation-name: read-second;
+}
+
+@keyframes turn {
+  0%,
+  42% {
+    transform: rotate(-4deg);
+  }
+  50%,
+  92% {
+    transform: rotate(4deg);
+  }
+  100% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes look {
+  0%,
+  42% {
+    transform: translate(-0.9px, 0.45px);
+  }
+  50%,
+  92% {
+    transform: translate(0.9px, 0.45px);
+  }
+  100% {
+    transform: translate(-0.9px, 0.45px);
+  }
+}
+
+@keyframes read-first {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  6% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  36% {
+    opacity: 1;
+    transform: translateY(12.2px);
+  }
+  42%,
+  100% {
+    opacity: 0;
+    transform: translateY(12.2px);
+  }
+}
+
+@keyframes read-second {
+  0%,
+  50% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  56% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  86% {
+    opacity: 1;
+    transform: translateY(12.2px);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateY(12.2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .head,
+  .pupils,
+  .offer .light,
+  .contract .light {
+    animation: none;
+  }
+}

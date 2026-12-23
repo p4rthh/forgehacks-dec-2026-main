@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Screen } from "@/components/screen";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { useLoad } from "@/components/use-load";
@@ -10,10 +11,11 @@ export default function CasesPage() {
   const { t } = useLanguage();
   const cases = useLoad("cases", () => api.listCases());
 
-  if (cases.state === "loading") return <p className="muted">{t.loading}</p>;
-  if (cases.state === "error") return <p className="error">{t.loadError}</p>;
+  if (cases.state === "loading") return <Screen><p className="muted">{t.loading}</p></Screen>;
+  if (cases.state === "error") return <Screen><p className="error">{t.loadError}</p></Screen>;
 
   return (
+    <Screen narrow>
     <div className="stack">
       {cases.data.some((c) => c.invented) && <InventedBanner />}
       <h1>{t.cases.title}</h1>
@@ -37,5 +39,6 @@ export default function CasesPage() {
         ))}
       </ul>
     </div>
+    </Screen>
   );
 }

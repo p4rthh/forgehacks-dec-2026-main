@@ -8,3 +8,4 @@ playwright-report/
 screens/
 .momen-test/
 .service-test/
+.next-preview/

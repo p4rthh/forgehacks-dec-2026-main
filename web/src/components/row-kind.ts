@@ -11,7 +11,7 @@ function cannotVerifyKind(row: ComparedFact, stored: boolean): RowKind {
 }
 
 /** Two readings that differ, including one that found nothing. */
-export function readingsDisagree(fact: Fact): boolean {
+export function readingsDisagree(fact: Pick<Fact, "reading_a" | "reading_b">): boolean {
   return fact.reading_a !== fact.reading_b;
 }
 
