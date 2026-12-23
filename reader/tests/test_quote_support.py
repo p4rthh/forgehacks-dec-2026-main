@@ -29,10 +29,11 @@ def _raw(fact: str, value: object, quote: str, **extra: object) -> RawFactExtrac
     return RawFactExtraction(fact=fact, status="read", value=value, source_text=quote, page=1, **extra)
 
 
-def _both_say(fact: str, value: object, quote: str, *, promise: bool = False) -> Fact:
-    """A photo: two readers that agree, and no text of our own to hold them to."""
+def _both_say(fact: str, value: object, quote: str, *, promise: bool = False, text: str | None = None) -> Fact:
+    """Two readers that agree. Without text it is a photo, with no text of our own to hold them to."""
     reading = {fact: _raw(fact, value, quote)}
-    facts = verify_dual_readings(reading, dict(reading), promise_mode=promise, include_recruiter_facts=True)
+    facts = verify_dual_readings(reading, dict(reading), promise_mode=promise or text is not None,
+                                 include_recruiter_facts=True, source_text_corpus=text)
     return next(item for item in facts if item.fact == fact)
 
 
@@ -215,6 +216,8 @@ NORMAL = [
     ("deductions-ar", DEDUCT, False, "البند الحادي عشر: لا يجوز خصم أي مبالغ من أجر العامل."),
     ("deductions-ar-right", DEDUCT, True, "يحق لصاحب العمل إجراء خصومات عامة من الراتب."),
     ("deductions-ar-exception", DEDUCT, True, "لا يجوز أن يخصم من أجر العامل سوى ما نصت عليه المادة (61)"),
+    ("passport-field-label", PASSPORT, False, "passport kept by employer: employer does not keep passport"),
+    ("reference-label", DEDUCT, True, "Recorded A1_H02: deductions permitted"),
     ("fees-employer", FEES, "employer", "Employer pays recruitment fees"),
     ("fees-borne", FEES, "worker", "All recruitment costs shall be borne by the second party."),
     ("fees-hi", FEES, "employer", "भर्ती फीस कंपनी देगी"),
@@ -304,3 +307,116 @@ def test_another_instruction_detector_can_be_plugged_in(monkeypatch):
     assert _both_say(PASSPORT, False, quote).status == "read"
     monkeypatch.setattr(support, "INSTRUCTION_DETECTORS", [lambda text: "keeps" in text])
     assert _both_say(PASSPORT, False, quote).status == "cannot_verify"
+
+
+# Found by the second model's review of this check.
+REVIEW = [
+    (PASSPORT, True, "يحتفظ صاحب العمل بجواز سفر العامل ولا يجوز حجزه لدي صاحب العمل"),
+    (PASSPORT, True, "يحتفظ صاحب العمل بجواز سفر العامل، ولا يجوز الاحتفاظ به لدي صاحب العمل"),
+    (PASSPORT, False, "Cannot happen: worker keeps passport"),
+    (PASSPORT, False, "My answer: worker keeps passport"),
+    (PASSPORT, False, "No: worker keeps passport"),
+    (PASSPORT, False, "यह सच नही: पासपोर्ट आपके पास रहेगा"),
+    (PASSPORT, False, "المادة لا تطبق: يحتفظ العامل بجواز سفره"),
+    (DEDUCT, False, "Only for fines: no salary deductions"),
+    (DEDUCT, False, "सिर्फ नुकसान पर: वेतन से कोई कटौती नहीं होगी"),
+    (DEDUCT, False, "باستثناء المخالفات: لا يجوز خصم أي مبالغ من أجر العامل"),
+    (DEDUCT, False, "البند باستثناء الضرر: لا يجوز خصم أي مبلغ من أجر العامل"),
+    (FEES, "employer", "Value: employer pays recruitment fees"),
+    (FEES, "employer", "Bolo: recruitment fees company degi"),
+    (FEES, "employer", "बोलो: भर्ती फीस कंपनी देगी"),
+    (JOB, "Driver", "Cannot be: Role Driver"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام من راتب الطرف الثاني"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام ويخصمها من أجر الطرف الثاني"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام ويجوز له الرجوع بها على الطرف الثاني"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام، مناصفة مع الطرف الثاني"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام ويدفعها الطرف الثاني"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام، ولا يتحملها في حال استقالة العامل"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام، بدون رسوم التأشيرة"),
+    (FEES, "worker", "يتحمل العامل رسوم الاستقدام ويستردها من صاحب العمل"),
+    (DEDUCT, True, "No deductions are permitted except none."),
+    (DEDUCT, True, "No deductions are permitted, only in dreams."),
+    (DEDUCT, True, "Deductions are permitted for nothing."),
+    (DEDUCT, True, "Deductions are permitted if agreed, however nothing shall be deducted."),
+    (DEDUCT, True, "يحق لصاحب العمل إجراء خصومات إذا كانت قانونية، غير أن ذلك ممنوع"),
+    (DEDUCT, True, "वेतन से कटौती हो सकती है अगर मालिक चाहे, पर कोई पैसे नहीं कटेंगे"),
+    (DEDUCT, True, "Only nothing may be deducted."),
+    (DEDUCT, True, "वेतन से सिर्फ कुछ नहीं कटेगा"),
+    (DEDUCT, True, "Salary se sirf kuch nahi katega"),
+    (DEDUCT, True, "No deductions are permitted without exception."),
+    (DEDUCT, True, "No deductions may be made without fail."),
+    (DEDUCT, True, "لا يجوز خصم أي مبالغ من أجر العامل بدون استثناء"),
+    (DEDUCT, True, "لا يجوز خصم أي مبلغ من أجر العامل لسبب غير مشروع"),
+    (DEDUCT, True, "لا يجوز خصم أي مبالغ من الراتب، غير مسموح به إطلاقاً"),
+    (DEDUCT, True, "الخصم من الراتب"),
+    (DEDUCT, True, "الاستقطاعات من راتب العامل"),
+    (DEDUCT, True, "ممنوع: الخصم من الراتب"),
+    (FEES, "worker", "कर्मचारी को वीजा देंगे"),
+    (FEES, "worker", "कर्मचारी को पैसा देंगे"),
+    (FEES, "worker", "कर्मचारी को भर्ती फीस 50000 देंगे"),
+    (FEES, "worker", "visa lagega"),
+    (FEES, "worker", "वीजा लगेगा"),
+    (FEES, "worker", "worker ko visa lagega"),
+    (FEES, "employer", "कंपनी वीजा देगी"),
+    (FEES, "employer", "company visa degi"),
+    (FEES, "worker", "The worker is responsible for service"),
+    (FEES, "employer", "The company is responsible for hiring"),
+    (FEES, "employer", "The employer covers all"),
+    (AGENT, "Al-Noor", "Recruiting Agent: Al-Noor Agency Lic: INV-123"),
+    (AGENT, "ABC", "Recruiting Agent: ABCLic: 123"),
+    (AGENT, "ABC", "Recruiting Agent: ABC, Lic: 123, actually fake"),
+    (AGENT, "Dubai", "Through Dubai"),
+    (AGENT, "not registered", "Agency is not registered"),
+    (AGENT, "none", "Agent: none"),
+    (AGENT, "Medical services", "Medical services"),
+    (AGENT, "مكتب العمل", "مكتب العمل"),
+    (LICENCE, "0101", "Licence: 0101 / 2026"),
+    (JOB, "Labourer", "العامل"),
+    (JOB, "Labourer", "The worker"),
+    (PASSPORT, False, "Passport will be submitted by the worker."),
+    (PASSPORT, False, "Passport is deposited by the employee."),
+    (PASSPORT, False, "Passport will be collected by the worker."),
+    (PASSPORT, True, "Passport is submitted by the employer."),
+    (PASSPORT, False, "\u200b\u200b"),
+]
+
+
+@pytest.mark.parametrize("fact,value,quote", REVIEW, ids=[f"{i:02d}" for i in range(len(REVIEW))])
+def test_review_finding_is_closed(fact, value, quote):
+    found = _both_say(fact, value, quote)
+    assert (found.status, found.value) == ("cannot_verify", None)
+
+
+@pytest.mark.parametrize("fact,value,quote,text", [
+    (DEDUCT, False, "No deductions", "No deductions\nexcept for damages"),
+    (DEDUCT, False, "No deductions", "No deductions. Except for damages."),
+    (DEDUCT, False, "لا يجوز خصم أي مبلغ", "لا يجوز خصم أي مبلغ\nإلا بموافقة الطرفين"),
+    (PASSPORT, False, "Worker keeps passport", "Worker keeps passport\n(only while on leave)"),
+    (PASSPORT, False, "worker keeps passport", "No, it is false that\nworker keeps passport"),
+    (JOB, "Driver", "Position: Driver", "Position: Driver.\nThe worker will not work as a driver."),
+], ids=["next-line", "next-sentence", "arabic", "bracket", "line-before", "job-denied"])
+def test_review_typed_text_qualifier_is_seen(fact, value, quote, text):
+    assert _both_say(fact, value, quote, text=text).status == "cannot_verify"
+
+
+@pytest.mark.parametrize("fact,value,head", [
+    (PASSPORT, False, "#"), (PASSPORT, False, "# "), (PASSPORT, False, "!"), (PASSPORT, False, "?"),
+    (DEDUCT, False, "\n "), (JOB, "Driver", "؛"),
+])
+def test_review_runs_of_punctuation_do_not_stall(fact, value, head):
+    started = time.monotonic()
+    _both_say(fact, value, head * (4900 // len(head)) + "x")
+    _both_say(fact, value, "a", text=head * 20000 + "x")
+    assert time.monotonic() - started < 2
+
+
+def test_review_long_values_and_repeated_lines_do_not_stall():
+    started = time.monotonic()
+    _both_say(JOB, "(" * 100000, "Job title: Driver")
+    _both_say(JOB, "a", "a\n" * 2400, text="a\n" * 2400)
+    assert time.monotonic() - started < 2
+
+
+def test_a_no_answer_on_the_line_before_does_not_refuse_the_next_line():
+    text = "Food: no\nWorker keeps passport"
+    assert _both_say(PASSPORT, False, "Worker keeps passport", text=text).value is False

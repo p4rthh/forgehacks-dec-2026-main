@@ -819,7 +819,7 @@ def _normalize_single_extraction(
         return _ground_extraction(raw, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
 
     refused = RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=written, page=raw.page)
-    if unusable_quote(raw.fact, written):
+    if not remove_invisible(written).strip() or unusable_quote(raw.fact, written):
         return refused
     # The checks read the quote without unseen characters; the worker sees it as written.
     checked = _ground_extraction(
