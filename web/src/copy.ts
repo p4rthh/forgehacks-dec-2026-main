@@ -34,6 +34,9 @@ export const ROW_KINDS = [
 ] as const;
 export type RowKind = (typeof ROW_KINDS)[number];
 
+/** The one sentence the wording rule allows here, as in api/scam_check.py. */
+const NO_SIGNS = "No signs found does not mean this job is genuine or safe.";
+
 const en = {
   appName: "SameDeal",
   languageLabel: "Language",
@@ -345,9 +348,8 @@ const en = {
       could_not_check: "We could not check this message fully",
     } satisfies Record<ScamCheckState, string>,
     /** The service sends these two in English. They are worded here for the other language. */
-    noSigns: "No signs found does not mean this job is genuine or safe.",
-    noSignsInTranslation:
-      "We spotted no signs in the translation, but parts may be missing. No signs found does not mean this job is genuine or safe.",
+    noSigns: NO_SIGNS,
+    noSignsInTranslation: `We spotted no signs in the translation, but parts may be missing. ${NO_SIGNS}`,
     privacy:
       "Removing phone numbers, emails and ID numbers does not remove names or every personal detail. Names may remain in text sent to Adaption and Kariaa. A picture is sent to Adaption as it is.",
     modelFailed: "This check was only partial: our AI model could not check this message.",
