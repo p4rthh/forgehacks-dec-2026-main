@@ -9,6 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import client from "../.momen-test/momen/client.js";
+import { answered, nothing, withheld } from "./momen-access-rules.mjs";
 
 const { createMomenClient } = client;
 const URL_ = process.env.NEXT_PUBLIC_MOMEN_GRAPHQL_URL;
@@ -60,67 +61,12 @@ function evidence({ status, body }) {
   return redact(`HTTP ${status}${why ? `; ${why}` : ""}${data ? `; data=${data}` : ""}`).slice(0, 180);
 }
 
-// The ways Momen says no. Any other error (a typo here, a crash there) is not a refusal.
-const DENIALS = new Set([
-  "TABLE_ACCESS",
-  "PERMISSION_ERROR",
-  "UNAUTHENTICATED",
-  "ACCOUNT_NOT_AUTHENTICATED",
-  "NORMAL_USER_BATCH_DELETE",
-  "ENTITY_DOES_NOT_EXIST",
-]);
-const denial = (error) =>
-  DENIALS.has(error.extensions?.classification) || /cannot be accessed|无访问权限/.test(error.message ?? "");
-
-function empty(value) {
-  // false and 0 are answers of "nothing happened"; true and any other number are not.
-  if (value === null || value === false || value === 0) return true;
-  if (typeof value !== "object") return false;
-  if (Array.isArray(value)) return value.length === 0;
-  if (value.affected_rows === 0) return true;
-  // A count of 0 is still a count: only a withheld one is a refusal.
-  if (Object.hasOwn(value, "aggregate")) return value.aggregate === null || value.aggregate.count === null;
-  // A refused *_by_pk lookup answers with the fields asked for, all null.
-  return Object.values(value).every((field) => field === null);
-}
-
-/** True when the reply handed over no row and changed no row. */
-function nothing({ status, body }) {
-  if (status === 401 || status === 403) return true;
-  if (status !== 200) return false;
-  const errors = body.errors ?? [];
-  if (!errors.every(denial)) return false;
-  if (!body.data) return errors.length > 0;
-  return Object.keys(body.data).length > 0 && Object.values(body.data).every(empty);
-}
-
-/**
- * True when a watch on the fees answered, and either refused or sent rows without this case.
- * Silence, a timeout or a socket error proves nothing.
- */
-function withheld(messages, id) {
-  const last = messages.at(-1);
-  if (last?.type === "error") {
-    const errors = [last.payload].flat();
-    return errors.every((error) => !!error && denial(error));
-  }
-  if (last?.type !== "next") return false;
-  const errors = last.payload?.errors ?? [];
-  if (!errors.every(denial)) return false;
-  const rows = last.payload?.data?.case_fact;
-  if (!Array.isArray(rows)) return !rows && errors.length > 0;
-  return rows.every((row) => Number.isFinite(Number(row?.saved_case_id)) && Number(row.saved_case_id) !== Number(id));
-}
-
 /** Expects Momen's schema not to offer this at all; `name` is what it must say it does not know. */
 async function absent(actor, what, token, query, name) {
   const reply = await gql(token, query);
   const error = reply.body.errors?.[0];
   note(error?.extensions?.classification === "ValidationError" && error.message.includes(name), actor, "raw", what, evidence(reply));
 }
-
-/** A real GraphQL answer, so that what is missing from it was withheld and not lost to a failure. */
-const answered = ({ status, body }) => status === 200 && !!body.data && (body.errors ?? []).every(denial);
 
 /** Expects the request to get nothing at all. */
 async function refused(actor, what, token, query, variables) {
@@ -158,8 +104,11 @@ function admin(query) {
   return JSON.parse(out.slice(out.indexOf("{")));
 }
 
-/** What a watch received, as text. `heard` is also given each message as it arrived. */
-function subscribe(token, query, ms = 8000, heard = []) {
+/**
+ * What a watch received, as text. `heard` is also given each message as it arrived. It stops at the first
+ * answer, unless `all` asks it to keep listening for the whole time.
+ */
+function subscribe(token, query, ms = 8000, heard = [], all = false) {
   return new Promise((resolve) => {
     const socket = new WebSocket(URL_.replace(/^http/, "ws").replace("graphql-v2", "graphql-subscription"), "graphql-transport-ws");
     const got = [];
@@ -181,7 +130,7 @@ function subscribe(token, query, ms = 8000, heard = []) {
       } else if (message.type !== "ping") {
         got.push(JSON.stringify(message));
         heard.push(message);
-        if (["next", "error", "complete"].includes(message.type)) done();
+        if (["error", "complete"].includes(message.type) || (message.type === "next" && !all)) done();
       }
     };
   });
@@ -280,11 +229,10 @@ async function noFees(who, token, id) {
     `mutation { update_case_fact(where: { saved_case_id: { _eq: ${id} } }, _set: { contract_fee_number: 1 }) { affected_rows } }`);
   await refused(who, "add a fee row", token, INSERT_FEE(id));
   const through = await gql(token, `{ saved_case(where: { id: { _eq: ${id} } }) { facts { ${FEE_COLUMNS} } } }`);
-  // A clear refusal, or a real answer that holds neither amount. An error or a timeout is neither.
-  note(nothing(through) || (answered(through) && !holdsFee(JSON.stringify(through.body.data))),
-    who, "raw", "read the fees through the case", evidence(through));
+  // No row at all: a leaked row fails whatever amount it holds. An error or a timeout is not a refusal.
+  note(nothing(through), who, "raw", "read the fees through the case", evidence(through));
   const heard = [];
-  const watched = await subscribe(token, `subscription { case_fact { saved_case_id contract_fee_number } }`, 5000, heard);
+  const watched = await subscribe(token, `subscription { case_fact { saved_case_id contract_fee_number } }`, 5000, heard, true);
   note(withheld(heard, id), who, "subscription", "watch the fees", watched.slice(0, 160) || "nothing received");
 }
 
