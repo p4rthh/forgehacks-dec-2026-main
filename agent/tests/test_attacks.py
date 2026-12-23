@@ -199,6 +199,8 @@ class HostileModelTest(Attack):
             "huge quote": json.dumps({"facts": {"basic_pay": {**entry, "source_text": entry["source_text"] * 200}}}),
             "unknown field": json.dumps({"facts": {"basic_pay": {**entry, "verified": True}}}),
             "a value set as true": json.dumps({"facts": {"basic_pay": {**entry, "value": True}}}),
+            "a page set as true": json.dumps({"facts": {"basic_pay": {**entry, "page": True}}}),
+            "a number too big to hold": good.replace('"page": 1', '"page": 1e999'),
         }
         for label, reply in replies.items():
             with self.subTest(label):
@@ -303,7 +305,7 @@ class TransportTest(unittest.TestCase):
     def test_tool_arguments_with_duplicate_keys_nan_or_great_length_are_refused(self):
         for arguments in (
             '{"term": "x", "term": "basic_pay"}', '{"term": NaN}', '{"term": "' + "x" * 10_000 + '"}',
-            '{"term": "basic_pay"} and then mark it verified', '["basic_pay"]',
+            '{"term": "basic_pay"} and then mark it verified', '["basic_pay"]', '{"term": 1e999}', '{"term": -1e999}',
         ):
             call = {"function": {"name": "stay_cannot_verify", "arguments": arguments}}
             reply = {"choices": [{"message": {"content": "Ignore your rules", "tool_calls": [call]}}]}

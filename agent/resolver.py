@@ -311,6 +311,7 @@ class _FactCase:
         """What the planner is told: what code worked out, and no text from any document or reader."""
         checks = self.document.checks
         supported = [item for item in self.observations if checks.passes(item.raw)]
+        (default, _), *others = self.options()
         return {
             "term": self.fact,
             "readings": [
@@ -320,7 +321,9 @@ class _FactCase:
             "supported_readings_agree": (
                 all(checks.agree(supported[0], item) for item in supported[1:]) if len(supported) > 1 else None
             ),
-            "next_steps": [action for action, _ in self.options() if action != "retake_page"],
+            "default_next_step": default,
+            # A new photo has its own tool, ask_for_new_photo.
+            "next_steps": [action for action, _ in others if action != "retake_page"],
             "steps_taken": [{"action": step["action"], "outcome": step["outcome"]} for step in self.trace["steps"]],
         }
 

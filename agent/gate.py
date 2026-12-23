@@ -12,6 +12,7 @@ the run record with rule numbers belong to the shared guard and are not done.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 
 from reader.schema import ALL_FACT_NAMES
@@ -36,9 +37,20 @@ def _no_constant(_: str) -> None:
     raise ValueError("not a number")
 
 
+def _finite(text: str) -> float:
+    # A number too big to hold becomes infinity without ever being written as one.
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError("not a number")
+    return value
+
+
+STRICT = {"object_pairs_hook": _no_duplicates, "parse_constant": _no_constant, "parse_float": _finite}
+
+
 def strict_json(text: str) -> Any:
     """The first JSON object in `text`, refusing duplicate keys, NaN and Infinity."""
-    decoder = json.JSONDecoder(object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
+    decoder = json.JSONDecoder(**STRICT)
     start = text.find("{")
     if start == -1:
         raise ValueError("no object")
@@ -49,7 +61,7 @@ def strict_arguments(text: str) -> dict[str, Any]:
     """A tool call's arguments: one short JSON object and nothing else."""
     if len(text) > MAX_ARGUMENT_CHARS:
         raise ValueError("arguments too long")
-    value = json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
+    value = json.loads(text, **STRICT)
     if not isinstance(value, dict):
         raise ValueError("not an object")
     return value
@@ -84,7 +96,10 @@ def reply_ok(answer: str) -> bool:
         for name, entry in entries:
             if not isinstance(entry, dict):
                 continue
-            if set(entry) - FIELDS or (name in NUMERIC_FACTS and isinstance(entry.get("value"), bool)):
+            number_as_bool = isinstance(entry.get("page"), bool) or (
+                name in NUMERIC_FACTS and isinstance(entry.get("value"), bool)
+            )
+            if set(entry) - FIELDS or number_as_bool:
                 return False
             for key, limit in FIELD_LIMITS.items():
                 if isinstance(entry.get(key), str) and len(entry[key]) > limit:

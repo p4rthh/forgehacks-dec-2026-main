@@ -20,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from agent import config
 from agent.rules import Checks, Observation
 from reader.schema import FACT_NAMES, RawFactExtraction
 
@@ -46,7 +47,7 @@ FACTS: dict[str, tuple[str, str, str, str]] = {
         "सब कुछ मिलाकर मेरा हर महीने का कुल वेतन कितना है, और किस मुद्रा में?",  # REVIEW
     ),
     "daily_hours": (
-        "hours of work a day", "रोज़ के घंटे",  # REVIEW
+        "hours of work a day", "रोज़ के काम के घंटे",  # REVIEW
         "How many hours will I work each day, and on how many days each week?",
         "मुझे रोज़ कितने घंटे और हफ़्ते में कितने दिन काम करना होगा?",  # REVIEW
     ),
@@ -104,19 +105,19 @@ SENTENCES: dict[str, tuple[str, str]] = {
         "We could not confirm “{label}”. Check it yourself on page {page} of the {document}, counting "
         "from the first page you sent, or ask someone you trust to read it with you.",
         "“{label}” की पुष्टि नहीं हो सकी। {document} के पेज {page} पर इसे खुद जाँचें "  # REVIEW
-        "(पन्ने आपके भेजे पहले पन्ने से गिनें), या किसी भरोसेमंद व्यक्ति के साथ बैठकर पढ़ें।",  # REVIEW
+        "(पन्ने आपके भेजे पहले पन्ने से गिनें), या किसी भरोसेमंद व्यक्ति से कहें कि वे आपके साथ इसे पढ़ें।",  # REVIEW
     ),
     "ask_question": (
         "We could not confirm “{label}” in the {document}. Ask the recruiter or employer: "
         "“{question}” Ask for the answer in writing.",
         "{document} में “{label}” की पुष्टि नहीं हो सकी। भर्ती एजेंट या नियोक्ता से पूछें: "  # REVIEW
-        "“{question}” जवाब लिखकर माँगें।",  # REVIEW
+        "“{question}” लिखित जवाब माँगें।",  # REVIEW
     ),
     "check_document": (
         "We could not confirm “{label}”. Check the {document} yourself, "
         "or ask someone you trust to read it with you.",
         "“{label}” की पुष्टि नहीं हो सकी। {document} को खुद जाँचें, "  # REVIEW
-        "या किसी भरोसेमंद व्यक्ति के साथ बैठकर पढ़ें।",  # REVIEW
+        "या किसी भरोसेमंद व्यक्ति से कहें कि वे आपके साथ इसे पढ़ें।",  # REVIEW
     ),
 }
 
@@ -164,7 +165,7 @@ def evidenced_page(readings: list[Seen], page_count: int) -> int | None:
     page = pages.pop()
     here = [item for item in found if item.page == page]
     # A section's page is set by code. A whole-page reader only says which page it was.
-    if any(item.view == "crop" for item in here) or len({item.company for item in here}) >= 2:
+    if any(item.view == "crop" for item in here) or len({item.company for item in here} - {None}) >= 2:
         return page
     return None
 
@@ -213,7 +214,7 @@ def observations_of(source: Any, fact: str) -> list[Observation]:
         return []
     return [
         Observation(
-            slot, str(source.reading.get(key) or slot), "page",
+            slot, config.company_of(str(source.reading.get(key) or "").partition(":")[2]), "page",
             source.raw[mode].get(fact) or RawFactExtraction(fact=fact, status="not_stated"),
         )
         for slot, mode, key in (("first", "direct_original", "model_a"), ("second", "via_english", "model_b"))

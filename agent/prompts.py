@@ -38,7 +38,7 @@ So:
 - ask_for_new_photo when a new photo of the page would help. It is offered only where it can.
 - stay_cannot_verify when nothing more is likely to help. Saying "cannot verify" is a good answer.
 
-When you use stay_cannot_verify you may give next_step, what the worker is told to do. Choose it from that term's "next_steps", or leave it out to use the first one."""
+Each term has a "default_next_step", what the worker is told to do. Leave next_step out of stay_cannot_verify to keep it, or give one of that term's "next_steps" instead. A new photo is asked for with ask_for_new_photo."""
 
 
 def planner_user(payload: dict[str, Any]) -> str:

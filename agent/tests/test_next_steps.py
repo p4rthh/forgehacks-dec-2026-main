@@ -47,6 +47,34 @@ class NormalCaseTest(unittest.TestCase):
         _, step = self.one([raw(value=1500, page=2)], [raw()], pages=3)
         self.assertEqual((step["action"], step["page"]), ("ask_question", None))
 
+    def test_two_models_of_one_company_or_of_no_known_one_do_not_evidence_a_page(self):
+        for models in (("gemini:gemini-3.5-flash-lite", "gemini:gemini-3.8-flash"),
+                       ("gemini:gemini-3.5-flash-lite", "x:mystery"), ("", "")):
+            with self.subTest(models):
+                source = document([raw(value=1500, page=2)], [raw(value=1700, page=2)], pages=3,
+                                  model_a=models[0], model_b=models[1])
+                source.contents, source.extension = b"x", ".png"
+                step = step_for(next_steps.build([source], [source.reading]))
+                self.assertIsNone(step["page"])
+
+    def test_the_planner_is_told_the_default_even_when_it_is_a_new_photo(self):
+        _, _, _, _, planner = check([unsure()], [unsure()])
+        term = next(case for case in json.loads(planner.questions[0])["open_terms"] if case["term"] == "basic_pay")
+        self.assertEqual((term["default_next_step"], term["next_steps"]), ("retake_page", ["ask_question"]))
+
+    def test_a_finished_fact_takes_no_later_reading_so_its_trace_and_step_agree(self):
+        planner = Fake(steps=[[
+            ("ask_for_new_photo", {"term": "basic_pay"}),
+            ("reread_line", {"term": "allowances", "reader": "second"}),
+        ]])
+        second = Fake(answer(raw(value=1500), raw("allowances", 100)))
+        _, _, trace, steps, _ = check(
+            [unsure(), raw("allowances", 100)], [unsure(), raw("allowances", 200)], planner, second=second,
+        )
+        self.assertEqual(len(second.calls), 1)
+        done = next(item for item in trace if item["fact"] == "basic_pay" and item["document"] == "contract")
+        self.assertEqual((done["new_photo_page"], step_for(steps)["action"]), (1, "retake_page"))
+
     def test_terms_about_conduct_get_a_question_first(self):
         first = [raw("passport_kept_by_employer", True, None, PASSPORT)]
         second = [raw("passport_kept_by_employer", False, None, "The worker keeps the passport")]

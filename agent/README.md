@@ -15,7 +15,7 @@ A planner model is asked about every open fact of a document. It is not shown th
 | `reread_line` | One reader reads larger, higher-resolution sections of every page again, for the disputed facts only. Each reader does this once; its answer counts for every open fact |
 | `try_another_model` | A third model, from a company neither reader belongs to, reads the document |
 | `ask_for_new_photo` | Ends with a request for a new photo of the page code has evidence for. Offered only for facts where that fits |
-| `stay_cannot_verify` | Ends. The fact stays "Cannot verify". It may name one of the next steps code allows for that fact |
+| `stay_cannot_verify` | Ends. The fact stays "Cannot verify". It may name one of the next steps code allows for that fact, other than a new photo |
 
 ## The next step
 
@@ -30,7 +30,7 @@ A planner model is asked about every open fact of a document. It is not shown th
 | No page evidenced, or a typed message | `ask_question` | `check_document` |
 | What each reader said is not known (cached readings) | `check_document` | `ask_question` |
 
-A page is evidenced when the document has one page, or all readings that found the term give the same page and either two companies give it or a second look at single pages found it there. The sentence says to count from the first page sent, because a printed page number is often different.
+A page is evidenced when some reader found the term and either the document has one page, or every reading that gives a page gives the same one and either two companies give it or a second look at single pages found something there. The sentence says to count from the first page sent, because a printed page number is often different.
 
 It never says a photo is blurred and never names a line: every page the agent sees has passed the photo check, and there are no text positions.
 
@@ -54,7 +54,7 @@ Set in `config.py`: 4 rounds (so 4 steps per fact), 24 steps per document, 40 mo
 
 After 3 refused steps in one check the planner is dropped and code finishes. A step is refused when the tool is not offered, an argument is missing, extra or not one of the values offered, the term is not open, or a second call is made for one term.
 
-A reply from a reading model is thrown away whole when it is too long, is not strict JSON (duplicate keys, NaN, Infinity) or has unknown fields, over-long text or `true` for a number. Nothing more is then settled in that document, because the thrown-away reply might have held the answer that objects.
+A reply from a reading model is thrown away whole when it is over 50,000 characters, its first JSON object does not parse or has duplicate keys, NaN or an infinite number, or a fact's entry has an unknown field, an over-long value, unit or quote, or `true` for a number or page. Anything outside that object and those entries is never read. Nothing more is then settled in that document, because the thrown-away reply might have held the answer that objects.
 
 ## In the response
 
