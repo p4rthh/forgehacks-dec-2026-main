@@ -1,5 +1,5 @@
-// Draft briefs about a case, for a support group. case_agent/ writes them and nothing connects it to
-// this site yet, so only the invented demo cases have one (scripts/build-brief-samples.py).
+// Draft briefs about a case, for a support group; case_agent/ writes them. A saved case asks the check
+// service for one (service.ts). The invented demo cases keep a stored sample (scripts/build-brief-samples.py).
 import samples from "./sample-briefs.json";
 
 export interface Brief {

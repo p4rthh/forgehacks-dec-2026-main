@@ -103,7 +103,11 @@ export async function loadShared(): Promise<SharedView[]> {
   );
 }
 
-export type OpenedCase = { as: "worker"; view: CaseView } | { as: "support"; view: SharedView } | null;
+export type OpenedCase =
+  | { as: "worker"; view: CaseView }
+  // `related` are the other shared cases that may name the same recruiter, for the brief.
+  | { as: "support"; view: SharedView; related: SharedView[] }
+  | null;
 
 /** A shared case for the support group; otherwise the person's own. Null when it is not theirs to see. */
 export async function loadCase(id: string): Promise<OpenedCase> {
@@ -117,7 +121,10 @@ export async function loadCase(id: string): Promise<OpenedCase> {
     if (own.status === "rejected") throw own.reason;
     if (shared.status === "rejected") throw shared.reason;
     const view = shared.value.find((c) => c.id === id);
-    if (view) return { as: "support", view };
+    if (view) {
+      const related = shared.value.filter((c) => view.matches.some((m) => m.id === c.id));
+      return { as: "support", view, related };
+    }
   }
   if (!momen || !/^\d{1,15}$/.test(id)) return null;
   const mine = await momen.getCase(Number(id));

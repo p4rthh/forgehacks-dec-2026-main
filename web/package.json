@@ -16,7 +16,7 @@
     "error-codes:check": "node scripts/check-error-codes.mjs",
     "test:momen": "tsc -p tsconfig.momen-test.json && node --test .momen-test/momen/momen.test.js",
     "service-replies": "python3 scripts/build-service-replies.py",
-    "test:service": "python3 scripts/build-service-replies.py --check && tsc -p tsconfig.service-test.json && node --test .service-test/service-replies.test.js",
+    "test:service": "python3 scripts/build-service-replies.py --check && tsc -p tsconfig.service-test.json && node --test .service-test/service-replies.test.js .service-test/brief/brief.test.js",
     "momen:access-check": "tsc -p tsconfig.momen-test.json && node scripts/momen-access-check.mjs"
   },
   "dependencies": {

@@ -30,5 +30,5 @@ export default function CasePage() {
       </Screen>
     );
   }
-  return data.as === "support" ? <SupportCase key={id} view={data.view} /> : <WorkerCase key={id} view={data.view} />;
+  return data.as === "support" ? <SupportCase key={id} view={data.view} related={data.related} /> : <WorkerCase key={id} view={data.view} />;
 }
