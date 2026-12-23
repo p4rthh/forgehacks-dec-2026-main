@@ -59,7 +59,7 @@ export function Login() {
   }, []);
 
   const mood: FoxMood =
-    state === "in" ? "open" : focused === "password" ? "hide" : focused === "username" ? "watch" : "idle";
+    state === "in" ? "open" : focused === "password" ? (shown ? "peek" : "hide") : focused === "username" ? "watch" : "idle";
 
   function fail(what: Problem) {
     setProblem(what);
@@ -156,7 +156,12 @@ export function Login() {
           </div>
           <div className={styles.field}>
             <label htmlFor="password">{copy.password}</label>
-            <div className={styles.secret}>
+            <div
+              className={styles.secret}
+              // The fox keeps its eyes covered while the focus goes between the field and its Show button.
+              onFocus={() => setFocused("password")}
+              onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(null)}
+            >
               <input
                 ref={passwordField}
                 id="password"
@@ -170,8 +175,6 @@ export function Login() {
                 value={password}
                 aria-describedby={isNew ? "no-reset" : undefined}
                 onChange={(e) => setPassword(e.target.value)}
-                onFocus={() => setFocused("password")}
-                onBlur={() => setFocused(null)}
               />
               <button
                 type="button"

@@ -45,6 +45,31 @@ const fits = async (page: Page) => {
   expect(content).toBeLessThanOrEqual(screen);
 };
 
+test("the fox covers its eyes for the password, and peeks only while the password is shown", async ({ page }) => {
+  await page.goto("/login");
+  const fox = page.locator("canvas[data-mood]");
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(fox).toHaveAttribute("data-mood", "idle");
+  await page.getByLabel("Username").focus();
+  await expect(fox).toHaveAttribute("data-mood", "watch");
+  await password.focus();
+  await expect(fox).toHaveAttribute("data-mood", "hide");
+  // By keyboard the focus goes on to the button: the eyes stay covered.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Show password" })).toBeFocused();
+  await expect(fox).toHaveAttribute("data-mood", "hide");
+  await page.keyboard.press("Enter");
+  await expect(fox).toHaveAttribute("data-mood", "peek");
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(fox).toHaveAttribute("data-mood", "hide");
+  // In and out quickly: it ends where the focus ends.
+  for (let i = 0; i < 3; i++) {
+    await password.focus();
+    await password.blur();
+  }
+  await expect(fox).toHaveAttribute("data-mood", "idle");
+});
+
 test("logging in: mistakes are explained, a new account is warned about its password", async ({ page }) => {
   const sent = await connect(page);
   await page.goto("/cases");

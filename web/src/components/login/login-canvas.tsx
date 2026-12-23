@@ -67,5 +67,5 @@ export function LoginCanvas({ spot, mood, watching, typed, errors }: Props) {
     if (errors) scene.current?.startle();
   }, [errors]);
 
-  return <canvas ref={canvas} className={styles.canvas} data-ready={ready || undefined} aria-hidden="true" />;
+  return <canvas ref={canvas} className={styles.canvas} data-ready={ready || undefined} data-mood={mood} aria-hidden="true" />;
 }

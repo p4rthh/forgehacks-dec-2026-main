@@ -18,9 +18,11 @@ import { ARCTIC } from "@/fox/look";
 import { buildRig, type Rig } from "@/fox/rig";
 import { clamp, Spring } from "@/fox/spring";
 import { studioEnvironment, studioFloor } from "@/fox/studio";
+import { Paws } from "./fox-paws";
+import { FlyHome } from "./fly-home";
 
 // The login picture: the fox in front of a wall of drawers. One drawer, with the amber label, is yours.
-// It watches what you type, pulls its hat down for the password, and the drawer opens when you are in.
+// It watches what you type, covers its eyes for the password (fox-paws.ts), and the drawer opens when you are in.
 // The fox itself comes from src/fox and is only used here, never changed.
 
 /** Everything to adjust by hand. */
@@ -44,12 +46,13 @@ const WALL = {
   /** How far the papers rise out of it. */
   lift: 0.42,
 };
-/** How far the hat tips over its eyes. Much more and the brow comes through the brim. */
-const HAT_DOWN = 0.13;
+/** Seconds it looks at the visitor after its paws come down. */
+const GREET = 1.6;
 const FOV = 28;
 const FOX_BOX = { height: 4.75, width: 4.75, centre: 0.22 };
 
-export type FoxMood = "idle" | "watch" | "hide" | "open";
+/** "peek" is "hide" with one paw held open. */
+export type FoxMood = "idle" | "watch" | "hide" | "peek" | "open";
 
 export type LoginScene = {
   /** `at` is the window point it watches. */
@@ -83,6 +86,9 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
 
   let rig: Rig | null = null;
   let fox: Fox | null = null;
+  let paws: Paws | null = null;
+  let ornament: FlyHome | null = null;
+  let sinceHiding = Infinity;
   let mood: FoxMood = "idle";
   let at: { x: number; y: number } | null = null;
   let pointer: { x: number; y: number } | null = null;
@@ -90,7 +96,6 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
   let disposed = false;
   let width = 0, height = 0, dirty = true;
   const look = new Vector3();
-  const hide = new Spring(0, 1.5, 0.78);
   const drawer = new Spring(0, 1.1, 0.82);
 
   function layout() {
@@ -123,28 +128,25 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
   }
 
   function update(dt: number) {
-    if (!fox || !rig) return;
+    if (!fox || !rig || !paws) return;
     pointerAge += dt;
-    const hiding = mood === "hide";
-    fox.busy = mood !== "idle";
+    const hiding = mood === "hide" || mood === "peek";
+    sinceHiding = hiding ? 0 : sinceHiding + dt;
+    paws.covering = hiding;
+    paws.open = mood === "peek";
+    fox.busy = mood !== "idle" || sinceHiding < GREET;
     fox.mood = mood === "open" ? "solved" : "calm";
-    // Away from the form, over the reader's shoulder.
-    if (hiding) fox.lookAt(look.set(7, 1.2, 6));
+    if (hiding) fox.lookAt(look.copy(camera.position));
     else if (width && mood === "watch" && at) fox.lookAt(toWorld(at, 3));
+    else if (sinceHiding < GREET) fox.lookAt(look.copy(camera.position));
     else if (width && pointer && pointerAge < 2.6) fox.lookAt(toWorld(pointer, 3));
     else fox.lookAt(null);
     fox.update(dt);
+    ornament?.update(dt);
 
-    hide.target = hiding ? 1 : 0;
     drawer.target = mood === "open" ? 1 : 0;
     const steps = Math.ceil(dt / 0.008);
-    for (let i = 0; i < steps; i++) {
-      hide.step(dt / steps);
-      drawer.step(dt / steps);
-    }
-    // The hat comes down over its eyes, and they close under it.
-    rig.hat.rotation.x += HAT_DOWN * hide.value;
-    rig.face.uLids.value.multiplyScalar(clamp(1 - hide.value * 1.15, 0, 1));
+    for (let i = 0; i < steps; i++) drawer.step(dt / steps);
     wall.slide(drawer.value);
 
     studio.contact.position.x = rig.root.position.x;
@@ -218,8 +220,11 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
     if (disposed) return built.dispose();
     rig = built;
     rig.paint(ARCTIC);
+    ornament = new FlyHome(rig);
     fox = new Fox(rig);
     fox.mood = "calm";
+    const own = (paws = new Paws(rig, !still));
+    fox.after = (dt) => own.apply(dt);
     scene.add(rig.root);
     layout();
     // Already awake and at ease in the first picture.
@@ -248,6 +253,7 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
     seen.disconnect();
     wall.dispose();
     studio.dispose();
+    paws?.dispose();
     rig?.dispose();
     environment.dispose();
     renderer.dispose();
@@ -260,7 +266,12 @@ export function createLoginScene(canvas: HTMLCanvasElement, { spot, still, onRea
       at = point ?? null;
       // A still picture does not follow each letter.
       if (still && same) return;
-      if (next !== "idle") fox?.stopAct();
+      if (same) paws?.typed();
+      if (next !== "idle") {
+        // Before the act is over: that puts the ornament back on the hat in one frame.
+        ornament?.start();
+        fox?.stopAct();
+      }
       drawStill();
     },
     startle() {
