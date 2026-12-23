@@ -32,7 +32,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 
 ## Data, language and accuracy
 
-20. **The repository, tests and examples hold invented data only, labelled invented. No real worker's contract or details.** Code: [`api/cases.py`](../api/cases.py) and [`case_agent/inputs.py`](../case_agent/inputs.py) refuse other cases. Source: [#2].
+20. **The repository, tests and examples hold invented data only, labelled invented. No real worker's contract or details.** Code: [`api/cases.py`](../api/cases.py) refuses other cases; a case reaches a model only when code knows it is an invented sample (`agent_guard/`); the case brief service writes any other by code alone and stores nothing. Source: [#2].
 21. **A person reviews every Hindi string before workers see it.** A wrong word can reverse a meaning. Unreviewed strings are marked `REVIEW`, for example in [`web/src/copy.ts`](../web/src/copy.ts); no code blocks them. Source: [#15], [#20], [#29] (open).
 22. **At most 2% of facts may be wrong without a warning**, meaning a value or "not stated" shown with confidence that is false. This is the error a worker cannot catch. Code (scoring only): [`testset/hard_score.py`](../testset/hard_score.py). Source: [method], [#25].
 23. **Accuracy claims come from held-out or unseen cases, and say when cases were used for tuning.** Tuned cases flatter the result. Not enforced in code. Source: [#28] (open), [#29] (open).
