@@ -43,7 +43,6 @@ export function acting(t: number) {
     eyeX: track(EYE_X, t),
     eyeY: track(EYE_Y, t),
     grip: smooth(TAKES_OUT.from + 0.28, TAKES_OUT.to, t),
-    coat: hump(TAKES_OUT.from, TAKES_OUT.from + 0.26, TAKES_OUT.from + 0.6),
     // Two thumbs, one after the other.
     tapL: typing * Math.max(0, Math.sin(t * 30)),
     tapR: typing * Math.max(0, -Math.sin(t * 30)) + press + pull * 0.6,

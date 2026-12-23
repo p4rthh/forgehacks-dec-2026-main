@@ -33,6 +33,8 @@ export type FaceUniforms = {
   /** How far the back is curled, and how far the coat's hem is thrown out. */
   uBend: IUniform<number>;
   uFlare: IUniform<number>;
+  /** 1 while the hat is off: nothing shades the top of the head. */
+  uBare: IUniform<number>;
 };
 
 export const faceUniforms = (): FaceUniforms => ({
@@ -54,6 +56,7 @@ export const faceUniforms = (): FaceUniforms => ({
   uScanSpill: { value: new Vector3(0.1, 0.36, 1) },
   uBend: { value: 0 },
   uFlare: { value: 0 },
+  uBare: { value: 0 },
 });
 
 /** How far below the glass the eyes sit. */
@@ -91,7 +94,7 @@ varying float vAo;
 uniform vec3 uPale, uDark, uInner, uGlass, uBounce, uIris, uMetal, uLining, uBand;
 uniform vec2 uLids, uBrows, uGaze;
 uniform vec3 uSpillAt, uScanSpill, uScanEye;
-uniform float uSpill;
+uniform float uSpill, uBare;
 uniform float uPupil, uSmirk, uScan, uTime;
 ${LINE_POWER}
 
@@ -206,6 +209,12 @@ const PARTS: Record<Part, string> = {
     groove(cap, 0.0075, 1.0);
     /* One clean seam up the bridge, splitting round the brow. */
     groove(ax - 0.10 - 0.10 * smoothstep(0.95, 0.35, z), 0.0065, front * step(0.0, edge) * step(z, 1.26));
+    /* The top of the head, under the hat: a dark band where the hat sits, a pale blaze, and one line of light round it. */
+    float dome = length(vec2(vPart.x, (z + 0.02) * 0.9)) - 0.47, above = step(0.5, y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uPale, above * aa(dome, 0.0));
+    groove(dome, 0.0075, above);
+    line(dome + 0.055, 0.0085, 0.72, above);
+    groove(ax - 0.13 - 0.1 * smoothstep(0.3, -0.5, z), 0.0065, above * step(dome, -0.1));
     /* Behind the cheek: the shell's back half. */
     groove(z + 0.34, 0.0075, 1.0);
 
@@ -479,11 +488,12 @@ function shellMaterial(part: Part, face: FaceUniforms, tints: Tints) {
         "#include <aomap_fragment>",
         /* glsl */ `#include <aomap_fragment>
         {
-          float open = mix(0.30, 1.0, vAo);
-          vec3 bounce = mix(uBounce, vec3(1.0), vAo);
+          float clear = ${part === "head" ? "mix(vAo, max(vAo, 0.92), uBare * smoothstep(0.0, 0.36, vPart.y))" : "vAo"};
+          float open = mix(0.30, 1.0, clear);
+          vec3 bounce = mix(uBounce, vec3(1.0), clear);
           reflectedLight.indirectDiffuse *= open * bounce;
-          reflectedLight.indirectSpecular *= mix(0.25, 1.0, vAo);
-          reflectedLight.directDiffuse *= mix(0.72, 1.0, vAo);
+          reflectedLight.indirectSpecular *= mix(0.25, 1.0, clear);
+          reflectedLight.directDiffuse *= mix(0.72, 1.0, clear);
           /* Keep reflections off the eyes. */
           reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, min(reflectedLight.indirectSpecular, vec3(0.05)), gGlass);
           clearcoatSpecularIndirect = mix(clearcoatSpecularIndirect, min(clearcoatSpecularIndirect, vec3(0.13)), gGlass);
@@ -584,15 +594,19 @@ export function foxMaterials(face: FaceUniforms) {
   const metal = new MeshPhysicalMaterial({ roughness: 0.36, metalness: 0.85 });
   const module = new MeshPhysicalMaterial({ color: "#12151d", roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08 });
   const light = new MeshBasicMaterial({ toneMapped: false });
+  const tuft = new MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 0.42, clearcoatRoughness: 0.24 });
+  const flap = new MeshPhysicalMaterial({ roughness: 0.72, clearcoat: 0.06 });
   const lens = lensMaterial(face, tints);
   return {
-    materials: { ...shells, ...cloth, hat, joint, nose, metal, module, light, lens },
+    materials: { ...shells, ...cloth, hat, joint, nose, metal, module, light, lens, tuft, flap },
     paint(look: FoxLook) {
       Object.values(shells).forEach((m) => m.color.set(look.shell));
       // The tail's plates carry their own colours.
       shells.plate.color.set("#ffffff");
       Object.values(cloth).forEach((m) => m.color.set(look.coat));
       hat.color.set(look.hat);
+      flap.color.set(look.hat).multiplyScalar(0.8);
+      tuft.color.set(look.pale);
       joint.color.set(look.joint);
       nose.color.set(look.nose);
       metal.color.set(look.metal);

@@ -1,10 +1,11 @@
 import { Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { REST_YAW } from "../fox";
 import type { Rig } from "../rig";
-import { HIND, JOINTS, WRIST } from "../shapes";
+import { HEAD_SCALE, HIND, WRIST } from "../shapes";
 import { Spring } from "../spring";
-import { CLEAR, EMPTY, FIRE, gunOf, RELEASE, ROUNDS, RUPTURE, SHOTS } from "./beats";
+import { CATCH, CLEAR, COIL, GRAB, LIFT, ON, RELEASE, SLIDE, THROW, WIND } from "./beats";
 import { mix, smooth, track, turning } from "./ease";
+import { Flight, RADIUS } from "./flight";
 import { HELD } from "./handset";
 import { Reach } from "./limb";
 import type { acting } from "./acting";
@@ -22,8 +23,7 @@ const PACE = {
   ears: [3.2, 0.5], hat: [3, 0.45], hatUp: [3.4, 0.5], collar: [3.2, 0.45], flare: [2.2, 0.38],
   sway: [1.7, 0.5], raise: [1.8, 0.5], curl: [1.8, 0.55], fan: [2.6, 0.45], wrap: [3.6, 0.8],
   lidL: [6, 1], lidR: [6, 1], jaw: [6, 0.8],
-  coat: [7, 1], aim: [5.2, 0.72], ready: [4, 0.8], tuck: [6, 0.9], far: [5, 0.8],
-  kickL: [9, 0.5], kickR: [9, 0.5],
+  throws: [8, 1], catches: [8, 1], tuft: [4.2, 0.42], tuck: [6, 0.9], far: [5, 0.8],
   pitch: [6, 0.85], plant: [7, 1], hand: [3.4, 0.75],
   // In front of the big phone.
   grip: [4.4, 0.72], tapL: [11, 0.7], tapR: [9, 0.6], pull: [8, 0.9], browL: [3.6, 0.6], browR: [3.6, 0.6], smile: [2.6, 0.8], lids: [6, 0.9],
@@ -37,52 +37,53 @@ const NOTHING = { grip: 0, tapL: 0, tapR: 0, pull: 0, browL: 0, browR: 0, smile:
 /** Standing, the hips swing in under the chest: this far, in radians, and this high off the floor. */
 const UPRIGHT = { pitch: -0.62, bend: 0.46, lift: 1.66 };
 
-/** What the body aims for at a moment of the attack (`t`, seconds) and of the roll (`r`, 0..1). */
+/** What the body aims for at a moment of the throw (`t`, seconds) and of the roll (`r`, 0..1). */
 function targets(t: number, r: number): Targets {
-  const draw = smooth(0.24, 0.5, t), after = smooth(RUPTURE + 0.06, RUPTURE + 0.34, t);
-  // It leans into the guns harder and harder until they run dry, and straightens up when they do.
-  const fire = smooth(FIRE.from - 0.05, FIRE.from + 0.1, t) * (1 - smooth(FIRE.to + 0.02, EMPTY + 0.05, t));
-  const heat = fire * (0.45 + 0.55 * smooth(FIRE.from, FIRE.to, t));
-  const away = track([[RUPTURE + 0.12, 0], [RUPTURE + 0.34, 1], [RUPTURE + 0.4, 1], [RELEASE + 0.1, 0]], t);
-  // Two rhythms that never quite meet, so the whole of it rocks and never looks like a loop.
-  const rock = heat * Math.sin(t * 41), sway = heat * Math.sin(t * 27 + 1);
+  const sly = smooth(0, 0.1, t) * (1 - smooth(COIL, THROW, t)), off = smooth(LIFT, LIFT + 0.06, t) * (1 - smooth(ON - 0.08, ON, t));
+  const follows = smooth(THROW, THROW + 0.1, t) * (1 - smooth(CATCH - 0.05, ON, t));
+  // Stillness: nothing moves until the blocks do. Then the smile.
+  const pleased = smooth(ON + 0.06, SLIDE + 0.05, t) * (1 - smooth(CLEAR - 0.5, CLEAR, t));
   const shoot: Targets = {
-    yaw: track([[0, -0.62], [0.2, -0.5], [0.5, -0.92], [RUPTURE + 0.1, -0.92], [CLEAR, -0.8]], t) + 0.05 * sway,
-    x: track([[0, 0], [0.18, 0.1], [0.46, 0], [CLEAR, 0]], t) + 0.05 * heat,
+    // Coiled away from the headline over its back paw. Then the weight goes forward and the whole body after it.
+    yaw: track([[0, -0.62], [GRAB, -0.6], [LIFT, -0.46], [WIND, -0.16], [COIL, -0.14], [THROW - 0.02, -1.12], [THROW + 0.2, -1.04], [CATCH - 0.25, -0.86], [CATCH - 0.04, -0.92], [CATCH + 0.08, -0.66], [ON, -0.72], [CLEAR, -0.8]], t),
+    x: track([[0, 0], [LIFT, 0.05], [WIND, 0.22], [COIL, 0.23], [THROW, -0.4], [THROW + 0.3, -0.24], [CATCH - 0.06, -0.38], [CATCH + 0.07, 0.12], [ON + 0.02, 0]], t),
     z: 0,
     lift: 0,
-    // Up off its front paws, sitting back on its haunches, then braced against the recoil.
-    bend: track([[0, 0], [0.18, 0.14], [0.48, -0.16], [RUPTURE + 0.1, -0.12], [CLEAR, 0.05]], t) + 0.13 * heat + 0.045 * rock + 0.1 * away,
+    bend: track([[0, 0], [GRAB - 0.02, 0.12], [LIFT, 0.04], [WIND, -0.2], [COIL, -0.21], [THROW + 0.01, 0.36], [THROW + 0.3, 0.12], [CATCH - 0.06, 0.24], [CATCH + 0.08, -0.14], [ON - 0.01, 0.12], [ON + 0.12, 0]], t),
     twist: 0,
-    neck: track([[0, 0], [0.16, 0.14], [0.46, 0.02], [RUPTURE, 0.02], [CLEAR, 0]], t) + 0.1 * heat - 0.06 * smooth(EMPTY - 0.06, EMPTY + 0.04, t) * (1 - after),
-    neckTurn: 0,
-    tilt: 0.05 * draw * (1 - after) + 0.05 * sway,
-    push: -0.16 * draw - 0.05 * heat,
+    neck: track([[0, 0], [GRAB - 0.02, 0.22], [LIFT, 0.1], [WIND, -0.08], [COIL, -0.08], [THROW, -0.16], [CATCH - 0.2, -0.08], [ON - 0.06, 0], [ON + 0.01, 0.2], [ON + 0.16, 0.02]], t),
+    // Its eyes never leave the headline while the body turns away.
+    neckTurn: track([[0, 0], [LIFT, 0], [WIND, -0.5], [COIL, -0.52], [THROW, 0], [CLEAR, 0]], t),
+    // Its head leans into the paw that takes the hat.
+    tilt: track([[0, 0], [GRAB - 0.01, -0.26], [LIFT, -0.1], [WIND, 0.08], [THROW, 0], [ON - 0.06, 0.1], [ON + 0.1, 0]], t),
+    push: track([[0, 0], [WIND, -0.1], [COIL, -0.1], [THROW + 0.01, 0.2], [THROW + 0.3, 0.06], [CATCH, 0.04], [ON, 0]], t),
     own: 1,
-    ears: (-0.3 * draw - 0.35 * heat) * (1 - after),
-    hat: track([[0, 0], [0.18, 0.12], [0.5, 0.03], [CLEAR, 0]], t) - 0.07 * heat,
-    hatUp: 0.02 * heat,
-    collar: 0.35 * heat,
-    flare: 0.03 * draw + 0.05 * heat,
-    sway: track([[0, 0], [0.24, 0.3], [0.55, -0.3], [CLEAR, 0]], t) + 0.22 * sway,
-    raise: 0.1 * draw - 0.18 * fire,
-    curl: -0.2 * draw,
-    fan: 0.1 * draw + 0.4 * heat,
+    // Flat while the hat goes off and on, blown back in the throw, free in between.
+    ears: track([[GRAB, 0], [LIFT, -1.0], [LIFT + 0.07, -1.1], [WIND, -0.2], [THROW, -0.5], [THROW + 0.16, 0.1], [CATCH - 0.02, 0.05], [CATCH + 0.09, -1.0], [ON - 0.02, -0.6], [ON + 0.14, 0]], t),
+    hat: track([[0, 0], [GRAB - 0.02, 0.14], [LIFT, 0], [ON - 0.02, 0], [ON + 0.03, 0.14], [ON + 0.16, 0]], t),
+    hatUp: 0,
+    collar: track([[COIL, 0], [THROW + 0.02, 0.8], [THROW + 0.3, 0]], t),
+    flare: track([[LIFT, 0], [WIND, 0.03], [THROW + 0.03, 0.18], [THROW + 0.3, 0.01], [CLEAR, 0]], t),
+    // The tail swings against the throw, and again against the catch.
+    sway: track([[0, 0], [GRAB, 0.1], [WIND, -0.7], [COIL, -0.72], [THROW + 0.03, 0.95], [THROW + 0.35, 0.2], [CATCH - 0.05, 0.4], [CATCH + 0.1, -0.35], [ON + 0.1, 0]], t),
+    raise: track([[0, 0], [WIND, 0.25], [THROW + 0.03, -0.25], [CATCH - 0.05, 0.1], [CATCH + 0.09, 0.2], [ON + 0.1, 0]], t),
+    curl: track([[0, 0], [WIND, -0.25], [THROW + 0.02, 0.15], [THROW + 0.3, 0]], t),
+    fan: 0.12 * sly + track([[COIL, 0], [THROW + 0.02, 0.7], [THROW + 0.35, 0.08], [CATCH, 0.1], [CATCH + 0.07, 0.4], [ON + 0.12, 0]], t),
     wrap: 0,
-    lidL: mix(1, 0.6, draw * (1 - after)),
-    lidR: mix(1, 0.6, draw * (1 - after)),
+    lidL: 1 - 0.45 * sly - 0.25 * pleased + 0.05 * follows,
+    lidR: 1 - 0.34 * sly - 0.2 * pleased + 0.05 * follows,
     jaw: 0,
-    coat: track([[0.03, 0], [0.2, 1], [0.27, 1], [0.44, 0]], t) + away,
-    aim: track([[0.26, 0], [0.48, 1], [RUPTURE + 0.1, 1], [RUPTURE + 0.32, 0]], t),
-    ready: 0,
+    throws: smooth(0.03, GRAB - 0.03, t) * (1 - smooth(THROW + 0.09, THROW + 0.26, t)),
+    catches: smooth(CATCH - 0.3, CATCH - 0.1, t) * (1 - smooth(ON + 0.02, ON + 0.16, t)),
+    tuft: off,
     tuck: 0,
     far: 0,
-    kickL: 0,
-    kickR: 0,
     pitch: 0,
     plant: 0,
     hand: 0,
     ...NOTHING,
+    browR: 0.6 * sly,
+    smile: 0.8 * sly + 0.7 * follows + 1.2 * pleased,
   };
   if (r <= 0) return shoot;
   const roll: Targets = {
@@ -112,13 +113,11 @@ function targets(t: number, r: number): Targets {
     lidL: track([[0.14, 1], [0.3, 0.5], [0.72, 0.5], [0.9, 1]], r),
     lidR: track([[0.14, 1], [0.3, 0.5], [0.72, 0.5], [0.9, 1]], r),
     jaw: 0,
-    coat: 0,
-    aim: 0,
-    ready: 0,
+    throws: 0,
+    catches: 0,
+    tuft: 0,
     tuck: track([[0.08, 0], [0.27, 1], [0.7, 1], [0.88, 0]], r),
     far: track([[0.7, 0], [0.88, 1]], r),
-    kickL: 0,
-    kickR: 0,
     pitch: track([[0.66, 0], [0.97, UPRIGHT.pitch]], r),
     plant: track([[0.7, 0], [0.86, 1]], r),
     hand: track([[0.78, 0], [0.98, 1]], r),
@@ -141,7 +140,7 @@ function aims(t: number, r: number, act: Act | null) {
 const spinAt = (r: number) => TURN * TURNS * turning(0.1, 0.32, 0.6, 0.92, r);
 
 /** Where the front paws go, in the space of the chest. Mirrored for the other side. */
-const COAT = new Vector3(0.1, 1.3, 0.72), TUCK = new Vector3(0.26, 0.98, 0.72);
+const TUCK = new Vector3(0.26, 0.98, 0.72);
 /** Standing: one paw on the hip, the other hanging ready. */
 const ON_HIP = new Vector3(0.7, 0.66, 0.22), AT_SIDE = new Vector3(0.86, 0.5, 0.08);
 /** Where the hind feet stand on the floor, facing the text: how far apart, and how far ahead. Folded, they sit by the belly. */
@@ -150,14 +149,13 @@ const LONGER = 1.32;
 /** Where its eyes are when they are on its own phone, and how far they go across it. */
 const EYES = { x: -0.19, y: -0.135, wide: 0.035, high: 0.025 };
 const ANKLE = 0.255 * HIND.foot;
-const POLE_DOWN = new Vector3(0.35, -0.8, -0.5), POLE_BACK = new Vector3(0.25, -0.1, -1), POLE_OUT = new Vector3(1, -0.5, -0.1);
-/** Which way a gun points in the coat. */
-const IN_COAT = new Vector3(-0.75, -0.6, 0.12).normalize(), POLE_FRONT = new Vector3(0.12, 0.2, 1);
+const POLE_DOWN = new Vector3(0.35, -0.8, -0.5), POLE_BACK = new Vector3(0.25, -0.1, -1);
+const POLE_FRONT = new Vector3(0.12, 0.2, 1);
 
-/** How far the barrel is above the middle of the palm. */
-const BARREL = 0.27;
+/** An arm runs out this much further to reach the hat, as its pistons let it, and the paw closes this far inside the brim. */
+const REACH = 1.75, FOLLOWS = 1.65, GRIP = 0.17, CLEAR_OF_HEAD = 1.3;
 
-/** Puts the fox through the attack, the roll and what it does in front of the big phone. Everything else it does carries on underneath. */
+/** Puts the fox through the hat throw, the roll and what it does in front of the big phone. Everything else it does carries on underneath. */
 export class Stunt {
   private s = Object.fromEntries((Object.keys(PACE) as Channel[]).map((k) => [k, new Spring(0, PACE[k][0], PACE[k][1])])) as Record<Channel, Spring>;
   private weight = 0;
@@ -186,8 +184,16 @@ export class Stunt {
   private toTorso = new Matrix4();
   private seen = new Matrix4();
   private standing = false;
-  /** What each gun points at, in the world. */
-  readonly targets = [new Vector3(), new Vector3()] as const;
+  /** The hat in the world, on its own way or on the head. */
+  readonly hat = new Vector3();
+  private hatTurn = new Quaternion();
+  private head = new Vector3();
+  private headTurn = new Quaternion();
+  private unit = new Vector3(1, 1, 1);
+  /** How far its head has turned after the hat, sideways and down. */
+  private look = new Vector2();
+  /** The hat as it sits on the head. */
+  private worn = new Matrix4();
   /** It has not let go of the fox yet. */
   get busy() {
     return this.weight > 0;
@@ -196,7 +202,7 @@ export class Stunt {
   get lift() {
     return this.s.lift.value;
   }
-  constructor(private rig: Rig) {
+  constructor(private rig: Rig, private flight: Flight) {
     this.snap(0, 0, null);
   }
 
@@ -212,23 +218,12 @@ export class Stunt {
     this.weight = t > 0 || r > 0 ? 1 : Math.min(this.weight, 1e-3);
   }
 
-  /** Every shot goes through the whole body: arm first, then shoulders, hat, ears, tail. They come so fast that they add up. */
-  recoil(shot: number) {
-    const { s } = this, gun = gunOf(shot), side = gun ? 1 : -1, k = 0.8 + 0.7 * (shot / ROUNDS);
-    (gun ? s.kickR : s.kickL).kick(16 * k);
-    s.bend.kick(-0.85 * k);
-    s.x.kick(0.34 * k);
-    s.yaw.kick(side * 0.3 * k);
-    s.neck.kick(-0.7 * k);
-    s.tilt.kick(side * 0.5 * k);
-    s.push.kick(-0.4 * k);
-    s.hat.kick(-0.9 * k);
-    s.hatUp.kick(0.3 * k);
-    s.ears.kick(-1.1 * k);
-    s.flare.kick(0.35 * k);
-    s.collar.kick(0.9 * k);
-    s.fan.kick(1.1 * k);
-    s.sway.kick(side * 0.9 * k);
+  /** What the hat does to the body when it leaves the paw, comes back to it, and lands on the head. */
+  feel(moment: "throw" | "catch" | "on") {
+    const { s } = this;
+    if (moment === "throw") (s.flare.kick(0.5), s.ears.kick(-1.6), s.fan.kick(2));
+    else if (moment === "catch") (s.x.kick(0.5), s.bend.kick(-0.7), s.yaw.kick(0.5), s.ears.kick(-1.4), s.fan.kick(2.4), s.neck.kick(-0.6));
+    else (s.bend.kick(0.6), s.neck.kick(0.9), s.flare.kick(0.3), s.ears.kick(-1.2));
   }
 
   /** Runs after the fox has posed itself. `tail` is how it was holding its tail. */
@@ -236,8 +231,10 @@ export class Stunt {
     const { s, rig } = this;
     const to = aims(t, r, act);
     for (const key in to) s[key as Channel].target = to[key as Channel];
-    const steps = Math.ceil(dt / 0.006);
-    for (let i = 0; i < steps; i++) for (const key in s) s[key as Channel].step(dt / steps);
+    // The throw is over in no time, so its body is quicker than the one that waits and points.
+    const quick = r > 0 || act ? 1 : mix(2, 1, smooth(SLIDE, RELEASE, t));
+    const steps = Math.ceil((dt * quick) / 0.006);
+    for (let i = 0; i < steps; i++) for (const key in s) s[key as Channel].step((dt * quick) / steps);
     const resting = t <= 0 && r <= 0;
     this.weight = Math.min(1, Math.max(0, this.weight + (resting ? -dt / 0.35 : dt / 0.16)));
     const w = smooth(0, 1, this.weight);
@@ -248,6 +245,8 @@ export class Stunt {
       rig.flare(0);
       if (this.standing) rig.stand((this.standing = false));
       for (const leg of [rig.legL, rig.legR]) leg.shoulder.scale.setScalar(1);
+      this.wear(0);
+      this.look.set(0, 0);
       return;
     }
     const v = (key: Channel) => s[key].value;
@@ -273,7 +272,17 @@ export class Stunt {
     this.flat.setFromAxisAngle(this.a.set(1, 0, 0), (v("neck") - (bend + pitch) * own) * w);
     this.turn.setFromAxisAngle(this.a.set(0, 0, 1), v("tilt") * w);
     neck.quaternion.copy(this.flat).multiply(this.own).multiply(this.turn);
-    neck.quaternion.premultiply(this.turn.setFromAxisAngle(this.a.set(0, 1, 0), v("neckTurn") * w));
+    // While the hat is away its head goes after it. Where the hat was a moment ago: a head is slower than a hat.
+    const after = r > 0 ? 0 : smooth(THROW, THROW + 0.08, t) * (1 - smooth(CATCH, CATCH + 0.1, t));
+    if (after > 0) {
+      this.a.copy(this.hat).sub(this.head);
+      const ahead = Math.max(this.a.z, 2.6), turned = Math.atan2(this.a.x, ahead) - mix(REST_YAW, v("yaw"), w);
+      const down = -Math.atan2(this.a.y - 0.3, Math.hypot(this.a.x, ahead)), soon = 1 - Math.exp(-dt * 24);
+      this.look.x += (Math.min(0, Math.max(-0.5, turned * 0.75)) - this.look.x) * soon;
+      this.look.y += (Math.min(0.3, Math.max(-0.3, down * 0.7)) - this.look.y) * soon;
+    } else this.look.multiplyScalar(Math.exp(-dt * 24));
+    neck.quaternion.premultiply(this.turn.setFromAxisAngle(this.a.set(1, 0, 0), this.look.y * after * w));
+    neck.quaternion.premultiply(this.turn.setFromAxisAngle(this.a.set(0, 1, 0), (v("neckTurn") + this.look.x * after) * w));
     // Turned away from what it looks at, its eyes stay on it.
     rig.face.uGaze.value.x -= v("neckTurn") * 0.3 * w;
     // On the little screen, and never quite still; or over at the big one. From the side, eyes held straight ahead would
@@ -305,6 +314,8 @@ export class Stunt {
       t: tail.t,
     });
 
+    this.wear(r > 0 ? 0 : t);
+
     // Front legs, in the space of the chest.
     rig.root.updateMatrix();
     rig.torso.updateMatrix();
@@ -326,10 +337,10 @@ export class Stunt {
       this.pole.copy(POLE_BACK).lerp(POLE_DOWN, tuck);
       this.pole.x *= side;
       this.hold.copy(this.flat);
-      this.arm(side);
       if (hand > 0) this.gesture(side, hand);
       // Standing, the front legs are arms: their pistons run out to a longer reach.
       leg.shoulder.scale.setScalar(1 + (LONGER - 1) * Math.min(1, hand) * w);
+      this.hatArm(side, leg, t);
       reach.solve(leg, this.p, this.pole, this.hold);
       reach.apply(leg, w);
     }
@@ -361,20 +372,13 @@ export class Stunt {
     }
   }
 
-  /** Points the paw this way: `forward` along the toes or, for a gun, out of the palm. */
-  private face(dir: Vector3, gun: boolean, amount: number) {
+  /** Points the toes this way. */
+  private face(dir: Vector3, amount: number) {
     this.a.set(0, 1, 0).addScaledVector(dir, -dir.y);
     if (this.a.lengthSq() < 0.05) this.a.set(0, 0, -1).addScaledVector(dir, dir.z);
     this.a.normalize();
-    if (gun) {
-      this.a.negate();
-      this.b.copy(dir).negate();
-      this.c.crossVectors(this.b, this.a);
-      this.m.makeBasis(this.c, this.b, this.a);
-    } else {
-      this.c.crossVectors(this.a, dir);
-      this.m.makeBasis(this.c, this.a, dir);
-    }
+    this.c.crossVectors(this.a, dir);
+    this.m.makeBasis(this.c, this.a, dir);
     this.hold.slerp(this.turn.setFromRotationMatrix(this.m), amount);
   }
 
@@ -384,11 +388,11 @@ export class Stunt {
     if (side < 0) {
       p.lerp(this.a.set(-ON_HIP.x, ON_HIP.y, ON_HIP.z), hand);
       pole.lerp(this.a.set(-1, -0.1, -0.5), on);
-      this.face(dir.set(0.5, -0.55, -0.2).normalize(), false, on);
+      this.face(dir.set(0.5, -0.55, -0.2).normalize(), on);
     } else {
       p.lerp(AT_SIDE, hand);
       pole.lerp(this.a.set(0.7, -0.3, -0.8), on);
-      this.face(dir.set(-0.1, -0.75, 0.6).normalize(), false, on);
+      this.face(dir.set(-0.1, -0.75, 0.6).normalize(), on);
     }
     const grip = this.s.grip.value * on, tap = (side < 0 ? this.s.tapL : this.s.tapR).value;
     if (Math.abs(grip) < 0.001) return;
@@ -396,47 +400,62 @@ export class Stunt {
     this.b.set(side * (0.35 - 0.15 * tap), -0.2 + 0.14 * tap - (side > 0 ? 0.24 * this.s.pull.value : 0), -0.05 - 0.09 * tap);
     p.lerp(this.b.applyQuaternion(this.turn.setFromAxisAngle(this.a.set(1, 0, 0), HELD.lean)).add(HELD.at), grip);
     pole.lerp(this.a.set(side * 0.8, -0.9, -0.3), Math.min(1, grip));
-    this.face(dir.set(-side * 0.5, 0.62, 0.6).normalize(), false, Math.min(1, grip));
+    this.face(dir.set(-side * 0.5, 0.62, 0.6).normalize(), Math.min(1, grip));
   }
 
-  /** A gun arm: into the coat and out to the target. Changes the paw's goal in place. */
-  private arm(side: -1 | 1) {
-    const { s, p, pole, dir } = this;
-    const coat = Math.min(1, Math.max(0, s.coat.value)), aim = Math.max(0, s.aim.value);
-    if (coat + aim < 0.001) return;
-    const kick = (side < 0 ? s.kickL : s.kickR).value, target = this.targets[side < 0 ? 0 : 1];
-    // From the shoulder to the target, seen from the chest.
-    const [sx, sy, sz] = JOINTS.shoulder;
-    this.b.copy(target).applyMatrix4(this.seen);
-    dir.copy(this.b).sub(this.a.set(side * sx, sy, sz)).normalize();
-    // Held low, so the barrels clear the snout, the far one a little higher and wider; thrown back by every shot.
-    this.c.copy(dir).setY(dir.y * 0.4 + (side < 0 ? 0.0 : -0.3)).normalize().multiplyScalar(0.98 - 0.2 * kick).add(this.a);
-    this.c.x += side * 0.1;
-    this.a.copy(this.c);
-    // It is the barrel that has to line up, not the paw under it.
-    this.a.y += BARREL;
-    dir.copy(this.b).sub(this.a).normalize();
-    dir.y += 0.05 * kick;
-    dir.normalize();
-    p.lerp(this.c, Math.min(1.06, aim));
-    pole.lerp(this.a.set(side * 0.5, -0.8, -0.4), Math.min(1, aim));
-    p.lerp(this.a.set(side * COAT.x, COAT.y, COAT.z), coat);
-    pole.lerp(this.a.set(side * POLE_OUT.x, POLE_OUT.y, POLE_OUT.z), coat);
-    dir.lerp(this.a.set(side * IN_COAT.x, IN_COAT.y, IN_COAT.z), coat).normalize();
-    // The barrel leaves the palm straight ahead, toes under it.
-    this.face(dir, true, Math.min(1, Math.max(coat, aim)));
+  /** Puts the hat where the throw has it, and knows where it is. */
+  private wear(t: number) {
+    const { rig, flight, hat, hatTurn, head, headTurn } = this, up = Math.min(1.2, Math.max(0, this.s.tuft.value));
+    // The fox itself only turns and nods it.
+    rig.hat.position.x = rig.hat.position.z = 0;
+    rig.hat.scale.setScalar(1);
+    rig.hat.updateWorldMatrix(true, false);
+    this.worn.copy(rig.hat.matrixWorld).decompose(head, headTurn, this.a);
+    const away = t > 0 && flight.ready ? Flight.away(t) : 0;
+    hat.copy(head);
+    rig.tuft(away > 0 ? up : 0);
+    rig.face.uBare.value = away;
+    if (!away) return;
+    flight.pose(t, hat, hatTurn);
+    // Halfway off, both have a say.
+    hat.lerpVectors(head, hat, away);
+    hatTurn.copy(headTurn.slerp(hatTurn, away));
+    this.m.copy(rig.hat.parent!.matrixWorld).invert().multiply(this.toChest.compose(hat, hatTurn, this.unit.setScalar(HEAD_SCALE)));
+    this.m.decompose(rig.hat.position, rig.hat.quaternion, this.a);
+    rig.hat.scale.setScalar(flight.size(t));
+    rig.hat.updateMatrixWorld();
   }
 
-  /** The guns are out of the coat. */
-  static armed(t: number, r: number) {
-    return t > 0.19 && t < RUPTURE + 0.4 && r <= 0;
-  }
-  /** How much of them: they slide out from under the coat, and back. */
-  static drawn(t: number) {
-    return smooth(0.18, 0.3, t) * (1 - smooth(RUPTURE + 0.28, RUPTURE + 0.4, t));
-  }
-  /** Every shot between two moments. However long the frame took, none is left out. */
-  static fires(from: number, to: number, each: (shot: number) => void) {
-    for (let i = 0; i < ROUNDS; i++) if (from < SHOTS[i] && to >= SHOTS[i]) each(i);
+  /** A paw on the brim. Changes the paw's goal in place, and runs the arm out as far as it has to. */
+  private hatArm(side: -1 | 1, leg: Rig["legL"], t: number) {
+    const { s, p, pole, dir, rig } = this, hold = Math.min(1, Math.max(0, (side > 0 ? s.throws : s.catches).value));
+    if (hold < 0.001) return;
+    const at = this.flight.grips[side > 0 ? 1 : 0], far = RADIUS / HEAD_SCALE - GRIP;
+    const rim = (out: Vector3) => out.set(Math.sin(at) * far, 0, Math.cos(at) * far);
+    if (side > 0) rim(this.b).applyMatrix4(rig.hat.matrixWorld);
+    else {
+      // It comes into the open paw with whichever edge is nearest. A flick, and the paw is back on the brim as it lands.
+      const worn = smooth(CATCH + 0.04, ON - 0.04, t);
+      this.a.set(0, 1, 0).applyQuaternion(this.hatTurn);
+      this.c.copy(leg.shoulder.position).applyMatrix4(this.m.copy(this.seen).invert()).sub(this.hat);
+      this.c.addScaledVector(this.a, -this.c.dot(this.a)).normalize().multiplyScalar(far * HEAD_SCALE * this.flight.size(t)).add(this.hat);
+      this.b.lerpVectors(this.c, rim(this.b).applyMatrix4(this.worn), worn);
+    }
+    this.c.copy(this.hat).applyMatrix4(this.seen);
+    this.b.applyMatrix4(this.seen);
+    dir.copy(this.c).sub(this.b).normalize();
+    // The wrist is behind the toes, under the brim, and never inside the head.
+    this.b.addScaledVector(dir, -0.2).y -= 0.1;
+    this.c.setFromMatrixPosition(rig.hat.parent!.matrixWorld).applyMatrix4(this.seen);
+    const clear = this.b.distanceTo(this.c);
+    if (clear < CLEAR_OF_HEAD) this.b.sub(this.c).multiplyScalar(CLEAR_OF_HEAD / Math.max(clear, 0.01)).add(this.c);
+    // Once it has let go, the arm goes on pointing after the hat.
+    if (side > 0 && t > THROW) this.b.sub(leg.shoulder.position).clampLength(0, mix(REACH * 1.1, FOLLOWS, smooth(THROW, THROW + 0.06, t))).add(leg.shoulder.position);
+    const reach = Math.hypot(this.b.x - leg.shoulder.position.x, this.b.y - leg.shoulder.position.y, this.b.z - leg.shoulder.position.z);
+    const long = Math.min(REACH, Math.max(1, reach / 1.1));
+    p.lerp(this.b, hold);
+    pole.lerp(this.a.set(side * 0.9, -0.7, -0.3), hold);
+    this.face(dir, hold);
+    leg.shoulder.scale.setScalar(mix(leg.shoulder.scale.x, long, hold));
   }
 }

@@ -1,16 +1,19 @@
 import { type DirectionalLight, Group, PerspectiveCamera, Scene, type ShaderMaterial, ShadowMaterial, type Mesh, Vector3 } from "three";
 import { clamp } from "../spring";
-import type { Box, Light, Story, StoryHost } from "../stage";
-import { CLEAR, FIRE, RELEASE, RUPTURE } from "./beats";
+import { aimAt, type Box, type Light, type Story, type StoryHost } from "../stage";
+import { CATCH, CLEAR, COIL, HIT, LIT, ON, RELEASE, SLIDE, THROW } from "./beats";
+import { Blade, PURPLE } from "./blade";
 import { mix, smooth, turning } from "./ease";
 import { acting, moodAt, sees } from "./acting";
 import { Film } from "./film";
-import { Guns } from "./gun";
+import { Flight } from "./flight";
 import { Handset } from "./handset";
 import { Stunt } from "./pose";
 import { TAKES_OUT } from "./script";
-import { Shots } from "./shots";
-import { Title } from "./title";
+import { inkOf, Title } from "./title";
+
+/** 1 at a moment, gone a quarter of a second either side of it. */
+const bump = (at: number, t: number) => smooth(at - 0.25, at, t) * (1 - smooth(at, at + 0.25, t));
 
 /** The parts of the page the story plays on. */
 export type StoryPage = {
@@ -36,7 +39,6 @@ const FOV = 28;
 /** Red, for the eyes, the lines, what falls on the shell, and the rays. */
 const RED = { eye: [1, 0.045, 0.025], line: [1, 0.1, 0.06], spill: [1, 0.1, 0.05], beam: "#ff1d12" } as const;
 const BLUE = { eye: [0.035, 0.3, 1], line: [0.16, 0.5, 1], spill: [0.1, 0.36, 1] } as const;
-const MUZZLE_LIGHT = [1, 0.6, 0.2] as const;
 /** Part of the way down over which the fox rolls. */
 const ROLL = { from: 0.03, to: 0.8 };
 /** This many pixels the other way before it believes the reader has turned round. */
@@ -44,7 +46,9 @@ const TURN_ROUND = 24;
 /** No scrolling for this long: it finishes what it is doing by itself. */
 const PAUSE = 0.16;
 /** Whatever goes wrong, the page is let go after this many milliseconds. */
-const PATIENCE = 4200;
+const PATIENCE = 4800;
+/** Unless the attack is only slow: as long as it moved a moment ago, it is looked at again this often, and this many times. */
+const SLOW = { ago: 1000, again: 1200, times: 8 };
 /** Between the last piece of the headline and the page setting off by itself, in seconds, and how long it glides. */
 const BEAT = 0.14, GLIDE = 2.5;
 /** A finger that is still down by then is given this long to lift. After that the page is simply its own again. */
@@ -66,28 +70,23 @@ function findShadow(scene: Scene) {
 }
 
 /**
- * From the first scroll to the end of "How it works": draw, shoot, break the headline, roll, stand, and play the three
+ * From the first scroll to the end of "How it works": throw the hat, cut the headline, roll, stand, and play the three
  * steps. Three clocks run it. `t` is the attack, in seconds: once begun it plays through, and the page ends below the
  * first screen until it has; then the page glides down by itself, once, unless the reader takes over. `r` is the roll
  * (0..1): the scroll only says where it should be heading. `film.t` is the steps. Everything drawn follows from them.
  */
 export function foxStory(page: StoryPage) {
   return ({ fox, rig, scene, camera, renderer, beam, contact, look }: StoryHost): Story => {
-    const stunt = new Stunt(rig), guns = new Guns(rig), title = new Title(), shots = new Shots(), film = new Film(page.stage, page.next), handset = new Handset(rig, rig.chest);
-    // In the palms, barrels straight ahead of the arms.
-    guns.pair.forEach((gun, i) => {
-      gun.quaternion.set(0, Math.SQRT1_2, -Math.SQRT1_2, 0);
-      gun.position.set(0, -0.33, -0.1);
-      (i ? rig.legR : rig.legL).wrist.add(gun);
-    });
-    guns.shown = false;
+    const flight = new Flight(), stunt = new Stunt(rig, flight), blade = new Blade(rig), title = new Title(), film = new Film(page.stage, page.next), handset = new Handset(rig, rig.chest);
+    scene.add(title.shield, blade.loose);
 
     // One unit is one pixel on the page's own plane.
     const flat = new PerspectiveCamera(FOV, 1, 50, 9000);
-    const back = new Scene(), front = new Scene(), sheet = new Group();
+    const back = new Scene(), sheet = new Group();
     back.add(sheet);
-    sheet.add(title.mesh);
-    front.add(shots.group);
+    sheet.add(title.mesh, title.sparks.mesh, title.sparks.lines);
+    /** Stands where the first screen is seen from, wherever the page is. */
+    const home = new PerspectiveCamera();
     const lights = scene.getObjectsByProperty("isDirectionalLight", true) as unknown as DirectionalLight[];
     const powers = lights.map((l) => l.intensity);
     /** The shadow it throws on the floor. */
@@ -99,20 +98,25 @@ export function foxStory(page: StoryPage) {
     const from: Box = { left: 0, width: 1, bottom: 0, height: 1 }, to: Box = { left: 0, width: 1, bottom: 0, height: 1 };
     const box: Box = { left: 0, width: 1, bottom: 0, height: 1 };
     const target = { x: 0, y: 0 }, point = new Vector3();
-    const ends = [0, 1].map(() => ({ muzzle: { x: 0, y: 0 }, breech: { x: 0, y: 0 }, port: { x: 0, y: 0 } }));
     let t = 0, r = 0, scroll = -1, still = 0, down = true, turned = 0, heading = 0, speed = 0, homing = 0;
     /** Follows the scroll like something with weight, for whatever is in the air. */
     let glide = 0, glideSpeed = 0;
     /** Not held this time round: sent past by a link, or let go by the timer. */
     let free = false, leap = false, held = false, patience = 0;
     let looking: { x: number; y: number } | null = null;
+    /** How brightly the blade burns. */
+    let hot = 0;
     let light: Light | null = null;
     let forward = true, red: boolean | null = null, broken = false;
+    /** This run began at the start and has only gone forward. Otherwise the hat stays on. */
+    let live = false;
+    /** What is left of the moment in which everything stands still, when the blade meets the first letter. */
+    let stop = 0, frozen = false;
     /** The one time the page moves by itself. `last` is where it was put. */
     let drift: { from: number; last: number; t: number } | null = null, finger = false;
     const lean = { x: 0, y: 0 };
     let builder = 0, over = false, acted = false;
-    const aim = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+    const flying = { x: 0, y: 0 };
 
     /** The top of the first screen in the window, for a scroll position. */
     const heroTop = (s: number) => at.track - Math.min(s, at.track + at.skip) - Math.max(0, s - at.track - at.skip - at.pin);
@@ -154,21 +158,31 @@ export function foxStory(page: StoryPage) {
     function build() {
       const headline = page.headline();
       if (!headline) return;
-      if (!title.build(headline)) return;
-      shots.aim(title.hits);
+      const hero = page.hero.getBoundingClientRect().top;
+      if (!title.build(headline, `${width}|${height}|${JSON.stringify(from)}`, () => plan(headline, hero))) return;
       warm();
+    }
+
+    /** Lays the way of the hat through the words, as they are with the page at its top. */
+    function plan(headline: HTMLElement, hero: number) {
+      const ink = inkOf(headline)!, lift = heroTop(0) - hero;
+      const sits = { ...from, bottom: from.bottom + heroTop(0) };
+      ink.top += lift;
+      ink.bottom += lift;
+      aimAt(home, sits, width, height);
+      flight.plan(home, width, height, ink, sits.bottom - sits.height > ink.top + (ink.bottom - ink.top) * 0.6);
+      return flight.traces.map((trace) => trace.map((p) => ({ ...p, y: p.y - lift }))) as [typeof flight.traces[0], typeof flight.traces[1]];
     }
 
     /** Sends the new pieces to the graphics card before they are needed: one pixel, which the next frame covers. */
     function warm() {
-      const seen = [title.mesh.visible, shots.group.visible];
-      title.mesh.visible = shots.group.visible = true;
+      const all = [title.mesh, title.sparks.mesh, title.sparks.lines], seen = all.map((m) => m.visible);
+      all.forEach((m) => (m.visible = true));
       renderer.setScissor(0, 0, 1, 1);
       renderer.setScissorTest(true);
       renderer.render(back, flat);
-      renderer.render(front, flat);
       renderer.setScissorTest(false);
-      [title.mesh.visible, shots.group.visible] = seen;
+      all.forEach((m, i) => (m.visible = seen[i]));
     }
 
     /** The page simply ends below the first screen for now, so wheel, finger, keys and scrollbar all stop there by themselves. */
@@ -183,6 +197,11 @@ export function foxStory(page: StoryPage) {
     function letGo() {
       free = true;
       hold(false);
+    }
+    /** When the attack last moved on. */
+    let moving = 0;
+    function wait(ms: number, times: number) {
+      patience = window.setTimeout(() => (times && performance.now() - moving < SLOW.ago ? wait(SLOW.again, times - 1) : letGo()), ms);
     }
     /** The page is the reader's again. */
     function stopDrift() {
@@ -218,7 +237,7 @@ export function foxStory(page: StoryPage) {
     }
     const listen = new AbortController(), quietly = { passive: true, signal: listen.signal };
     window.addEventListener("scroll", () => {
-      if (held && !patience && window.scrollY > at.track + 2) patience = window.setTimeout(letGo, PATIENCE);
+      if (held && !patience && window.scrollY > at.track + 2) wait(PATIENCE, SLOW.times);
     }, quietly);
     window.addEventListener("touchstart", () => ((finger = true), stopDrift()), quietly);
     for (const lift of ["touchend", "touchcancel"] as const) window.addEventListener(lift, (event) => (finger = event.touches.length > 0), quietly);
@@ -255,7 +274,8 @@ export function foxStory(page: StoryPage) {
       stunt.snap(t, r, film.t > 0 ? acting(film.t) : null);
       down = true;
       turned = 0;
-      speed = glideSpeed = 0;
+      speed = glideSpeed = stop = 0;
+      frozen = false;
       glide = s;
       leap = false;
     }
@@ -280,16 +300,31 @@ export function foxStory(page: StoryPage) {
 
       const way = rolled(s);
       const before = t;
+      frozen = stop > 0;
       const playing = t > 0 && t < RELEASE && forward;
-      if (down || playing) t = Math.min(CLEAR, t + dt);
+      if (down || playing) {
+        t = Math.min(CLEAR, t + (frozen ? 0 : dt));
+        stop = Math.max(0, stop - dt);
+        if (live && before < flight.hit && t >= flight.hit) (t = flight.hit), (stop = HIT);
+      }
       // Back on the first screen: everything runs home. The letters set off while the fox still rolls, and hurry once it sits.
       else if (r < 0.35 && s <= lane() + 1) {
         homing += ((r ? 0.72 : 2.4) - homing) * (1 - Math.exp(-dt * 6));
         t = Math.max(r ? RELEASE : 0, t - dt * homing);
       }
+      if (t > before) moving = performance.now();
       if (t >= before) homing = 0;
       forward = t > before || (t === before && forward && t > 0);
-      if (t <= 0 && s <= at.track + 2) free = false;
+      if (!forward) live = false;
+      else if (!before) live = flight.ready;
+      // Whole again: nothing left to run home but the fox.
+      if (!forward && !r && t < SLIDE - 0.25) t = 0;
+      if (t <= 0 && s <= at.track + 2) {
+        free = false;
+        // Back at the start before the time was up: the next run gets all of it.
+        window.clearTimeout(patience);
+        patience = 0;
+      }
       const waits = finger && t < RELEASE + LIFT;
       const holds = !free && !r && s <= lane() + 1 && (t < RELEASE + BEAT || (held && waits));
       const over = held && !holds && !free && down && t >= RELEASE && !finger;
@@ -311,12 +346,10 @@ export function foxStory(page: StoryPage) {
       const pull = 13;
       glideSpeed += (pull * pull * (s - glide) - 2 * pull * glideSpeed) * dt;
       glide += glideSpeed * dt;
-      if (t > before) Stunt.fires(before, t, (shot) => stunt.recoil(shot));
+      if (live) for (const [moment, at] of [["throw", THROW], ["catch", CATCH], ["on", ON]] as const) if (before < at && t >= at) stunt.feel(moment);
       film.clock(dt, r > ENTER, stepAt(s));
     }
 
-    /** From a window pixel to the flat scene. */
-    const px = (x: number, y: number) => ({ x: x - width / 2, y: height / 2 - y });
 
     function place() {
       // In the air it does not follow the page's every jolt. On the ground it does.
@@ -355,23 +388,16 @@ export function foxStory(page: StoryPage) {
     // Everything the stunt adds is written last, on top of the fox's own life.
     fox.after = (dt) => {
       if (t <= 0 && r <= 0 && !stunt.busy) return;
-      const { room } = title;
-      const spot = (x: number, y: number, z: number, out: Vector3) => {
-        point.set((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5).unproject(camera).sub(camera.position);
-        out.copy(point.multiplyScalar((z - camera.position.z) / point.z).add(camera.position));
-      };
-      aim.forEach((one, gun) => {
-        title.aim(gun, t, one);
-        spot(at.headX - room.x + one.x, heroTop(scroll) + at.headY - room.y + one.y, 1.1, stunt.targets[gun]);
-      });
-      stunt.apply(dt, t, r, film.t > 0 ? acting(film.t) : null, fox.tail);
+      stunt.apply(frozen ? 0 : dt, live || t <= 0 ? t : CLEAR, r, film.t > 0 ? acting(film.t) : null, fox.tail);
       handset.group.visible = film.t > TAKES_OUT.from + 0.2;
       if (handset.group.visible) {
         handset.glow(film.t);
         handset.group.scale.setScalar(0.4 + 0.6 * smooth(TAKES_OUT.from + 0.2, TAKES_OUT.to - 0.1, film.t));
       }
-      guns.shown = Stunt.armed(t, r);
-      guns.pair.forEach((gun) => gun.scale.setScalar(0.35 + 0.65 * Stunt.drawn(t)));
+      const burns = live && r <= 0 ? smooth(LIT.from, LIT.from + 0.06, t) * (1 - smooth(ON - 0.03, ON + 0.12, t)) : 0;
+      const caught = smooth(LIT.from, LIT.to, t), flies = smooth(COIL + 0.08, THROW, t) * (1 - smooth(CATCH - 0.16, CATCH - 0.06, t));
+      blade.set(burns && caught, burns, t, flight, flight.grips[1], flies);
+      hot = burns * caught;
       const near = 1 - smooth(0.12, 0.2, r) * (1 - smooth(0.8, 0.94, r));
       contact.visible = near > 0.01;
       shade.value = look.shadow.contact * near;
@@ -428,38 +454,40 @@ export function foxStory(page: StoryPage) {
             handset.group.getWorldPosition(point).project(camera);
             looking = Object.assign(target, { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height });
           }
-        } else if (title.hits.length) {
-          // Between the two places it is firing at.
-          const { room } = title, [a, b] = aim;
-          looking = Object.assign(target, { x: at.headX - room.x + (a.x + b.x) / 2, y: heroTop(scroll) + at.headY - room.y + (a.y + b.y) / 2 });
+        } else if (live && t < CATCH) {
+          // The headline while it has something in mind, then the hat, all the way round.
+          const { room, em } = title, k = smooth(COIL, THROW + 0.05, t);
+          looking = Object.assign(target, { x: mix(at.headX - room.x + em * 2, flying.x, k), y: mix(heroTop(scroll) + at.headY - room.y + em * 1.6, flying.y, k) });
+        } else {
+          const { em } = title;
+          looking = Object.assign(target, { x: at.headX + em * 2, y: heroTop(scroll) + at.headY + em * 1.5 });
         }
       },
       settle() {
         // Loose pieces have weight too: they lag behind the page instead of being carried along by it.
-        const loose = smooth(RUPTURE, RUPTURE + 0.25, t);
+        const loose = smooth(SLIDE, SLIDE + 0.25, t);
         const top = heroTop(mix(scroll, glide, loose)) + at.headY - title.room.y, left = at.headX - title.room.x;
-        const fall = height * 3.1, armed = guns.shown;
-        sheet.position.set(left - width / 2, height / 2 - top, 0);
-        title.set(t, fall);
+        const fall = height * 3.6, x = left - width / 2, y = height / 2 - top;
+        sheet.position.set(x, y, 0);
+        title.set(t, fall, live ? 1 : 0, live ? 1 : smooth(SLIDE - 0.25, SLIDE, t));
         title.mesh.visible = broken && t < CLEAR;
-        if (armed)
-          ends.forEach((end, gun) => {
-            for (const part of ["muzzle", "breech", "port"] as const) {
-              guns[part](gun, point).project(camera);
-              Object.assign(end[part], px(((point.x + 1) / 2) * width, ((1 - point.y) / 2) * height));
-            }
-            shots.hold(gun, end.muzzle, end.breech, end.port);
-          });
-        shots.set(t, left - width / 2, height / 2 - top, title.em, fall, forward);
+        if (!title.mesh.visible) title.sparks.mesh.visible = title.sparks.lines.visible = false;
+        // The hat goes between the letters, so it has to know how far away they are.
+        title.shield.visible = live && title.mesh.visible && t > COIL && t < CATCH;
+        if (title.shield.visible) title.guard(camera, x, y, width, height);
+        point.copy(stunt.hat).project(camera);
+        flying.x = ((point.x + 1) / 2) * width;
+        flying.y = ((1 - point.y) / 2) * height;
         // Red on white goes pink quickly.
         if (red) rig.face.uSpill.value *= 0.55;
-        // The flames light its own coat: a steady glow, not a flicker.
-        const glow = armed && forward ? smooth(FIRE.from, FIRE.from + 0.12, t) * (1 - smooth(FIRE.to, FIRE.to + 0.14, t)) : 0;
         const spill = rig.face.uScanSpill.value;
-        if (glow > 0) {
-          spill.set(...MUZZLE_LIGHT);
-          rig.face.uSpillAt.value.copy(guns.muzzle(1, point)).applyMatrix4(camera.matrixWorldInverse);
-          rig.face.uSpill.value = 0.85 * glow;
+        if (hot > 0) {
+          // The blade lights the fox, from a little in front of the hat while it is worn.
+          spill.set(...PURPLE);
+          const worn = 1 - Flight.away(t);
+          point.copy(stunt.hat).setY(stunt.hat.y - 0.5 * worn).applyMatrix4(camera.matrixWorldInverse);
+          rig.face.uSpillAt.value.copy(point).setZ(point.z + 1.9 * worn + 0.3);
+          rig.face.uSpill.value = (1.7 + 0.9 * Math.max(bump(THROW, t), bump(CATCH, t))) * hot;
         } else if (handset.group.visible && !light) {
           // Its own screen lights its face and chest.
           spill.set(...handset.color);
@@ -474,8 +502,6 @@ export function foxStory(page: StoryPage) {
           renderer.clearDepth();
         }
         foxes();
-        renderer.autoClear = false;
-        if (shots.group.visible) renderer.render(front, flat);
         renderer.autoClear = true;
       },
       async prepare() {
@@ -483,13 +509,17 @@ export function foxStory(page: StoryPage) {
         if (over) return;
         window.clearTimeout(builder);
         build();
-        await Promise.all([renderer.compileAsync(back, flat), renderer.compileAsync(front, flat)]);
+        await renderer.compileAsync(back, flat);
         if (over) return;
         // Once with everything on it, so nothing has to be fetched in the middle of the show.
-        guns.shown = handset.group.visible = true;
+        handset.group.visible = title.shield.visible = true;
+        blade.set(1, 1, THROW, flight, 0, 1);
+        rig.tuft(1);
         rig.stand(true);
         renderer.render(scene, camera);
-        guns.shown = handset.group.visible = false;
+        handset.group.visible = title.shield.visible = false;
+        blade.set(0, 0, 0, null);
+        rig.tuft(0);
         rig.stand(false);
         warm();
       },
@@ -506,8 +536,7 @@ export function foxStory(page: StoryPage) {
         film.dispose();
         handset.dispose();
         title.dispose();
-        shots.dispose();
-        guns.dispose();
+        blade.dispose();
       },
     };
     return story;

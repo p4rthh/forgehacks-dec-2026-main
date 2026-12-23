@@ -50,6 +50,8 @@ export type Rig = {
   flare(amount: number): void;
   neck: Group;
   hat: Group;
+  /** A tuft on top of the head: 0 folded flat under the hat, 1 up. */
+  tuft(up: number): void;
   jaw: Group;
   nose: Group;
   collar: Group;
@@ -188,9 +190,26 @@ export async function buildRig(detail: number): Promise<Rig> {
       for (let n = 0; n < 40; n++) r -= (ear(...at(r).applyMatrix4(inverse).toArray()) - 0.03) * 0.7;
       return at(r).clone().setY(p.y - BRIM);
     });
-    return new TubeGeometry(new CatmullRomCurve3(rim, true), 80, 0.02, 8, true);
+    return { tube: new TubeGeometry(new CatmullRomCurve3(rim, true), 80, 0.02, 8, true), rim };
   });
-  merged(ports, materials.metal, hat);
+  merged(ports.map((p) => p.tube), materials.metal, hat);
+  // A flap closes an opening while no ear is in it: above the brim, and under it.
+  merged(ports.flatMap(({ rim }) => [0.006, -BRIM_HALF * 2 - 0.006].map((y) => lidOf(rim, y))), materials.flap, hat, false);
+
+  // A tuft of the tail's own plates, folded under the hat and up without it.
+  const tufts = [[0, 0.3, 0.42, 0.0], [-0.13, 0.12, 0.36, 0.34], [0.13, 0.12, 0.36, -0.34], [0, -0.05, 0.5, 0.0], [-0.12, -0.24, 0.34, 0.3], [0.12, -0.24, 0.34, -0.3]].map(([x, z, tall, roll]) => {
+    const pivot = group(skull, x, 0.7 - 0.16 * z * z - 0.4 * x * x, z);
+    mesh(new SphereGeometry(1, 14, 10).scale(0.1, tall / 2, 0.035).translate(0, tall / 2 - 0.03, 0), materials.tuft, pivot);
+    return { pivot, roll };
+  });
+  const tuft = (up: number) =>
+    tufts.forEach(({ pivot, roll }, i) => {
+      pivot.visible = up > 0.01;
+      // Swept back; the ones behind lie lower.
+      pivot.rotation.set(-1.5 + (1.05 - 0.1 * i) * up, 0, roll * up);
+      pivot.scale.setScalar(0.45 + 0.55 * Math.min(1, up));
+    });
+  tuft(0);
 
   // The smart lens: a slim dark-edged glass over the near eye, on an arm from a small unit at the temple.
   const makeLens = () => {
@@ -340,6 +359,8 @@ export async function buildRig(detail: number): Promise<Rig> {
     scout,
   );
   mesh(new TorusGeometry(0.04, 0.0095, 8, 32).translate(0, 0, 0.071), materials.light, scout, false);
+  // The hat is drawn after the rest, so that something can stand between the two.
+  for (const part of [hat, scout]) part.traverse((o) => (o.renderOrder = 11));
 
   // Tail
   const tailRoot = group(torso, ...JOINTS.tail);
@@ -379,6 +400,7 @@ export async function buildRig(detail: number): Promise<Rig> {
     materials,
     neck,
     hat,
+    tuft,
     jaw,
     nose,
     collar,
@@ -449,6 +471,16 @@ function shardGeometry(outline: Vector2[]) {
   g.setAttribute("rim", new BufferAttribute(new Float32Array([0, ...outline.map(() => 1)]), 1));
   // Both faces, whichever way round the outline runs.
   g.setIndex(outline.flatMap((_, i) => [0, 1 + i, 1 + ((i + 1) % n)]));
+  return g;
+}
+
+/** A flat lid over an opening, `y` above its rim. */
+function lidOf(rim: Vector3[], y: number) {
+  const g = new BufferGeometry(), n = rim.length, middle = rim.reduce((a, p) => a.add(p), new Vector3()).divideScalar(n), turn = Math.sign(y) || 1;
+  const corners = rim.flatMap((p, i) => (turn > 0 ? [middle, rim[(i + 1) % n], p] : [middle, p, rim[(i + 1) % n]]));
+  g.setAttribute("position", new BufferAttribute(new Float32Array(corners.flatMap((p) => [p.x, p.y + y, p.z])), 3));
+  g.setAttribute("normal", new BufferAttribute(new Float32Array(corners.flatMap(() => [0, turn, 0])), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array(corners.length * 2), 2));
   return g;
 }
 

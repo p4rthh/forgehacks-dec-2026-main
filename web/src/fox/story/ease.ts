@@ -27,7 +27,7 @@ export function track(keys: readonly Key[], t: number) {
 }
 
 /** How far something has come that gathers speed from `a` to `b` and then runs on at 1. */
-const gathering = (a: number, b: number, t: number) => {
+export const gathering = (a: number, b: number, t: number) => {
   const k = clamp((t - a) / (b - a), 0, 1);
   return (b - a) * k * k * k * (1 - k / 2) + Math.max(0, t - b);
 };

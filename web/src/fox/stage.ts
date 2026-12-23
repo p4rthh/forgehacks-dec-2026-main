@@ -22,6 +22,24 @@ export type Box = { left: number; width: number; bottom: number; height: number 
 /** A light that travels over the page. The stage draws the rays from the eyes to it. */
 export type Light = { x: number; y: number; halfHeight: number; power: number; centre: { x: number; y: number } };
 
+const foot = new Vector3();
+/** Points a camera so that the fox stands in this box. */
+export function aimAt(camera: PerspectiveCamera, box: Box, width: number, height: number) {
+  // Narrow screens cut nothing but the edge of the tail.
+  const scale = Math.min(box.height / FOX.height, box.width / (box.width < 480 ? FOX.width + 0.25 : FOX.width));
+  camera.fov = FOV;
+  camera.aspect = width / height;
+  camera.position.set(0, 2.75, height / scale / (2 * Math.tan((FOV * Math.PI) / 360)));
+  camera.lookAt(0, 1.95, 0);
+  camera.clearViewOffset();
+  camera.updateMatrixWorld();
+  // Slide the picture, not the fox, so perspective is the same wherever it sits on the page.
+  foot.set(FOX.centre, 0, 1.62).project(camera);
+  const dx = box.left + box.width / 2 - ((foot.x + 1) / 2) * width;
+  const dy = box.bottom - ((1 - foot.y) / 2) * height;
+  camera.setViewOffset(width, height, -dx, -dy, width, height);
+}
+
 /** What the page's scroll makes the fox do. While it is not `idle` it has the fox to itself. */
 export interface Story {
   readonly idle: boolean;
@@ -141,21 +159,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     }
   }
 
-  /** Points the camera so that the fox stands in this box. */
-  function place(box: Box) {
-    // Narrow screens cut nothing but the edge of the tail.
-    const scale = Math.min(box.height / FOX.height, box.width / (box.width < 480 ? FOX.width + 0.25 : FOX.width));
-    camera.aspect = width / height;
-    camera.position.set(0, 2.75, height / scale / (2 * Math.tan((FOV * Math.PI) / 360)));
-    camera.lookAt(0, 1.95, 0);
-    camera.clearViewOffset();
-    camera.updateMatrixWorld();
-    // Slide the picture, not the fox, so perspective is the same wherever it sits on the page.
-    point.set(FOX.centre, 0, 1.62).project(camera);
-    const dx = box.left + box.width / 2 - ((point.x + 1) / 2) * width;
-    const dy = box.bottom - ((1 - point.y) / 2) * height;
-    camera.setViewOffset(width, height, -dx, -dy, width, height);
-  }
+  const place = (box: Box) => aimAt(camera, box, width, height);
 
   /** The world point that is drawn at this window pixel, on the plane `z`. */
   function toWorld(x: number, y: number, z: number, out: Vector3) {
