@@ -678,3 +678,33 @@ def test_review_typed_text_after_an_abbreviation_is_read():
 
 def test_review_fee_levied_on_the_worker_is_read_in_a_promise():
     assert _both_say(FEES, "employer", "تتحمل الشركة كافة الرسوم المفروضة على الموظف.", promise=True).value == "employer"
+
+
+def _broken(*args, **kwargs):
+    raise RuntimeError("fault in the quote check")
+
+
+@pytest.mark.parametrize("target", [
+    "reader.support.looks_disguised",
+    "reader.support.talks_to_reader",
+    "reader.support._is_about",
+    "reader.support._contradicts",
+    "reader.verifier.unusable_quote",
+    "reader.verifier.remove_invisible",
+    "reader.verifier.quote_supports",
+    "reader.verifier.text_supports",
+])
+@pytest.mark.parametrize("typed", [False, True], ids=["photo", "typed"])
+def test_a_fault_in_the_quote_check_is_cannot_verify_not_a_failed_check(monkeypatch, target, typed):
+    quote = "The employer keeps the worker's passport."
+    if "text_supports" in target and not typed:
+        pytest.skip("a photo has no typed text to check")
+    monkeypatch.setattr(target, _broken)
+    found = _both_say(PASSPORT, True, quote, text=quote if typed else None)
+    assert (found.status, found.value) == ("cannot_verify", None)
+
+
+def test_a_fault_in_a_plugged_in_detector_is_cannot_verify(monkeypatch):
+    monkeypatch.setattr("reader.support.INSTRUCTION_DETECTORS", [_broken])
+    found = _both_say(PASSPORT, True, "The employer keeps the worker's passport.")
+    assert (found.status, found.value) == ("cannot_verify", None)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import logging
 import re
 
 from reader.arabic import (
@@ -30,6 +31,8 @@ from reader.support import (
     text_supports,
     unusable_quote,
 )
+
+_LOG = logging.getLogger(__name__)
 
 NUMERIC_FACTS = frozenset(
     {
@@ -808,6 +811,21 @@ def _boolean_reading(fact_name: str, value: FactValue) -> bool | None:
 
 
 def _normalize_single_extraction(
+    raw: RawFactExtraction,
+    *,
+    promise_mode: bool = False,
+    source_text_corpus: str | None = None,
+) -> RawFactExtraction:
+    """One reading after every code check. A check that breaks refuses its own fact, not the whole request."""
+    try:
+        return _checked_extraction(raw, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
+    except Exception as error:
+        # The type only: an error message can carry words from the worker's document.
+        _LOG.error("quote check failed for %s: %s", raw.fact, type(error).__name__)
+        return RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=raw.source_text, page=raw.page)
+
+
+def _checked_extraction(
     raw: RawFactExtraction,
     *,
     promise_mode: bool = False,
