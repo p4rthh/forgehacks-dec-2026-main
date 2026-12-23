@@ -417,13 +417,18 @@ export function foxStory(page: StoryPage) {
         if (busy || !fox.busy) fox.stopAct();
         fox.busy = busy;
         fox.mood = film.t > 0 ? moodAt(film.t) : "calm";
-        if (film.t > 0) {
-          const what = sees(film.t);
-          if (what === "hand") {
+        if (r > 0.1) {
+          // The big phone, or its own. Never the pointer.
+          const row = sees(film.t);
+          if (row) {
+            looking = film.point(18, row.y, screenTop(scroll), target);
+            const x = target.x - (box.left + box.width / 2), y = box.bottom - box.height * 0.68 - target.y, far = Math.hypot(x, y) || 1;
+            stunt.across.set((0.2 * x) / far, -0.03 + 0.11 * Math.max(0, y / far));
+          } else {
             handset.group.getWorldPosition(point).project(camera);
             looking = Object.assign(target, { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height });
-          } else if (what !== "you") looking = film.point(what[0], what[1], screenTop(scroll), target);
-        } else if (r <= 0.1 && title.hits.length) {
+          }
+        } else if (title.hits.length) {
           // Between the two places it is firing at.
           const { room } = title, [a, b] = aim;
           looking = Object.assign(target, { x: at.headX - room.x + (a.x + b.x) / 2, y: heroTop(scroll) + at.headY - room.y + (a.y + b.y) / 2 });

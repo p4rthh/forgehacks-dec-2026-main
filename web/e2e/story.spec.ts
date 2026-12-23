@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { acting, sees } from "../src/fox/story/acting";
+import { FEE, FROM, KNOWS, PAY, TAKES_OUT, TICK, TO, TOUCHES } from "../src/fox/story/script";
 
 // What the scroll story does to the page. The pictures are checked by eye; drawing them in software here would only
 // make the clock crawl, so nothing is drawn.
@@ -242,6 +244,27 @@ test.describe("with motion", () => {
     await isNow(page, 1);
     await toStep(page, 2);
     await shows(page, "feeIs", true);
+  });
+});
+
+test.describe("where the fox looks", () => {
+  const moments = (from: number, to: number) => Array.from({ length: Math.round((to - from) / 0.05) + 1 }, (_, i) => from + i * 0.05);
+
+  test("at its own phone, but for the light in the third step", () => {
+    for (const t of [...moments(0, FROM[2] + 0.4), ...moments(KNOWS.down, TO[2])]) expect(sees(t), `at ${t}`).toBeNull();
+    for (const { from, to, y } of [PAY, FEE]) for (const t of moments(from, to)) expect(sees(t)?.y, `at ${t}`).toBe(y);
+    // The double take: down at its own phone between the two.
+    expect(moments(PAY.to, FEE.from).some((t) => acting(t).reads > 0.99)).toBe(true);
+    for (const t of [...moments(TAKES_OUT.to, FROM[2]), KNOWS.smirk, ...TO]) expect(acting(t).reads, `at ${t}`).toBeCloseTo(1);
+  });
+
+  test("every touch on the big phone is the paw's on the small one, and the eyes are on it", () => {
+    const paw = (t: number) => Math.max(acting(t).tapR, acting(t).pull);
+    for (const { at } of TOUCHES) {
+      expect(Math.max(...moments(at, at + 0.2).map(paw))).toBeGreaterThan(0.5);
+      expect(acting(at).reads).toBeCloseTo(1);
+    }
+    expect(paw(TICK)).toBeCloseTo(0);
   });
 });
 

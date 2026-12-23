@@ -5,8 +5,8 @@ import type { Rig } from "../rig";
 import { mix, smooth } from "./ease";
 import { GLOW } from "./script";
 
-/** Where the fox holds it, in the space of the chest, and how far it leans back. */
-export const HELD = { at: new Vector3(-0.02, 0.98, 1.04), lean: -0.36 };
+/** Where the fox holds it, in the space of the chest, and how far its top leans away: the screen faces its eyes. */
+export const HELD = { at: new Vector3(0, 0.94, 1.88), lean: 0.78 };
 
 /** The fox's own phone: a pale back, so that it is seen against the paws, and a lit screen. */
 export class Handset {

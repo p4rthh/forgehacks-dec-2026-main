@@ -50,8 +50,8 @@ export const JOLTS = [{ at: LANDS, by: 0.35 }, { at: DROPS + 0.1, by: 1 }] as co
 const ACROSS = { from: 2.4, to: 33 } as const;
 /** How far across the light is at a moment. */
 export const across = (row: { from: number; to: number }, t: number) => mix(ACROSS.from, ACROSS.to, Math.min(1, Math.max(0, (t - row.from) / (row.to - row.from))));
-/** The last look, and the smile. */
-export const KNOWS = { glance: C + 4.85, smirk: C + 5.2 } as const;
+/** The fox looks back down at its own phone, and smiles. */
+export const KNOWS = { down: C + 4.85, smirk: C + 5.2 } as const;
 
 /** What a new screen opens out of. */
 const BUBBLE = { left: 3.6, top: 28, right: 34, bottom: 46.5, round: 2.4 }, PAPER = { left: 4.5, top: 22.5, right: 31.5, bottom: 59.5, round: 0.9 };
@@ -136,8 +136,8 @@ const PARTS: Record<string, Part> = {
 
   // The logo is awake. It watches the sheet fall and the reading go down, blinks at the tick, and narrows its eyes at the end.
   pupils: {
-    x: [[0, 0], [LANDS - 0.3, 0.5, 0.2, out], [OPEN + 0.5, 0, 0.3, both], [PAY.from, -0.7, 0.12, out], [PAY.from + 0.14, 0.7, 0.42, both], [PAY.to + 0.5, 0, 0.3, both], [KNOWS.glance, 0.9, 0.26, out]],
-    y: [[0, 0.1], [LIFTS + 0.3, 0.5, 0.3, out], [PULL, -0.6, 0.14, out], [DOWN + 0.3, 0.7, 0.34, both], [TICK, 0.35, 0.2, out], [KNOWS.glance, 0, 0.26, out]],
+    x: [[0, 0], [LANDS - 0.3, 0.5, 0.2, out], [OPEN + 0.5, 0, 0.3, both], [PAY.from, -0.7, 0.12, out], [PAY.from + 0.14, 0.7, 0.42, both], [PAY.to + 0.5, 0, 0.3, both], [KNOWS.down, 0.9, 0.26, out]],
+    y: [[0, 0.1], [LIFTS + 0.3, 0.5, 0.3, out], [PULL, -0.6, 0.14, out], [DOWN + 0.3, 0.7, 0.34, both], [TICK, 0.35, 0.2, out], [KNOWS.down, 0, 0.26, out]],
   },
   lids: { y: [[0, 0], [TICK + 0.22, 4, 0.08, even], [TICK + 0.34, 0, 0.14, out], [FEE.to + 0.05, 1.45, 0.3, out], [DROPS + 0.55, 1.75, 0.3, out]] },
 

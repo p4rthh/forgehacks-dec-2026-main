@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3 } from "three";
+import { Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { REST_YAW } from "../fox";
 import type { Rig } from "../rig";
 import { HIND, JOINTS, WRIST } from "../shapes";
@@ -27,11 +27,12 @@ const PACE = {
   pitch: [6, 0.85], plant: [7, 1], hand: [3.4, 0.75],
   // In front of the big phone.
   grip: [4.4, 0.72], tapL: [11, 0.7], tapR: [9, 0.6], pull: [8, 0.9], browL: [3.6, 0.6], browR: [3.6, 0.6], smile: [2.6, 0.8], lids: [6, 0.9],
+  eyes: [5, 1], reads: [5, 1], eyeX: [9, 1], eyeY: [9, 1],
 } as const;
 type Channel = keyof typeof PACE;
 type Targets = Record<Channel, number>;
 /** What only the film asks for. */
-const NOTHING = { grip: 0, tapL: 0, tapR: 0, pull: 0, browL: 0, browR: 0, smile: 0, lids: 0 };
+const NOTHING = { grip: 0, tapL: 0, tapR: 0, pull: 0, browL: 0, browR: 0, smile: 0, lids: 0, eyes: 0, reads: 0, eyeX: 0, eyeY: 0 };
 
 /** Standing, the hips swing in under the chest: this far, in radians, and this high off the floor. */
 const UPRIGHT = { pitch: -0.62, bend: 0.46, lift: 1.66 };
@@ -146,6 +147,8 @@ const ON_HIP = new Vector3(0.7, 0.66, 0.22), AT_SIDE = new Vector3(0.86, 0.5, 0.
 /** Where the hind feet stand on the floor, facing the text: how far apart, and how far ahead. Folded, they sit by the belly. */
 const FEET = { x: 0.36, near: 0.02, far: 0.3 }, FOLDED = new Vector3(0.5, 0.2, 0.02);
 const LONGER = 1.32;
+/** Where its eyes are when they are on its own phone, and how far they go across it. */
+const EYES = { x: -0.19, y: -0.135, wide: 0.035, high: 0.025 };
 const ANKLE = 0.255 * HIND.foot;
 const POLE_DOWN = new Vector3(0.35, -0.8, -0.5), POLE_BACK = new Vector3(0.25, -0.1, -1), POLE_OUT = new Vector3(1, -0.5, -0.1);
 /** Which way a gun points in the coat. */
@@ -159,6 +162,10 @@ export class Stunt {
   private s = Object.fromEntries((Object.keys(PACE) as Channel[]).map((k) => [k, new Spring(0, PACE[k][0], PACE[k][1])])) as Record<Channel, Spring>;
   private weight = 0;
   private spun = 0;
+  private clock = 0;
+  private gaze = new Vector2();
+  /** Where they are when it looks up at the big phone: beside it, or above it on a narrow screen. */
+  readonly across = new Vector2(-0.2, -0.03);
   private near = new Reach();
   private far = new Reach();
   private yaw = new Quaternion();
@@ -269,6 +276,13 @@ export class Stunt {
     neck.quaternion.premultiply(this.turn.setFromAxisAngle(this.a.set(0, 1, 0), v("neckTurn") * w));
     // Turned away from what it looks at, its eyes stay on it.
     rig.face.uGaze.value.x -= v("neckTurn") * 0.3 * w;
+    // On the little screen, and never quite still; or over at the big one. From the side, eyes held straight ahead would
+    // seem to be on the reader.
+    this.clock += dt;
+    const beat = this.clock / 0.9, dart = (n: number) => Math.sin(Math.floor(beat) * n) * 0.35;
+    this.gaze.set(EYES.x + EYES.wide * (v("eyeX") + dart(12.9)), EYES.y + EYES.high * (v("eyeY") + dart(78.2)));
+    this.gaze.lerp(this.across, 1 - Math.min(1, Math.max(0, v("reads"))));
+    rig.face.uGaze.value.lerp(this.gaze, Math.min(1, Math.max(0, v("eyes"))) * w);
     neck.position.z += v("push") * w;
     rig.hat.rotation.x += v("hat") * w;
     rig.hat.position.y += Math.max(0, v("hatUp")) * w;
@@ -379,7 +393,7 @@ export class Stunt {
     const grip = this.s.grip.value * on, tap = (side < 0 ? this.s.tapL : this.s.tapR).value;
     if (Math.abs(grip) < 0.001) return;
     // Under its lower corners, toes round the edge. A thumb comes in over the glass and down.
-    this.b.set(side * (0.35 - 0.1 * tap), -0.2 + 0.1 * tap - (side > 0 ? 0.24 * this.s.pull.value : 0), -0.05 - 0.05 * tap);
+    this.b.set(side * (0.35 - 0.15 * tap), -0.2 + 0.14 * tap - (side > 0 ? 0.24 * this.s.pull.value : 0), -0.05 - 0.09 * tap);
     p.lerp(this.b.applyQuaternion(this.turn.setFromAxisAngle(this.a.set(1, 0, 0), HELD.lean)).add(HELD.at), grip);
     pole.lerp(this.a.set(side * 0.8, -0.9, -0.3), Math.min(1, grip));
     this.face(dir.set(-side * 0.5, 0.62, 0.6).normalize(), false, Math.min(1, grip));
