@@ -56,7 +56,9 @@ const en = {
     how: "How it works",
     what: "What we check",
     groups: "For support groups",
-    login: "Login",
+    login: "Log in",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
     tryNow: "Try now",
     /** `\n` marks the line breaks. The last line stands alone: the scan ends on it. */
     headline: "Is it the\nsame deal?\nAsk AI.",
@@ -81,6 +83,31 @@ const en = {
       /** For screen readers, in place of the moving picture. */
       told: "In this invented example the offer says 2,200 SAR a month and no fees. The contract says 1,600 SAR a month and a fee of 65,000 INR.",
     },
+    /** "What we check". The names of the terms are in `facts`, the values in components/home/example-terms.ts. */
+    checks: {
+      line: "AI reads both papers. Plain code, not AI, decides what changed.",
+      offer: "The offer",
+      contract: "The contract",
+      /** After a total that the offer does not print: the check adds it up. */
+      addedUp: "added up",
+      same: "Same",
+      changed: "Changed",
+      tally: (changed: number, same: number) => `${changed} changed, ${same} the same`,
+    },
+    /** "For support groups". What is and is not shared is in docs/momen.md. */
+    share: {
+      line: "A worker can choose to share a case with a group that can help.",
+      control: "Sharing is off until the worker turns it on. They can turn it off again.",
+      on: "Share this case",
+      keeps: "The group never sees",
+      keepsItems: ["The offer and the contract", "The worker's name", "Passport details", "Phone numbers"],
+      sees: "The group sees",
+      seesItems: ["What changed", "Warning signs", "Country and date", "The recruiter's name and licence"],
+    },
+    /** The last screen: one line, one button. */
+    finale: "Check before you sign.",
+    gotMessage: { ask: "Got a message from a recruiter?", link: "Check it first." },
+    footer: { label: "More", message: "Check a message", check: "New check" },
   },
   /** The login screen. */
   login: {
@@ -736,6 +763,8 @@ const hi: Copy = {
     what: "हम क्या जाँचते हैं", // REVIEW
     groups: "सहायता समूहों के लिए", // REVIEW
     login: "लॉग इन", // REVIEW
+    openMenu: "मेन्यू खोलें", // REVIEW
+    closeMenu: "मेन्यू बंद करें", // REVIEW
     tryNow: "अभी जाँचें", // REVIEW
     headline: "क्या यह वही\nसौदा है?\nAI से पूछें।", // REVIEW
     line: "अपनी नौकरी का ऑफ़र और अपना अनुबंध जोड़ें। साइन करने से पहले, अपनी भाषा में देखें कि क्या बदला।", // REVIEW
@@ -755,6 +784,27 @@ const hi: Copy = {
       invented: "काल्पनिक उदाहरण", // REVIEW
       told: "इस काल्पनिक उदाहरण में ऑफ़र कहता है: 2,200 SAR हर महीने और कोई फ़ीस नहीं। अनुबंध कहता है: 1,600 SAR हर महीने और 65,000 INR की फ़ीस।", // REVIEW
     },
+    checks: {
+      line: "AI दोनों काग़ज़ पढ़ता है। क्या बदला, यह AI नहीं, सीधा कोड तय करता है।", // REVIEW
+      offer: "ऑफ़र", // REVIEW
+      contract: "अनुबंध", // REVIEW
+      addedUp: "जोड़कर", // REVIEW
+      same: "वही", // REVIEW
+      changed: "बदला", // REVIEW
+      tally: (changed, same) => `${changed} बदले, ${same} वही`, // REVIEW
+    },
+    share: {
+      line: "मज़दूर चाहे तो अपना मामला ऐसे समूह को दिखा सकता है जो मदद कर सके।", // REVIEW
+      control: "जब तक मज़दूर चालू न करे, कुछ साझा नहीं होता। वह इसे फिर बंद भी कर सकता है।", // REVIEW
+      on: "यह मामला साझा करें", // REVIEW
+      keeps: "समूह को कभी नहीं दिखता", // REVIEW
+      keepsItems: ["ऑफ़र और अनुबंध", "मज़दूर का नाम", "पासपोर्ट की जानकारी", "फ़ोन नंबर"], // REVIEW
+      sees: "समूह को दिखता है", // REVIEW
+      seesItems: ["क्या बदला", "चेतावनी के संकेत", "देश और तारीख़", "भर्ती एजेंट का नाम और लाइसेंस"], // REVIEW
+    },
+    finale: "साइन से पहले जाँचें।", // REVIEW
+    gotMessage: { ask: "भर्ती एजेंट का संदेश आया है?", link: "पहले उसे जाँचें।" }, // REVIEW
+    footer: { label: "और", message: "संदेश जाँचें", check: "नई जाँच" }, // REVIEW
   },
   login: {
     titleIn: "लॉग इन करें", // REVIEW

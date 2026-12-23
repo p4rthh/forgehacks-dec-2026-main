@@ -20,7 +20,15 @@ const DUCK = { clear: -4, give: 9 };
 export type Box = { left: number; width: number; bottom: number; height: number };
 
 /** A light that travels over the page. The stage draws the rays from the eyes to it. */
-export type Light = { x: number; y: number; halfHeight: number; power: number; centre: { x: number; y: number } };
+export type Light = {
+  x: number;
+  y: number;
+  halfHeight: number;
+  power: number;
+  centre: { x: number; y: number };
+  /** Set, the line of light lies flat and reads downward: half its width, and how much lower its right end is. */
+  flat?: { half: number; slope: number };
+};
 
 const foot = new Vector3();
 /** Points a camera so that the fox stands in this box. */
@@ -106,6 +114,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
   let extra = true;
   const sharpest = () => (extra && sharp() < 1.5 ? sharp() * 1.5 : sharp());
   let ratio = sharp();
+  /** What this machine can pay for while a lot is moving. Found out once, not again after every rest. */
+  let paid = Infinity;
+  const moving = () => Math.min(sharp(), paid);
 
   const scene = new Scene();
   const studio = studioFloor(renderer, small ? 1024 : 1536);
@@ -148,6 +159,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     // Another screen, or the page was zoomed.
     if (screen !== window.devicePixelRatio) {
       screen = window.devicePixelRatio;
+      paid = Infinity;
       ratio = sharp();
       width = 0;
     }
@@ -295,14 +307,24 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
       const unit = Math.hypot(px, py) || 1;
       px /= unit;
       py /= unit;
+      const { flat } = light;
       const reach = (Math.abs(py) * 1.0 + Math.abs(px) * 0.4) * light.halfHeight;
       const flip = py < 0 ? -1 : 1;
       toWorld(light.x - px * reach * flip, light.y - py * reach * flip, z, landA);
       toWorld(light.x + px * reach * flip, light.y + py * reach * flip, z, landB);
       const bar = light.halfHeight * 1.08;
-      toWorld(light.x, light.y - bar, z, barA);
-      toWorld(light.x, light.y + bar, z, barB);
-      beam.set({ eyes, a: landA, b: landB, barA, barB, power: light.power, clear: cross, time: elapsed });
+      if (flat) {
+        // The rays open over the whole line and end on it.
+        const near = light.x > ex ? -1 : 1;
+        toWorld(light.x + near * flat.half, light.y + near * flat.slope - light.halfHeight, z, landA);
+        toWorld(light.x - near * flat.half * 0.9, light.y - near * flat.slope * 0.9, z, landB);
+        toWorld(light.x - flat.half, light.y - flat.slope, z, barA);
+        toWorld(light.x + flat.half, light.y + flat.slope, z, barB);
+      } else {
+        toWorld(light.x, light.y - bar, z, barA);
+        toWorld(light.x, light.y + bar, z, barB);
+      }
+      beam.set({ eyes, a: landA, b: landB, barA, barB, power: light.power, clear: flat ? 1 : cross, time: elapsed, flat: !!flat });
       toWorld(light.x, light.y, z, landing);
       rig.face.uSpillAt.value.copy(centre).lerp(landing, 0.3).applyMatrix4(camera.matrixWorldInverse);
       rig.face.uSpill.value = 1.3 * light.power;
@@ -326,10 +348,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
     last = now;
     if (layoutDirty) layout();
     if (!width) return;
-    calm = story?.resting ? calm + gap : 0;
-    if (calm ? calm > 0.3 && ratio < sharpest() : ratio > sharp()) {
+    const rests = !!story?.resting;
+    // Frames at rest say nothing about what it can pay for in motion, and the other way round.
+    if (rests !== calm > 0) slow = counted = 0;
+    calm = rests ? calm + gap : 0;
+    if (calm ? calm > 0.3 && ratio < sharpest() : ratio > moving()) {
       // The new size and the new picture arrive in the same frame, so nothing is seen to change but the edges.
-      ratio = calm ? sharpest() : sharp();
+      ratio = calm ? sharpest() : moving();
       renderer.setPixelRatio(ratio);
       slow = counted = 0;
     }
@@ -348,7 +373,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions): F
           renderer.setPixelRatio(ratio);
         } else if (slow > 24 && calm) spare = true;
         else if (slow > 24 && ratio > 1) {
-          ratio = Math.max(1, ratio - 0.25);
+          ratio = paid = Math.max(1, ratio - 0.25);
           renderer.setPixelRatio(ratio);
         }
         slow = counted = 0;

@@ -1,0 +1,394 @@
+/* "What we check". Change colours, sizes and spacing here; the words are in src/copy.ts. */
+.section {
+  --ground: #1f4dbf;
+  --ground-far: #2557cc;
+  --paper: #ffffff;
+  --paper-fold: #c5d3f0;
+  --ink: #0b1430;
+  /* A line that has not been read yet, and the small names of the terms. */
+  --ink-soft: #46506f;
+  /* A term that has not been read yet. */
+  --unread: 0.76;
+  --rule: #dfe7f7;
+  --marker: #ffc94d;
+  --same: #1f4dbf;
+
+  /* How far the dark takes to turn blue again. */
+  --dawn: 30svh;
+  /* How far one scrolls to read both papers. They stay in place meanwhile. */
+  --reading: 160svh;
+  /* The height of one line on the papers. */
+  --row: clamp(2.35rem, 5.7svh, 4rem);
+  --paper-pad: clamp(1.1rem, 1.9vw, 2.25rem);
+  --middle: 0.98fr;
+  --gap: clamp(1rem, 2.2vw, 3rem);
+  --glow: 34%;
+  --tilt: 1.1deg;
+  --shadow: 0 1.5rem 2rem;
+
+  padding-top: var(--dawn);
+  background: var(--ground);
+  background:
+    /* The glow at the foot of the dark screen runs on. */
+    radial-gradient(52rem 30rem at 78% -8svh, color-mix(in oklab, var(--ground) var(--glow), transparent), transparent 72%),
+    linear-gradient(in oklab, #060a1c, color-mix(in oklab, #060a1c 45%, var(--ground)) calc(var(--dawn) * 0.55), var(--ground-far) calc(var(--dawn) * 1.15), var(--ground));
+}
+
+.track::after {
+  content: "";
+  display: block;
+  height: var(--reading);
+}
+
+.screen {
+  position: sticky;
+  top: 0;
+  min-height: 100svh;
+  padding: 3.5rem var(--home-gutter) 3.5rem;
+  display: grid;
+  grid-template: "offer spot contract" minmax(0, 1fr) "offer text contract" auto / minmax(0, 1fr) minmax(0, var(--middle)) minmax(0, 1fr);
+  column-gap: var(--gap);
+}
+
+.text {
+  grid-area: text;
+  padding-top: 1.75rem;
+  text-align: center;
+}
+
+.title {
+  font-family: var(--home-font-title);
+  font-size: clamp(2.6rem, min(5.2vw, 10svh), 7rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.title:lang(hi) {
+  font-size: clamp(2.1rem, min(4vw, 7.4svh), 5rem);
+  line-height: 1.14;
+  letter-spacing: 0;
+}
+
+.line {
+  max-width: 21em;
+  margin: 1.1em auto 0;
+  color: var(--home-soft);
+  font-size: clamp(1.0625rem, 1.3vw, 1.5rem);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.line:lang(hi) {
+  line-height: 1.55;
+}
+
+/* The papers. The offer is a card, as it was on the phone; the contract is a page with a turned corner. */
+.paper {
+  position: relative;
+  isolation: isolate;
+  align-self: center;
+  padding: var(--paper-pad);
+  color: var(--ink);
+  background: var(--paper);
+  /* Not a filter: that would be worked out again for the whole paper with every line that lights up. */
+  box-shadow: var(--shadow) rgb(6 10 28 / 0.32);
+}
+
+.paper[data-paper="offer"] {
+  grid-area: offer;
+  border-radius: 1.25rem;
+  transform: rotate(calc(var(--tilt) * -1));
+}
+
+.paper[data-paper="contract"] {
+  --corner: clamp(1.75rem, 3vw, 3.25rem);
+  grid-area: contract;
+  border-radius: 0.25rem;
+  background: linear-gradient(225deg, transparent calc(var(--corner) * 0.7071), var(--paper) calc(var(--corner) * 0.7071 + 0.5px));
+  transform: rotate(var(--tilt));
+}
+
+.paper[data-paper="contract"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--corner);
+  height: var(--corner);
+  background: linear-gradient(45deg, var(--paper-fold) 50%, transparent 50.5%);
+  border-bottom-left-radius: 0.3rem;
+}
+
+.name {
+  color: inherit;
+  font-family: var(--home-font-title);
+  font-size: clamp(1.75rem, 2.5vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.name:lang(hi) {
+  line-height: 1.25;
+}
+
+.terms {
+  margin: 0.75rem 0 0;
+}
+
+.term {
+  min-height: var(--row);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.what {
+  color: var(--ink-soft);
+  font-size: clamp(0.8125rem, 1.06vw, 1.25rem);
+  line-height: 1.2;
+}
+
+.value {
+  position: relative;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(0.9375rem, 1.17vw, 1.4rem);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: right;
+  transition: opacity 300ms ease;
+}
+
+/* What the light leaves behind: a marker over what changed, an equals sign after what did not. */
+.mark {
+  position: relative;
+  display: inline-block;
+}
+
+.paper[data-paper="offer"] .term[data-changed] .mark {
+  margin-right: 0.45em;
+}
+
+.term[data-changed] .mark::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.28em -0.45em;
+  border-radius: 0.3em;
+  background: var(--marker);
+  transform-origin: left;
+  transition: transform 380ms var(--ease-out);
+}
+
+.paper[data-paper="contract"] .value {
+  padding-right: 1.5em;
+}
+
+.paper[data-paper="contract"] .term:not([data-changed]) .value::after {
+  content: "";
+  position: absolute;
+  right: 0.1em;
+  top: calc(50% - 0.2em);
+  width: 0.8em;
+  height: 0.42em;
+  border-block: 0.13em solid var(--same);
+  transition:
+    transform 260ms var(--ease-out),
+    opacity 160ms ease;
+}
+
+.foot {
+  padding-top: 0.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.tally {
+  color: var(--ink);
+  font-weight: 600;
+  transition: opacity 240ms ease;
+}
+
+/* Not read yet. Everything can be read already; only the answers are missing. */
+:global([data-unread]) .term:not([data-lit]) .value {
+  opacity: var(--unread);
+}
+
+:global([data-unread]) .term:not([data-lit]) .mark::before {
+  transform: scaleX(0);
+}
+
+:global([data-unread]) .term:not([data-lit]) .value::after {
+  opacity: 0;
+  transform: scaleX(0.5);
+}
+
+:global([data-unread]:not([data-read])) .tally {
+  opacity: 0;
+}
+
+.spot {
+  grid-area: spot;
+  align-self: end;
+  height: min(100%, 44vw);
+  /* Its tail and ears may reach a little over the gaps. */
+  margin: 0 calc(var(--gap) * -0.9);
+}
+
+/* Said, not shown. */
+.told {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Upright screens: the fox on the headline, in the last of the dark, and the papers under it. */
+@media (max-width: 64rem) and (orientation: portrait), (max-width: 48rem) {
+  .section {
+    --gap: clamp(0.5rem, 2vw, 1.25rem);
+    --paper-pad: clamp(0.7rem, 2.4vw, 1.4rem);
+    --row: clamp(2.7rem, 5.6svh, 4.2rem);
+    --tilt: 0.8deg;
+    --dawn: 24svh;
+    --shadow: 0 0.3rem 0.35rem;
+  }
+
+  /* Higher than the window, so they simply scroll by, and are read as they do. */
+  .track::after {
+    display: none;
+  }
+
+  .track {
+    /* A link to it brings the fox along. */
+    scroll-margin-top: calc(var(--dawn) * 0.6);
+  }
+
+  .screen {
+    position: static;
+    padding: 0 clamp(0.75rem, 3.6vw, 2.5rem) 3rem;
+    grid-template: "spot spot" auto "text text" auto "offer contract" auto / minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .text {
+    padding-top: 1rem;
+  }
+
+  .paper {
+    align-self: stretch;
+  }
+
+  .title,
+  .title:lang(hi) {
+    font-size: clamp(2.6rem, 11.5vw, 6rem);
+  }
+
+  .line {
+    margin: 0.6em auto 1.8em;
+    font-size: clamp(1.0625rem, 2.6vw, 1.4rem);
+  }
+
+  .name {
+    font-size: clamp(1.5rem, 4.4vw, 2.5rem);
+  }
+
+  .term {
+    padding-block: 0.35rem;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0.1rem;
+  }
+
+  .what {
+    font-size: clamp(0.75rem, 1.9vw, 1rem);
+  }
+
+  .value {
+    font-size: clamp(0.875rem, 2.3vw, 1.25rem);
+    text-align: left;
+  }
+
+  .paper[data-paper="offer"] .term[data-changed] .mark {
+    margin: 0;
+  }
+
+  .term[data-changed] .mark::before {
+    inset: -0.1em -0.35em;
+  }
+
+  .foot {
+    font-size: 0.8125rem;
+  }
+
+  .spot {
+    height: clamp(12rem, 29svh, 24rem);
+    margin: calc(var(--dawn) * -0.55) 0 0;
+  }
+}
+
+/* A window too low for the whole papers. */
+@media (max-height: 40rem) {
+  .track::after {
+    display: none;
+  }
+
+  .track {
+    scroll-margin-top: calc(var(--dawn) * 0.6);
+  }
+
+  .screen {
+    position: static;
+  }
+}
+
+/* Without the fox there is nothing to scroll through, and no hole where it would stand. */
+:global([data-still]) .section {
+  --glow: 0%;
+}
+
+:global([data-still]) .track::after {
+  display: none;
+}
+
+:global([data-still]) .spot {
+  display: none;
+}
+
+:global([data-still]) .text {
+  grid-row: 1 / -1;
+  align-self: center;
+}
+
+@media (max-width: 64rem) and (orientation: portrait), (max-width: 48rem) {
+  :global([data-still]) .text {
+    grid-row: auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .term[data-changed] .mark::before {
+    border: 2px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .value,
+  .value::after,
+  .mark::before,
+  .tally {
+    transition: none !important;
+  }
+}

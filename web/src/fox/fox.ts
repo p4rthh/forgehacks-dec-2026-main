@@ -48,6 +48,8 @@ export class Fox {
   mood: Mood = "asleep";
   /** Lets an outside owner (a scan) hold back spontaneous behaviour. */
   busy = false;
+  /** No small moves of its own at all, not even an ear. */
+  quiet = false;
   /** Has the last word on the pose, after everything here has been written to the rig. */
   after: ((dt: number) => void) | null = null;
   /** While set, the only acts it does by itself. */
@@ -218,6 +220,10 @@ export class Fox {
       const next = this.nextOf();
       this.play(next);
       this.nextAct = time + ACTS[next].seconds + random(1.8, 4.6);
+    }
+    if (this.quiet) {
+      this.nextShift = Math.max(this.nextShift, time + 1.2);
+      this.nextFlick = Math.max(this.nextFlick, time + 2.4);
     }
     if (time > this.nextShift) {
       s.lean.target = random(-1, 1) * 0.022;

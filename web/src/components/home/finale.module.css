@@ -1,0 +1,253 @@
+/* The last screen and the footer. Change colours, sizes and spacing here; the words are in src/copy.ts. */
+.section {
+  --ground: #1f4dbf;
+  --ground-near: #1741a6;
+  --button: #ffc94d;
+  --button-hover: #ffd671;
+  --button-text: #0b1430;
+  --message: clamp(1.125rem, 1.45vw, 1.75rem);
+  /* The one line runs across the whole window. */
+  --title: min(11.3vw, 25svh);
+  --title-hindi: min(10.6vw, 21svh);
+
+  /* With the footer, exactly one window. */
+  min-height: calc(100svh - 12rem);
+  padding: clamp(2.5rem, 7svh, 5rem) var(--home-gutter) 0;
+  display: grid;
+  grid-template: "title title" auto "spot button" minmax(20rem, 1fr) / minmax(0, 1fr) minmax(0, 1.1fr);
+  background: linear-gradient(var(--ground), var(--ground-near));
+}
+
+.title {
+  grid-area: title;
+  font-family: var(--home-font-title);
+  font-size: var(--title);
+  font-weight: 700;
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.title:lang(hi) {
+  font-size: var(--title-hindi);
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+
+.call {
+  grid-area: button;
+  place-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+}
+
+/* Second to the button: small, and only its link stands out. */
+.message {
+  color: var(--home-soft);
+  font-size: var(--message);
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.message:lang(hi) {
+  line-height: 1.55;
+}
+
+.message a {
+  /* A finger needs more than the height of the words, but not the line above. */
+  display: inline-block;
+  padding-block: 0.35em;
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.25em;
+  white-space: nowrap;
+}
+
+.button {
+  min-height: 2.3em;
+  padding: 0 1.15em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.28em;
+  background: var(--button);
+  color: var(--button-text);
+  font-family: var(--home-font-title);
+  font-size: clamp(2.5rem, min(4.9vw, 9svh), 6rem);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms ease;
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.spot {
+  grid-area: spot;
+  align-self: end;
+  justify-self: center;
+  width: 100%;
+  height: calc(100% - 4svh);
+  margin-bottom: 1.5svh;
+}
+
+/* Footer */
+
+.footer {
+  --grey: #22252c;
+  --grey-line: #3d414b;
+  --soft: #e0eaff;
+
+  padding: clamp(2rem, 5svh, 3.5rem) var(--home-gutter) calc(2rem + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 1.5rem 3rem;
+  background: var(--grey);
+  color: var(--soft);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #ffffff;
+  font-family: var(--home-font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.mark {
+  width: 1.9rem;
+  height: 1.9rem;
+  margin-top: -0.1rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2.25rem;
+}
+
+.links a {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  color: #ffffff;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.advice {
+  grid-column: 1 / -1;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--grey-line);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .message a:hover {
+    text-decoration-thickness: 0.14em;
+  }
+
+  .button:hover {
+    background: var(--button-hover);
+  }
+
+  .links a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.35em;
+  }
+}
+
+/* Upright tablets: the line in two rows, the fox and the button under it. */
+@media (max-width: 64rem) and (orientation: portrait) {
+  .section {
+    --title: 20vw;
+    --title-hindi: 16vw;
+  }
+
+  .title {
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .button {
+    font-size: 7vw;
+  }
+}
+
+/* Phones: the line in two rows, the button under it, the fox below. */
+@media (max-width: 40rem) {
+  .title {
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .section {
+    --title: min(20vw, 13svh);
+    --title-hindi: min(16vw, 10svh);
+    min-height: 88svh;
+    grid-template: "title" auto "button" auto "spot" minmax(0, 1fr) / minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .call {
+    justify-self: stretch;
+    gap: 1.25rem;
+  }
+
+  .message {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .button {
+    justify-self: stretch;
+    font-size: clamp(2.25rem, 7vw, 3.5rem);
+  }
+
+  .spot {
+    width: 100%;
+    height: 42svh;
+    margin-bottom: 2.5svh;
+  }
+
+  .footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 30rem) {
+  .links {
+    gap: 0 1.5rem;
+  }
+}
+
+/* Without the fox the last screen is only as high as its words. */
+:global([data-still]) .section {
+  grid-template: "title" auto "button" auto / minmax(0, 1fr);
+  min-height: 0;
+  padding-bottom: clamp(3rem, 9svh, 6rem);
+  row-gap: 2.5rem;
+}
+
+:global([data-still]) .spot {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}

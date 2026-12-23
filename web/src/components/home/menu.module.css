@@ -1,0 +1,81 @@
+/* The menu of the home page on narrow screens. Change colours, sizes and spacing here. */
+.button,
+.menu {
+  --ground: #22252c;
+  --line: #3d414b;
+  --row: 3.5rem;
+  display: none;
+}
+
+@media (max-width: 64rem) {
+  .button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0 -0.6rem 0 -0.4rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .button svg {
+    width: 1.625rem;
+    height: 1.625rem;
+  }
+
+  .menu {
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: calc(100svh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem var(--home-gutter) 1.5rem;
+    display: flex;
+    flex-direction: column;
+    background: var(--ground);
+    box-shadow: 0 1.5rem 2.5rem rgb(6 10 28 / 0.35);
+    transition:
+      opacity 200ms var(--ease-out),
+      transform 200ms var(--ease-out),
+      visibility 200ms;
+  }
+
+  .menu[data-closed] {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+
+  .menu a {
+    min-height: var(--row);
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    color: #e0eaff;
+    font-size: 1.25rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .menu a:last-child {
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 64rem) and (hover: hover) and (pointer: fine) {
+  .menu a:hover {
+    color: #ffffff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    transition: opacity 200ms ease, visibility 200ms;
+  }
+
+  .menu[data-closed] {
+    transform: none;
+  }
+}

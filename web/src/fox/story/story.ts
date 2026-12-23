@@ -11,6 +11,7 @@ import { Handset } from "./handset";
 import { Stunt } from "./pose";
 import { TAKES_OUT } from "./script";
 import { inkOf, Title } from "./title";
+import { Tour } from "./tour";
 
 /** 1 at a moment, gone a quarter of a second either side of it. */
 const bump = (at: number, t: number) => smooth(at - 0.25, at, t) * (1 - smooth(at, at + 0.25, t));
@@ -33,6 +34,8 @@ export type StoryPage = {
   nextSpot: HTMLElement;
   /** What the big phone lies on. */
   stage: HTMLElement;
+  /** The sections after it, where the fox goes on. */
+  rest: HTMLElement;
 };
 
 const FOV = 28;
@@ -77,7 +80,7 @@ function findShadow(scene: Scene) {
  */
 export function foxStory(page: StoryPage) {
   return ({ fox, rig, scene, camera, renderer, beam, contact, look }: StoryHost): Story => {
-    const flight = new Flight(), stunt = new Stunt(rig, flight), blade = new Blade(rig), title = new Title(), film = new Film(page.stage, page.next), handset = new Handset(rig, rig.chest);
+    const flight = new Flight(), stunt = new Stunt(rig, flight), blade = new Blade(rig), title = new Title(), film = new Film(page.stage, page.next), handset = new Handset(rig, rig.chest), tour = new Tour(page.rest);
     scene.add(title.shield, blade.loose);
 
     // One unit is one pixel on the page's own plane.
@@ -115,6 +118,7 @@ export function foxStory(page: StoryPage) {
     /** The one time the page moves by itself. `last` is where it was put. */
     let drift: { from: number; last: number; t: number } | null = null, finger = false;
     const lean = { x: 0, y: 0 };
+    let empty = false;
     let builder = 0, over = false, acted = false;
     const flying = { x: 0, y: 0 };
 
@@ -139,6 +143,7 @@ export function foxStory(page: StoryPage) {
       at.stay = Math.max(1, next.height - nextScreen.height);
       Object.assign(to, { left: nextSpot.left, width: nextSpot.width, bottom: nextSpot.bottom - nextScreen.top + at.next, height: nextSpot.height });
       film.measure();
+      tour.measure(h);
       page.within.style.setProperty("--home-cut", `${Math.ceil(at.track + track.height)}px`);
       const headline = page.headline()?.getBoundingClientRect();
       if (headline) {
@@ -254,7 +259,7 @@ export function foxStory(page: StoryPage) {
       leap = true;
       letGo();
     }, { capture: true, signal: listen.signal });
-    page.next.addEventListener("focusin", letGo, quietly);
+    for (const below of [page.next, page.rest]) below.addEventListener("focusin", letGo, quietly);
 
     const lane = () => at.track + at.skip + at.pin;
     const rolled = (s: number) => clamp(((s - lane()) / Math.max(1, at.next - lane()) - ROLL.from) / (ROLL.to - ROLL.from), 0, 1);
@@ -264,6 +269,9 @@ export function foxStory(page: StoryPage) {
     /** The top of the next screen in the window. It stays there while the steps go by. */
     const screenTop = (s: number) => at.next - Math.min(s, at.next) - Math.max(0, s - at.next - at.stay);
 
+    /** What the scene it is in adds to how it stands. */
+    const posture = () => (tour.on ? tour.act(acting(film.t)) : film.t > 0 ? acting(film.t) : null);
+
     /** Loaded part-way down, or sent there by a link: be there already. */
     function jump(s: number) {
       r = rolled(s) >= 0.5 ? 1 : 0;
@@ -271,7 +279,8 @@ export function foxStory(page: StoryPage) {
       stopDrift();
       if (r) film.begin(stepAt(s));
       else film.t = 0;
-      stunt.snap(t, r, film.t > 0 ? acting(film.t) : null);
+      tour.jump(s, r >= 1, to.bottom + at.stay);
+      stunt.snap(t, r, posture());
       down = true;
       turned = 0;
       speed = glideSpeed = stop = 0;
@@ -348,6 +357,7 @@ export function foxStory(page: StoryPage) {
       glide += glideSpeed * dt;
       if (live) for (const [moment, at] of [["throw", THROW], ["catch", CATCH], ["on", ON]] as const) if (before < at && t >= at) stunt.feel(moment);
       film.clock(dt, r > ENTER, stepAt(s));
+      tour.clock(dt, s, r >= 1, to.bottom + at.stay);
     }
 
 
@@ -369,10 +379,11 @@ export function foxStory(page: StoryPage) {
       box.width = mix(from.width, wide, k);
       box.height = mix(from.height, tall, k);
       box.bottom = mix(start, r > 0 ? floor : start, k);
+      tour.place(box, mix(scroll, glide, tour.air));
     }
 
     function paint() {
-      const night = r > 0.3;
+      const night = r > 0.3 && tour.day < 0.5;
       if (night !== red) {
         red = night;
         const c = night ? RED : BLUE;
@@ -380,7 +391,7 @@ export function foxStory(page: StoryPage) {
         rig.face.uScanLine.value.set(...(c.line as [number, number, number]));
         beam.paint(night ? RED.beam : look.beam, night ? 1 : 0);
       }
-      const dark = smooth(0.15, 0.85, r);
+      const dark = smooth(0.15, 0.85, r) * (1 - tour.day);
       scene.environmentIntensity = look.ambient * mix(1, 0.74, dark);
       lights.forEach((l, i) => (l.intensity = powers[i] * (i ? mix(1, 2.5, dark) : mix(1, 0.78, dark))));
     }
@@ -388,20 +399,21 @@ export function foxStory(page: StoryPage) {
     // Everything the stunt adds is written last, on top of the fox's own life.
     fox.after = (dt) => {
       if (t <= 0 && r <= 0 && !stunt.busy) return;
-      stunt.apply(frozen ? 0 : dt, live || t <= 0 ? t : CLEAR, r, film.t > 0 ? acting(film.t) : null, fox.tail);
-      handset.group.visible = film.t > TAKES_OUT.from + 0.2;
+      stunt.apply(frozen ? 0 : dt, live || t <= 0 ? t : CLEAR, r, posture(), fox.tail);
+      handset.group.visible = film.t > TAKES_OUT.from + 0.2 && tour.holds > 0.02;
       if (handset.group.visible) {
         handset.glow(film.t);
-        handset.group.scale.setScalar(0.4 + 0.6 * smooth(TAKES_OUT.from + 0.2, TAKES_OUT.to - 0.1, film.t));
+        handset.group.scale.setScalar(0.4 + 0.6 * smooth(TAKES_OUT.from + 0.2, TAKES_OUT.to - 0.1, film.t) * tour.holds);
       }
       const burns = live && r <= 0 ? smooth(LIT.from, LIT.from + 0.06, t) * (1 - smooth(ON - 0.03, ON + 0.12, t)) : 0;
       const caught = smooth(LIT.from, LIT.to, t), flies = smooth(COIL + 0.08, THROW, t) * (1 - smooth(CATCH - 0.16, CATCH - 0.06, t));
       blade.set(burns && caught, burns, t, flight, flight.grips[1], flies);
       hot = burns * caught;
       const near = 1 - smooth(0.12, 0.2, r) * (1 - smooth(0.8, 0.94, r));
-      contact.visible = near > 0.01;
-      shade.value = look.shadow.contact * near;
-      if (cast) cast.opacity = look.shadow.cast * near;
+      const down = near * (1 - tour.air);
+      contact.visible = down > 0.01;
+      shade.value = look.shadow.contact * down;
+      if (cast) cast.opacity = look.shadow.cast * down;
     };
 
     const story: Story = {
@@ -409,7 +421,7 @@ export function foxStory(page: StoryPage) {
         return t <= 0 && r <= 0 && !stunt.busy;
       },
       get resting() {
-        return r >= 1 && film.resting;
+        return r >= 1 && (tour.on ? tour.resting : film.resting);
       },
       measure,
       box,
@@ -429,21 +441,25 @@ export function foxStory(page: StoryPage) {
           page.hero.toggleAttribute("data-broken", broken);
         }
         film.draw(dt, screenTop(scroll), height, lean);
-        light = film.light.power > 0 ? film.light : null;
+        light = tour.on ? tour.light : film.light.power > 0 ? film.light : null;
         looking = null;
         fox.only = r > 0.9 ? ["dish", "fan", "curl"] : null;
         if (idle) {
           // Its own small habits come back.
-          if (acted) acted = fox.busy = false;
+          if (acted) acted = fox.busy = fox.quiet = false;
           return;
         }
         acted = true;
         // Between the steps it waits with its phone in its paws, and only small things move.
-        const busy = r < 0.97 || !film.resting;
+        const busy = r < 0.97 || (tour.on ? tour.busy : !film.resting);
         if (busy || !fox.busy) fox.stopAct();
         fox.busy = busy;
+        fox.quiet = tour.on && tour.reads;
         fox.mood = film.t > 0 ? moodAt(film.t) : "calm";
-        if (r > 0.1) {
+        if (tour.on) {
+          fox.mood = tour.mood;
+          looking = tour.look(scroll, box);
+        } else if (r > 0.1) {
           // The big phone, or its own. Never the pointer.
           const row = sees(film.t);
           if (row) {
@@ -496,6 +512,13 @@ export function foxStory(page: StoryPage) {
         } else spill.set(...((red ? RED : BLUE).spill as [number, number, number]));
       },
       draw(foxes) {
+        // Nothing of it is in the window: one empty picture, and no more work.
+        if (tour.on && !tour.light && (box.bottom < -height * 0.1 || box.bottom - box.height * 1.25 > height)) {
+          if (!empty) renderer.clear();
+          empty = true;
+          return;
+        }
+        empty = false;
         if (title.mesh.visible) {
           renderer.render(back, flat);
           renderer.autoClear = false;
@@ -534,6 +557,7 @@ export function foxStory(page: StoryPage) {
         page.hero.style.top = page.bar.style.top = "";
         stopDrift();
         film.dispose();
+        tour.dispose();
         handset.dispose();
         title.dispose();
         blade.dispose();
