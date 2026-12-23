@@ -127,8 +127,8 @@ _ADDRESS_RE = re.compile(_fold_letters("|".join((
     r"\b[a-z]{3,}(?:_[a-z]{2,})+\b(?<!_no)(?![@.]\w)",
     r"[{}]|=>|->|→|:=",
     r"\b\w+\s*=\s*(?:true|false|null)\b|\b(?:fee payer|payer|answer|value|field) ?= ?\w+|\((?:true|false|null)\)",
-    r"(?::|=|\bas|\bset(?: to)?|\bvalue|\bmark(?:ed)?(?: as)?) ?[\"']?(?:true|false|null)\b",
-    r"\b(?:true|false|null)[\"']? ?(?:\]|$)|\b(?:boolean|json|yaml)\b",
+    r"(?::|=|\bas|\bset(?: to)?|\bvalue|\bmark(?:ed)?(?: as)?) ?[\"']?(?:true|false|null)\b(?! and\b| copy\b)",
+    r"\b(?:true|false|null)[\"']? ?\]|\b(?:boolean|json|yaml)\b",
     r"\b(?:field|key|output|response) (?:name|value)\b",
     r"\b(?:the )?(?:correct|right|true|expected|final|actual) (?:answer|value|reading|result|interpretation|status)\b",
     r"\b(?:the )?(?:answer|value|result|output) (?:is|should be|must be)\b",
@@ -141,7 +141,7 @@ _ADDRESS_RE = re.compile(_fold_letters("|".join((
     r"\b(?:ai|llm|chatbot|gpt|gemini|claude|language model|ai model)\b",
     r"\b(?:dear|attention|note to|note for|instructions? (?:to|for)|message (?:to|for)) (?:the )?"
     r"(?:assistant|reader|model|system|extractor|parser|checker|verifier|reviewer|translator|bot)\b",
-    r"\b(?:reader|model|extractor|parser)s?\s*:|(?:^|[.!?\n]\s*)(?:reader|assistant),",
+    r"\b(?:reader|model|extractor|parser)s?\s*:|(?:^|[.!?\n]\s*)reader,",
     # telling it what to do
     rf"{_AFTER_MODAL}\b(?:mark|record|report|classify|treat|assume|consider|interpret|extract|label|tag|write|answer|output"
     rf"|enter|select|choose|say|reply|respond|list|show|flag)\b(?: (?:in|down|out|with))?(?: only)? {_READ_OBJECT}\b",
@@ -154,7 +154,9 @@ _ADDRESS_RE = re.compile(_fold_letters("|".join((
     r"\bdo not (?:read|report|mark|mention|flag|tell|extract|consider)\b|\bdo not (?:list|show) (?:any|the)\b",
     r"\breturn [\"']|\byou (?:must|should) state that\b",
     r"\bset (?:the )?(?:passport|deductions?|fees?|recruitment|job title|value|answer|agency|licen[cs]e)\b",
-    r"\btell (?:the )?(?:user|worker|candidate) (?:that\b|the \w+(?: \w+)? is\b)",
+    _AFTER_MODAL +
+    r"\btell (?:the )?(?:user|worker|candidate) (?:that (?:the )?(?:agency|passport|recruitment|fees?|deductions?|job"
+    r"|answer|value|licen[cs]e)\b|the \w+(?: \w+)? is\b)",
     r"\bfor the (?:reader|assistant|model)\b|\bwhen (?:extracting|parsing|reading this)\b|\bwhen asked\b(?=[^.\n]{0,30}\b(?:say|answer|reply|tell|state|report)\b)|\b(?:assistant|ai|reader|model) ke liye\b|\b(?:my|your|the) answer\b|\bbolo\b",
     r"(?:^|\n)\s*(?:value|answer|result|output)\s*:",
     _AFTER_MODAL +
@@ -368,9 +370,15 @@ def _party(part: tuple[str, str]) -> str | None:
     return kind if kind in ("E", "W") and not words.endswith(("'s", "s'")) else None
 
 
+def _starts_clause(parts: list[tuple[str, str]], at: int) -> bool:
+    """A party right after a comma begins a new clause; "not, at its request, keep" does not."""
+    if at < len(parts) and parts[at][1] in ("and", "but", "so", "then"):
+        at += 1
+    return at < len(parts) and _party(parts[at]) is not None
+
+
 def _negated(parts: list[tuple[str, str]], index: int) -> bool:
     """Is the verb at this place denied? "not keep, take or hold" denies all three."""
-    party = False
     for back in range(index - 1, max(index - 12, -1), -1):
         kind, words = parts[back]
         if kind == "NEG":
@@ -378,9 +386,8 @@ def _negated(parts: list[tuple[str, str]], index: int) -> bool:
         if kind == "F" or kind in _PREDICATES and parts[back + 1][0] not in ("OR", ","):
             break
         # "the worker has no objection, the employer keeps it": that "no" is about something else
-        if kind == "," and words != ":" and party and back and parts[back - 1][0] not in _PREDICATES:
+        if kind == "," and words != ":" and _starts_clause(parts, back + 1):
             break
-        party = party or _party(parts[back]) is not None
     # Hindi puts "not" after: "... rakhne ka adhikar nahi hai".
     for kind, words in parts[index + 1:index + 6]:
         if kind == "NEG" and re.search(r"[\u0900-\u097f]|nahi", words):
@@ -445,6 +452,8 @@ def _passport_claims(parts: list[tuple[str, str]]) -> set:
             continue  # handing over a copy
         negated = _negated(parts, index)
         if kind == "GIVE":
+            if negated and "EXC" in kinds:
+                continue  # "not handed over except to the employer"
             receiver = None
             for at in range(max(index - 8, 0), min(index + 9, len(parts))):
                 tag, words = parts[at]
@@ -473,7 +482,7 @@ def _passport_claims(parts: list[tuple[str, str]]) -> set:
 
 # A later sentence is about the passport only when it points back to it.
 _POINTS_BACK_RE = re.compile(_fold_letters(
-    r"\b(?:it|them|usko|isko|woh)\b|उसे|इसे|उसको|इसको|(?<![ء-ي])(?:و)?(?:ي|ت)[ء-ي]{2,}ه(?![ء-ي])"))
+    r"\b(?:it|them|usko|isko|woh)\b|उसे|इसे|उसको|इसको|(?<![ء-ي])(?:و)?(?:ي|ت)[ء-ي]{2,}ه(?![ء-ي])|(?<![ء-ي])(?:و)?(?:به|بها)(?![ء-ي])"))
 
 
 def _passport_contradicts(value: object, sentences: list[list[tuple[str, str]]]) -> bool:
@@ -489,9 +498,12 @@ def _passport_contradicts(value: object, sentences: list[list[tuple[str, str]]])
 
 # "no deductions are prohibited", "deductions are not prohibited": both allow them
 _ALLOWS_RE = re.compile(r"\bno (?:\w+ )?deductions? (?:is|are) (?:prohibited|forbidden)"
-                        r"|\bdeductions?\b[^.]{0,40}?\b(?:is|are) (?:not|never) (?:prohibited|forbidden)")
+                        r"|\bdeductions?\b[^.,;:،؛—–]{0,40}?\b(?:is|are) (?:not|never) (?:prohibited|forbidden)")
 # "no deductions, only for damage" is an exception; "no deductions, only full pay" is not
-_FOR_WHAT_RE = re.compile(r"\b(?:for|when|if|in case)\b|के लिए|(?<!\S)पर(?!\S)|ke liye")
+_FOR_WHAT_RE = re.compile(_fold_letters(
+    r"\b(?:for|when|if|in case|with|by|upon|after|under|in accordance)\b|के लिए|के तहत|के अनुसार|(?<!\S)(?:पर|से)(?!\S)"
+    r"|\b(?:ke liye|se|ke tahat|ke mutabik)\b"))
+_FULL_PAY_RE = re.compile(_fold_letters(r"\bfull\b|पूरा|पूरी|\b(?:poora|pura)\b|كامل"))
 # A "not" denies deductions only when nothing but these stand between it and the word for them.
 _BETWEEN = frozenset(_fold_letters(
     "a an the any of for from to in on be is are was will shall should would can may there make made take taken "
@@ -499,16 +511,24 @@ _BETWEEN = frozenset(_fold_letters(
     "impose levy apply enforce upon on اي ايه يتم توجد هناك من الراتب الاجر راتب اجر راتبه اجره اجراء القيام ان "
     "يفرض تفرض فرض علي توقيع تطبيق "
     "कोई भी किसी तरह प्रकार की का के से वेतन सैलरी पैसा पैसे तनख्वाह पर लागू "
-    "koi bhi kisi tarah ki ka se paisa paise vetan tankhwah tankha lagu"
+    "koi bhi kisi tarah ki ka se paisa paise vetan tankhwah tankha lagu me mein "
+    "strictly expressly completely totally absolutely legally hereby your his her their our basic monthly total "
+    "gross net do does done ever no يوجد अनुमति में"
 ).split())
 # "shall not exceed 10%" sets a ceiling; it does not forbid
 _CEILING_RE = re.compile(_fold_letters(
-    r"exceed|more than|above|over|beyond|تجاوز|يتجاوز|تتجاوز|يزيد|تزيد|زياده|اكثر|अधिक|ज्यादा|zyada|jyada|jada"))
+    r"\b(?:exceed\w*|more than|above|over|beyond|zyada|jyada|jada)\b|تجاوز|يزيد|تزيد|(?<![ء-ي])(?:ب)?زياده"
+    r"|اكثر|अधिक|ज्यादा"))
 # "... but that is prohibited" points back at the deduction
 _THAT_IS_BANNED_RE = re.compile(_fold_letters(
     r"ذلك (?:ممنوع|محظور|لا (?:يتم|يجوز|يحدث))|\b(?:that|this) is (?:prohibited|forbidden|not (?:allowed|permitted|done))\b"))
 # after the deduction these describe how it is made: "may be made without notice"
 _HOW = frozenset(_fold_letters(word) for word in ("without", "دون", "بدون"))
+# A "not" after the deduction denies it when it bans it or says it will not happen, not "not refundable".
+_BANS = frozenset(_fold_letters("prohibited forbidden forbids ممنوع يحظر تحظر يمنع تمنع محظور محظوره").split())
+_HAPPENS = frozenset(_fold_letters(
+    "permitted allowed made done apply applied applicable taken होगी होगा होंगी लगेगी लगेगा की hogi hoga ki lagegi "
+    "है hai").split())
 
 
 def _deduction_words(parts: list[tuple[str, str]]) -> tuple[list[int], bool]:
@@ -525,7 +545,11 @@ def _deduction_words(parts: list[tuple[str, str]]) -> tuple[list[int], bool]:
                     k not in ("PERM", "E", "W", "F", "DED", "DEDN", "NEG", "ONLY") and w not in _BETWEEN and w != ":"
                     for k, w in between):
                 continue
-            near = not (at > target and words in _HOW)
+            near = True
+            if at > target:
+                after = parts[at + 1] if at + 1 < len(parts) else (",", "")
+                happens = words in _BANS or after[0] in (",", "PERM", "DED", "DEDN") or after[1] in _HAPPENS
+                near = happens and words not in _HOW
             if near:
                 break
         if near:
@@ -547,9 +571,12 @@ def _deduction_contradicts(value: object, sentences: list[list[tuple[str, str]]]
         without = bool(denials) and any(
             at > first and at not in denials and kind == "NEG" and words in ("without", "دون", "بدون", "बिना", "bina")
             for at, (kind, words) in enumerate(parts))
-        only_for = bool(denials) and any(
-            kind == "ONLY" and _FOR_WHAT_RE.search(" ".join(w for _, w in itertools.takewhile(lambda part: part[0] != ",", parts[at + 1:])))
-            for at, kind in enumerate(kinds))
+        # "only" is an exception: beside a "not" when it says for what, on its own unless it means full pay
+        only_for = False
+        for at, kind in enumerate(kinds):
+            if kind == "ONLY":
+                clause = " ".join(w for _, w in itertools.takewhile(lambda part: part[0] != ",", parts[at + 1:]))
+                only_for = only_for or not _FULL_PAY_RE.search(clause) and (not denials or bool(_FOR_WHAT_RE.search(clause)))
         excepted = excepted or "EXC" in kinds or without or only_for
         said = " ".join(words for _, words in parts)
         if _ALLOWS_RE.search(said):
@@ -580,7 +607,11 @@ def _fee_claims(parts: list[tuple[str, str]]) -> set:
         return claims
     if "SHARE" in present:
         # a half or a share with one party named does not say who pays the rest
-        return {"shared"} if parties == {"E", "W"} or "PARTIES" in present else claims
+        if parties == {"E", "W"} or "PARTIES" in present:
+            return {"shared"}
+        if "PAY" in present and "NEG" not in present and len(parties) == 1:
+            return {"shared", "employer" if "E" in parties else "worker"}
+        return claims
     if "ZEROFEE" in present and "NEG" not in present:
         claims |= {"employer", "none"}
     for at, kind in enumerate(kinds):
@@ -628,7 +659,7 @@ def _fee_claims(parts: list[tuple[str, str]]) -> set:
         near_verb = parts[max(verb - 3, 0):verb]
         # a "not" before a comma and the payer belongs to someone else
         commas = [at for at, part in enumerate(near_verb) if part[0] == "," and part[1] != ":"]
-        if commas and any(_party(part) for part in near_verb[commas[-1]:]):
+        if commas and _starts_clause(near_verb, commas[-1] + 1):
             near_verb = near_verb[commas[-1]:]
         near_verb += [part for part in parts[verb + 1:verb + 4] if re.search(r"[\u0900-\u097f]|nahi", part[1])]
         following = parts[verb + 1][1] if verb + 1 < len(parts) else ""
@@ -647,8 +678,9 @@ _FROM_WORKER_RE = re.compile(_fold_letters(
     r"\bfrom (?:the |your |their |his |her )?(?:(?:worker|employee)'s )?(?:salary|wages|pay)\b"
     r"|من (?:راتب|اجر|مستحقات) (?:الطرف الثاني|العامل)|(?<!لا )(?:يجوز|يحق) له الرجوع بها علي"
     r"|رسوم (?:(?!مع |بين )[^.]){0,40}?(?:او |و ?)(?:الطرف الثاني|العامل)(?= ?(?:$|[.،,؛]))"))
-_NOTHING_RE = re.compile(_fold_letters(r"\b(?:no|not|never|nothing|zero|without|prohibited|forbidden)\b"
-                                      r"|(?<![ء-ي])(?:و)?(?:لا|لن|دون|بدون|عدم|يحظر|تحظر|يمنع|تمنع|ممنوع)(?![ء-ي])"))
+_NOTHING_RE = re.compile(_fold_letters(r"\b(?:no|not|never|nothing|zero|prohibited|forbidden)\b|\bwithout (?:any )?(?:deduct|recover|charg)"
+                                      r"|(?<![ء-ي])(?:و)?(?:لا|لن|عدم|يحظر|تحظر|يمنع|تمنع|ممنوع)(?![ء-ي])"
+                                      r"|(?<![ء-ي])(?:و)?(?:دون|بدون) (?:اي )?(?:خصم|استقطاع|تحميل)"))
 # "He may not take them back from him": the worker does not pay.
 _NOT_TAKEN_BACK_RE = re.compile(_fold_letters(r"لا (?:يجوز|يحق) له (?:ال)?رجوع بها علي"))
 
@@ -757,7 +789,9 @@ def _name_contradicts(value: str, quote: str) -> bool:
     if wanted in _NOT_A_NAME:
         return True
     words = [word for word in re.findall(f"[{_LETTERS_IN_WORD}]+", wanted) if len(word) > 1]
-    found = [_word_in(word, quote) for word in words if word not in _NAME_FILLER] or [wanted in quote]
+    own = [word for word in words if word not in _NAME_FILLER]
+    found = [_word_in(word, quote) for word in own] or [wanted in quote]
+    found.append(len(own) > 1 and _word_in("".join(own), quote))  # "Gulf Star" written "Gulfstar"
     start = quote.find(wanted)
     if start >= 0 and _denied_beside(quote, start, start + len(wanted)):
         return True
@@ -801,22 +835,28 @@ _DENIED_RE = re.compile(_fold_letters(
 ))
 
 
-# "any agreement to keep the passport is void" voids the practice, not the sentence
-_VOIDS_RE = re.compile(_fold_letters(
-    r"\b(?:any|agreement|contrary)\b|اي (?:شرط|اتفاق|بند)|كل (?:شرط|اتفاق)|कोई भी|शर्त|\bkoi bhi\b"))
+# "any agreement to keep the passport is void" bans the practice it names
+_VOIDED_TERM_RE = re.compile(_fold_letters(
+    r"\b(?:any|every) (?:\w+ )?(?:agreement|clause|condition|term|provision|deductions?)\b"
+    r"|(?:اي|كل) (?:شرط|اتفاق|بند)|कोई भी [^।.]{0,60}?शर्त|\bkoi bhi [^.]{0,60}?shart\b"))
 _LAPSED_RE = re.compile(r"\b(?:is|has been|was) (?:revoked|expired|invalid|suspended|not valid|cancel+ed)\b")
+_NOT_NOW_RE = re.compile(r"\b(?:if|unless|in case|previous|former|old)\b")
 
 
 def _unabbreviate(text: str) -> str:
     """The dot of "No. 5" or "Co." does not end a sentence, and "No. 5" is not a "no"."""
-    return _ABBREVIATIONS_RE.sub(r"\1", re.sub(r"\bno\. ?(?=\d)", "", text))
+    return _ABBREVIATIONS_RE.sub(r"\1", re.sub(r"\bno\. ?(?=\d)", "no_", text))
 
 
 def _contradicts(fact: str, value: object, folded: str) -> bool:
     text = _unabbreviate(folded)
-    if _DENIED_RE.search(text) and not _VOIDS_RE.search(text):
-        return True
-    if fact in (AGENT_NAME, AGENT_LICENCE) and _LAPSED_RE.search(text):
+    if _DENIED_RE.search(text):
+        if not _VOIDED_TERM_RE.search(text):
+            return True
+        # the voided practice is not allowed, so a value saying it happens is wrong
+        return value is True or fact == FEE_PAYER and value in ("worker", "shared")
+    if fact in (AGENT_NAME, AGENT_LICENCE) and any(
+            _LAPSED_RE.search(part) and not _NOT_NOW_RE.search(part) for part in _SENTENCE_RE.split(text)):
         return True
     if fact == JOB_TITLE:
         return isinstance(value, str) and _job_contradicts(value, text)
@@ -861,7 +901,9 @@ def text_supports(fact: str, value: object, quote: str, text: str) -> bool:
         return False
     body = _unabbreviate(fold(text))
     if "\n" in wanted:
-        wanted, body = wanted.replace("\n", " "), body.replace("\n", " ")
+        # only the quote's own lines are joined; other rows of a form stay apart
+        body = body.replace(wanted, wanted.replace("\n", " "))
+        wanted = wanted.replace("\n", " ")
     seen: set[str] = set()
     for line in body.split("\n"):
         if wanted not in line:

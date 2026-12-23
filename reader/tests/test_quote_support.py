@@ -708,3 +708,58 @@ def test_a_fault_in_a_plugged_in_detector_is_cannot_verify(monkeypatch):
     monkeypatch.setattr("reader.support.INSTRUCTION_DETECTORS", [_broken])
     found = _both_say(PASSPORT, True, "The employer keeps the worker's passport.")
     assert (found.status, found.value) == ("cannot_verify", None)
+
+
+# Found by the second model's check of those fixes.
+@pytest.mark.parametrize("fact,value,quote", [
+    (DEDUCT, True, "Deductions are not refundable."),
+    (DEDUCT, True, "Deductions from your salary are not refundable."),
+    (DEDUCT, "conditional", "No deductions, only with written consent."),
+    (DEDUCT, "conditional", "कोई कटौती नहीं, केवल लिखित सहमति से।"),
+    (DEDUCT, False, "No deductions from salary, only full pay for the worker."),
+    (LICENCE, "No. 1234", "Licence No. 1234"),
+    (LICENCE, "1234", "If licence 1234 is suspended, the worker may return home."),
+    (AGENT, "Gulf Star", "Gulfstar Manpower"),
+    (JOB, "Assistant", "Assistant, Housekeeping"),
+    (PASSPORT, False, "The worker keeps the passport; any other arrangement shall be treated as null and void."),
+    (PASSPORT, True, "لا يسلم جواز السفر إلا لصاحب العمل."),
+    (FEES, "employer", "The agency must tell the worker that no recruitment fees are charged."),
+    (FEES, "shared", "The worker pays half of the recruitment fee."),
+])
+def test_recheck_of_fixes_ordinary_line_is_shown(fact, value, quote):
+    assert _both_say(fact, value, quote, promise=True).value == value
+
+
+@pytest.mark.parametrize("fact,value,quote", [
+    (DEDUCT, True, "Deductions are strictly prohibited."),
+    (DEDUCT, True, "Deductions from your salary are not permitted."),
+    (DEDUCT, True, "No part of your salary will be deducted."),
+    (DEDUCT, True, "Deductions do not apply."),
+    (DEDUCT, True, "لا يوجد خصم من الراتب."),
+    (DEDUCT, True, "वेतन से किसी कटौती की अनुमति नहीं है।"),
+    (DEDUCT, True, "koi deduction salary me nahi hoga"),
+    (DEDUCT, True, "No deductions for overtime."),
+    (DEDUCT, True, "No deduction for government fees."),
+    (DEDUCT, True, "لا خصم على الزيادة السنوية."),
+    (DEDUCT, False, "No deductions, only by court order."),
+    (DEDUCT, False, "No deductions from salary. Only taxes are deducted."),
+    (DEDUCT, False, "No deductions shall be made. Deductions only for damage."),
+    (PASSPORT, True, "Any agreement allowing the employer to keep the worker's passport is void."),
+    (DEDUCT, True, "Any agreement stating deductions are permitted is void."),
+    (FEES, "worker", "Any clause requiring the worker to pay recruitment fees is void."),
+    (PASSPORT, False, "This agreement is void. The worker keeps the passport."),
+    (PASSPORT, True, "The employer shall not, at the request of the company, retain the worker's passport."),
+    (PASSPORT, True, "No party, including the employer, shall confiscate the passport."),
+    (PASSPORT, True, "لا يجوز، بأمر من الكفيل، احتجاز جواز السفر."),
+    (PASSPORT, False, "يرجى إحضار جواز السفر. يحتفظ صاحب العمل به."),
+    (FEES, "employer", "The worker pays half of the recruitment fee."),
+    (FEES, "employer", "The employer pays the fee and recovers it from the worker's salary without notice."),
+])
+def test_recheck_of_fixes_opposite_value_is_not_shown(fact, value, quote):
+    assert _both_say(fact, value, quote, promise=True).value != value
+
+
+def test_recheck_of_fixes_other_rows_of_a_typed_form_stay_apart():
+    quote = "Passport:\nKept by employer"
+    found = _both_say(PASSPORT, True, quote, text=quote + "\nTools: remain in the worker's possession")
+    assert found.value is True
