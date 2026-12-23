@@ -8,7 +8,6 @@ ENABLE_ENV = "SAMEDEAL_AGENT"
 
 # (provider, model id). "adaption" and "gemini" are the providers with keys.
 PLANNER = ("adaption", "deepseek-v4.1-flash-1017")
-TRANSLATOR = ("adaption", "deepseek-v4.1-flash-1017")
 # The first of these from a company that neither reader belongs to is the third model.
 THIRD_MODELS = (
     ("adaption", "glm-5.3-flash"),
@@ -31,6 +30,10 @@ _COMPANY_BY_PREFIX = (
 MAX_STEPS_PER_FACT = 4
 MAX_STEPS_PER_DOCUMENT = 24
 MAX_INVALID_REQUESTS = 2
+# Refused steps in one check, both documents together, after which the planner is dropped.
+MAX_REFUSED_STEPS = 3
+# A backstop on cost: every model call of one check, whatever asked for it.
+MAX_MODEL_CALLS = 40
 # Total time for the agent in one check, shared by both documents. One page read
 # by the second reader takes about 12 s, so this allows a few model steps.
 TIME_BUDGET_SECONDS = 60.0
@@ -40,7 +43,6 @@ CALL_TIMEOUT_SECONDS = 35.0
 MIN_CALL_SECONDS = 3.0
 # Adaption allows 25 requests a minute on one account, shared by every model, so
 # the planner is asked once per round for all open facts.
-MAX_TRANSLATIONS_PER_DOCUMENT = 2
 # Model calls in flight at once in one check, to stay under provider rate limits.
 PARALLEL_CALLS = 4
 

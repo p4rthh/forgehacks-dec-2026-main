@@ -7,6 +7,7 @@ import json
 
 from PIL import Image
 
+from agent.hook import live_hook
 from agent.resolver import Agent, AgentDocument
 from reader.schema import RawFactExtraction
 from reader.verifier import verify_dual_readings
@@ -100,15 +101,14 @@ def reread(slot):
 
 
 ANOTHER = ("try_another_model", {})
-TRANSLATE = ("translate_back_and_compare", {})
 
 
-def agent(planner, *, first=None, second=None, third=None, translator=None):
+def agent(planner, *, first=None, second=None, third=None):
     models = {
         "gemini-3.5-flash-lite": first, "qwen3.5-397b": second, THIRD: third,
     }
     return Agent(
-        planner=planner, translator=translator or Fake("{}"),
+        planner=planner,
         build=lambda provider, model_id: models.get(model_id),
         third_models=(("adaption", THIRD),),
     )
@@ -125,3 +125,27 @@ def run(built, source, budget=30.0):
 
 def disagreement(first=1500, second=1700):
     return document([raw(value=first)], [raw(value=second)])
+
+
+def check(contract_a, contract_b, planner=None, *, second=None, third=None, pages=1, promise=None, build=None):
+    """Run the whole agent step as the check service does."""
+    contract = document(contract_a, contract_b, pages=pages)
+    promise_source = promise or document([raw(value=1500)], [raw(value=1500)], kind="promise",
+                                         text="Basic salary 1500 SAR per month")
+    planner = planner or Fake()
+    hook = live_hook(build or (lambda: agent(planner, second=second, third=third)))
+    result = hook(
+        promise_reading=promise_source.reading, contract_reading=contract.reading,
+        promise_readings=promise_source.raw, contract_readings=contract.raw,
+        promise_file=None, promise_text=promise_source.text,
+        contract_file=(png_bytes(), ".png"), deadline=None,
+    )
+    trace = result[2]
+    steps = result[3] if len(result) > 3 else []
+    return result[0], result[1], trace, steps, planner
+
+
+def step_for(steps, fact="basic_pay", kind="contract"):
+    found = [item for item in steps if item["fact"] == fact and item["document"] == kind]
+    assert len(found) == 1, f"expected one next step for {kind} {fact}, got {found}"
+    return found[0]
