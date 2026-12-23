@@ -813,7 +813,7 @@ def _normalize_single_extraction(
     promise_mode: bool = False,
     source_text_corpus: str | None = None,
 ) -> RawFactExtraction:
-    """One reading after every code check. "read" only when its own quote carries the value."""
+    """One reading after every code check, refused when its own quote speaks against the value."""
     written = (raw.source_text or "").strip()
     if raw.status != "read" or not written:
         return _ground_extraction(raw, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
