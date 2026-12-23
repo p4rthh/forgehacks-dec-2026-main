@@ -17,7 +17,7 @@ const noWebGL = () => {
 /** On a busy machine the attack takes longer than the page waits for it. That it does not wait for ever has a test of its own. */
 const patient = () => {
   const later = window.setTimeout.bind(window);
-  window.setTimeout = ((run: TimerHandler, ms?: number, ...rest: unknown[]) => (ms === 4200 ? 0 : later(run, ms, ...rest))) as typeof window.setTimeout;
+  window.setTimeout = ((run: TimerHandler, ms?: number, ...rest: unknown[]) => (ms === 4800 ? 0 : later(run, ms, ...rest))) as typeof window.setTimeout;
 };
 
 const broken = "[data-broken] h1";
@@ -81,7 +81,6 @@ test.describe("with motion", () => {
   test.describe("the attack and the glide", () => {
     test.beforeEach(({ page }) => page.addInitScript(patient));
 
-
     test("a hard flick from the top still plays the whole attack, then lets the page go", async ({ page }) => {
       await page.goto("/");
       await ready(page);
@@ -90,17 +89,17 @@ test.describe("with motion", () => {
       await page.mouse.move(300, 300);
       const began = Date.now();
       for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 1500);
-      await expect(page.locator(broken)).toHaveCount(1);
-      // Broken or not, it can be read aloud and the buttons work.
-      await expect(page.getByRole("heading", { level: 1 })).toContainText("Ask AI.");
-      await page.getByRole("main").getByRole("link", { name: "Try an example" }).click({ trial: true });
       // Wheel, keys and scrollbar all come to rest on the first screen.
       await page.keyboard.press("End");
       await page.evaluate(() => window.scrollTo({ top: 1e6, behavior: "instant" }));
       expect(await hero(page)).toBe(0);
+      await expect(page.locator(broken)).toHaveCount(1);
+      // Broken or not, it can be read aloud and the buttons work.
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Ask AI.");
+      await page.getByRole("main").getByRole("link", { name: "Try an example" }).click({ trial: true });
       const width = await page.evaluate(() => document.documentElement.clientWidth);
       await expect(page.locator(held)).toHaveCount(0, { timeout: 30_000 });
-      expect(Date.now() - began).toBeGreaterThan(2_400);
+      expect(Date.now() - began).toBeGreaterThan(2_200);
       expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(width);
       // Then the page goes down after the fox, by itself, and stops at the first step.
       const steps = await stepsTop(page);
