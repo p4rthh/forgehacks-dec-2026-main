@@ -7,6 +7,7 @@ import json
 
 from PIL import Image
 
+from agent import config
 from agent.hook import live_hook
 from agent.resolver import Agent, AgentDocument
 from reader.schema import RawFactExtraction
@@ -64,7 +65,7 @@ def document(a, b, *, kind="contract", model_a=GEMINI, model_b=QWEN, pages=1, te
 class Fake:
     """A model whose answers are scripted. Each entry is text, an error or a call."""
 
-    def __init__(self, *script, provider="adaption", model_id="fake", steps=None):
+    def __init__(self, *script, provider="adaption", model_id=config.PLANNER[1], steps=None):
         self.provider, self.model_id = provider, model_id
         self.script, self.steps = list(script), list(steps or [])
         self.calls: list[dict] = []
@@ -107,19 +108,35 @@ def agent(planner, *, first=None, second=None, third=None):
     models = {
         "gemini-3.5-flash-lite": first, "qwen3.5-397b": second, THIRD: third,
     }
-    return Agent(
-        planner=planner,
-        build=lambda provider, model_id: models.get(model_id),
-        third_models=(("adaption", THIRD),),
-    )
+
+    def build(provider, model_id):
+        model = models.get(model_id)
+        if model is not None:
+            model.provider, model.model_id = provider, model_id
+        return model
+
+    return Agent(planner=planner, build=build, third_models=(("adaption", THIRD),))
+
+
+class _Invented(Agent):
+    """For tests of the third model: the step as agent/evaluate.py runs it."""
+
+    def resolve(self, documents, budget, looked=None, **_):
+        return super().resolve(documents, budget, looked, invented=True)
+
+
+def invented_agent(planner, **models):
+    built = agent(planner, **models)
+    built.__class__ = _Invented
+    return built
 
 
 def fact_of(reading, name="basic_pay"):
     return next(fact for fact in reading["facts"] if fact["fact"] == name)
 
 
-def run(built, source, budget=30.0):
-    (reading,), trace = built.resolve([source], budget)
+def run(built, source, budget=30.0, invented=False):
+    (reading,), trace = built.resolve([source], budget, invented=invented)
     return fact_of(reading), trace
 
 
@@ -127,13 +144,20 @@ def disagreement(first=1500, second=1700):
     return document([raw(value=first)], [raw(value=second)])
 
 
-def check(contract_a, contract_b, planner=None, *, second=None, third=None, pages=1, promise=None, build=None):
-    """Run the whole agent step as the check service does."""
+def check(
+    contract_a, contract_b, planner=None, *, second=None, third=None, pages=1, promise=None, build=None,
+    invented=False,
+):
+    """Run the whole agent step as the check service does.
+
+    With `invented`, the documents count as invented, which the service never says.
+    """
     contract = document(contract_a, contract_b, pages=pages)
     promise_source = promise or document([raw(value=1500)], [raw(value=1500)], kind="promise",
                                          text="Basic salary 1500 SAR per month")
     planner = planner or Fake()
-    hook = live_hook(build or (lambda: agent(planner, second=second, third=third)))
+    make = invented_agent if invented else agent
+    hook = live_hook(build or (lambda: make(planner, second=second, third=third)))
     result = hook(
         promise_reading=promise_source.reading, contract_reading=contract.reading,
         promise_readings=promise_source.raw, contract_readings=contract.raw,

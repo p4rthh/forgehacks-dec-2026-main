@@ -2,8 +2,11 @@
 
     python -m agent.evaluate --live --cases H01 H05 H17 --out <directory outside the repo>
 
-It costs provider credits and is never run by the tests or CI. The two readings
-of each case are recorded once and reused by later runs.
+It costs provider credits; the tests run it only with a faked network. The two
+readings of each case are recorded once and reused by later runs.
+
+These are the repository's invented cases, so this run tells the agent so and a
+third model may read them. A real upload never gets that.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from typing import Any, Sequence
 from PIL import Image
 import pymupdf
 
-from agent import config
+from agent import config, gate
 from agent.capture import capture, recording
 from agent.models import Model, ModelUnavailable, Usage, build_model
 from agent.pages import READ_PDF_DPI
@@ -68,17 +71,19 @@ class _Logged:
 class _Reader(ModelAdapter):
     """The normal full-page reading, with the reader's own prompt and token counts."""
 
-    def __init__(self, model: Model, family: str, saved: dict[str, str], retries: int = 4) -> None:
+    def __init__(
+        self, model: Model, family: str, saved: dict[str, str], upload: gate.Upload, retries: int = 4,
+    ) -> None:
         self.model, self.family, self.model_id = model, family, model.model_id
-        self.saved, self.retries = saved, retries
+        self.saved, self.upload, self.retries = saved, upload, retries
 
     def read_document(self, pages, mode, language_hint="ar", document_kind="contract"):
         if mode not in self.saved:
             prompt = build_extraction_prompt(mode=mode, language_hint=language_hint)
-            images = [page.png_bytes for page in pages]
+            request = gate.Read(prompt, tuple(page.png_bytes for page in pages), None)
             for attempt in range(self.retries):
                 try:
-                    self.saved[mode] = self.model.complete_json(prompt, images=images, text=None, timeout=90)
+                    self.saved[mode] = gate.send(self.model, request, self.upload, 90)
                     break
                 except ModelUnavailable as exc:
                     print(f"    {self.model_id}: {exc} (attempt {attempt + 1})", flush=True)
@@ -86,6 +91,11 @@ class _Reader(ModelAdapter):
                         raise
                     sleep(65 if exc.rate_limited else 20)
         return parse_model_json_response(self.saved[mode])
+
+
+def truth_table() -> dict[str, Any]:
+    """The repository's own invented cases, by name."""
+    return json.loads((HARD / "truth.json").read_text(encoding="utf-8"))
 
 
 def case_pdf(case: str) -> bytes:
@@ -123,6 +133,10 @@ def score(name: str, fact: dict[str, Any], truth: Any) -> str:
 
 
 def run_case(case: str, out: Path, args: argparse.Namespace) -> dict[str, Any]:
+    # A name that is not on the list could point anywhere, and this run says its documents are invented.
+    cases = truth_table()
+    if case not in cases:
+        raise ValueError(f"not a case in testset/hard: {case!r}")
     pdf = case_pdf(case)
     directory = out / case
     directory.mkdir(parents=True, exist_ok=True)
@@ -132,12 +146,15 @@ def run_case(case: str, out: Path, args: argparse.Namespace) -> dict[str, Any]:
         "first": {}, "second": {}, "models": [args.first, args.second], "usage": {},
     }
     reading_usage = Usage()
+    upload = gate.upload_of(dict(zip(("model_a", "model_b"), record["models"])), invented=True)
+    if not upload.readers:
+        raise ValueError(f"not two known readers: {record['models']}")
     adapters = []
     for slot, spec in zip(("first", "second"), record["models"]):
         provider, model_id = spec.split(":", 1)
         model = build_model(provider, model_id, reading_usage)
         assert model is not None
-        adapters.append(_Reader(model, provider, record[slot]))
+        adapters.append(_Reader(model, provider, record[slot], upload))
     started = monotonic()
     fresh = not (record["first"] and record["second"])
     try:
@@ -160,10 +177,10 @@ def run_case(case: str, out: Path, args: argparse.Namespace) -> dict[str, Any]:
 
     source = AgentDocument("contract", reading, raw, pdf, ".pdf")
     started = monotonic()
-    (after,), trace = Agent(build=build).resolve([source], args.budget)
+    (after,), trace = Agent(build=build).resolve([source], args.budget, invented=True)
     seconds = round(monotonic() - started, 1)
 
-    truth = json.loads((HARD / "truth.json").read_text(encoding="utf-8"))[case]["truth"]
+    truth = cases[case]["truth"]
     rows = []
     for before, now in zip(reading["facts"], after["facts"]):
         name = before["fact"]
@@ -229,6 +246,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not args.live:
         parser.error("--live is required")
+    unknown = sorted(set(args.cases) - set(truth_table()))
+    if unknown:
+        parser.error(f"not cases in testset/hard: {' '.join(unknown)}")
     results = []
     for index, case in enumerate(args.cases):
         if index:

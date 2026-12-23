@@ -1,20 +1,29 @@
 """The one place the shared guard (agent_guard/, issue 68) plugs into this agent.
 
-Every model call passes `may_call`, every piece of document text sent as text
-passes `document_data`, and every reply from a reading model passes `reply_ok`
-before anything is taken from it.
+Every model call goes through `send`, which asks `may_call`; every piece of
+document text sent as text passes `document_data`, and every reply from a reading
+model passes `reply_ok` before anything is taken from it.
 
-What is here is only this agent's own checks on size and shape. Cleaning text,
-flagging instructions written for an AI, keeping real cases away from models and
-the run record with rule numbers belong to the shared guard and are not done.
+`may_call` refuses by default. Document content goes only to the two models that
+made the two readings of that document. Only code that knows its documents are
+invented (agent/evaluate.py) may add another. A planner call may hold nothing but
+the fixed words and numbers code puts in it. The model clients send only the
+request `send` is passing on at that moment.
+
+What is here is only this agent's own checks. Cleaning text, flagging
+instructions written for an AI and the run record with rule numbers belong to the
+shared guard and are not done.
 """
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+from dataclasses import dataclass
 import json
 import math
-from typing import Any
+from typing import Any, Iterable
 
+from agent import config, prompts
 from reader.schema import ALL_FACT_NAMES
 from reader.verifier import NUMERIC_FACTS
 
@@ -67,9 +76,111 @@ def strict_arguments(text: str) -> dict[str, Any]:
     return value
 
 
-def may_call(provider: str) -> bool:
-    """Whether a model may be called now. The shared guard decides here (rules 18 and 21)."""
-    return True
+# Providers the agent has a client for.
+PROVIDERS = ("adaption", "gemini")
+Pair = tuple[str, str]  # provider, model id
+
+
+@dataclass(frozen=True)
+class Upload:
+    """What code knows about one document: who read it, and whether it is invented."""
+
+    readers: frozenset[Pair]  # empty when either reader is not known: nothing is sent
+    third: frozenset[Pair] = frozenset()  # further models, for invented documents only
+    invented: bool = False
+
+
+def upload_of(reading: dict[str, Any], *, invented: bool = False, third: Iterable[Pair] = ()) -> Upload:
+    """A document is real unless the calling code passes exactly True.
+
+    The reading is only asked who read it, so nothing in it can make it invented.
+    """
+    pairs = set()
+    for key in ("model_a", "model_b"):
+        name = reading.get(key)
+        provider, _, model_id = name.partition(":") if isinstance(name, str) else ("", "", "")
+        if provider not in PROVIDERS or config.company_of(model_id) is None:
+            return Upload(frozenset())
+        pairs.add((provider, model_id))
+    known = invented is True
+    return Upload(frozenset(pairs), frozenset(third) if known else frozenset(), invented=known)
+
+
+@dataclass(frozen=True)
+class Read:
+    """Ask a model to read document content."""
+
+    prompt: str
+    images: tuple[bytes, ...]
+    text: str | None
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Ask the planner to choose tools. It has no place for an image or document text."""
+
+    system: str
+    user: str
+    tools: list[dict[str, Any]]
+
+
+def _only(value: Any, words: frozenset[str]) -> bool:
+    """True when every string in `value`, keys included, is one of `words`."""
+    if isinstance(value, dict):
+        return all(key in words and _only(item, words) for key, item in value.items())
+    if isinstance(value, list):
+        return all(_only(item, words) for item in value)
+    if isinstance(value, str):
+        return value in words
+    return value is None or isinstance(value, int)
+
+
+def _planner_ok(plan: Plan, invented: bool) -> bool:
+    if plan.system != prompts.planner_system(invented):
+        return False
+    try:
+        payload = json.loads(plan.user, **STRICT)
+        return _only(payload, prompts.PLANNER_WORDS) and _only(plan.tools, prompts.tool_words(invented))
+    except (TypeError, ValueError, RecursionError):
+        return False
+
+
+def may_call(model: Any, request: Any, upload: Upload | None) -> bool:
+    """Whether this model may be sent this request. Anything not listed here is refused."""
+    if not isinstance(upload, Upload) or not upload.readers:
+        return False
+    pair = (model.provider, model.model_id)
+    if isinstance(request, Read):
+        return pair in upload.readers or (upload.invented is True and pair in upload.third)
+    if isinstance(request, Plan):
+        return pair == config.PLANNER and _planner_ok(request, upload.invented is True)
+    return False
+
+
+class Refused(Exception):
+    """`may_call` said no. Nothing was sent."""
+
+
+# The call `send` is making on this thread. A new thread starts with none.
+_passed: ContextVar[tuple[str, str, Any] | None] = ContextVar("samedeal_passed", default=None)
+
+
+def send(model: Any, request: Read | Plan, upload: Upload | None, timeout: float) -> Any:
+    """The one way to call a model."""
+    if not may_call(model, request, upload):
+        raise Refused("not allowed")
+    token = _passed.set((model.provider, model.model_id, request))
+    try:
+        if isinstance(request, Read):
+            return model.complete_json(request.prompt, images=request.images, text=request.text, timeout=timeout)
+        return model.choose_tools(request.system, request.user, request.tools, timeout=timeout)
+    finally:
+        _passed.reset(token)
+
+
+def passed(model: Any, request: Read | Plan) -> bool:
+    """For the model clients: is this exactly what `send` is passing to this model now?"""
+    return _passed.get() == (model.provider, model.model_id, request)
 
 
 def document_data(text: str) -> str | None:

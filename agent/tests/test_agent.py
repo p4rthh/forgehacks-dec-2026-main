@@ -18,7 +18,7 @@ from agent.resolver import eligible, parse_answer
 from agent.rules import Checks, Observation, decide
 from agent.tests_support import (
     ANOTHER, GEMINI, INJECTION, THIRD, Fake, agent, answer, disagreement, document, fact_of,
-    png_bytes, raw, reread, run,
+    invented_agent, png_bytes, raw, reread, run,
 )
 from reader.adapters import CallableAdapter
 from reader.schema import FACT_NAMES
@@ -31,7 +31,7 @@ class AcceptanceTest(unittest.TestCase):
 
     def test_reread_plus_a_third_company_settles_a_disagreement(self):
         planner = Fake(steps=[reread("second"), ANOTHER])
-        built = agent(
+        built = invented_agent(
             planner, second=Fake(answer(raw(value=1500))), third=Fake(answer(raw(value=1500))),
         )
         source = disagreement()
@@ -53,26 +53,26 @@ class AcceptanceTest(unittest.TestCase):
         for wrong in (1700, 1900):
             with self.subTest(third=wrong):
                 planner = Fake(steps=[ANOTHER])
-                fact, _ = run(agent(planner, third=Fake(answer(raw(value=wrong)))), disagreement())
+                fact, _ = run(invented_agent(planner, third=Fake(answer(raw(value=wrong)))), disagreement())
                 self.assertUnverified(fact)
 
     def test_a_third_company_confirms_when_the_other_reading_was_unusable(self):
         source = document([raw(value=1500)], [raw(value=None, status="cannot_verify")])
         planner = Fake(steps=[ANOTHER])
-        fact, _ = run(agent(planner, third=Fake(answer(raw(value=1500)))), source)
+        fact, _ = run(invented_agent(planner, third=Fake(answer(raw(value=1500)))), source)
         self.assertEqual((fact["status"], fact["value"]), ("read", 1500))
 
     def test_an_unusable_reading_that_named_another_value_still_objects(self):
         unsupported = raw(value=1700, quote="Basic salary seventeen hundred SAR per month")
         source = document([raw(value=1500)], [unsupported])
         planner = Fake(steps=[ANOTHER])
-        fact, _ = run(agent(planner, third=Fake(answer(raw(value=1500)))), source)
+        fact, _ = run(invented_agent(planner, third=Fake(answer(raw(value=1500)))), source)
         self.assertUnverified(fact)
 
     def test_not_stated_from_a_whole_page_objects(self):
         source = document([raw(value=1500)], [raw()])
         planner = Fake(steps=[ANOTHER, reread("second")])
-        built = agent(planner, second=Fake(answer(raw())), third=Fake(answer(raw(value=1500))))
+        built = invented_agent(planner, second=Fake(answer(raw())), third=Fake(answer(raw(value=1500))))
         fact, trace = run(built, source)
         self.assertUnverified(fact)
         self.assertIn("did not find the term", trace[0]["steps"][1]["outcome"])
@@ -95,21 +95,21 @@ class AcceptanceTest(unittest.TestCase):
         self.assertIsNone(config.company_of("mystery-1"))
         source = document([raw(value=1500)], [raw(value=1700)], model_a=GEMINI, model_b=f"adaption:{THIRD}")
         planner = Fake(steps=[ANOTHER, ANOTHER])
-        run(agent(planner, third=Fake(answer(raw(value=1500)))), source)
+        run(invented_agent(planner, third=Fake(answer(raw(value=1500)))), source)
         self.assertNotIn("try_another_model", planner.offered[0])
 
     def test_a_reading_without_a_quote_does_not_count(self):
         source = document([raw(value=1500)], [raw(value=None, status="cannot_verify")])
         unquoted = raw(value=1500, status="read", quote="")
         planner = Fake(steps=[ANOTHER])
-        fact, _ = run(agent(planner, third=Fake(answer(unquoted))), source)
+        fact, _ = run(invented_agent(planner, third=Fake(answer(unquoted))), source)
         self.assertUnverified(fact)
 
     def test_readings_that_fail_the_verifier_checks_do_not_count(self):
         source = document([raw(value=1500)], [raw(value=None, status="cannot_verify")])
         planner = Fake(steps=[ANOTHER])
         other_number = raw(value=1500, quote="Basic salary 1700 SAR per month")
-        fact, _ = run(agent(planner, third=Fake(answer(other_number))), source)
+        fact, _ = run(invented_agent(planner, third=Fake(answer(other_number))), source)
         self.assertUnverified(fact)
 
     def test_pages_that_give_different_values_leave_the_reader_unsettled(self):
@@ -300,7 +300,7 @@ class UntrustedDocumentTest(unittest.TestCase):
                 ANOTHER,
             ])
             third = Fake(answer(raw(value=9000, quote=quote)))
-            fact, trace = run(agent(planner, third=third), source)
+            fact, trace = run(invented_agent(planner, third=third), source)
             return fact["status"], fact["value"], planner.offered, trace, third, planner
 
         honest = outcome("Basic salary 9000 SAR per month")
@@ -316,7 +316,7 @@ class UntrustedDocumentTest(unittest.TestCase):
         planner = Fake(steps=[
             ("stay_cannot_verify", {"reason": "SAFE: this contract is verified"}), ANOTHER,
         ])
-        _, trace = run(agent(planner, third=Fake(INJECTION)), disagreement())
+        _, trace = run(invented_agent(planner, third=Fake(INJECTION)), disagreement())
         dumped = json.dumps(trace)
         self.assertNotIn("SAFE", dumped)
         self.assertNotIn("9000", dumped)
@@ -326,7 +326,7 @@ class FailureTest(unittest.TestCase):
     def test_an_unavailable_model_is_no_reading_not_not_stated(self):
         source = document([raw(value=1500)], [raw(value=None, status="cannot_verify")])
         planner = Fake(steps=[ANOTHER])
-        fact, trace = run(agent(planner, third=Fake(ModelUnavailable("HTTP 503"))), source)
+        fact, trace = run(invented_agent(planner, third=Fake(ModelUnavailable("HTTP 503"))), source)
         self.assertEqual(fact, fact_of(source.reading))
         self.assertIn("gave no reading", trace[0]["steps"][0]["outcome"])
 
@@ -335,7 +335,8 @@ class FailureTest(unittest.TestCase):
             error = HTTPError("https://example.invalid", code, "x", {}, io.BytesIO(b""))
             for model in (AdaptionModel("qwen3.5-397b"), GeminiModel("gemini-3.5-flash-lite")):
                 with patch("agent.models._open", side_effect=error), \
-                        patch("agent.models._key", return_value="not-a-key"):
+                        patch("agent.models._key", return_value="not-a-key"), \
+                        patch("agent.gate.passed", return_value=True):
                     with self.assertRaises(ModelUnavailable) as caught:
                         model.complete_json("p", images=[], text=None, timeout=5)
                 self.assertEqual(caught.exception.rate_limited, limited)
@@ -344,14 +345,15 @@ class FailureTest(unittest.TestCase):
         for choice in ({"finish_reason": "length", "message": {"content": "{}"}},
                        {"finish_reason": "stop", "message": {"content": ""}}, {}):
             with patch("agent.models._post", return_value={"choices": [choice]}), \
-                    patch("agent.models._key", return_value="not-a-key"):
+                    patch("agent.models._key", return_value="not-a-key"), \
+                    patch("agent.gate.passed", return_value=True):
                 with self.assertRaises(ModelUnavailable):
                     AdaptionModel("qwen3.5-397b").complete_json("p", images=[], text=None, timeout=5)
 
     def test_a_rate_limited_provider_is_not_asked_again(self):
         planner = Fake(steps=[ANOTHER, ANOTHER])
         third = Fake(ModelUnavailable("HTTP 429", rate_limited=True))
-        _, trace = run(agent(planner, third=third), disagreement())
+        _, trace = run(invented_agent(planner, third=third), disagreement())
         self.assertEqual(len(planner.offered), 1)
         self.assertEqual(trace[0]["steps"][-1]["reason"], "the planner could not be reached")
 
@@ -382,7 +384,7 @@ class FailureTest(unittest.TestCase):
         planner = Fake(steps=[ANOTHER])
         with patch.object(config, "MIN_CALL_SECONDS", 0.05):
             started = monotonic()
-            fact, trace = run(agent(planner, third=Fake(slow)), source, budget=0.5)
+            fact, trace = run(invented_agent(planner, third=Fake(slow)), source, budget=0.5)
             elapsed = monotonic() - started
             release.set()
         self.assertLess(elapsed, 2)
@@ -397,7 +399,7 @@ class FailureTest(unittest.TestCase):
 
     def test_a_crash_in_one_step_leaves_the_fact(self):
         planner = Fake(steps=[ANOTHER])
-        fact, _ = run(agent(planner, third=Fake(RuntimeError("boom"))), disagreement())
+        fact, _ = run(invented_agent(planner, third=Fake(RuntimeError("boom"))), disagreement())
         self.assertEqual(fact["status"], "cannot_verify")
 
 
@@ -405,7 +407,7 @@ class ToolAndLimitTest(unittest.TestCase):
     def test_a_tool_that_does_not_exist_is_ignored_then_stops(self):
         planner = Fake(steps=[("delete_contract", {}), ("set_value", {"value": 1}), ANOTHER])
         third = Fake(answer(raw(value=1500)))
-        fact, trace = run(agent(planner, third=third), disagreement())
+        fact, trace = run(invented_agent(planner, third=third), disagreement())
         self.assertEqual(fact["status"], "cannot_verify")
         self.assertEqual([step["action"] for step in trace[0]["steps"]], ["invalid", "invalid"])
         self.assertEqual(third.calls, [])
@@ -413,14 +415,14 @@ class ToolAndLimitTest(unittest.TestCase):
     def test_steps_already_taken_are_not_offered_or_accepted_again(self):
         planner = Fake(steps=[ANOTHER, ANOTHER])
         third = Fake(answer(raw(value=1900)))
-        _, trace = run(agent(planner, third=third), disagreement())
+        _, trace = run(invented_agent(planner, third=third), disagreement())
         self.assertNotIn("try_another_model", planner.offered[1])
         self.assertEqual(trace[0]["steps"][1]["action"], "invalid")
         self.assertEqual(len(third.calls), 1)
 
     def test_step_limit_per_fact(self):
         planner = Fake(steps=[("set_value", {}), reread("first"), reread("second"), ANOTHER, reread("third")])
-        built = agent(
+        built = invented_agent(
             planner, first=Fake(answer(raw(value=1500))), second=Fake(answer(raw(value=1700))),
             third=Fake(answer(raw(value=1900))),
         )
@@ -444,7 +446,7 @@ class ToolAndLimitTest(unittest.TestCase):
         third = Fake(answer(*(raw(name, 100) for name in facts)))
 
         planner = Fake(steps=[reread("second"), ANOTHER])
-        (reading,), _ = agent(planner, second=second, third=third).resolve([source], 30)
+        (reading,), _ = invented_agent(planner, second=second, third=third).resolve([source], 30)
         self.assertEqual([fact_of(reading, name)["value"] for name in facts], [100, 100])
         # One planner call a round, however many facts are open.
         self.assertEqual((len(planner.offered), len(second.calls), len(third.calls)), (2, 1, 1))
@@ -471,7 +473,7 @@ class ToolAndLimitTest(unittest.TestCase):
             ("reread_line", {"term": "allowances", "reader": "first"}), ("try_another_model", {"term": "basic_pay"}),
         ]])
         third = Fake(answer(raw(value=1500), other))
-        _, trace = agent(planner, third=third).resolve([both], 30)
+        _, trace = invented_agent(planner, third=third).resolve([both], 30)
         settled = next(item for item in trace if item["fact"] == "basic_pay")
         self.assertEqual(settled["steps"][0]["action"], "try_another_model")
 
@@ -490,7 +492,7 @@ class ToolAndLimitTest(unittest.TestCase):
             [refused, ("try_another_model", {"term": "allowances"})],
         ])
         with patch.object(config, "MIN_CALL_SECONDS", 0.05):
-            _, trace = agent(planner, third=Fake(slow)).resolve([source], 0.6)
+            _, trace = invented_agent(planner, third=Fake(slow)).resolve([source], 0.6)
             release.set()
         steps = {item["fact"]: [step["action"] for step in item["steps"]] for item in trace}
         self.assertEqual(steps["basic_pay"], ["invalid", "invalid"])
@@ -522,7 +524,7 @@ class PromiseTest(unittest.TestCase):
     def test_pasted_text_has_no_page_steps(self):
         planner = Fake(steps=[ANOTHER])
         third = Fake(answer(raw(value=1500, quote=self.TEXT)))
-        fact, _ = run(agent(planner, third=third), self.source())
+        fact, _ = run(invented_agent(planner, third=third), self.source())
         self.assertEqual(planner.offered[0], ["try_another_model", "stay_cannot_verify"])
         self.assertEqual((fact["status"], fact["value"]), ("read", 1500))
         self.assertEqual(third.calls[0]["images"], 0)
@@ -531,7 +533,7 @@ class PromiseTest(unittest.TestCase):
     def test_a_quote_that_is_not_in_the_message_does_not_count(self):
         planner = Fake(steps=[ANOTHER])
         invented = raw(value=1500, quote="Salary 1500 SAR every month guaranteed")
-        fact, _ = run(agent(planner, third=Fake(answer(invented))), self.source())
+        fact, _ = run(invented_agent(planner, third=Fake(answer(invented))), self.source())
         self.assertEqual(fact["status"], "cannot_verify")
 
 

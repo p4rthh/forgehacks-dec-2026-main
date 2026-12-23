@@ -13,9 +13,36 @@ A planner model is asked about every open fact of a document. It is not shown th
 | Tool | What happens |
 |---|---|
 | `reread_line` | One reader reads larger, higher-resolution sections of every page again, for the disputed facts only. Each reader does this once; its answer counts for every open fact |
-| `try_another_model` | A third model, from a company neither reader belongs to, reads the document |
+| `try_another_model` | A third model, from a company neither reader belongs to, reads the document. **Only for documents code knows are invented**; for a real upload it is not offered and the planner's instructions do not mention it |
 | `ask_for_new_photo` | Ends with a request for a new photo of the page code has evidence for. Offered only for facts where that fits |
 | `stay_cannot_verify` | Ends. The fact stays "Cannot verify". It may name one of the next steps code allows for that fact, other than a new photo |
+
+## Who gets a document
+
+An upload counts as real unless the calling code knows it is invented. No request field, document text, model reply or environment variable can say so. The only way is the `invented=True` argument of `Agent.resolve`, and the one place that passes it is `evaluate.py`, for the cases listed in `testset/hard/truth.json`. The service never passes it.
+
+For a real upload:
+
+- A document's pages go only to the two provider and model pairs that made its two readings. No third model, no fallback, no other model of the same provider.
+- Each document has its own pair. If the promise was read by the backup readers and the contract by the primary ones, neither is shown to the other pair.
+- If either reading's model name is missing or not one the agent knows, no model is called for that document, not even the planner.
+- A pasted message is not sent again at all.
+
+The planner gets no document content on any path: fact names, page numbers and fixed words. It is the one model named in `config.PLANNER` (DeepSeek through Adaption), whoever read the document.
+
+`gate.py` enforces this. `send` is the one way to call a model, `may_call` refuses whatever is not listed, a planner call may hold only the fixed words code puts in it, and the model clients send only the request `send` is passing on. `tests/test_real_upload.py` fails if code in `agent/` reaches a model another way. It reads the source, so it catches a plain call, name or import, not code written to get round it.
+
+### What this costs
+
+A term is read only when two companies agree and neither ever answered differently. With only the two readers, a disagreement about a value can never be settled; a second look can only confirm a reading where the other failed its checks without naming another value.
+
+From the recorded runs on invented documents (readers `gemini-3.5-flash-lite` and `qwen3.5-397b`, third model `glm-5.3-flash`):
+
+- Live, on 119 disputed contract terms the agent settled 3, all in one case, and **all 3 needed the third model**. On 14 disputed terms in the invented promises it settled none.
+- One earlier live run, before the rules in `rules.py` were tightened, settled 1 term by a reader's second look alone.
+- Replaying the recorded answers with today's code, over every order of looks, 7 of 125 disputed terms can be settled with the third model's answers and **0 with the two readers' alone**.
+
+So for a real upload, expect the agent to settle next to nothing. What it still does is choose among the next steps code allows and, rarely, ask for a new photo.
 
 ## The next step
 
@@ -76,7 +103,7 @@ All wording in both is fixed text in the code, so it carries no document text an
 | 2 clean text | Guard | `gate.document_data` |
 | 3 where a value came from | No tags. Structure only: the planner gets code-made words, document text goes in a data part | guard |
 | 4 least data | Planner gets fact names, page numbers, fixed words | `resolver.py` `view` |
-| 5 document text as data | A pasted message is a JSON field, not sent at all over 8,000 characters. Images go as images. The quote comparison, which joined quotes to instructions, is removed | `gate.document_data` |
+| 5 document text as data | A pasted message is sent only for invented documents: a JSON field, not sent at all over 8,000 characters. Images go as images. The quote comparison, which joined quotes to instructions, is removed | `gate.document_data` |
 | 6 flag instructions | Guard | `gate.document_data` |
 | 7 listed tools, exact arguments | Held | `resolver.py` `_allowed` |
 | 8 no model value or sentence | Held. A third or second look is a reading that code checks | `rules.py`, `next_steps.py` |
@@ -92,7 +119,7 @@ All wording in both is fixed text in the code, so it carries no document text an
 | 18 limits | Steps, refused steps, calls, time and reply size held. Requests at once and per visitor are `api/limits.py`. Tokens and money per run are not capped | `config.py`, `models.py` |
 | 19 keys and address | Held: fixed HTTPS addresses, every redirect refused, errors carry only a type or status | `models.py` |
 | 20 logs and errors | Held: the agent logs nothing | |
-| 21 no real case to a model | **Not held.** With the agent on, a real upload's pages go to the reading models again, and term names and page numbers to the planner | `gate.may_call` |
+| 21 no real case to a model | **Not held as written.** Decided on 23 December 2026 instead: a real upload may be looked at again only by the two models that read it (see "Who gets a document"). Term names and page numbers also go to the planner | `gate.may_call` |
 | 22 run record with rule numbers | Guard. `agent_trace` shows allowed and refused steps without rule numbers | |
 
 ## What it does not do
@@ -101,8 +128,10 @@ All wording in both is fixed text in the code, so it carries no document text an
 - A comparison row that is "Cannot verify" although both readings read the term (units that cannot be compared, a total the engine could not work out) has no next step.
 - It needs what each model said, so it does not retry facts on a result served from the demo readings cache; those get the general step.
 - There are no text positions on the page, so "rereading the line" means rereading every page in two overlapping halves.
-- No live model has been run against these tool definitions.
+- No live model has been run against these tool definitions or the instructions for a real upload.
+- The gate takes the two readers' names from the reading `reader/` builds. It does not check what a provider runs behind a model name.
+- The first two readings do not pass through this gate.
 
 ## Checking it
 
-`python -m pytest agent` runs offline with fake models; `tests/test_attacks.py` is the hostile documents and hostile model. `python -m agent.evaluate --live --cases H01 --out <dir>` runs the real models on `testset/hard`, records the two readings once and reports before and after on those same readings. It spends credits.
+`python -m pytest agent` runs offline with fake models; `tests/test_attacks.py` is the hostile documents and hostile model, `tests/test_real_upload.py` who receives a document. `python -m agent.evaluate --live --cases H01 --out <dir>` runs the real models on `testset/hard`, records the two readings once and reports before and after on those same readings. It takes only the cases in `testset/hard`, so a third model may read them. It spends credits.

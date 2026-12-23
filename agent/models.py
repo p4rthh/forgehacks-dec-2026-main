@@ -104,6 +104,12 @@ def _key(name: str) -> str:
         raise ModelUnavailable("no key") from None
 
 
+def _require(model: Any, request: gate.Read | gate.Plan) -> None:
+    """A call made without agent/gate.py sends nothing."""
+    if not gate.passed(model, request):
+        raise ModelUnavailable("not allowed")
+
+
 class AdaptionModel:
     provider = "adaption"
 
@@ -138,6 +144,7 @@ class AdaptionModel:
     def complete_json(
         self, prompt: str, *, images: Sequence[bytes], text: str | None, timeout: float,
     ) -> str:
+        _require(self, gate.Read(prompt, tuple(images), text))
         content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
         if text is not None:
             content.append({"type": "text", "text": text})
@@ -156,6 +163,7 @@ class AdaptionModel:
     def choose_tools(
         self, system: str, user: str, tools: list[dict[str, Any]], *, timeout: float,
     ) -> list[tuple[str, dict[str, Any]]]:
+        _require(self, gate.Plan(system, user, tools))
         message = self._chat(
             {
                 "tools": tools, "tool_choice": "required", "parallel_tool_calls": True,
@@ -185,6 +193,7 @@ class GeminiModel:
     def complete_json(
         self, prompt: str, *, images: Sequence[bytes], text: str | None, timeout: float,
     ) -> str:
+        _require(self, gate.Read(prompt, tuple(images), text))
         parts: list[dict[str, Any]] = [{"text": prompt}]
         if text is not None:
             parts.append({"text": text})

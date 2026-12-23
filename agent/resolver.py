@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 import json
 from threading import Lock, Semaphore, Thread
 from time import monotonic
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable
 
 from agent import config, gate, next_steps, prompts
 from agent.models import Model, ModelUnavailable, Usage, build_model
@@ -27,8 +27,6 @@ PRIORITY = (
 )
 FINISHING = ("ask_for_new_photo", "stay_cannot_verify")
 LANGUAGES = ("en", "hi", "ar")
-
-Answer = TypeVar("Answer")
 
 
 @dataclass
@@ -118,20 +116,20 @@ class _Run:
         self.refused = 0  # steps the planner asked for that code refused
         self._calls = Semaphore(config.PARALLEL_CALLS)
 
-    def call(self, model: Model, request: Callable[[float], Answer]) -> Answer:
+    def call(self, model: Model, request: gate.Read | gate.Plan, upload: gate.Upload) -> Any:
         """Make one paced model call. A rate limited provider is not asked again."""
         if not self._calls.acquire(timeout=self.timeout()):
             raise _Stopped
         try:
             if model.provider in self.rate_limited:
                 raise ModelUnavailable("rate limited", rate_limited=True)
-            if not gate.may_call(model.provider):
-                raise ModelUnavailable("not allowed")
             with self.lock:
                 if self.made >= config.MAX_MODEL_CALLS:
                     raise _CallLimit("call limit")
                 self.made += 1
-            return request(self.timeout())
+            return gate.send(model, request, upload, self.timeout())
+        except gate.Refused:
+            raise ModelUnavailable("not allowed") from None
         except ModelUnavailable as exc:
             if exc.rate_limited:
                 self.rate_limited.add(model.provider)
@@ -156,8 +154,11 @@ class _Run:
 
 
 class _Document:
-    def __init__(self, source: AgentDocument, disputed: list[str], agent: "Agent", run: _Run) -> None:
+    def __init__(
+        self, source: AgentDocument, disputed: list[str], agent: "Agent", run: _Run, invented: bool,
+    ) -> None:
         self.source = source
+        self.upload = gate.upload_of(source.reading, invented=invented, third=agent.third_models)
         self.disputed = disputed
         self.agent = agent
         self.run = run
@@ -183,8 +184,8 @@ class _Document:
             self.slots[slot] = (config.company_of(model_id), agent.build(provider, model_id))
         companies = {company for company, _ in self.slots.values()}
         self.slots["third"] = (None, None)
-        # A third reader needs the pages or the whole pasted text.
-        if None not in companies and (self.has_images or self.data is not None):
+        # Only invented documents go to a third reader, which needs the pages or the whole pasted text.
+        if self.upload.invented and None not in companies and (self.has_images or self.data is not None):
             for provider, model_id in agent.third_models:
                 company = config.company_of(model_id)
                 if company is not None and company not in companies:
@@ -212,9 +213,7 @@ class _Document:
         prompt = prompts.reading_prompt(SLOT_MODES["third"], self.language, promise=self.promise)
         if not self.has_images:
             prompt = f"{prompt}\n\n{prompts.DATA_FIELD}"
-        return self.run.call(
-            model, lambda timeout: model.complete_json(prompt, images=pages, text=self.data, timeout=timeout),
-        )
+        return self.run.call(model, gate.Read(prompt, tuple(pages), self.data), self.upload)
 
     def accepts(self, answer: str) -> bool:
         if gate.reply_ok(answer):
@@ -237,9 +236,7 @@ class _Document:
         def read_page(index: int) -> None:
             try:
                 images = bands(pages[index])
-                answers[index] = self.run.call(
-                    model, lambda timeout: model.complete_json(prompt, images=images, text=None, timeout=timeout),
-                )
+                answers[index] = self.run.call(model, gate.Read(prompt, tuple(images), None), self.upload)
             except Exception:
                 pass
 
@@ -299,7 +296,7 @@ class _FactCase:
     def wasted(self, reason: str) -> None:
         """A round that gave this fact no usable step. Too many end the fact."""
         self.invalid += 1
-        self.note("invalid", reason, "Nothing was done.", done=self.invalid >= config.MAX_INVALID_REQUESTS)
+        self.note("invalid", reason, prompts.NOTHING_DONE, done=self.invalid >= config.MAX_INVALID_REQUESTS)
 
     def options(self) -> list[tuple[str, int | None]]:
         """The next steps that fit what has been read of this fact so far."""
@@ -329,10 +326,10 @@ class _FactCase:
 
     def describe(self, who: str, found: list[RawFactExtraction]) -> str:
         if any(self.document.checks.passes(raw) for raw in found):
-            return f"{who} found the term, but the readers still do not agree."
+            return prompts.FOUND.format(who=who)
         if all(raw.status == "not_stated" for raw in found):
-            return f"{who} did not find the term."
-        return f"{who} could not support a reading with a quote that passes the checks."
+            return prompts.NOT_FOUND.format(who=who)
+        return prompts.UNSUPPORTED.format(who=who)
 
 
 class _Rounds:
@@ -347,7 +344,7 @@ class _Rounds:
 
     def stop(self, reason: str) -> None:
         for case in self.open():
-            case.note("limit", reason, "The term stays 'Cannot verify'.", done=True)
+            case.note("limit", reason, prompts.TERM_STAYS, done=True)
 
     def tools(self, cases: list[_FactCase]) -> list[dict[str, Any]]:
         document = self.document
@@ -371,6 +368,9 @@ class _Rounds:
 
     def run(self) -> None:
         document, run = self.document, self.document.run
+        if not document.upload.readers:
+            self.stop("the two readers of this document are not known")
+            return
         # One round gives each fact at most one step, so this is the per-fact limit.
         for _ in range(config.MAX_STEPS_PER_FACT):
             cases = self.open()
@@ -390,10 +390,8 @@ class _Rounds:
                 "open_terms": [case.view() for case in cases],
             })
             try:
-                calls = run.call(
-                    planner,
-                    lambda timeout: planner.choose_tools(prompts.PLANNER_SYSTEM, question, tools, timeout=timeout),
-                )
+                system = prompts.planner_system(document.upload.invented)
+                calls = run.call(planner, gate.Plan(system, question, tools), document.upload)
             except _CallLimit:
                 self.stop("the call limit for this check was reached")
                 return
@@ -427,10 +425,7 @@ class _Rounds:
                 document.run.refuse(1)
                 continue
             if not document.take_step():
-                case.note(
-                    "limit", "the step limit for this document was reached", "The term stays 'Cannot verify'.",
-                    done=True,
-                )
+                case.note("limit", "the step limit for this document was reached", prompts.TERM_STAYS, done=True)
                 continue
             chosen.append((case, name, arguments))
 
@@ -456,7 +451,7 @@ class _Rounds:
             name, arguments = asked.get(case.fact, (None, {}))
             if name == "stay_cannot_verify":
                 case.note(
-                    name, worded(arguments), "The term stays 'Cannot verify'.", done=True,
+                    name, worded(arguments), prompts.TERM_STAYS, done=True,
                     picked=arguments.get("next_step"),
                 )
             elif name == "ask_for_new_photo":
@@ -486,10 +481,10 @@ class _Rounds:
                 found = observations.get(case.fact, [])
                 added[look] = found
                 case.observations.extend(found)
-                who = f"The {look} reader" if look != "another" else "The third reader"
+                who = prompts.reader_name(look)
                 outcomes[look] = (
                     case.describe(who, [item.raw for item in found]) if found
-                    else f"{who} gave no reading for this term, so nothing changed."
+                    else prompts.NO_TERM_READING.format(who=who)
                 )
             accepted = None if document.tainted else decide(case.observations, document.checks)
             own = arguments["reader"] if name == "reread_line" else "another" if name == "try_another_model" else None
@@ -503,7 +498,7 @@ class _Rounds:
                     name = "try_another_model" if needed[:1] == ["another"] else "reread_line"
                     reason = "the same look was asked for another term"
                 case.note(
-                    name, reason, "Two readers from different companies now agree, so the term is read.",
+                    name, reason, prompts.SETTLED,
                     accepted=accepted,
                 )
             elif case.fact in refused:
@@ -511,7 +506,7 @@ class _Rounds:
             elif name is None:
                 case.wasted("the planner chose no step for this term")
             else:
-                case.note(name, reason, outcomes.get(own, "No answer came in time, so nothing changed."))
+                case.note(name, reason, outcomes.get(own, prompts.NOTHING_CAME))
 
 
     def _look(
@@ -530,8 +525,7 @@ class _Rounds:
             try:
                 results[look] = self._third() if look == "another" else self._reread(look)
             except Exception:
-                who = "The third reader" if look == "another" else f"The {look} reader"
-                results[look] = ({}, f"{who} gave no reading, so nothing changed.")
+                results[look] = ({}, prompts.NO_READING.format(who=prompts.reader_name(look)))
 
         for look in wanted:
             if look == "another":
@@ -548,7 +542,7 @@ class _Rounds:
     def _third(self) -> tuple[dict[str, list[Observation]], str | None]:
         answer = self.document.third_reading()
         if not self.document.accepts(answer):
-            return {}, "The third reader gave no reading, so nothing changed."
+            return {}, prompts.NO_READING.format(who=prompts.reader_name("another"))
         company = self.document.slots["third"][0]
         found = {}
         for case in self.cases:
@@ -560,9 +554,9 @@ class _Rounds:
     def _reread(self, slot: str) -> tuple[dict[str, list[Observation]], str | None]:
         answers = self.document.reread(slot)
         if answers is None:
-            return {}, f"The {slot} reader could not be reached for every page, so nothing changed."
+            return {}, prompts.NOT_EVERY_PAGE.format(who=prompts.reader_name(slot))
         if not all([self.document.accepts(answer) for _, answer in answers]):
-            return {}, f"The {slot} reader gave no reading, so nothing changed."
+            return {}, prompts.NO_READING.format(who=prompts.reader_name(slot))
         company = self.document.slots[slot][0]
         found = {}
         for case in self.cases:
@@ -607,8 +601,12 @@ class Agent:
     def resolve(
         self, documents: list[AgentDocument], budget: float,
         looked: dict[tuple[str, str], tuple[list[Observation], str | None]] | None = None,
+        *, invented: bool = False,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """Return each document's reading, with accepted facts, and the traces.
+
+        The documents are real, and each is shown only to the two models that
+        read it, unless the calling code passes `invented=True`.
 
         `looked` is filled with what was read of each fact and the next step the
         planner picked, for agent/next_steps.py.
@@ -624,7 +622,7 @@ class Agent:
             for source in sorted(documents, key=lambda item: item.kind != "contract"):
                 names = eligible(source)
                 if names:
-                    document = _Document(source, names, self, run)
+                    document = _Document(source, names, self, run, invented)
                     own = [_FactCase(document, name) for name in names]
                     cases.extend(own)
                     rounds.append(_Rounds(document, own))

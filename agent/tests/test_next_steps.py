@@ -8,7 +8,7 @@ import unittest
 
 from agent import next_steps
 from agent.hook import DEMO_TRACE
-from agent.tests_support import ANOTHER, Fake, answer, check, document, fact_of, raw, reread, step_for
+from agent.tests_support import Fake, answer, check, document, fact_of, raw, reread, step_for
 from reader.schema import FACT_NAMES
 
 VERDICTS = re.compile(
@@ -112,10 +112,10 @@ class NormalCaseTest(unittest.TestCase):
             self.assertEqual(sorted(open_facts), sorted(item["fact"] for item in steps if item["document"] == kind))
 
     def test_a_settled_fact_has_no_next_step(self):
-        planner = Fake(steps=[reread("second"), ANOTHER])
+        planner = Fake(steps=[reread("second")])
         _, contract, _, steps, _ = check(
-            [raw(value=1500)], [raw(value=1700)], planner,
-            second=Fake(answer(raw(value=1500))), third=Fake(answer(raw(value=1500))),
+            [raw(value=1500)], [raw(value=None, status="cannot_verify")], planner,
+            second=Fake(answer(raw(value=1500))),
         )
         self.assertEqual(fact_of(contract)["status"], "read")
         self.assertNotIn(("contract", "basic_pay"), [(item["document"], item["fact"]) for item in steps])
