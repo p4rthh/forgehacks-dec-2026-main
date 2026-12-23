@@ -6,8 +6,10 @@ import styles from "./message.module.css";
 import { SignNote } from "./sign-note";
 
 /** Mostly letters that need the Arabic font. Not called Arabic for a screen reader: it can be Urdu. */
-const isArabicScript = (text: string) =>
-  (text.match(/\p{Script=Arabic}/gu)?.length ?? 0) > (text.match(/\p{L}/gu)?.length ?? 0) / 2;
+const isArabicScript = (text: string) => {
+  const letters = text.match(/\p{L}/gu) ?? [];
+  return letters.filter((letter) => /\p{Script=Arabic}/u.test(letter)).length > letters.length / 2;
+};
 
 /** The message as a sheet of paper: found lines marked, each sign beside its line (under it on a phone). */
 export function Letter({ title, passages, firstMark = 0 }: { title: string; passages: Passage[]; firstMark?: number }) {
