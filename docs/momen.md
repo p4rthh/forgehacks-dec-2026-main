@@ -19,7 +19,7 @@ The session token lasts 24 hours and Momen offers no way to revoke it. The clien
 
 ## What is saved
 
-Saved: the comparison as choices and numbers, country, contract language, date, handling status, the two counts and whether the case is invented.
+Saved: the comparison as choices and numbers (the recruitment fee amount and the "worked out by us" mark included), country, contract language, date, handling status, the two counts and whether the case is invented.
 
 Never saved: documents, files, quotes, page numbers, readings, passport details, phone numbers, or any free text from a contract. The tables have no column for them.
 
@@ -30,6 +30,21 @@ One exception, only after consent: the recruiter's name and licence number (see 
 **`saved_case`**: `id`, `created_at` (the case date), `updated_at`, `country` (`SA QA KW OM AE`), `contract_language` (`en hi ar`), `changed_count`, `warning_count`, `invented`, `handling_status` (`new`, `in_progress`, `closed`; default `new`), `owner_account_id`.
 
 **`case_fact`**, one row per compared fact (unique per case and fact): `saved_case_id`, `fact`, `status`, `change_direction`, `indicator`, `rate_date`, `allowance_percent`, `change_percent`, and for each of `promise_` and `contract_`: `status`, `number`, `flag`, `choice`, `title`, `currency`, `period`, `measure`.
+
+For the recruitment fee amount and totals we added up (#66), `case_fact` also has these, all optional. A row saved before them leaves them empty.
+
+| Column | Type | Holds |
+|---|---|---|
+| `fee_status` | `ComparisonStatus` | how the two amounts compare (on the `recruitment_fees_paid_by` row) |
+| `fee_change_direction` | `ChangeDirection` | worse, better or undetermined, when the amount changed |
+| `promise_fee_status`, `contract_fee_status` | `ReadStatus` | whether the amount could be read |
+| `promise_fee_number`, `contract_fee_number` | number | the amount; the lower end of a range |
+| `promise_fee_number_max`, `contract_fee_number_max` | number | the upper end, only for a range |
+| `promise_fee_approx`, `contract_fee_approx` | yes/no | the document said "about" |
+| `promise_fee_currency`, `contract_fee_currency` | `Currency` | the currency, when it is one of the listed ones |
+| `promise_worked_out`, `contract_worked_out` | yes/no | code added the total up; it is not printed |
+
+On the fee row, `rate_date`, `allowance_percent` and `change_percent` hold the rounding of the two amounts (the payer itself is not money and never has one).
 
 **`case_share`**, at most one row per case: `saved_case_id`, `created_at` (when the worker agreed, set by the server), `recruiter_name`, `recruiter_licence`. **The row existing is what "shared" means.**
 
@@ -49,11 +64,13 @@ Momen enforces this. The filters in the client only choose what to ask for. A pe
 | `saved_case` | nothing | read and delete own; create with own id as owner and counts 0 to 11 | read shared; change `handling_status` of shared only |
 | `saved_case.owner_account_id` | nothing | set on create (own id only), never read | nothing |
 | `case_fact` | nothing | read, create, delete on own cases | read on shared cases |
+| `case_fact` columns for the fee and worked-out mark | nothing | read and create on own cases; no update | read on shared cases; no create or update |
 | `case_share` | nothing | create and delete on own cases; read `id`, `created_at`, `saved_case_id` only | read all columns, recruiter included |
 | `account`, role tables | nothing | nothing | nothing |
 
 - Nobody can read the owner column. Momen still lets a `where` filter test it, so a support member who tries numbers can work out which shared cases belong to one account. That gives a number, not a name.
 - Nobody can set a case's id, date or consent time. A new case starts as `new`.
+- The worker's create permission on `case_fact` covers every column, so a new column is writable by them as soon as it exists. Reading is granted column by column, to the worker and to the support group.
 - There is no update permission on facts or shares, but Momen does not ask for one when an insert collides (`on_conflict`). So a worker can overwrite the facts and share of **their own** case, which they could also do by deleting and inserting again. So do not treat a shared case as frozen at the moment of consent. It does not reach anyone else's rows: the access check tries.
 - A case can be deleted only once its facts and share are gone, so none are orphaned. The client deletes all three in one transaction.
 - Nobody can give themselves a role.
