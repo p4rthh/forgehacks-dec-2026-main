@@ -12,6 +12,7 @@ import { Mark } from "./mark";
 /** The links in the bar. On a phone they are behind the menu button. */
 const LINKS = [
   { href: "/check", label: "check" },
+  { href: "/message", label: "message" },
   { href: "/cases", label: "cases" },
 ] as const;
 

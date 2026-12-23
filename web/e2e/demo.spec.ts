@@ -20,7 +20,7 @@ test("walks the invented example from upload to the support group case", async (
   await expect(page.getByTestId("not-connected")).toContainText("not connected to a service");
   await capture("1-upload");
 
-  await page.getByRole("button", { name: "Try the example" }).click();
+  await page.getByRole("button", { name: "Try an example" }).click();
   await expectInvented(page);
   await expect(page.locator('blockquote[lang="ar"]')).toHaveAttribute("dir", "rtl");
   await capture("2-example");
@@ -140,7 +140,7 @@ test("does not show sample results for the user's own documents", async ({ page 
     buffer: Buffer.from("%PDF-1.4"),
   });
   // Looking at the example and coming back must not drop what was chosen.
-  await page.getByRole("button", { name: "Try the example" }).click();
+  await page.getByRole("button", { name: "Try an example" }).click();
   await page.getByRole("button", { name: "Use my own papers" }).click();
   await expect(page.getByLabel("Promise text")).toHaveValue("Salary 1500 SAR");
   await expect(page.getByTestId("file")).toContainText("contract.pdf");
