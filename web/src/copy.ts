@@ -290,7 +290,7 @@ const en = {
     more: (amount: string) => `${amount} more than promised.`,
     /** When nothing has changed. Never "all good": only some terms are checked. */
     noChange: "No differences found in the terms we could compare",
-    noChangeNote: "That does not mean the contract is safe. Look at every term below, and at any warning signs.",
+    noChangeNote: "This does not mean there is no problem. Look at every term below, and at any warning signs.",
     nothingCompared: "We could not compare any of the terms",
     nothingComparedNote: "This says nothing about the contract itself. The rows below say why.",
     everyTerm: "Every term",
@@ -847,7 +847,7 @@ const hi: Copy = {
     less: (amount) => `वादे से ${amount} कम।`, // REVIEW
     more: (amount) => `वादे से ${amount} ज़्यादा।`, // REVIEW
     noChange: "जिन बातों की तुलना हो सकी, उनमें कोई अंतर नहीं मिला", // REVIEW
-    noChangeNote: "इसका मतलब यह नहीं कि अनुबंध सुरक्षित है। नीचे हर बात देखें, और अगर चेतावनी के संकेत हों तो उन्हें भी।", // REVIEW
+    noChangeNote: "इसका मतलब यह नहीं कि कोई समस्या नहीं है। नीचे हर बात देखें, और अगर चेतावनी के संकेत हों तो उन्हें भी।", // REVIEW
     nothingCompared: "किसी भी बात की तुलना नहीं हो सकी", // REVIEW
     nothingComparedNote: "इससे अनुबंध के बारे में कुछ पता नहीं चलता। वजह नीचे की पंक्तियों में है।", // REVIEW
     everyTerm: "हर बात", // REVIEW
