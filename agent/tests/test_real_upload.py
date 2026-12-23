@@ -90,9 +90,7 @@ class Wire:
             parts = body["messages"][0]["content"]
             images = [part["image_url"]["url"].partition(",")[2] for part in parts if part["type"] == "image_url"]
             texts = [part["text"] for part in parts if part["type"] == "text"]
-        self.reads.append({
-            "to": pair, "images": len(images), "shades": {shade(data) for data in images}, "texts": texts,
-        })
+        self.reads.append({"to": pair, "images": len(images), "sent": images, "texts": texts})
         reply = self.replies.get(pair[1], answer(raw(value=1500)))
         if callable(reply):
             reply = reply()
@@ -224,7 +222,7 @@ class HostilePlannerTest(unittest.TestCase):
                 promise_file=(black_page(), ".png"), promise_text=None,
                 contract_file=(png_bytes(), ".png"), deadline=None,
             )
-        sent = sorted((call["to"], sorted(call["shades"])) for call in wire.reads)
+        sent = sorted((call["to"], sorted({shade(data) for data in call["sent"]})) for call in wire.reads)
         self.assertEqual(sent, [(GLM, [0]), (QWEN, [255])])
 
 
@@ -276,7 +274,7 @@ class UnknownReaderTest(unittest.TestCase):
             None, "", "gemini", "gemini:", ":gemini-3.5-flash-lite", "fixture:direct",
             "openai:gpt-5", "adaption:mystery-1", 7, ["adaption", "qwen3.5-397b"],
             "gemini:other/../gemini-fake", "gemini:gemini-3.5-flash-lite?extra=1", "gemini:gemini-3.5 flash",
-            "gemini:gemini-3.5-flash-lite#x",
+            "gemini:gemini-3.5-flash-lite#x", "gemini:gemini-3.5..x",
         )
         for key in ("model_a", "model_b"):
             for value in bad:
@@ -374,6 +372,10 @@ class GateTest(unittest.TestCase):
             "a number where a word goes": self.plan(json.dumps({**base, "document": 1500})),
             "a number too large for a page": self.plan(json.dumps({**base, "pages_in_document": 15001700})),
             "a huge page": self.plan(json.dumps({**base, "open_terms": [{"page": 10 ** 4000}]})),
+            "a list of pages": self.plan(json.dumps({**base, "pages_in_document": [15, 0, 0]})),
+            "nested lists of pages": self.plan(json.dumps({**base, "open_terms": [{"page": [[1, 5]]}]})),
+            "a yes or no where a word goes": self.plan(json.dumps({**base, "document": True})),
+            "nothing where a number goes": self.plan(json.dumps({**base, "pages_in_document": None})),
             "other instructions": self.plan(system=prompts.PLANNER_SYSTEM + " " + MESSAGE),
             "invented-only instructions": self.plan(system=prompts.PLANNER_SYSTEM_INVENTED),
             "a third model on offer": self.plan(tools=prompts.tools(
@@ -414,15 +416,27 @@ class GateTest(unittest.TestCase):
 
         class Rewrites(AdaptionModel):
             def complete_json(self, prompt, *, images, text, timeout):
-                images[0][:] = b"other bytes"
-                return super().complete_json(prompt, images=images, text=text, timeout=timeout)
+                return super().complete_json(prompt, images=[b"other bytes"], text=text, timeout=timeout)
 
         with Wire() as wire:
             with self.assertRaises(ModelUnavailable):
                 gate.send(Grows(config.PLANNER[1]), self.plan(), self.upload(), 5)
             with self.assertRaises(ModelUnavailable):
-                gate.send(Rewrites(QWEN[1]), gate.Read("p", (bytearray(b"image"),), None), self.upload(), 5)
+                gate.send(Rewrites(QWEN[1]), gate.Read("p", (b"image",), None), self.upload(), 5)
         self.assertEqual((wire.reads, wire.plans), ([], []))
+
+    def test_a_change_made_elsewhere_while_the_gate_checks_is_not_sent(self):
+        images, check = [bytearray(b"checked")], gate.may_call
+
+        def meanwhile(*arguments):
+            allowed = check(*arguments)
+            images[0][:] = b"swapped"
+            return allowed
+
+        with Wire() as wire, patch("agent.gate.may_call", meanwhile):
+            gate.send(AdaptionModel(QWEN[1]), gate.Read("p", tuple(images), None), self.upload(), 5)
+        sent = [part for call in wire.reads for part in call["sent"]]
+        self.assertEqual(sent, [base64.b64encode(b"checked").decode()])
 
     def test_the_request_body_cannot_be_posted_without_the_gate_either(self):
         with Wire() as wire:

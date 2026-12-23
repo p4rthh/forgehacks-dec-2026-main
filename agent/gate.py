@@ -81,7 +81,7 @@ def strict_arguments(text: str) -> dict[str, Any]:
 PROVIDERS = ("adaption", "gemini")
 Pair = tuple[str, str]  # provider, model id
 # It goes into a request address, so no "..", "?", "#" or space.
-MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?")
+MODEL_ID = re.compile(r"(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?")
 # The largest page number a planner call may give.
 MAX_PAGES = 100
 
@@ -130,15 +130,20 @@ class Plan:
 
 
 def _only(value: Any, words: frozenset[str], key: str = "") -> bool:
-    """True when every string in `value`, keys included, is one of `words`, and every number a page."""
+    """True when every string in `value`, keys included, is one of `words`.
+
+    A number, a yes or no and an empty value may stand only under the keys code uses them for.
+    """
     if isinstance(value, dict):
         return all(name in words and _only(item, words, name) for name, item in value.items())
     if isinstance(value, list):
-        return all(_only(item, words, key) for item in value)
+        return all(_only(item, words) for item in value)
     if isinstance(value, str):
         return value in words
-    if value is None or isinstance(value, bool):
-        return True
+    if value is None:
+        return key in ("page", "supported_readings_agree")
+    if isinstance(value, bool):
+        return key in ("supported_readings_agree", "additionalProperties")
     return isinstance(value, int) and key in ("page", "pages_in_document") and 0 <= value <= MAX_PAGES
 
 
@@ -175,6 +180,15 @@ class Refused(Exception):
 _passed: ContextVar[tuple[str, str, tuple] | None] = ContextVar("samedeal_passed", default=None)
 
 
+def _own(request: Any) -> Any:
+    """A private copy, so that what is checked is what is sent, whatever the caller does meanwhile."""
+    if isinstance(request, Read):
+        return Read(request.prompt, tuple(bytes(image) for image in request.images), request.text)
+    if isinstance(request, Plan):
+        return Plan(request.system, request.user, json.loads(json.dumps(request.tools)))
+    return request
+
+
 def _copy(request: Read | Plan) -> tuple:
     """What was checked, copied, so that changing the request afterwards is seen."""
     if isinstance(request, Read):
@@ -184,6 +198,7 @@ def _copy(request: Read | Plan) -> tuple:
 
 def send(model: Any, request: Read | Plan, upload: Upload | None, timeout: float) -> Any:
     """The one way to call a model."""
+    request = _own(request)
     if not may_call(model, request, upload):
         raise Refused("not allowed")
     token = _passed.set((model.provider, model.model_id, _copy(request)))
