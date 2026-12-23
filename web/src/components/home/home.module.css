@@ -444,6 +444,25 @@
   }
 }
 
+/* Closer together, so that the menu button stays in the window. Hindi is the widest. */
+@media (max-width: 26rem) {
+  .bar,
+  .actions {
+    gap: 0.5rem;
+  }
+
+  .strongSmall {
+    padding: 0 0.75rem;
+  }
+}
+
+/* Too narrow for all four: the big button is right below. */
+@media (max-width: 22.25rem) {
+  .strongSmall {
+    display: none;
+  }
+}
+
 @media (forced-colors: active) {
   /* Left to itself the browser paints a plate behind each word, and a word's padding would hide the row above. */
   .word {

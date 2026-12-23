@@ -168,6 +168,22 @@ test.describe("the ways around", () => {
     for (const [name, href] of [["Check a message", "/message"], ["New check", "/check"], ["Log in", "/login"]]) await expect(footer.getByRole("link", { name })).toHaveAttribute("href", href);
   });
 
+  for (const lang of ["en", "hi"])
+    test(`the menu button of the bar is in the window on every phone: ${lang}`, async ({ page }) => {
+      await page.addInitScript((saved) => localStorage.setItem("samedeal.lang", saved), lang);
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      const bar = page.getByRole("banner");
+      for (const width of [320, 355, 360, 375, 390, 412, 420]) {
+        await page.setViewportSize({ width, height: 740 });
+        await expect(bar.locator('a[href="/check"]')).toBeVisible({ visible: width >= 360 });
+        const button = (await bar.locator('[aria-controls="home-menu"]').boundingBox())!;
+        // Its cross or lines end in line with the page: the button reaches 10 px into the margin of 20.
+        expect(button.x + button.width, `${width} px`).toBeLessThanOrEqual(width - 10);
+      }
+    });
+
   test("the bar, or its menu on a narrow screen, leads to every section", async ({ page }) => {
     await page.goto("/");
     const bar = page.getByRole("banner"), narrow = page.viewportSize()!.width <= 1024;
