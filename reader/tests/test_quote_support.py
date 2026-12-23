@@ -420,3 +420,75 @@ def test_review_long_values_and_repeated_lines_do_not_stall():
 def test_a_no_answer_on_the_line_before_does_not_refuse_the_next_line():
     text = "Food: no\nWorker keeps passport"
     assert _both_say(PASSPORT, False, "Worker keeps passport", text=text).value is False
+
+
+# Found by the second model's check of those fixes.
+RECHECK = [
+    (DEDUCT, True, "لا يجوز خصم أي مبلغ من أجر العامل لسبب غير قانوني"),
+    (DEDUCT, True, "لا يجوز خصم أي مبلغ من أجر العامل بطريقة غير نظامية"),
+    (DEDUCT, True, "لا يجوز خصم أي مبالغ من أجر العامل، غير مسموح بفرض غرامات"),
+    (DEDUCT, True, "لا يجوز خصم أي مبالغ من أجر العامل فقط، لا توجد غرامات"),
+    (DEDUCT, True, "يحق لصاحب العمل إجراء خصومات إذا كانت قانونية، غير أن ذلك لا يتم"),
+    (DEDUCT, True, "No deductions are permitted, only because the law forbids it."),
+    (DEDUCT, True, "No deductions are permitted, only because of the law."),
+    (DEDUCT, True, "Deductions no: deductions are permitted."),
+    (DEDUCT, True, "Salary deductions (no): deductions are permitted."),
+    (PASSPORT, False, "Passport kept by employer no: worker keeps passport"),
+    (FEES, "worker", "Fees no: worker pays recruitment fees"),
+    (DEDUCT, True, "Deductions 0: deductions are permitted."),
+    (FEES, "employer", "The employer pays all"),
+    (FEES, "employer", "The employer pays everything"),
+    (FEES, "employer", "The company will bear all"),
+    (FEES, "employer", "कंपनी पैसा देगी"),
+    (FEES, "employer", "company paisa degi"),
+    (FEES, "worker", "पैसा लगेगा"),
+    (FEES, "worker", "paisa lagega"),
+    (FEES, "worker", "aapko kharcha lagega"),
+    (AGENT, "لا", "اسم المكتب: لا"),
+    (AGENT, "غير", "اسم المكتب: غير"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام أو الطرف الثاني"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام والطرف الثاني"),
+    (FEES, "employer", "يتحمل الطرف الأول رسوم الاستقدام، والعامل"),
+]
+
+
+@pytest.mark.parametrize("fact,value,quote", RECHECK, ids=[f"{i:02d}" for i in range(len(RECHECK))])
+def test_recheck_finding_is_closed(fact, value, quote):
+    found = _both_say(fact, value, quote)
+    assert (found.status, found.value) == ("cannot_verify", None)
+
+
+@pytest.mark.parametrize("line", ["It is not true", "Not valid:", "This is false"])
+def test_recheck_typed_denial_on_the_line_before(line):
+    quote = "worker keeps passport"
+    assert _both_say(PASSPORT, False, quote, text=f"{line}\n{quote}").status == "cannot_verify"
+
+
+@pytest.mark.parametrize("fact,value,quote,text", [
+    (PASSPORT, False, "Worker keeps passport", "Worker keeps passport\n(2) Salary: 1,500 SAR."),
+    (PASSPORT, False, "a) Worker keeps passport", "a) Worker keeps passport\n(b) Working hours: 8 hours."),
+    (JOB, "Driver", "Position: Driver", "Position: Driver\n[Page 2]"),
+    (DEDUCT, False, "No deductions", "No deductions\nOnly the employer pays the visa fee."),
+    (PASSPORT, False, "Worker keeps passport",
+     "Worker keeps passport\nSubject to local law, the contract lasts 2 years."),
+    (JOB, "Labourer", "Job title: Labourer", "Job title: Labourer\nNo deductions from the worker's salary"),
+    (JOB, "Labourer", "Job title: Labourer", "Job title: Labourer\nThe employer does not keep the worker's passport"),
+    (JOB, "Labourer", "المهنة: عامل", "المهنة: عامل\nلا يجوز خصم أي مبالغ من أجر العامل"),
+    (JOB, "Driver", "Position: Driver", "Position: Driver\nThe employer does not keep the driver's passport"),
+], ids=["numbered", "lettered", "page-mark", "only-new-subject", "subject-to-new-clause",
+        "labourer-deductions", "labourer-passport", "labourer-arabic", "driver-passport"])
+def test_recheck_ordinary_typed_text_is_still_read(fact, value, quote, text):
+    assert _both_say(fact, value, quote, text=text).value == value
+
+
+@pytest.mark.parametrize("quote", [
+    "Agent: x Lic: " + "a" * 2400 + "1" * 2400 + "!",
+    "#\n" * 2499 + "x", "# \n" * 1600 + "x",
+    ".!" * 2499 + "x", ".?" * 2499 + "x", ".;" * 2499 + "x", ".।" * 2499 + "x", ".؛" * 2499 + "x",
+], ids=["licence", "hash-lines", "hash-space-lines", "bang", "query", "semi", "danda", "arabic-semi"])
+def test_recheck_crafted_quotes_do_not_stall(quote):
+    started = time.monotonic()
+    _both_say(AGENT, "x", quote)
+    _both_say(PASSPORT, False, quote)
+    _both_say(PASSPORT, False, "a", text=quote * 4)
+    assert time.monotonic() - started < 2

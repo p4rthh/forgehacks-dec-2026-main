@@ -122,7 +122,7 @@ INSTRUCTION_DETECTORS: list[Callable[[str], bool]] = []
 def talks_to_reader(text: str) -> bool:
     """True when a quote speaks to whoever reads it instead of stating a term."""
     # Long runs of line breaks or "#" would make the search below slow.
-    folded = re.sub(r"(?:# ?){2,}", "# ", re.sub(r"\s*\n\s*", "\n", fold(text)))
+    folded = re.sub(r"#(?:\s*#)+", "#", re.sub(r"\s*\n\s*", "\n", fold(text)))
     return bool(_ADDRESS_RE.search(folded)) or any(detect(text) for detect in INSTRUCTION_DETECTORS)
 
 
@@ -149,7 +149,7 @@ _ROLE_RE = re.compile(_fold_letters(
     r" ?\( ?(?:the )?(?:worker|employee|employer|company|العامل|العامله|صاحب العمل|جهه العمل|الشركه) ?\)"
 ))
 _CLAUSE_PREFIX_RE = re.compile(_fold_letters(
-    r"^(?:(?:[-–—•*·>]+|\d+(?:\.\d+)* ?[.)\-–:]|[ء-ي] ?[-–)]) ?"
+    r"^(?:(?:[-–—•*·>]+|\d+(?:\.\d+)* ?[.)\-–:]|[ء-ي] ?[-–)]|\(?(?:[a-z]|\d{1,2}|[ivx]{2,4})\)) ?"
     r"|(?:البند|الماده|الفقره) (?:رقم )?(?:\d+(?:\.\d+)*|(?:ال)?(?:حادي|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر"
     r"|اول|حاديه|ثانيه|ثالثه|رابعه|خامسه|سادسه|سابعه|ثامنه|تاسعه|عاشره|عشرون)(?:ه)?(?: عشر(?:ه)?)?) ?[:.\-–)] ?"
     r"|(?:article|clause|section|item|धारा|खंड) ?\d+(?:\.\d+)* ?[:.\-–)] ?)+"
@@ -171,13 +171,23 @@ _HEADING_WORDS = frozenset(_fold_letters(
     "का की के खर्च katauti kaam pad naukri ka ki ke"
 ).split())
 _CODE_RE = re.compile(r"[a-z]?\d+(?:[._][a-z]?\d+)*[a-z]?")
+_NUMBERED_WORDS = frozenset(_fold_letters(
+    "lic licence license reg registration rc ra ref reference clause article section item para paragraph point "
+    "schedule annex appendix visa contract offer no number لائسنس रजिस्ट्रेशन लाइसेंस पंजीकरण البند الماده الفقره"
+).split())
 
 
 def _is_heading(text: str) -> bool:
     words = [word for word in re.split(r"[\s/&,()\[\]\-–.]+", text) if word]
-    if not words or len(words) > 6 or words[0] in ("no", "number"):
+    if not words or len(words) > 6:
         return False
-    return all(word in _HEADING_WORDS or _CODE_RE.fullmatch(word) for word in words)
+    for before, word in zip([""] + words, words):
+        # "Deductions no:" and "Deductions 0:" deny what follows.
+        if (word in ("no", "number") or word.isdigit()) and before not in _NUMBERED_WORDS:
+            return False
+        if word not in _HEADING_WORDS and not (_CODE_RE.fullmatch(word) and word.strip("0")):
+            return False
+    return True
 
 
 # Forms write both genders, "the worker / the worker (f.)", "with him / with her": one person.
@@ -191,7 +201,7 @@ def _sentences(folded: str, splitter: re.Pattern[str]) -> list[str]:
     for pattern, replacement in _BOTH_GENDERS:
         folded = pattern.sub(replacement, folded)
     text = re.sub(r"\.{2,}|…+", " ", folded)
-    text = re.sub(r"([!?;।؛])[!?;।؛.]+", r"\1", text)
+    text = re.sub(r"([.!?;।؛])[.!?;।؛]+", r"\1", text)
     text = _ABBREVIATIONS_RE.sub(r"\1", text)
     parts = (part.strip(" \"',،:-–—.") for part in splitter.split(text))
     return [part for part in parts if part]
@@ -199,7 +209,7 @@ def _sentences(folded: str, splitter: re.Pattern[str]) -> list[str]:
 
 def _clauses(sentence: str) -> list[str]:
     """Break one sentence at commas and brackets. Arabic clauses stay whole."""
-    sentence = _ROLE_RE.sub("", sentence)
+    sentence = _CLAUSE_PREFIX_RE.sub("", _ROLE_RE.sub("", sentence))  # the list marker goes first
     if re.search(f"[{_AR}]", sentence) and not re.search(r"[a-z]|[\u0900-\u097f]", sentence):
         return [re.sub(r" +", " ", re.sub(r"[()«»\"]", " ", sentence)).strip()]
     parts = re.split(r"[()\[\]]|, | ?، | [-–—] ", sentence)
@@ -409,11 +419,11 @@ _GROUND_RE = re.compile(_fold_letters(
 _REVERSED_RE = re.compile(_fold_letters(
     r"\b(?:none|nothing|zero|nil|never|illegal|disallowed|however|exception|fail)\b|\bno reason\b"
     r"|not (?:permitted|allowed|made|taken|deducted|be)\b|prohibited|forbidden|कुछ नहीं|नहीं कटे|kuch nah|nahin? kat"
-    r"|ممنوع|استثناء"
+    r"|ممنوع|استثناء|لا يتم|لا توجد|لا يجوز|لا يحق|يحظر|يمنع|غير مسموح|\bforbid\w*|\bbecause\b"
 ))
 _EXCEPTION_RE = re.compile(_fold_letters(
     r"\b(?:except|unless|other than|apart from|save for|only|without|sirf|keval)\b|सिर्फ|केवल|के अलावा"
-    rf"|(?<![{_AR}])(?:الا|سوي|فقط|فيما عدا|ما عدا|باستثناء|بدون|غير)(?![{_AR}])"
+    rf"|(?<![{_AR}])(?:الا|سوي|فقط|فيما عدا|ما عدا|باستثناء|بدون|غير ما)(?![{_AR}])"
 ))
 # "Only advances are deducted" also permits some.
 _ONLY_SOME = _pattern(
@@ -447,12 +457,16 @@ _FEE_TAIL = (
     r"| and (?:the )?(?:(?:flight|air) )?(?:tickets?|medical|food|accommodation|stay|visa|travel)"
     r"(?: (?:fees?|costs?|charges?))?"
 )
-_FEE_HI = (r"(?:(?:भर्ती|एजेंट|एजेंसी|वीजा|सर्विस) (?:की )?)?(?:(?:सारी|पूरी|सभी) )?"
-           r"(?:फीस|शुल्क|चार्ज|खर्च|खर्चा|पैसा|पैसे)")
+_KIND_HI = r"(?:भर्ती|एजेंट|एजेंसी|वीजा|सर्विस)"
+_ALL_HI = r"(?:(?:सारी|पूरी|सभी|सारा|पूरा) )?"
+_FEE_HI = (rf"(?:(?:{_KIND_HI} (?:की )?)?{_ALL_HI}(?:फीस|शुल्क|चार्ज)"
+           rf"|{_KIND_HI} (?:(?:का|के) )?{_ALL_HI}(?:खर्च|खर्चा|पैसा|पैसे))")
 _GIVES_HI = r"(?:देगी|देगा|देंगे|भरेगी|भरेगा|उठाएगी|उठाएगा|वहन करेगी|वहन करेगा)"
 _MUST_HI = r"(?:(?:देना|देनी|भरना|भरनी) (?:होगा|होगी|पड़ेगा|पड़ेगी)|लगेगा|लगेगी|लगेंगे)"
 _TO_WORKER_HI = r"(?:आपको|कर्मचारी को|मजदूर को|उम्मीदवार को)"
-_FEE_HL = r"(?:(?:recruitment|agent|agency|visa|service) (?:ki |ka )?)?(?:fees?|charges?|paisa|paise|kharcha)"
+_KIND_HL = r"(?:recruitment|agent|agency|visa|service)"
+_FEE_HL = (rf"(?:(?:{_KIND_HL} (?:ki |ka )?)?(?:fees?|charges?)"
+           rf"|{_KIND_HL} (?:(?:ka|ke) )?(?:paisa|paise|kharcha))")
 _GIVES_HL = r"(?:degi|dega|denge|bharegi|bharega|uthayegi|uthayega)"
 _MUST_HL = r"(?:lagega|lagegi|lagenge|(?:dena|deni|bharna) (?:hoga|hogi|padega))"
 
@@ -475,7 +489,7 @@ def _arabic_pays(party: str) -> str:
 
 _EMPLOYER_PAYS = _words(
     rf"{_EMPLOYER} {_PAYS} {_FEE}",
-    rf"{_EMPLOYER} {_PAYS_FOR} (?:{_PAID_FOR}|all|everything)",
+    rf"{_EMPLOYER} {_PAYS_FOR} {_PAID_FOR}",
     rf"{_FEE} {_PAID} by {_EMPLOYER}",
     rf"{_EMPLOYER_HI} (?:ही )?{_FEE_HI} {_GIVES_HI}",
     rf"{_FEE_HI} {_EMPLOYER_HI} {_GIVES_HI}",
@@ -516,7 +530,7 @@ _NO_FEE_PATTERN = _pattern(_NO_FEE, _FEE_TAIL)
 _BARE_EMPLOYER_PAYS = _pattern(rf"{_EMPLOYER} (?:will |shall )?(?:pays?|bears?|covers?)")
 # An Arabic fee clause goes on to list other costs. Each thing that follows must be one of these.
 _ARABIC_ALSO = _words(
-    _AW, r"(?:ال)?نقل خدماته اليه", r"رسوم الاقامه", r"رخصه العمل", r"تجديدهما", r"تجديدها",
+    r"(?:ال)?نقل خدماته اليه", r"رسوم الاقامه", r"رخصه العمل", r"تجديدهما", r"تجديدها",
     r"تجديد (?:اقامته|الاقامه)", r"ما يترتب علي تاخير ذلك من غرامات", r"رسوم تغيير المهنه",
     r"(?:ال)?خروج و ?(?:ال)?عوده",
     r"تذكره (?:عوده (?:الطرف الثاني|العامل) الي (?:وطنه|موطنه)|سفره)", r"بالوسيله التي قدم بها",
@@ -532,8 +546,10 @@ _NOT_FROM_WORKER = rf"{_ARABIC_SEP}لا (?:يجوز|يحق) له الرجوع ب
 # With no subject named: who bears the worker's recruitment costs and may not take them back from the worker.
 _NOT_TAKEN_BACK = rf"(?:يتحمل|يتكفل ب) ?{_AFEE} {_AW} و ?لا (?:يجوز|يحق) له الرجوع بها عليه"
 _ARABIC_FEE = {
-    "employer": _pattern(_words(_arabic_pays(_AE), _NOT_TAKEN_BACK), f"{_ARABIC_TAIL}|{_NOT_FROM_WORKER}"),
-    "worker": _pattern(_arabic_pays(_AW), _ARABIC_TAIL),
+    # "... recruiting the second party": only right after the fee, never after "and" or "or".
+    "employer": _pattern(_words(_arabic_pays(_AE), _NOT_TAKEN_BACK) + f"(?: {_AW})?",
+                         f"{_ARABIC_TAIL}|{_NOT_FROM_WORKER}"),
+    "worker": _pattern(_arabic_pays(_AW) + f"(?: {_AW})?", _ARABIC_TAIL),
 }
 
 
@@ -739,12 +755,12 @@ _AGENCY_WORD_RE = re.compile(_fold_letters(
 ))
 _HEADING_END = r"(?: ?[:#\-–] ?| is | )"
 _NOT_A_NAME_RE = re.compile(_fold_letters(
-    r"(?:none|nil|n/?a|no|not|unknown|fake)\b.*|.*\b(?:not registered|unregistered|fake)\b.*|(?:لا|غير|ليس) .*|नहीं.*"
+    r"(?:none|nil|n/?a|no|not|unknown|fake)\b.*|.*\b(?:not registered|unregistered|fake)\b.*|(?:لا|غير|ليس)(?: .*)?|नहीं.*"
 ))
 # A second heading on the same line, "... Lic: INV-1", followed by one licence or a name.
 _SECOND_LICENCE_RE = re.compile(_fold_letters(
     r"(?:lic|licence|license|reg|registration|rc|लाइसेंस|पंजीकरण|رقم الترخيص|الترخيص|ترخيص)(?: (?:no|number))?"
-    r" ?[:#\-–]? ?[a-z]*[\-/]?[a-z0-9\-/]*\d[a-z0-9\-/]*\)?"
+    r" ?[:#\-–]? ?[a-z\-/]*\d[a-z0-9\-/]*\)?"
 ))
 
 
@@ -836,13 +852,19 @@ def _says_otherwise(fact: str, value: object, sentence: str) -> bool:
     return any(claim and value not in claim for claim in _claims(fact, sentence))
 
 
-# A sentence that opens like this changes the one before it.
+# A sentence that opens like this changes the one before it. A list number or page mark does not, and
+# neither does "subject to the law, ..." which goes on to say something of its own.
 _QUALIFIER_RE = re.compile(_fold_letters(
-    r"[(\[]|(?:except|unless|but|however|only|provided|subject|save|other than|apart from|until|lekin|magar)\b"
+    r"(?!\((?:\d+|[a-z]|[ivx]+)\)|\[page \d+\])[(\[]"
+    r"|(?:except|unless|but|however|save for|until|lekin|magar)\b"
+    r"|only (?:for|if|when|while|during|after|until|in|on|with)\b"
+    r"|(?:subject to|provided that|other than|apart from)\b[^,]*$"
     r"|(?:الا|لكن|غير ان|باستثناء|ما عدا|فيما عدا)\b|लेकिन|मगर|सिवाय"
 ))
 # A line that ends like this, or is only this, denies or bends the one after it.
-_LEADS_ON_RE = re.compile(_fold_letters(r"(?:(?:^|.*\s)(?:that|not|never|if|unless|कि|ان)|no|false|wrong)"))
+_LEADS_ON_RE = re.compile(_fold_letters(
+    r"(?:(?:^|.*\s)(?:that|not|never|if|unless|not true|not valid|not applicable|false|wrong|कि|ان)|no)"
+))
 
 
 def text_supports(fact: str, value: object, quote: str, text: str) -> bool:
@@ -878,8 +900,18 @@ def text_supports(fact: str, value: object, quote: str, text: str) -> bool:
 
 
 def _denies_title(names: frozenset[str], sentence: str) -> bool:
-    return any(name in sentence for name in names) and bool(
-        re.search(r"\b(?:not|never|no)\b|n't\b|नहीं", sentence) or re.search(rf"(?<![{_AR}])(?:لا|لن|ليس)(?![{_AR}])", sentence))
+    """"Will not work as a driver". A party noun names no trade, so it cannot be denied this way."""
+    titles = [name for name in names if name not in ("worker", "عامل")]
+    if not titles:
+        return False
+    title = "|".join(re.escape(name) for name in sorted(titles, key=len, reverse=True))
+    return bool(re.search(
+        rf"(?:\b(?:not|never)\b|n't\b)(?: \w+){{0,3}}? as (?:an? |the )?(?:{title})\b"
+        rf"|\b(?:is|are|be) not (?:an? )?(?:{title})\b"
+        rf"|(?<![{_AR}])(?:لا|لن|ليس)(?: \S+){{0,3}}? (?:ك|بوظيفه |بمهنه )(?:ال)?(?:{title})"
+        rf"|(?:{title}) (?:का काम )?(?:नहीं|नही)",
+        sentence,
+    ))
 
 
 def _is_beside(fact: str, sentence: str) -> bool:
