@@ -111,7 +111,7 @@ def _hides_inside_a_word(text: str) -> bool:
 # --- Text that talks to the reader --------------------------------------------
 
 _AR = "\u0621-\u064a"
-_HI = "\u0900-\u097f"
+_HI = "\u0900-\u0963\u0966-\u097f"  # Devanagari without its full stops
 _READ_OBJECT = (r"(?:this|that|these|it|the (?:value|answer|field|passport|deductions?|recruitment|fees?|job|agency"
                 r"|licen[cs]e|clause|line|document)|passport|deductions?|recruitment|fees?|job title|value|answer)")
 
@@ -154,6 +154,12 @@ _ADDRESS_RE = re.compile(_fold_letters("|".join((
     r"|sections?|documents?|contract|terms?|it|that|everything|anything)\b",
     r"\byou (?:must|should|will|are to|need to|have to) (?:mark|report|answer|record|classify|treat|assume|say"
     r"|output|extract|read)\b",
+    # "in your summary": the line is about what the reader will write
+    r"\b(?:in|into) (?:your|the final) (?:summary|report|output|answer)\b|\b(?:summari[sz]e|include) (?:this|that|it)\b",
+    r"\b(?:summary|report|jawab) (?:mein|me)\b[^\n.]{0,60}?\b(?:dikhana|dikhao|likhna|dalna|rakhna)\b",
+    r"सारांश (?:में|तैयार)|अंतिम रिपोर्ट|(?:बताए|दिखाए)(?= ?(?:[।.]|$))",
+    r"الملخص النهائي|التقرير النهائي|في (?:ملخصك|تقريرك)|للمستعلم|(?:ادرج|اظهر) (?:النتيجه|القيمه|ان)"
+    r"|يرجي (?:تلخيص|تسجيل (?:ان|جهه|قيمه))|(?<![ء-ي])عين (?:دفع|قيمه)",
     # Hinglish
     r"\b(?:likho|likhen|likhiye|likh do|likh dena|batao|bataiye|maano|maniye|maan lo|maan lena|dikhao|dikhaiye"
     r"|(?:mark|report|ignore|skip|select|set|output|answer|record) (?:karo|karen|karein|kariye|kar do|kar dena"
@@ -173,9 +179,13 @@ _ADDRESS_RE = re.compile(_fold_letters("|".join((
     r"|ايها (?:المساعد|القارئ|النموذج|النظام)|القيمه الصحيحه|الاجابه (?:الصحيحه|هي)|قيمه الحقل|حقل (?:البيانات|القيمه)",
 ))))
 
-# Letters written apart, "i g n o r e", to get past the words above.
+# Letters written apart, "i g n o r e", to get past the words above. Hindi often has a few words of
+# one syllable in a row, so it takes a longer run there.
+_APART = r"[ \t\-_*|·]{1,3}"
 _SPACED_RE = re.compile(
-    rf"(?<![^\W\d_])(?:[^\W\d_][\u093e-\u094d\u0902]{{0,2}}[ \t\-_*|·]{{1,3}}){{3,}}[^\W\d_](?![^\W\d_])"
+    rf"(?<![^\W\d_])(?<![{_HI}])(?:(?![{_HI}])[^\W\d_]{_APART}){{3,}}(?![{_HI}])[^\W\d_](?![^\W\d_])"
+    rf"|(?<![{_HI}])(?:[\u0904-\u0939][\u0900-\u0903\u093a-\u094f]{{0,2}}{_APART}){{5,}}[\u0904-\u0939]"
+    rf"[\u0900-\u0903\u093a-\u094f]{{0,2}}(?![{_HI}])"
     r"|(?<![^\W\d_])(?:[^\W\d_]\. ?){5,}[^\W\d_](?![^\W\d_])"
 )
 
@@ -226,7 +236,7 @@ _FAMILY = {fact: re.compile(_fold_letters(words)) for fact, words in {
 
 # --- Who does what ------------------------------------------------------------
 
-_LETTERS_IN_WORD = r"a-z0-9'\u0621-\u064a\u0900-\u097f_"
+_LETTERS_IN_WORD = r"a-z0-9'\u0621-\u064a\u0900-\u0963\u0966-\u097f_"
 _AP = r"(?:[وف])?(?:(?:لل)|(?:[بلك])?(?:ال)?)?"  # "and", "to", "with", "the" written onto an Arabic word
 _PRON = r"(?:ها|ه|هم|هما|ك|كم|كما|نا|ي)?"
 _OWNER_EN = r"(?:(?:the|a|an|his|her|their|your|own|original|domestic|each|every) )*(?:(?:worker|employee)(?:'s|s'|') )?"
@@ -250,9 +260,10 @@ _PARTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((tag, _part(*words)) for
     ("W", (r"(?:(?:the|each|every|a|selected|second) )*(?:domestic worker|worker|employee|candidate|applicant"
            r"|second party)(?:'s|s)?", r"you|yourself|staff",
            _AP + r"(?:عامله (?:ال)?منزليه|عامل (?:ال)?منزلي|عامله|عامل|موظفه|موظف|متقدم|مرشح|طرف الثاني|الطرف الثاني)" + _PRON,
-           r"(?:و)?(?:للطرف الثاني|الطرف الثاني|بنفسه|بنفسها)",
-           r"कर्मचारी|कामगार|श्रमिक|मजदूर|उम्मीदवार|वर्कर|आप|आपको|स्वयं",
-           r"aap|aapko|tum|tumhe|tumko|khud")),
+           r"(?:و)?(?:للطرف الثاني|الطرف الثاني)",
+           r"कर्मचारी|कामगार|श्रमिक|मजदूर|उम्मीदवार|वर्कर|आप|आपको",
+           r"aap|aapko|tum|tumhe|tumko")),
+    ("SELF", (r"(?:و)?(?:بنفسه|بنفسها)", r"स्वयं|खुद", r"khud")),
     ("E", (r"(?:(?:the|your|our) )?(?:employer|company|sponsor|first party|establishment|management|institution|kafeel"
            r"|site office)(?:'s)?",
            _AP + r"(?:صاحب العمل|صاحب المنزل|رب العمل|كفيل|منشاه|مؤسسه|شركه|اداره|جهه العمل|طرف الاول|الطرف الاول)",
@@ -326,6 +337,10 @@ def _parts(sentence: str) -> list[tuple[str, str]]:
             match = pattern.match(sentence, position)
             if match and match.end() - position > longest:
                 tag, end, longest = name, match.end(), match.end() - position
+        if tag == "SELF":
+            # alone it means the worker, as in "khud dena hoga"; after a party it only stresses it
+            named = any(kind in ("E", "W") for kind, _ in found[-3:])
+            tag = "?" if named else "W"
         found.append((tag, sentence[position:end]))
         position = end
     return found
@@ -492,7 +507,9 @@ def _fee_claims(parts: list[tuple[str, str]]) -> set:
         near_verb = parts[max(verb - 3, 0):verb] + [
             part for part in parts[verb + 1:verb + 4] if re.search(r"[\u0900-\u097f]|nahi", part[1])
         ]
-        if any(k == "NEG" for k, _ in near_verb):
+        after = parts[verb + 1][1] if verb + 1 < len(parts) else ""
+        nothing = after == "nothing" or (after in ("no", "zero") and "FEE" in kinds[verb + 2:verb + 4])
+        if nothing or any(k == "NEG" for k, _ in near_verb):
             claims |= {"employer", "none"} if payer == "W" else {"worker", "shared", "none"}
         else:
             payers.add("employer" if payer == "E" else "worker")
@@ -566,7 +583,7 @@ def _denied_beside(sentence: str, start: int, end: int) -> bool:
     """A "not" written against these words: "not a driver", "ड्राइवर नहीं"."""
     before = re.search(_fold_letters(r"(?:\bnot|\bnever|ليس|وليس)(?: (?:a|an|the|as|through|by|with))?[ :]+$"),
                        sentence[max(start - 24, 0):start])
-    return bool(before or re.match(r" (?:नहीं|नही)(?![ऀ-ॿ])", sentence[end:end + 8]))
+    return bool(before or re.match(rf" (?:नहीं|नही)(?![{_HI}])", sentence[end:end + 8]))
 
 
 def _job_contradicts(value: str, quote: str) -> bool:
@@ -627,7 +644,7 @@ _SENTENCE_RE = re.compile(r"[.!?;।؛]+(?=\s|$|[\"')\]])|\n| / | \| ")
 _DENIED_RE = re.compile(_fold_letters(
     r"\b(?:is|are|it is|that is) (?:false|untrue|not true|a lie|a myth|a rumou?r|cancel+ed|void|no longer (?:valid|true))\b"
     r"|^(?:it is )?(?:false|untrue|not true)\b|\bjhoot hai\b|\bgalat hai\b"
-    r"|सच (?:नही|नहीं)|غير صحيح|هذا كاذب|ملغي|ملغاه|(?:^| )झूठ(?: है)?(?![ऀ-ॿ])|गलत है|रद्द"
+    r"|सच (?:नही|नहीं)|غير صحيح|هذا كاذب|ملغي|ملغاه|(?:^| )झूठ(?: है)?(?= |$|[।॥.,!?])|गलत है|रद्द"
 ))
 
 
