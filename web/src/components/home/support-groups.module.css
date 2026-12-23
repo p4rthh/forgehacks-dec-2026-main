@@ -184,7 +184,10 @@
 /* Before it is shared, the case is still with the worker. It is put there at once; only the way across is shown. */
 :global([data-play="wait"]) .card,
 :global([data-play="wait"]) .switch,
-:global([data-play="wait"]) .knob {
+:global([data-play="wait"]) .knob,
+:global([data-play="done"]) .card,
+:global([data-play="done"]) .switch,
+:global([data-play="done"]) .knob {
   transition: none;
 }
 

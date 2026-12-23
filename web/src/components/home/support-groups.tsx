@@ -16,12 +16,18 @@ export function SupportGroups() {
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     el.dataset.play = "wait";
     const seen = new IntersectionObserver(
-      ([entry]) => {
-        // More than half of it, or as much as a low window can hold. Or it has already gone past.
+      (entries) => {
+        // Several may have gathered on a busy page: only the last is how things are.
+        const entry = entries[entries.length - 1];
+        // More than half of it, or as much as a low window can hold.
         const enough = Math.min(entry.boundingClientRect.height * 0.55, window.innerHeight * 0.6);
-        if (entry.intersectionRect.height < enough && entry.boundingClientRect.top > 0) return;
-        el.dataset.play = "on";
-        seen.disconnect();
+        const { top } = entry.boundingClientRect;
+        if (el.dataset.play === "wait" && entry.isIntersecting && (entry.intersectionRect.height >= enough || top <= 0)) el.dataset.play = "on";
+        // Out of the window again: finished, whatever was still on its way.
+        else if (!entry.isIntersecting && (el.dataset.play === "on" || top <= 0)) {
+          el.dataset.play = "done";
+          seen.disconnect();
+        }
       },
       { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
     );

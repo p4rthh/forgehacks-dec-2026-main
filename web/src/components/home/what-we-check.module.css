@@ -13,6 +13,8 @@
 
   /* How far the dark takes to turn blue again. */
   --dawn: 30svh;
+  /* How far one scrolls to read both papers. They stay in place meanwhile. */
+  --reading: 160svh;
   /* The height of one line on the papers. */
   --row: clamp(2.35rem, 5.7svh, 4rem);
   --paper-pad: clamp(1.1rem, 1.9vw, 2.25rem);
@@ -30,7 +32,13 @@
     linear-gradient(in oklab, #060a1c, color-mix(in oklab, #060a1c 45%, var(--ground)) calc(var(--dawn) * 0.55), var(--ground-far) calc(var(--dawn) * 1.15), var(--ground));
 }
 
+.track {
+  height: calc(100svh + var(--reading));
+}
+
 .screen {
+  position: sticky;
+  top: 0;
   min-height: 100svh;
   padding: 3.5rem var(--home-gutter) 3.5rem;
   display: grid;
@@ -253,9 +261,15 @@
     --shadow: 0 0.3rem 0.35rem;
   }
 
-  .screen {
+  /* Higher than the window, so they simply scroll by, and are read as they do. */
+  .track {
+    height: auto;
     /* A link to it brings the fox along. */
     scroll-margin-top: calc(var(--dawn) * 0.6);
+  }
+
+  .screen {
+    position: static;
     padding: 0 clamp(0.75rem, 3.6vw, 2.5rem) 3rem;
     grid-template: "spot spot" auto "text text" auto "offer contract" auto / minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -317,9 +331,25 @@
   }
 }
 
-/* Without the fox there is no hole where it would stand. */
+/* A window too low for the whole papers. */
+@media (max-height: 40rem) {
+  .track {
+    height: auto;
+    scroll-margin-top: calc(var(--dawn) * 0.6);
+  }
+
+  .screen {
+    position: static;
+  }
+}
+
+/* Without the fox there is nothing to scroll through, and no hole where it would stand. */
 :global([data-still]) .section {
   --glow: 0%;
+}
+
+:global([data-still]) .track {
+  height: auto;
 }
 
 :global([data-still]) .spot {

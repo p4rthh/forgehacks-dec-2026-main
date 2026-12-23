@@ -7,7 +7,7 @@ import styles from "./what-we-check.module.css";
 
 const CHANGED = EXAMPLE_TERMS.filter((term) => term.changed).length;
 
-/** The same terms in an offer and in a contract, and the fox between them, on top of the headline. It marks each line it has read with `data-lit`. */
+/** The same terms in an offer and in a contract, and the fox between them, on top of the headline. It marks each line it has read with `data-lit`. The papers stay in place while the scroll does the reading. */
 export function WhatWeCheck() {
   const { t } = useLanguage();
   const { what, checks, film } = t.home;
@@ -35,16 +35,18 @@ export function WhatWeCheck() {
 
   return (
     <section className={styles.section} aria-labelledby="check-title">
-      <div id="what-we-check" className={styles.screen}>
-        <div className={styles.text}>
-          <h2 id="check-title" className={styles.title}>
-            {what}
-          </h2>
-          <p className={styles.line}>{checks.line}</p>
+      <div id="what-we-check" className={styles.track}>
+        <div className={styles.screen} data-screen="">
+          <div className={styles.text}>
+            <h2 id="check-title" className={styles.title}>
+              {what}
+            </h2>
+            <p className={styles.line}>{checks.line}</p>
+          </div>
+          {paper("offer")}
+          {paper("contract")}
+          <div className={styles.spot} data-fox="check" aria-hidden="true" />
         </div>
-        {paper("offer")}
-        {paper("contract")}
-        <div className={styles.spot} data-fox="check" aria-hidden="true" />
       </div>
     </section>
   );

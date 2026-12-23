@@ -451,7 +451,7 @@ export function foxStory(page: StoryPage) {
         }
         acted = true;
         // Between the steps it waits with its phone in its paws, and only small things move.
-        const busy = r < 0.97 || !(tour.on ? tour.resting : film.resting);
+        const busy = r < 0.97 || (tour.on ? tour.busy : !film.resting);
         if (busy || !fox.busy) fox.stopAct();
         fox.busy = busy;
         fox.mood = film.t > 0 ? moodAt(film.t) : "calm";
