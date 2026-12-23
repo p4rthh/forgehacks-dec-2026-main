@@ -263,10 +263,12 @@ test.describe("the ways around", () => {
 
   for (const lang of ["en", "hi"])
     test(`the menu button of the bar is in the window on every phone: ${lang}`, async ({ page }) => {
+      test.setTimeout(60_000);
       await page.addInitScript((saved) => localStorage.setItem("samedeal.lang", saved), lang);
       await page.setViewportSize({ width: 320, height: 740 });
       await page.goto("/");
-      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      // The first drawing without a graphics card holds the page up.
+      await expect(page.locator("html")).toHaveAttribute("lang", lang, { timeout: 30_000 });
       const bar = page.getByRole("banner");
       for (const width of [320, 355, 360, 375, 390, 412, 420]) {
         await page.setViewportSize({ width, height: 740 });
