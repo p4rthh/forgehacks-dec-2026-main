@@ -492,3 +492,61 @@ def test_recheck_crafted_quotes_do_not_stall(quote):
     _both_say(PASSPORT, False, quote)
     _both_say(PASSPORT, False, "a", text=quote * 4)
     assert time.monotonic() - started < 2
+
+
+# The reading by parts lets unknown words stand after the verb. These must still not be read.
+BY_PARTS = [
+    (PASSPORT, False, "The worker keeps the passport for 2 weeks."),
+    (PASSPORT, False, "The worker keeps his passport during the probation period."),
+    (PASSPORT, False, "The worker keeps the passport initially."),
+    (PASSPORT, False, "يحتفظ العامل بجواز سفره لمدة أسبوع"),
+    (PASSPORT, True, "Company keeps a record of the passport."),
+    (PASSPORT, True, "Company will collect the passport for visa stamping and return it."),
+    (PASSPORT, True, "The salary card is kept by the employer, the passport with the worker."),
+    (DEDUCT, False, "No deductions for food."),
+    (DEDUCT, False, "Salary will not be deducted without a reason."),
+    (DEDUCT, False, "لا يخصم من راتب العامل دون موافقته"),
+    (DEDUCT, False, "No deductions from the end of service award."),
+    (DEDUCT, False, "No deductions in the first month."),
+    (FEES, "employer", "Employer pays recruitment fees and the worker pays them back."),
+    (FEES, "employer", "Employer pays the recruitment fees as a loan to the worker."),
+    (FEES, "employer", "Employer pays recruitment fees for the first 10 workers."),
+    (JOB, "Driver", "Position: Driver Helper"),
+    (JOB, "Driver", "وظيفة مساعد سائق"),
+    (JOB, "Driver", "Position: assistant driver"),
+    (LICENCE, "12345", "Visa approval number 12345"),
+    (LICENCE, "12345", "Passport registration number 12345"),
+    (PASSPORT, False, "The worker keeps the passport after the contract ends."),
+    (PASSPORT, False, "The worker keeps the passport before travel."),
+    (PASSPORT, False, "The worker keeps the passport at the airport."),
+    (PASSPORT, False, "The employer shall not keep the passport longer than necessary."),
+    (PASSPORT, False, "يحتفظ العامل بجواز سفره حتى وصوله"),
+    (PASSPORT, False, "يحتفظ العامل بجواز سفره ثم يسلمه لصاحب العمل"),
+    (PASSPORT, True, "Employer holds the passport application."),
+    (PASSPORT, True, "The employer keeps the worker's passport safe from others by giving it to the worker."),
+    (DEDUCT, False, "No deductions above 25% of salary."),
+    (DEDUCT, False, "لا يخصم من الراتب اكثر من 10%"),
+    (FEES, "employer", "Employer pays recruitment fees upfront and takes them from salary later."),
+    (FEES, "employer", "Employer pays recruitment fees minus 500 riyals."),
+    (JOB, "Manager", "Contact our job manager"),
+    (LICENCE, "2024", "Licence renewed in 2024"),
+    (LICENCE, "500", "Licence fee 500"),
+    (AGENT, "Ahmed", "Agency contact person Ahmed"),
+]
+
+
+@pytest.mark.parametrize("fact,value,quote", BY_PARTS, ids=[f"{i:02d}" for i in range(len(BY_PARTS))])
+def test_reading_by_parts_keeps_limits(fact, value, quote):
+    found = _both_say(fact, value, quote)
+    assert not (found.status == "read" and found.value == value)
+
+
+@pytest.mark.parametrize("fact,value,quote", [
+    (PASSPORT, False, "The establishment shall under no circumstances take the employee's passport."),
+    (PASSPORT, True, "The sponsor keeps the worker's passport in the office safe for the whole contract."),
+    (DEDUCT, False, "The monthly salary is paid in full to the worker's account without any deductions."),
+    (FEES, "employer", "All hiring fees of the agency are borne by the sponsor before arrival."),
+    (JOB, "Welder", "The second party is appointed as a welder at the Jubail yard."),
+])
+def test_reading_by_parts_reads_new_wording(fact, value, quote):
+    assert _both_say(fact, value, quote).value == value
