@@ -36,3 +36,34 @@ export const hump = (t: number, edge = 0.25) => {
   };
   return s(t / edge) * s((1 - t) / edge);
 };
+
+/**
+ * Goes after a target that moves in steps, such as the scroll, without a step of its own: it gathers speed and slows
+ * down, and does not swing past a target that stands still. The same at every frame rate. It has arrived after about 4.7 / `pace` seconds.
+ */
+export class Follow {
+  velocity = 0;
+
+  /** `most` is its top speed, in units a second. */
+  constructor(
+    public value: number,
+    private pace: number,
+    public most = Infinity,
+  ) {}
+
+  step(target: number, dt: number, close = 0.0005) {
+    const { pace } = this, far = (this.most * 2) / pace, steps = Math.ceil(dt / 0.008), each = dt / steps, fade = Math.exp(-pace * each);
+    for (let i = 0; i < steps; i++) {
+      const gap = clamp(this.value - target, -far, far), pull = (this.velocity + pace * gap) * each;
+      this.value += (gap + pull) * fade - gap;
+      this.velocity = (this.velocity - pace * pull) * fade;
+    }
+    if (Math.abs(this.value - target) < close && Math.abs(this.velocity) < close * pace) this.set(target);
+    return this.value;
+  }
+
+  set(value: number) {
+    this.value = value;
+    this.velocity = 0;
+  }
+}

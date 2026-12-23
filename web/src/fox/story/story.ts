@@ -446,7 +446,7 @@ export function foxStory(page: StoryPage) {
         fox.only = r > 0.9 ? ["dish", "fan", "curl"] : null;
         if (idle) {
           // Its own small habits come back.
-          if (acted) acted = fox.busy = false;
+          if (acted) acted = fox.busy = fox.quiet = false;
           return;
         }
         acted = true;
@@ -454,6 +454,7 @@ export function foxStory(page: StoryPage) {
         const busy = r < 0.97 || (tour.on ? tour.busy : !film.resting);
         if (busy || !fox.busy) fox.stopAct();
         fox.busy = busy;
+        fox.quiet = tour.on && tour.reads;
         fox.mood = film.t > 0 ? moodAt(film.t) : "calm";
         if (tour.on) {
           fox.mood = tour.mood;

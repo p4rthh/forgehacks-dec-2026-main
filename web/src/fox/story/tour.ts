@@ -1,8 +1,8 @@
 import type { Mood } from "../fox";
 import type { Box, Light } from "../stage";
-import { clamp } from "../spring";
+import { clamp, Follow } from "../spring";
 import type { Act } from "./pose";
-import { mix, smooth } from "./ease";
+import { mix, smooth, turning } from "./ease";
 
 // After the big phone: the fox leaps down onto the next headline, between two papers, reads both, and is there again at the end to tip its
 // hat. The leap and the greeting play by themselves. The reading does not: it is wherever the scroll has got to.
@@ -15,14 +15,22 @@ const LEAVE = 0.5, RETURN = 0.55;
 const AIR = { from: 0.2, to: 0.76 }, ARC = 0.1;
 
 /**
- * The reading, in shares of the scroll while the papers stay in place: down the offer, across, down the contract. The
- * rest is for looking at the finished papers. How long that scroll is, is `--reading` in what-we-check.module.css.
+ * The reading, in shares of the scroll while the papers stay in place: down the offer, one calm turn of the head, down
+ * the contract. The rest is for looking at the finished papers. How long that scroll is, is `--reading` in
+ * what-we-check.module.css.
  */
-const READ = { offer: { from: 0.06, to: 0.42 }, contract: { from: 0.5, to: 0.86 } } as const;
+const READ = { offer: { from: 0.04, to: 0.35 }, contract: { from: 0.63, to: 0.92 } } as const;
 /** Where the papers do not stay in place, one line of light lies over both: this far down the window at most. */
 const LOWEST = 0.75;
-/** How fast it follows the scroll: there within a fifth of a second. */
-const FOLLOW = 18;
+/**
+ * How it goes after the scroll: a notch of the wheel becomes one move of a third of a second. `most` is the top speed,
+ * in readings a second. The body comes after the head.
+ */
+const PACE = { light: 14, most: 0.7, body: 7 } as const;
+/** So far past the papers, as a share of the window, nothing is followed any more: all is as it ends. */
+const PAST = 0.35;
+/** How much of the way to the papers it turns its head. The eyes do the rest. */
+const TURNS = 0.33;
 
 /** The greeting: up from under the brim, paw to the hat, the tip itself, and down again. */
 const GREET = { up: 0.1, paw: 0.45, tip: 1.05, back: 1.75, done: 2.9 } as const;
@@ -42,8 +50,10 @@ export class Tour {
   /** At the end of the page instead. It changes over while neither place can be seen. */
   private last = false;
   /** How far the reading is, 0 to 1: just behind where the scroll wants it. And how long it has been greeting. */
-  private read = 0;
+  private follow = new Follow(0, PACE.light, PACE.most);
   private goal = 0;
+  /** How far its body is turned to the offer (-1) or the contract (1). */
+  private side = new Follow(0, PACE.body);
   private greet = 0;
   /** Seen as finished by the page. */
   private told = false;
@@ -59,7 +69,9 @@ export class Tour {
   private spots: { check: Spot; end: Spot };
   private papers: Paper[];
   private ray: Light & { flat: { half: number; slope: number } } = { x: 0, y: 0, halfHeight: 0, power: 0, centre: { x: 0, y: 0 }, flat: { half: 0, slope: 0 } };
+  /** Where on the papers its eyes are, and what it looks at in the end. */
   private eye = { x: 0, y: 0 };
+  private seen = { x: 0, y: 0 };
 
   constructor(private page: HTMLElement) {
     const spot = (name: string): Spot => ({ el: page.querySelector<HTMLElement>(`[data-fox="${name}"]`)!, left: 0, width: 1, bottom: 0, height: 1 });
@@ -128,8 +140,20 @@ export class Tour {
   get on() {
     return this.q > 0;
   }
+  private get read() {
+    return this.follow.value;
+  }
+  /** Between the papers it never counts as resting, or the picture would change its sharpness as the reading starts. */
   get resting() {
-    return this.q === 1 && (this.last ? this.greet === 0 || this.greet >= GREET.done : this.read === this.goal && !this.light);
+    return this.last && this.greets;
+  }
+  private get greets() {
+    return this.greet === 0 || this.greet >= GREET.done;
+  }
+  /** 0 when it faces the reader, 1 when it is taken up with the papers. */
+  private get intent() {
+    const { read, stay } = this;
+    return this.last ? 0 : stay ? smooth(0, READ.offer.from * 2, read) * (1 - smooth(READ.contract.to, 1, read)) : smooth(0, 0.06, read) * (1 - smooth(0.94, 1, read));
   }
   /** 1 while it is off the ground. */
   get air() {
@@ -155,7 +179,9 @@ export class Tour {
   jump(s: number, up: boolean, floor: number) {
     this.q = up && this.wants(s, floor) ? 1 : 0;
     this.last = this.q === 1 && this.atEnd(s);
-    this.goal = this.read = this.q ? clamp(this.wanted(s), 0, 1) : 0;
+    this.goal = this.q ? clamp(this.wanted(s), 0, 1) : 0;
+    this.follow.set(this.goal);
+    this.side.set(this.turned);
     this.shine(s);
   }
 
@@ -167,12 +193,17 @@ export class Tour {
     else this.q = clamp(this.q + (go ? dt : -dt) / LEAP, 0, 1);
 
     const { height } = this, wanted = this.wanted(s), top = this.top(s);
+    // Well past them, or nobody can see them: no more following, everything is as it ends.
+    const long = this.stay || this.end - this.first, away = height * PAST;
+    const hidden = top + this.end < 0 || top + this.first > height, past = this.last || (wanted - 1) * long > away;
     // Not before it has landed.
-    this.goal = this.last ? 1 : this.q < 0.95 && wanted < 1 ? 0 : clamp(wanted, 0, 1);
-    // Past them, or nobody can see them: no more following, everything is as it ends.
-    const over = wanted > (this.stay ? 1 : 1.1) || wanted < -0.1 || top + this.end < 0 || top + this.first > height;
-    if (this.last || over || Math.abs(this.goal - this.read) < 0.0008) this.read = this.goal;
-    else this.read += (this.goal - this.read) * (1 - Math.exp(-FOLLOW * dt));
+    this.goal = past ? 1 : this.q < 0.95 ? 0 : clamp(wanted, 0, 1);
+    // Where the light stands still there is nothing to race: only the lines move.
+    this.follow.most = this.stay ? PACE.most : Infinity;
+    if (past || hidden || -wanted * long > away) this.follow.set(this.goal);
+    else this.follow.step(this.goal, dt);
+    if (hidden) this.side.set(this.turned);
+    else this.side.step(this.turned, dt);
     this.shine(s);
 
     const end = this.spots.end.bottom - s;
@@ -181,33 +212,48 @@ export class Tour {
     else if (this.last && (this.greet > 0 || end < height * 1.04)) this.greet = Math.min(GREET.done, this.greet + dt);
   }
 
+  /** Which paper it turns to: -1 the offer, 1 the contract. Below it lie both. */
+  private get turned() {
+    if (!this.stay) return 0;
+    const { offer, contract } = READ, { read } = this;
+    return -smooth(0, offer.from * 2, read) + 2 * smooth(offer.to, contract.from, read) - smooth(contract.to, 1, read);
+  }
+
   /** The line of light, and every term it has passed. Scrolled back, they go out again. */
   private shine(s: number) {
-    const { read, ray, papers, stay } = this, [a, b] = papers, { offer, contract } = READ, top = this.top(s);
+    const { read, ray, eye, papers, stay } = this, [a, b] = papers, { offer, contract } = READ, top = this.top(s);
     const share = (part: { from: number; to: number }) => clamp((read - part.from) / (part.to - part.from), 0, 1);
-    const over = stay ? smooth(offer.to, contract.from, read) : 0;
-    // One paper after the other while they stay in place. Otherwise both at once, by one line that goes across them.
-    const ya = stay ? mix(a.top, a.bottom, share(offer)) : mix(this.first, this.end, read);
-    const yb = stay ? mix(b.top, b.bottom, share(contract)) : ya;
+    // Down a paper it sets off and stops softly, and runs evenly in between.
+    const down = (part: { from: number; to: number }) => turning(0, 0.2, 0.8, 1, share(part));
+    // One paper after the other while they stay in place. Otherwise both at once: the light stands still in the window
+    // and the lines pass under it, so it cannot fall out of step with a page that the browser scrolls.
+    const ya = stay ? mix(a.top, a.bottom, down(offer)) : mix(this.first, this.end, this.goal);
+    const yb = stay ? mix(b.top, b.bottom, down(contract)) : ya;
     this.mark(a, ya);
     this.mark(b, yb);
     const told = read >= (stay ? contract.to : 1);
     if (told !== this.told) this.page.toggleAttribute("data-read", (this.told = told));
 
-    ray.power = stay
-      ? smooth(offer.from - 0.03, offer.from, read) * (1 - smooth(contract.to, contract.to + 0.03, read)) * (1 - Math.sin(Math.PI * over))
-      : smooth(0, 0.03, read) * (1 - smooth(0.97, 1, read));
-    ray.power *= 0.85 * smooth(AIR.to, 0.95, this.q);
-    if (ray.power <= 0) return;
+    // From one paper to the other the light goes out, the head turns, and it comes on again over there.
+    const over = share({ from: offer.to, to: contract.from }), there = over > 0.5;
+    const lit = stay
+      ? smooth(offer.from * 0.25, offer.from, read) * (1 - smooth(contract.to, contract.to + 0.04, read)) * (1 - smooth(0, 0.35, over) + smooth(0.65, 1, over))
+      : smooth(0, 0.04, read) * (1 - smooth(0.96, 1, read));
+    ray.power = this.last ? 0 : 0.85 * lit * smooth(AIR.to, 0.95, this.q);
+
     const left = a.x - a.half, right = b.x + b.half;
-    ray.x = stay ? mix(a.x, b.x, over) : (left + right) / 2;
-    ray.y = mix(ya, yb, over) + top;
-    ray.flat.half = stay ? mix(a.half, b.half, over) * (1 - 0.55 * Math.sin(Math.PI * over)) : (right - left) / 2;
-    ray.flat.slope = stay ? mix(a.slope, b.slope, over) : 0;
+    ray.x = stay ? (there ? b.x : a.x) : (left + right) / 2;
+    ray.y = stay ? (there ? yb : ya) + top : this.line;
+    ray.flat.half = stay ? (there ? b.half : a.half) : (right - left) / 2;
+    ray.flat.slope = stay ? (there ? b.slope : a.slope) : 0;
     ray.halfHeight = this.height * 0.035;
     // The depth of the page stays the same from one paper to the other.
     ray.centre.x = stay ? a.x : ray.x;
     ray.centre.y = (a.top + a.bottom) / 2 + top;
+    // The eyes do not jump across with the light: they sweep.
+    const sweep = stay ? smooth(0, 1, over) : 0;
+    eye.x = stay ? mix(a.x, b.x, sweep) : ray.x;
+    eye.y = stay ? mix(ya, yb, sweep) + top : ray.y;
   }
 
   private mark({ rows }: Paper, y: number) {
@@ -219,23 +265,27 @@ export class Tour {
   }
 
   get mood(): Mood {
-    return this.light && !this.last ? "scan" : "calm";
+    return this.reads ? "scan" : "calm";
   }
   /** Taken up with something, so none of its own small habits. */
   get busy() {
-    return !this.resting;
+    return this.q < 1 || this.reads || this.read !== this.goal || !this.greets;
+  }
+  /** At the papers: from the first turn to them to the last. */
+  get reads() {
+    return this.intent > 0;
   }
 
   /** What it looks at, in window pixels: where it will land, the light, or the reader. */
   look(s: number, box: Box) {
-    const { eye, ray, q, last } = this;
+    const { eye, seen, q, last, intent } = this, face = { x: box.left + box.width * 0.6, y: box.bottom - box.height * 0.6 };
     if (last) {
       if (this.greet >= GREET.done) return null;
-      return Object.assign(eye, { x: box.left + box.width * 0.6, y: box.bottom - box.height * 0.6 });
+      return Object.assign(seen, face);
     }
-    if (q < 0.8) return Object.assign(eye, { x: this.spots.check.left + this.spots.check.width / 2, y: this.height });
-    if (this.light) return Object.assign(eye, { x: ray.x, y: ray.y });
-    return null;
+    if (q < 0.8) return Object.assign(seen, { x: this.spots.check.left + this.spots.check.width / 2, y: this.height });
+    // From the reader to the papers and back, without a jump.
+    return intent > 0 ? Object.assign(seen, { x: mix(face.x, eye.x, intent * TURNS), y: mix(face.y, eye.y, intent * TURNS) }) : null;
   }
 
   /** Changes the box the fox stands in. `box` comes as it is in front of the big phone. */
@@ -285,17 +335,16 @@ export class Tour {
     }
     if (!this.last) {
       // Between the papers it faces the reader, and turns to each paper with its whole body.
-      const { offer, contract } = READ, { stay } = this;
-      const left = stay ? smooth(0, offer.from, read) * (1 - smooth(offer.to, contract.from, read)) : 0;
-      const right = stay ? smooth(offer.to, contract.from, read) * (1 - smooth(contract.to, contract.to + 0.08, read)) : 0;
+      const { contract } = READ, { stay } = this;
+      const left = Math.max(0, -this.side.value), right = Math.max(0, this.side.value);
       // Both papers lie below it: it bends over them.
       const over = stay ? 0 : smooth(0, 0.06, read) * (1 - smooth(0.9, 1, read));
-      const knows = stay ? smooth(contract.to + 0.02, contract.to + 0.1, read) : smooth(0.94, 1, read);
+      const knows = stay ? smooth(contract.to + 0.02, 1, read) : smooth(0.94, 1, read);
       add({
-        yaw: 0.66 * smooth(0.55, 0.95, q) - 0.34 * left + 0.42 * right,
+        yaw: 0.66 * smooth(0.55, 0.95, q) - 0.26 * left + 0.26 * right,
         bend: 0.07 * (left + right) + 0.1 * over,
         push: 0.08 * (left + right),
-        sway: 0.4 * right - 0.3 * left,
+        sway: 0.3 * right - 0.24 * left,
         fan: 0.3 * knows,
         smile: 0.75 * knows,
         browR: 0.9 * knows,

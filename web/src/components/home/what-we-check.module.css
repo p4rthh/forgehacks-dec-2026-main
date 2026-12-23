@@ -7,6 +7,8 @@
   --ink: #0b1430;
   /* A line that has not been read yet, and the small names of the terms. */
   --ink-soft: #46506f;
+  /* A term that has not been read yet. */
+  --unread: 0.76;
   --rule: #dfe7f7;
   --marker: #ffc94d;
   --same: #1f4dbf;
@@ -90,7 +92,8 @@
   padding: var(--paper-pad);
   color: var(--ink);
   background: var(--paper);
-  filter: drop-shadow(var(--shadow) rgb(6 10 28 / 0.32));
+  /* Not a filter: that would be worked out again for the whole paper with every line that lights up. */
+  box-shadow: var(--shadow) rgb(6 10 28 / 0.32);
 }
 
 .paper[data-paper="offer"] {
@@ -157,7 +160,7 @@
   font-weight: 600;
   line-height: 1.2;
   text-align: right;
-  transition: color 200ms ease;
+  transition: opacity 300ms ease;
 }
 
 /* What the light leaves behind: a marker over what changed, an equals sign after what did not. */
@@ -218,7 +221,7 @@
 
 /* Not read yet. Everything can be read already; only the answers are missing. */
 :global([data-unread]) .term:not([data-lit]) .value {
-  color: var(--ink-soft);
+  opacity: var(--unread);
 }
 
 :global([data-unread]) .term:not([data-lit]) .mark::before {
