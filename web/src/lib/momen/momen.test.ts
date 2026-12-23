@@ -195,8 +195,41 @@ test("words are never saved as a fee amount or currency", () => {
   // Nothing to compare once one amount is lost.
   assert.equal(saved.fee_status, "cannot_verify");
   assert.equal(saved.fee_change_direction, null);
-  assert.equal(saved.contract_fee_number, 1);
+  // An unknown currency is dropped, and the amount with it.
+  assert.equal(saved.contract_fee_status, "cannot_verify");
+  assert.equal(saved.contract_fee_number, null);
   assert.equal(saved.contract_fee_currency, null);
+});
+
+test("an amount that cannot be held or priced is never saved as read", () => {
+  const huge = "9".repeat(400);
+  for (const [value, unit] of [
+    [`${huge}-${huge}`, "INR"],
+    [`1000 to ${huge}`, "INR"],
+    [`approx ${huge}`, "INR"],
+    ["30000-20000", "INR"],
+    [65000, "ZZZ"],
+    ["20000-30000", "rupees"],
+  ] as const) {
+    const [saved] = stripResult(withFees(amount(value, unit), amount(70000))).rows;
+    const what = `${value} ${unit}`.slice(0, 40);
+    assert.equal(saved.promise_fee_status, "cannot_verify", what);
+    assert.equal(saved.promise_fee_number, null, what);
+    assert.equal(saved.promise_fee_number_max, null, what);
+    assert.equal(saved.fee_status, "cannot_verify", what);
+    assert.equal(saved.fee_change_direction, null, what);
+    assert.equal(saved.change_percent, null, what);
+  }
+  // No currency at all is not an unknown one: "no fees" names none.
+  assert.equal(stripResult(withFees(amount(0, null), amount(70000))).rows[0].promise_fee_status, "read");
+});
+
+test("a row without its rounding fields gives no rounding, not NaN", () => {
+  const [full] = stripResult(withFees(amount(1), amount(2))).rows;
+  const bare = { ...full, rate_date: undefined, allowance_percent: undefined, change_percent: undefined };
+  const restored = restoreComparison([bare as unknown as typeof full]);
+  assert.equal(restored.recruiter_facts?.fee_comparison?.status, "changed");
+  assert.equal(restored.recruiter_facts?.fee_comparison?.currency_rounding, undefined);
 });
 
 test("a case saved before fee amounts were kept has none, not an empty one", () => {

@@ -236,16 +236,24 @@ function feeColumns(fee: FeeAmount | undefined): FeeColumns {
   const none = { fee_status: null, fee_number: null, fee_number_max: null, fee_approx: null, fee_currency: null };
   if (!fee) return none;
   const status = oneOf(READS, fee.status) ?? "cannot_verify";
-  const unit = typeof fee.unit === "string" ? words(fee.unit).toUpperCase() : null;
+  const unit = typeof fee.unit === "string" && words(fee.unit) ? words(fee.unit).toUpperCase() : null;
   const out: FeeColumns = { ...none, fee_status: status, fee_currency: oneOf(CURRENCIES, unit) };
   if (status !== "read" || fee.value === null) return out;
+  // An amount in a currency that cannot be kept is not an amount that can be compared.
+  if (unit !== null && out.fee_currency === null) return { ...out, fee_status: "cannot_verify" };
   const text = typeof fee.value === "string" ? words(fee.value) : "";
   const amount = (digits: string) => Number(digits.replace(/,/g, ""));
   const range = FEE_RANGE.exec(text);
   const approx = FEE_APPROX.exec(text);
   if (finite(fee.value) !== null) return { ...out, fee_number: finite(fee.value), fee_approx: false };
-  if (range) return { ...out, fee_number: amount(range[1]), fee_number_max: amount(range[2]), fee_approx: false };
-  if (approx) return { ...out, fee_number: amount(approx[1]), fee_approx: true };
+  if (range) {
+    const [low, high] = [finite(amount(range[1])), finite(amount(range[2]))];
+    if (low !== null && high !== null && high >= low) {
+      return { ...out, fee_number: low, fee_number_max: high, fee_approx: false };
+    }
+  }
+  const about = approx ? finite(amount(approx[1])) : null;
+  if (about !== null) return { ...out, fee_number: about, fee_approx: true };
   return { ...out, fee_status: "cannot_verify" };
 }
 
@@ -271,13 +279,15 @@ export function stripResult(result: Pick<CheckResult, "facts" | "warnings" | "re
     const fees = name === "recruitment_fees_paid_by" ? result.recruiter_facts : undefined;
     const amounts = fees?.recruitment_fee_amount;
     const compared = amounts ? fees?.fee_comparison : undefined;
-    const rounding = name === "recruitment_fees_paid_by" ? compared?.currency_rounding : item.currency_rounding;
     const promiseExtra = extra("promise", item.promise, amounts?.promise);
     const contractExtra = extra("contract", item.contract, amounts?.contract);
     // An amount that was read but could not be kept leaves nothing to compare.
     const lost =
       (amounts?.promise.status === "read" && promiseExtra.promise_fee_status === "cannot_verify") ||
       (amounts?.contract.status === "read" && contractExtra.contract_fee_status === "cannot_verify");
+    // A lost amount takes the percentage worked out from it along.
+    const feeRounding = lost ? undefined : compared?.currency_rounding;
+    const rounding = name === "recruitment_fees_paid_by" ? feeRounding : item.currency_rounding;
     const warning = result.warnings.find((w) => w.fact === name && oneOf(INDICATORS, w.indicator));
     rows.set(name, {
       fact: name,
@@ -335,7 +345,7 @@ function restoreFact(row: FactRow, prefix: "promise" | "contract"): Fact {
 }
 
 function roundingOf(row: FactRow) {
-  if (row.rate_date === null || row.allowance_percent === null || row.change_percent === null) return undefined;
+  if (row.rate_date == null || row.allowance_percent == null || row.change_percent == null) return undefined;
   return {
     rate_date: row.rate_date,
     allowance_percent: Number(row.allowance_percent),
