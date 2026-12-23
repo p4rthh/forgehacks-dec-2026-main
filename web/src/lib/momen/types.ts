@@ -1,7 +1,16 @@
 // Shapes of saved cases in Momen (docs/momen.md). The option lists mirror the Momen enums:
 // Momen refuses any other value, so change both together.
 
-import type { ComparedFact, DocumentLanguage, FactName, WarningSign } from "../api/types";
+import type {
+  ChangeDirection,
+  ComparedFact,
+  ComparisonStatus,
+  CurrencyRounding,
+  DocumentLanguage,
+  FactName,
+  FeeAmount,
+  WarningSign,
+} from "../api/types";
 
 export const CASE_COUNTRIES = ["SA", "QA", "KW", "OM", "AE"] as const;
 export type CaseCountry = (typeof CASE_COUNTRIES)[number];
@@ -83,10 +92,18 @@ export interface SavedCase {
   sharedAt: string | null;
 }
 
+/** The recruitment fee amount in each document and how the two compare, as a result carries them. */
+export type SavedFees = {
+  recruitment_fee_amount: { promise: FeeAmount; contract: FeeAmount };
+  fee_comparison?: { status: ComparisonStatus; change_direction?: ChangeDirection; currency_rounding?: CurrencyRounding };
+};
+
 /** A saved comparison. It has no quotes, pages or readings: those are never saved. */
 export interface SavedCaseDetail extends SavedCase {
   facts: ComparedFact[];
   warnings: WarningSign[];
+  /** Absent on a case saved before fee amounts were kept. */
+  recruiter_facts?: SavedFees;
 }
 
 /** What a worker agrees to send to the support group with a case. Both parts are optional. */
