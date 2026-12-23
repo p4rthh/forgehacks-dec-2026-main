@@ -5,17 +5,23 @@ import { useLanguage } from "@/components/language";
 import { Mark } from "@/components/mark";
 import styles from "./finale.module.css";
 
-/** One line and one button. The fox stands beside them and tips its hat. */
+/** One line and one button, with a smaller way to the message check above it. The fox stands beside them and tips its hat. */
 export function Finale() {
   const { t } = useLanguage();
+  const { finale, gotMessage, tryNow } = t.home;
   return (
     <section className={styles.section} aria-labelledby="finale-title">
       <h2 id="finale-title" className={styles.title}>
-        {t.home.finale}
+        {finale}
       </h2>
-      <Link href="/check" className={styles.button}>
-        {t.home.tryNow}
-      </Link>
+      <div className={styles.call}>
+        <p className={styles.message}>
+          {gotMessage.ask} <Link href="/message">{gotMessage.link}</Link>
+        </p>
+        <Link href="/check" className={styles.button}>
+          {tryNow}
+        </Link>
+      </div>
       <div className={styles.spot} data-fox="end" aria-hidden="true" />
     </section>
   );

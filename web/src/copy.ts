@@ -106,6 +106,7 @@ const en = {
     },
     /** The last screen: one line, one button. */
     finale: "Check before you sign.",
+    gotMessage: { ask: "Got a message from a recruiter?", link: "Check it first." },
     footer: { label: "More", message: "Check a message", check: "New check" },
   },
   /** The login screen. */
@@ -802,6 +803,7 @@ const hi: Copy = {
       seesItems: ["क्या बदला", "चेतावनी के संकेत", "देश और तारीख़", "भर्ती एजेंट का नाम और लाइसेंस"], // REVIEW
     },
     finale: "साइन से पहले जाँचें।", // REVIEW
+    gotMessage: { ask: "भर्ती एजेंट का संदेश आया है?", link: "पहले उसे जाँचें।" }, // REVIEW
     footer: { label: "और", message: "संदेश जाँचें", check: "नई जाँच" }, // REVIEW
   },
   login: {

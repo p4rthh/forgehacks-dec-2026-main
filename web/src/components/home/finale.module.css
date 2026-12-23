@@ -5,6 +5,7 @@
   --button: #ffc94d;
   --button-hover: #ffd671;
   --button-text: #0b1430;
+  --message: clamp(1.125rem, 1.45vw, 1.75rem);
   /* The one line runs across the whole window. */
   --title: min(11.3vw, 25svh);
   --title-hindi: min(10.6vw, 21svh);
@@ -33,10 +34,39 @@
   letter-spacing: 0;
 }
 
-.button {
+.call {
   grid-area: button;
-  align-self: center;
-  justify-self: center;
+  place-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+}
+
+/* Second to the button: small, and only its link stands out. */
+.message {
+  color: var(--home-soft);
+  font-size: var(--message);
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.message:lang(hi) {
+  line-height: 1.55;
+}
+
+.message a {
+  /* A finger needs more than the height of the words. */
+  padding-block: 0.6em;
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.25em;
+  white-space: nowrap;
+}
+
+.button {
   min-height: 2.3em;
   padding: 0 1.15em;
   display: inline-flex;
@@ -125,6 +155,10 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .message a:hover {
+    text-decoration-thickness: 0.14em;
+  }
+
   .button:hover {
     background: var(--button-hover);
   }
@@ -165,6 +199,16 @@
     min-height: 88svh;
     grid-template: "title" auto "button" auto "spot" minmax(0, 1fr) / minmax(0, 1fr);
     gap: 2rem;
+  }
+
+  .call {
+    justify-self: stretch;
+    gap: 1.25rem;
+  }
+
+  .message {
+    justify-self: start;
+    text-align: left;
   }
 
   .button {
