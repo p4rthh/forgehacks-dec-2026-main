@@ -54,7 +54,7 @@ Set in `config.py`: 4 rounds (so 4 steps per fact), 24 steps per document, 40 mo
 
 After 3 refused steps in one check the planner is dropped and code finishes. A step is refused when the tool is not offered, an argument is missing, extra or not one of the values offered, the term is not open, or a second call is made for one term.
 
-A reply from a reading model is thrown away whole when it is over 50,000 characters, its first JSON object does not parse or has duplicate keys, NaN or an infinite number, or a fact's entry has an unknown field, an over-long value, unit or quote, or `true` for a number or page. Anything outside that object and those entries is never read. Nothing more is then settled in that document, because the thrown-away reply might have held the answer that objects.
+A reply from a reading model is thrown away whole when it is over 50,000 characters, its first JSON object does not parse or has duplicate keys, NaN or an infinite number, or a fact's entry has an unknown field, a text value, unit or quote over its length limit, or `true` for a number or page. Anything outside that object and those entries is never read. Nothing more is then settled in that document, because the thrown-away reply might have held the answer that objects.
 
 ## In the response
 
