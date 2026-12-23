@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+import logging
 import re
 
 from reader.arabic import (
@@ -22,6 +24,15 @@ from reader.arabic import (
     strip_marks,
 )
 from reader.schema import ALL_FACT_NAMES, FACT_NAMES, Fact, FactValue, RawFactExtraction
+from reader.support import (
+    CHECKED_FACTS,
+    quote_supports,
+    remove_invisible,
+    text_supports,
+    unusable_quote,
+)
+
+_LOG = logging.getLogger(__name__)
 
 NUMERIC_FACTS = frozenset(
     {
@@ -452,6 +463,8 @@ def _currency_bound_numbers(norm_quote: str, target_currency: str) -> list[int |
 
 def _quote_in_corpus(quote: str, corpus: str) -> bool:
     """Verify quote is a token-bounded span in corpus without cropping enclosing negation or grouped numbers."""
+    # Unseen characters are dropped first: one inside "not" must not hide it.
+    quote, corpus = remove_invisible(quote), remove_invisible(corpus)
     norm_q = re.sub(r"\s+", " ", normalize_arabic_digits(quote)).strip().casefold()
     # Preserve line breaks in corpus so prior-line negations (e.g. "No agent fee\nWorker keeps...") stay separate.
     norm_c = re.sub(r"[ \t\f\v]+", " ", normalize_arabic_digits(corpus).replace("\r\n", "\n").replace("\r", "\n")).strip().casefold()
@@ -798,6 +811,53 @@ def _boolean_reading(fact_name: str, value: FactValue) -> bool | None:
 
 
 def _normalize_single_extraction(
+    raw: RawFactExtraction,
+    *,
+    promise_mode: bool = False,
+    source_text_corpus: str | None = None,
+) -> RawFactExtraction:
+    """One reading after every code check. A check that breaks refuses its own fact, not the whole request."""
+    try:
+        return _checked_extraction(raw, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
+    except Exception as error:
+        # The type only: an error message can carry words from the worker's document.
+        _LOG.error("quote check failed for %s: %s", raw.fact, type(error).__name__)
+        return RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=raw.source_text, page=raw.page)
+
+
+def _checked_extraction(
+    raw: RawFactExtraction,
+    *,
+    promise_mode: bool = False,
+    source_text_corpus: str | None = None,
+) -> RawFactExtraction:
+    """One reading after every code check, refused when its own quote speaks against the value."""
+    written = (raw.source_text or "").strip()
+    if raw.status != "read" or not written:
+        return _ground_extraction(raw, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
+
+    refused = RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=written, page=raw.page)
+    if not remove_invisible(written).strip() or unusable_quote(raw.fact, written):
+        return refused
+    # The checks read the quote without unseen characters; the worker sees it as written.
+    checked = _ground_extraction(
+        replace(raw, source_text=remove_invisible(written)),
+        promise_mode=promise_mode,
+        source_text_corpus=source_text_corpus,
+    )
+    if checked.source_text is not None:
+        checked.source_text = written
+    if checked.status == "read" and raw.fact in CHECKED_FACTS:
+        supported = quote_supports(raw.fact, checked.value, written) and (
+            source_text_corpus is None or text_supports(raw.fact, checked.value, written, source_text_corpus)
+        )
+        if not supported:
+            refused.unit = checked.unit
+            return refused
+    return checked
+
+
+def _ground_extraction(
     raw: RawFactExtraction,
     *,
     promise_mode: bool = False,

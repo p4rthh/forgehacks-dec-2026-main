@@ -75,6 +75,7 @@ _READER_CACHE_FILES = (
     "reader/promise.py",
     "reader/prompts.py",
     "reader/schema.py",
+    "reader/support.py",
     "reader/verifier.py",
     "api/reading_service.py",
 )
