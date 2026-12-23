@@ -424,6 +424,18 @@ for (const { name, change, kind, shown } of [
     shown: ["0 INR, not clear who pays", "Worker, 65,000 INR"],
   },
   {
+    name: "that changes is not judged when it is not clear who pays",
+    change: { status: "cannot_verify", promise: "employer", contract: "unreadable", amounts: [20000, 65000], compared: "changed" },
+    kind: "undetermined",
+    shown: ["Employer, 20,000 INR", "65,000 INR, not clear who pays"],
+  },
+  {
+    name: "that changes is not judged when nobody is named",
+    change: { status: "missing", promise: null, contract: null, amounts: [10000, 65000], compared: "changed" },
+    kind: "undetermined",
+    shown: ["10,000 INR, not clear who pays", "65,000 INR, not clear who pays"],
+  },
+  {
     name: "in one paper and a payer in the other cannot be compared",
     change: { status: "missing", promise: "worker", contract: null, amounts: [null, 65000], compared: "missing" },
     kind: "uncomparable",

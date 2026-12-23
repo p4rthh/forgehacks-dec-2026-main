@@ -41,9 +41,11 @@ export function SaveResult({ result, path }: { result: CheckResult; path: string
     if (!country) return setProblem("chooseCountry");
     setProblem(null);
     setSaving(true);
+    // Whoever pressed Save, even if someone else is logged in by the time the answer comes.
+    const key = savedKey();
     try {
       const id = await momen.saveCase(result, country);
-      saved.set(savedKey(), id);
+      saved.set(key, id);
       setCaseId(id);
     } catch (error) {
       const signedOut = error instanceof MomenError && error.problem === "signed_out";

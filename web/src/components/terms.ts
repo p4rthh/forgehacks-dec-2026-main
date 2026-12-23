@@ -29,6 +29,8 @@ function hasAmount(payer: Fact, fee: FeeAmount | undefined): fee is FeeAmount {
  * Who pays the recruitment fees, with how much. The service compares the two separately; here they are one row.
  * A changed payer decides the row. Then a changed amount does, and so does any other answer about the amount
  * when the payer is the same, or is in neither document.
+ * Unless both papers name the same payer, one amount becoming another is neither better nor worse: it may be someone else's to
+ * pay. No fee becoming a fee, or the other way round, is clear either way.
  */
 function feeTerm(row: ComparedFact, result: Pick<CheckResult, "recruiter_facts">, stored: boolean): Term {
   const { recruitment_fee_amount: fee, fee_comparison: amounts } = result.recruiter_facts ?? {};
@@ -38,8 +40,10 @@ function feeTerm(row: ComparedFact, result: Pick<CheckResult, "recruiter_facts">
   const inContract = hasAmount(row.contract, fee.contract);
   if (!inPromise && !inContract) return { row, kind, fee };
   if (amounts.status === "changed" || row.status === "same" || kind === "neither") {
-    const { status, change_direction, currency_rounding } = amounts;
-    const asAmount = { ...row, status, change_direction: change_direction ?? undefined, currency_rounding };
+    const { status, currency_rounding } = amounts;
+    const isClear = row.status === "same" || fee.promise.value === 0 || fee.contract.value === 0;
+    const change_direction = status !== "changed" || isClear ? (amounts.change_direction ?? undefined) : "undetermined";
+    const asAmount = { ...row, status, change_direction, currency_rounding };
     const promise = { ...row.promise, ...fee.promise };
     const contract = { ...row.contract, ...fee.contract };
     return { row: asAmount, kind: rowKind({ ...asAmount, promise, contract }, stored), fee };
