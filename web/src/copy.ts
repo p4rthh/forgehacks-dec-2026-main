@@ -145,7 +145,7 @@ const en = {
       "This copy of SameDeal is not connected to a service that reads documents. Only the invented example works.",
     notConnected:
       "Reading your own documents is not connected yet. Nothing was read or sent. You can try the invented example.",
-    tryExample: "Try the example",
+    tryExample: "Try an example",
     exampleSubmit: "Compare these two",
     exampleClear: "Use my own papers",
   },
@@ -819,7 +819,7 @@ const hi: Copy = {
       "SameDeal की यह कॉपी दस्तावेज़ पढ़ने वाली सेवा से जुड़ी नहीं है। सिर्फ़ काल्पनिक उदाहरण चलता है।", // REVIEW
     notConnected:
       "आपके अपने दस्तावेज़ पढ़ने की सुविधा अभी जुड़ी नहीं है। कुछ भी पढ़ा या भेजा नहीं गया। आप काल्पनिक उदाहरण देख सकते हैं।",
-    tryExample: "उदाहरण देखें",
+    tryExample: "एक उदाहरण देखें", // REVIEW
     exampleSubmit: "इन दोनों की तुलना करें",
     exampleClear: "अपने कागज़ इस्तेमाल करें", // REVIEW
   },
