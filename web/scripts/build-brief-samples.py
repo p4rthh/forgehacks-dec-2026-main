@@ -19,7 +19,7 @@ DEMO = ROOT / "web/src/lib/api/demo-data.json"
 BRIEFS = ROOT / "web/src/lib/brief/sample-briefs.json"
 CASES = ROOT / "web/e2e/sample-cases.json"
 # The demo cases do not say their country; the brief tool needs one and never prints it.
-DEMO_COUNTRY = "AE"
+DEMO_COUNTRY = "SA"
 STATUS = {"new": "new", "in_review": "in_progress"}
 
 

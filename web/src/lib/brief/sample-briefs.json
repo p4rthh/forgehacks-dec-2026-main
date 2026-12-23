@@ -15,10 +15,10 @@
     },
     "lines": {
      "en": [
-      "Terms that differ between the promise and the contract: 5. Warning signs to look into: 4. Terms that could not be verified: 3."
+      "Terms that differ between the promise and the contract: 3. Warning signs to look into: 2. Terms that could not be verified: 0."
      ],
      "hi": [
-      "वादे और अनुबंध के बीच अलग शर्तें: 5। जाँचने लायक चेतावनी संकेत: 4। जिन शर्तों की पुष्टि नहीं हो सकी: 3।"
+      "वादे और अनुबंध के बीच अलग शर्तें: 3। जाँचने लायक चेतावनी संकेत: 2। जिन शर्तों की पुष्टि नहीं हो सकी: 0।"
      ]
     }
    },
@@ -30,18 +30,14 @@
     },
     "lines": {
      "en": [
-      "Employer keeps the passport: saved as not stated in the promise and yes in the contract.",
-      "Basic pay: saved as 2000 AED per month in the promise and 1200 AED per month in the contract. This is worse for the worker than the promise.",
-      "Allowances: saved as 300 AED per month in the promise and 1100 AED per month in the contract. This is better for the worker than the promise.",
-      "Days off: saved as 1 day per week in the promise and as not stated in the contract.",
-      "Job title: saved as “air conditioning technician” in the promise and “cleaner” in the contract. It is not clear which is better for the worker."
+      "Who pays recruitment fees: saved as no one in the promise and the worker in the contract. This is worse for the worker than the promise.",
+      "Basic pay: saved as 2200 SAR per month in the promise and 1600 SAR per month in the contract. This is worse for the worker than the promise.",
+      "Allowances: saved as free housing in the promise and 600 SAR per month in the contract. It is not clear which is better for the worker."
      ],
      "hi": [
-      "नियोक्ता पासपोर्ट अपने पास रखता है: वादे में यह लिखा हुआ दर्ज नहीं है; अनुबंध में हाँ दर्ज है।",
-      "मूल वेतन: वादे में 2000 AED प्रति माह और अनुबंध में 1200 AED प्रति माह दर्ज है। यह कामगार के लिए वादे से बुरा है।",
-      "भत्ते: वादे में 300 AED प्रति माह और अनुबंध में 1100 AED प्रति माह दर्ज है। यह कामगार के लिए वादे से बेहतर है।",
-      "छुट्टी के दिन: वादे में 1 दिन प्रति सप्ताह दर्ज है; अनुबंध में यह लिखा हुआ दर्ज नहीं है।",
-      "काम का पद: वादे में “air conditioning technician” और अनुबंध में “cleaner” दर्ज है। कामगार के लिए कौन-सा बेहतर है, यह साफ़ नहीं है।"
+      "भर्ती शुल्क कौन देता है: वादे में कोई नहीं और अनुबंध में कामगार दर्ज है। यह कामगार के लिए वादे से बुरा है।",
+      "मूल वेतन: वादे में 2200 SAR प्रति माह और अनुबंध में 1600 SAR प्रति माह दर्ज है। यह कामगार के लिए वादे से बुरा है।",
+      "भत्ते: वादे में मुफ़्त आवास और अनुबंध में 600 SAR प्रति माह दर्ज है। कामगार के लिए कौन-सा बेहतर है, यह साफ़ नहीं है।"
      ]
     }
    },
@@ -53,35 +49,12 @@
     },
     "lines": {
      "en": [
-      "Warning sign to look into, not proof: keeping identity documents, about “Employer keeps the passport”. Source: ILO indicators of forced labour, 2025 revised edition, section 3.7 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=10) says: “at any time, without needing prior approval”",
       "Warning sign to look into, not proof: debt bondage, about “Who pays recruitment fees”. Source: ILO indicators of forced labour, 2025 revised edition, section 3.9 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=12) says: “No recruitment fees or related costs”",
-      "Warning sign to look into, not proof: deception, about “Basic pay”. Source: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) says: “False promises may concern not only wages and working conditions”",
-      "Warning sign to look into, not proof: deception, about “Job title”. Source: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) says: “False promises may concern not only wages and working conditions”"
+      "Warning sign to look into, not proof: deception, about “Basic pay”. Source: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) says: “False promises may concern not only wages and working conditions”"
      ],
      "hi": [
-      "जाँचने लायक चेतावनी संकेत, सबूत नहीं: पहचान के दस्तावेज़ रख लेना, “नियोक्ता पासपोर्ट अपने पास रखता है” के बारे में। स्रोत: ILO indicators of forced labour, 2025 revised edition, section 3.7 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=10) में लिखा है: “at any time, without needing prior approval”",
       "जाँचने लायक चेतावनी संकेत, सबूत नहीं: कर्ज़ में बाँधना, “भर्ती शुल्क कौन देता है” के बारे में। स्रोत: ILO indicators of forced labour, 2025 revised edition, section 3.9 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=12) में लिखा है: “No recruitment fees or related costs”",
-      "जाँचने लायक चेतावनी संकेत, सबूत नहीं: धोखे में रखना, “मूल वेतन” के बारे में। स्रोत: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) में लिखा है: “False promises may concern not only wages and working conditions”",
-      "जाँचने लायक चेतावनी संकेत, सबूत नहीं: धोखे में रखना, “काम का पद” के बारे में। स्रोत: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) में लिखा है: “False promises may concern not only wages and working conditions”"
-     ]
-    }
-   },
-   {
-    "id": "open_questions",
-    "title": {
-     "en": "Questions for the worker",
-     "hi": "कामगार से पूछने के सवाल"
-    },
-    "lines": {
-     "en": [
-      "“Who pays recruitment fees” could not be verified. Can you send a clearer photo or copy of both documents?",
-      "“Working hours” could not be verified. Can you send a clearer photo or copy of both documents?",
-      "“Contract length” could not be verified. Can you send a clearer photo or copy of both documents?"
-     ],
-     "hi": [
-      "“भर्ती शुल्क कौन देता है” की पुष्टि नहीं हो सकी। क्या आप दोनों दस्तावेज़ों की साफ़ फ़ोटो या कॉपी भेज सकते हैं?",
-      "“काम के घंटे” की पुष्टि नहीं हो सकी। क्या आप दोनों दस्तावेज़ों की साफ़ फ़ोटो या कॉपी भेज सकते हैं?",
-      "“अनुबंध की अवधि” की पुष्टि नहीं हो सकी। क्या आप दोनों दस्तावेज़ों की साफ़ फ़ोटो या कॉपी भेज सकते हैं?"
+      "जाँचने लायक चेतावनी संकेत, सबूत नहीं: धोखे में रखना, “मूल वेतन” के बारे में। स्रोत: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) में लिखा है: “False promises may concern not only wages and working conditions”"
      ]
     }
    },
@@ -120,10 +93,10 @@
     },
     "lines": {
      "en": [
-      "Terms that differ between the promise and the contract: 2. Warning signs to look into: 2. Terms that could not be verified: 1."
+      "Terms that differ between the promise and the contract: 2. Warning signs to look into: 2. Terms that could not be verified: 2."
      ],
      "hi": [
-      "वादे और अनुबंध के बीच अलग शर्तें: 2। जाँचने लायक चेतावनी संकेत: 2। जिन शर्तों की पुष्टि नहीं हो सकी: 1।"
+      "वादे और अनुबंध के बीच अलग शर्तें: 2। जाँचने लायक चेतावनी संकेत: 2। जिन शर्तों की पुष्टि नहीं हो सकी: 2।"
      ]
     }
    },
@@ -169,10 +142,12 @@
     },
     "lines": {
      "en": [
-      "“Working hours” could not be verified. Can you send a clearer photo or copy of both documents?"
+      "“Working hours” could not be verified. Can you send a clearer photo or copy of both documents?",
+      "“Probation period” could not be verified. Can you send a clearer photo or copy of both documents?"
      ],
      "hi": [
-      "“काम के घंटे” की पुष्टि नहीं हो सकी। क्या आप दोनों दस्तावेज़ों की साफ़ फ़ोटो या कॉपी भेज सकते हैं?"
+      "“काम के घंटे” की पुष्टि नहीं हो सकी। क्या आप दोनों दस्तावेज़ों की साफ़ फ़ोटो या कॉपी भेज सकते हैं?",
+      "“परिवीक्षा (ट्रायल) अवधि” की पुष्टि नहीं हो सकी। क्या आप दोनों दस्तावेज़ों की साफ़ फ़ोटो या कॉपी भेज सकते हैं?"
      ]
     }
    },
