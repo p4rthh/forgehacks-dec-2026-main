@@ -96,7 +96,7 @@ export interface RecruiterDetails {
 }
 
 /** Support group only. */
-export interface SharedCase extends SavedCase {
+export interface SharedCase extends SavedCaseDetail {
   sharedAt: string;
   recruiter: RecruiterDetails;
 }

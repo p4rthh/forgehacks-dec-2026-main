@@ -1,0 +1,83 @@
+/* The biggest change of a case. `row` is for the staff list, `card` for a worker's folder, `page` for the top of a case. */
+.line {
+  --line-term: 1rem;
+  --line-value: 2rem;
+
+  min-width: 0;
+}
+
+.line[data-size="row"] {
+  --line-term: 0.9375rem;
+  --line-value: 1.375rem;
+}
+
+.line[data-size="page"] {
+  --line-term: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  --line-value: clamp(2.5rem, 1.7rem + 3.4vw, 4.75rem);
+}
+
+.term.term {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--line-term);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2em 0.35em;
+  margin-top: 0.15em;
+  font-family: var(--font-title);
+  font-size: var(--line-value);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.before {
+  color: var(--color-muted);
+}
+
+.arrow {
+  display: inline-grid;
+}
+
+.arrow svg {
+  width: 0.8em;
+  height: 0.8em;
+}
+
+.after {
+  padding: 0.12em 0.3em 0.02em;
+  border-radius: 0.16em;
+  background: var(--amber);
+  color: var(--ink);
+}
+
+.plain.plain {
+  display: block;
+  font-family: var(--font-title);
+  font-size: var(--line-value);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.caution {
+  margin-top: 0.4rem;
+  color: var(--color-muted);
+  line-height: 1.4;
+}
+
+.line[data-size="row"] .caution {
+  margin-top: 0.1rem;
+  font-size: var(--text-small);
+}
+
+@media (forced-colors: active) {
+  .after {
+    border: 2px solid currentColor;
+  }
+}

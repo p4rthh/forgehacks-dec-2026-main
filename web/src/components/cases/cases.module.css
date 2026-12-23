@@ -1,0 +1,386 @@
+/* My cases (blue, white folders) and Shared cases (a list for staff).
+   Colours and spacing come from src/app/tokens.css; what only these two screens use is named here. */
+.folders,
+.emptyPicture {
+  --folder-radius: 0.875rem;
+  --folder-tab: 2.25rem;
+  --folder-height: 13rem;
+}
+
+.list {
+  --list-columns: minmax(20rem, 2.4fr) minmax(7rem, 0.7fr) minmax(8rem, 0.8fr) minmax(8rem, 0.8fr) minmax(9rem, 0.8fr);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  margin-bottom: var(--space-5);
+}
+
+.head h1 + p {
+  margin-top: var(--space-3);
+}
+
+/* Folders */
+
+.folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: calc(var(--folder-tab) + var(--space-4)) var(--space-5);
+  margin-top: calc(var(--folder-tab) + var(--space-5));
+}
+
+.folders li {
+  display: grid;
+  animation: arrive 320ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+.folder {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: var(--folder-height);
+  padding: var(--space-5);
+  border-radius: 0 var(--folder-radius) var(--folder-radius) var(--folder-radius);
+  background: var(--white);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: transform var(--quick) var(--ease-out);
+}
+
+.tab,
+.ghost::before,
+.emptyFolder::before {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 1px);
+  height: var(--folder-tab);
+  padding: 0.5rem var(--space-5) 0;
+  border-radius: var(--folder-radius) var(--folder-radius) 0 0;
+  background: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.counts {
+  margin-top: var(--space-3);
+  color: var(--color-muted);
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-4);
+  font-weight: 600;
+}
+
+.mark svg {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.mark[data-shared] {
+  color: var(--cobalt);
+}
+
+.folder:active {
+  transform: scale(0.985);
+}
+
+/* Loading: the folders before their contents. */
+.ghost {
+  background: rgb(255 255 255 / 0.16);
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+
+.ghost::before,
+.emptyFolder::before {
+  content: "";
+  width: 8rem;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* One message in the middle: nothing saved, not logged in, something went wrong. */
+.middle {
+  display: grid;
+  align-items: center;
+}
+
+.message {
+  max-width: 38rem;
+}
+
+.message .lead,
+.message :global(.lead) {
+  margin-top: var(--space-4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.empty {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+  align-items: center;
+  gap: var(--space-7);
+}
+
+.emptyPicture {
+  position: relative;
+  padding-top: 9.5rem;
+}
+
+.emptyFox {
+  position: absolute;
+  top: 0;
+  right: 14%;
+  width: 11.5rem;
+  color: var(--amber);
+}
+
+.emptyFolder {
+  min-height: 11rem;
+}
+
+.emptyPicture[data-locked] {
+  padding-top: var(--folder-tab);
+}
+
+.emptyFolder svg {
+  width: 5rem;
+  height: 5rem;
+  margin: auto;
+  color: var(--cobalt);
+}
+
+/* The staff list */
+
+.list {
+  margin-top: var(--space-5);
+}
+
+.columns,
+.row {
+  display: grid;
+  grid-template-columns: var(--list-columns);
+  column-gap: var(--space-5);
+  padding-inline: var(--space-5);
+}
+
+.columns {
+  padding-block: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.list ul {
+  overflow: hidden;
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+.list li + li {
+  border-top: var(--border);
+}
+
+.row {
+  align-items: center;
+  padding-block: var(--space-4);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color var(--quick) ease;
+}
+
+.row:focus-visible {
+  outline-offset: -4px;
+}
+
+.caseName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+.status {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.status::before {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+  border: 2px solid var(--cobalt);
+  border-radius: 50%;
+}
+
+.status[data-status="in_progress"]::before {
+  background: linear-gradient(90deg, var(--cobalt) 50%, transparent 50%);
+}
+
+.status[data-status="closed"]::before {
+  background: var(--cobalt);
+}
+
+.more {
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+.warnings b {
+  font-family: var(--font-title);
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.warnings[data-none] {
+  color: var(--color-muted);
+}
+
+.match {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border: 2px solid var(--cobalt);
+  border-radius: 0.4rem;
+  color: var(--cobalt);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.matchNote {
+  max-width: 44rem;
+  margin-top: var(--space-4);
+  color: var(--color-muted);
+}
+
+.none {
+  margin-top: var(--space-5);
+  padding: var(--space-7) var(--space-5);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+.none p {
+  margin-top: var(--space-2);
+  color: var(--color-muted);
+}
+
+@media (min-width: 64.01rem) {
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* Narrower than a desktop: each case is a short block instead of a line of columns. */
+@media (max-width: 64rem) {
+  .columns {
+    display: none;
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .change {
+    flex: 1 0 100%;
+  }
+
+  .cell:empty {
+    display: none;
+  }
+
+  .warnings b {
+    font-size: 1.375rem;
+  }
+}
+
+@media (max-width: 48rem) {
+  .head :global(.button) {
+    width: 100%;
+  }
+
+  .folders {
+    --folder-height: 12.5rem;
+  }
+
+  .empty {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .emptyPicture {
+    order: -1;
+    width: min(100%, 17rem);
+    padding-top: 6.25rem;
+  }
+
+  .emptyFox {
+    width: 7.5rem;
+  }
+
+  .emptyFolder {
+    min-height: 6rem;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.folder:hover {
+    transform: translateY(-0.25rem);
+  }
+
+  a.folder:active {
+    transform: scale(0.985);
+  }
+
+  .row:hover {
+    background: var(--color-press);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folders li,
+  .ghost {
+    animation: none;
+  }
+
+  .folder,
+  a.folder:is(:hover, :active) {
+    transform: none;
+    transition: none;
+  }
+}

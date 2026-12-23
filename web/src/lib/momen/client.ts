@@ -83,11 +83,21 @@ function savedCase(row: CaseRow, sharedAt: string | null = row.share?.created_at
   };
 }
 
+type DetailRow = CaseRow & { facts?: FactRow[] };
+const DETAIL_FIELDS = `${CASE_FIELDS} facts { ${FACT_COLUMNS.join(" ")} }`;
+
+/** With the compared terms, so a list can say what changed without asking again for each case. */
+function savedDetail(row: DetailRow, sharedAt?: string): SavedCaseDetail {
+  // Without its terms a case would look like one with no changes.
+  if (!row.facts) throw new MomenError("failed");
+  return { ...savedCase(row, sharedAt), ...restoreComparison(row.facts) };
+}
+
 interface ShareRow {
   created_at: string;
   recruiter_name: string | null;
   recruiter_licence: string | null;
-  saved_case: (CaseRow & { facts?: Pick<FactRow, "fact" | "status">[] }) | null;
+  saved_case: DetailRow | null;
 }
 
 interface GraphqlError {
@@ -195,7 +205,7 @@ export function createMomenClient(options: { url: string; store?: SessionStore; 
       `query {
         case_share(order_by: { id: desc }) {
           created_at recruiter_name recruiter_licence
-          saved_case { ${CASE_FIELDS} facts { fact status } }
+          saved_case { ${DETAIL_FIELDS} }
         }
       }`,
     );
@@ -244,31 +254,31 @@ export function createMomenClient(options: { url: string; store?: SessionStore; 
       return id;
     },
 
-    async listMine(): Promise<SavedCase[]> {
+    async listMine(): Promise<SavedCaseDetail[]> {
       // The filter matters for a support member, who can also see shared cases of others.
-      const data = await run<{ saved_case: CaseRow[] }>(
+      const data = await run<{ saved_case: DetailRow[] }>(
         `query ($me: bigint!) {
           saved_case(where: { owner_account_id: { _eq: $me } }, order_by: { id: desc }) {
-            ${CASE_FIELDS} share { created_at }
+            ${DETAIL_FIELDS} share { created_at }
           }
         }`,
         { me: signedIn().accountId },
       );
-      return data.saved_case.map((row) => savedCase(row));
+      return data.saved_case.map((row) => savedDetail(row));
     },
 
     /** Null when there is no such case or it is not yours to see; the two look the same. */
     async getCase(id: number): Promise<SavedCaseDetail | null> {
-      const data = await run<{ saved_case: (CaseRow & { facts: FactRow[] })[] }>(
+      const data = await run<{ saved_case: DetailRow[] }>(
         `query ($id: bigint!) {
           saved_case(where: { id: { _eq: $id } }) {
-            ${CASE_FIELDS} share { created_at } facts { ${FACT_COLUMNS.join(" ")} }
+            ${DETAIL_FIELDS} share { created_at }
           }
         }`,
         { id },
       );
       const row = data.saved_case[0];
-      return row ? { ...savedCase(row), ...restoreComparison(row.facts) } : null;
+      return row ? savedDetail(row) : null;
     },
 
     /**
@@ -311,7 +321,7 @@ export function createMomenClient(options: { url: string; store?: SessionStore; 
         row.saved_case
           ? [
               {
-                ...savedCase(row.saved_case, row.created_at),
+                ...savedDetail(row.saved_case, row.created_at),
                 sharedAt: row.created_at,
                 recruiter: { name: row.recruiter_name ?? "", licence: row.recruiter_licence ?? "" },
               },

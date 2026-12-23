@@ -1,44 +1,21 @@
 "use client";
 
-import Link from "next/link";
-import { Screen } from "@/components/screen";
-import { InventedBanner } from "@/components/invented-banner";
-import { useLanguage } from "@/components/language";
-import { useLoad } from "@/components/use-load";
-import { api } from "@/lib/api/client";
+import { loadMine, loadShared } from "@/components/cases/model";
+import { MyCases } from "@/components/cases/my-cases";
+import { SharedCases } from "@/components/cases/shared-cases";
+import { Waiting } from "@/components/cases/states";
+import { useRequest } from "@/components/cases/use-request";
+import { momen } from "@/lib/momen";
 
+/** A worker sees their own saved checks, a support group member every shared case. */
 export default function CasesPage() {
-  const { t } = useLanguage();
-  const cases = useLoad("cases", () => api.listCases());
+  const { request, retry } = useRequest("cases", async () => {
+    // Without accounts there is nothing saved: the invented cases show what a support group sees.
+    const support = !momen || momen.session()?.isSupport === true;
+    return support ? { support, cases: await loadShared() } : { support, cases: await loadMine() };
+  });
 
-  if (cases.state === "loading") return <Screen><p className="muted">{t.loading}</p></Screen>;
-  if (cases.state === "error") return <Screen><p className="error">{t.loadError}</p></Screen>;
-
-  return (
-    <Screen narrow>
-    <div className="stack">
-      {cases.data.some((c) => c.invented) && <InventedBanner />}
-      <h1>{t.cases.title}</h1>
-      <p className="muted">{t.cases.intro}</p>
-      {cases.data.length === 0 && <p>{t.cases.empty}</p>}
-      <ul className="stack">
-        {cases.data.map((c) => (
-          <li key={c.id}>
-            <Link className="card case-link" href={`/cases/${c.id}`}>
-              <strong>
-                {c.id} · {c.workerName}
-              </strong>
-              <span>
-                {t.cases.status[c.status]} · {t.cases.opened} {c.openedOn}
-              </span>
-              <span>
-                {t.cases.changes(c.changedCount)} · {t.cases.warnings(c.warningCount)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-    </Screen>
-  );
+  if (request.state !== "ready") return <Waiting request={request} retry={retry} path="/cases" />;
+  const { data } = request;
+  return data.support ? <SharedCases cases={data.cases} /> : <MyCases cases={data.cases} />;
 }

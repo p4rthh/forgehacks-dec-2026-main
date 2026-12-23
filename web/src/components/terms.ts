@@ -62,6 +62,18 @@ export function sortedTerms(result: Pick<CheckResult, "facts" | "recruiter_facts
     .sort((a, b) => rank(a) - rank(b));
 }
 
+/** A promise the contract leaves out matters more than a change for the better. */
+const LEADING_KINDS: RowKind[] = ["worse", "undetermined", "omitted", "better"];
+
+/**
+ * The one term a result leads with. The result page and the case screens both use this, so the headline stays the
+ * same after saving. Undefined when no term differs.
+ */
+export function leadingTerm(result: Pick<CheckResult, "facts" | "recruiter_facts">, stored = false): Term | undefined {
+  const terms = sortedTerms(result, stored);
+  return LEADING_KINDS.map((wanted) => terms.find(({ kind }) => kind === wanted)).find((term) => term !== undefined);
+}
+
 /** "65,000 INR", or that it cannot be verified. Empty when there is no amount to show. */
 export function feeText(t: Copy, payer: Fact, fee: FeeAmount | undefined): string {
   if (!hasAmount(payer, fee)) return "";
