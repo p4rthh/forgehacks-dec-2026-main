@@ -123,6 +123,8 @@ export type BeamShape = {
   /** 1 when the light crosses other text on its way (fox below the words), 0 when it does not. */
   clear: number;
   time: number;
+  /** The line lies flat and moves down; its glow trails above it. */
+  flat?: boolean;
 };
 
 /** The light from both eyes to the page, and the line it draws there. */
@@ -138,7 +140,7 @@ export class Beam {
     this.group.visible = false;
   }
 
-  set({ eyes, a, b, barA, barB, power, clear, time }: BeamShape) {
+  set({ eyes, a, b, barA, barB, power, clear, time, flat }: BeamShape) {
     this.group.visible = power > 0.004;
     this.side.copy(a).sub(b).normalize().multiplyScalar(ROOT);
     this.fans.forEach((fan, i) => {
@@ -148,15 +150,24 @@ export class Beam {
       uniforms.uTime.value = time;
       uniforms.uClear.value = clear;
     });
+    this.bar.mesh.material.uniforms.uPower.value = power;
+    const [topLeft, topRight, lowLeft, lowRight] = this.p;
+    if (flat) {
+      const depth = barA.distanceTo(barB) * 0.2;
+      topLeft.copy(barA).setY(barA.y + depth * 0.93);
+      topRight.copy(barA).setY(barA.y - depth * 0.07);
+      lowLeft.copy(barB).setY(barB.y + depth * 0.93);
+      lowRight.copy(barB).setY(barB.y - depth * 0.07);
+      this.bar.set(topLeft, topRight, lowLeft, lowRight);
+      return;
+    }
     // The bar trails its glow over what it has just read, to the left.
     const width = barA.distanceTo(barB) * 0.62;
-    const [topLeft, topRight, lowLeft, lowRight] = this.p;
     topLeft.copy(barA).setX(barA.x - width * 0.93);
     topRight.copy(barA).setX(barA.x + width * 0.07);
     lowLeft.copy(barB).setX(barB.x - width * 0.93);
     lowRight.copy(barB).setX(barB.x + width * 0.07);
     this.bar.set(topLeft, topRight, lowLeft, lowRight);
-    this.bar.mesh.material.uniforms.uPower.value = power;
   }
 
   /** `hot` 1 makes it a laser. */

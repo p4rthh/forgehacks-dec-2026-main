@@ -8,7 +8,6 @@ import { mix, smooth, track, turning } from "./ease";
 import { Flight, RADIUS } from "./flight";
 import { HELD } from "./handset";
 import { Reach } from "./limb";
-import type { acting } from "./acting";
 
 const TURN = Math.PI * 2;
 /** Whole turns in the roll. */
@@ -28,11 +27,13 @@ const PACE = {
   // In front of the big phone.
   grip: [4.4, 0.72], tapL: [11, 0.7], tapR: [9, 0.6], pull: [8, 0.9], browL: [3.6, 0.6], browR: [3.6, 0.6], smile: [2.6, 0.8], lids: [6, 0.9],
   eyes: [5, 1], reads: [5, 1], eyeX: [9, 1], eyeY: [9, 1],
+  // A paw at the brim of its hat.
+  salute: [3, 0.85],
 } as const;
 type Channel = keyof typeof PACE;
 type Targets = Record<Channel, number>;
 /** What only the film asks for. */
-const NOTHING = { grip: 0, tapL: 0, tapR: 0, pull: 0, browL: 0, browR: 0, smile: 0, lids: 0, eyes: 0, reads: 0, eyeX: 0, eyeY: 0 };
+const NOTHING = { grip: 0, tapL: 0, tapR: 0, pull: 0, browL: 0, browR: 0, smile: 0, lids: 0, eyes: 0, reads: 0, eyeX: 0, eyeY: 0, salute: 0 };
 
 /** Standing, the hips swing in under the chest: this far, in radians, and this high off the floor. */
 const UPRIGHT = { pitch: -0.62, bend: 0.46, lift: 1.66 };
@@ -128,11 +129,12 @@ function targets(t: number, r: number): Targets {
   return roll;
 }
 
-type Act = ReturnType<typeof acting>;
-/** The same, and on top of it what the film asks for. */
+/** What a scene adds to how the fox stands. */
+export type Act = Partial<Record<Channel, number>>;
+/** The same, and on top of it what the scene asks for. */
 function aims(t: number, r: number, act: Act | null) {
   const to = targets(t, r);
-  for (const key in act) to[key as keyof Act] += act[key as keyof Act];
+  for (const key in act) to[key as Channel] += act[key as Channel] ?? 0;
   return to;
 }
 
@@ -151,6 +153,8 @@ const EYES = { x: -0.19, y: -0.135, wide: 0.035, high: 0.025 };
 const ANKLE = 0.255 * HIND.foot;
 const POLE_DOWN = new Vector3(0.35, -0.8, -0.5), POLE_BACK = new Vector3(0.25, -0.1, -1);
 const POLE_FRONT = new Vector3(0.12, 0.2, 1);
+/** Where the wrist goes to take the hat by its brim, from the middle of the hat. */
+const AT_BRIM = [-1.14, -0.3, 0.5] as const;
 
 /** An arm runs out this much further to reach the hat, as its pistons let it, and the paw closes this far inside the brim. */
 const REACH = 1.75, FOLLOWS = 1.65, GRIP = 0.17, CLEAR_OF_HEAD = 1.3;
@@ -339,7 +343,7 @@ export class Stunt {
       this.hold.copy(this.flat);
       if (hand > 0) this.gesture(side, hand);
       // Standing, the front legs are arms: their pistons run out to a longer reach.
-      leg.shoulder.scale.setScalar(1 + (LONGER - 1) * Math.min(1, hand) * w);
+      leg.shoulder.scale.setScalar(1 + (LONGER - 1) * Math.min(1, hand) * w + (side < 0 ? 0.5 * Math.max(0, v("salute")) * w : 0));
       this.hatArm(side, leg, t);
       reach.solve(leg, this.p, this.pole, this.hold);
       reach.apply(leg, w);
@@ -393,6 +397,16 @@ export class Stunt {
       p.lerp(AT_SIDE, hand);
       pole.lerp(this.a.set(0.7, -0.3, -0.8), on);
       this.face(dir.set(-0.1, -0.75, 0.6).normalize(), on);
+    }
+    const salute = side < 0 ? Math.min(1, Math.max(0, this.s.salute.value)) * on : 0;
+    if (salute > 0.001) {
+      // To the brim, wherever the head has taken it, and it comes up in front of the shoulder.
+      this.rig.hat.updateWorldMatrix(true, false);
+      this.rig.hat.localToWorld(this.b.set(...AT_BRIM)).applyMatrix4(this.seen);
+      p.lerp(this.b, salute);
+      p.z += 0.5 * Math.sin(Math.PI * salute);
+      pole.lerp(this.a.set(-1, -0.6, 0.1), salute);
+      this.face(dir.set(0.3, 0.95, 0.1).normalize(), salute);
     }
     const grip = this.s.grip.value * on, tap = (side < 0 ? this.s.tapL : this.s.tapR).value;
     if (Math.abs(grip) < 0.001) return;
