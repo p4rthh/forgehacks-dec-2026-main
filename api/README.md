@@ -140,6 +140,14 @@ python -m api.live_smoke --live --gemini-off --pairs 1
 
 Pair 3's contract is a glare photo that the service must send back (`needs_retake`), so no model reads that pair. The second command proves the backup pair: it turns the backup on for that run and answers every Gemini call with a 503 without sending it. `--port 8766` uses a service that is already running instead, without the model and credit lines.
 
+## Whole-product test
+
+`python -m api.product_test` fakes a busy model (429, 503), a timeout, a cut-off reply and Kariaa down: nothing is sent and no key is needed.
+Add `--live` to also try every address on the real services with invented data, the agent off and on; it needs both keys and spends credits.
+It stops by itself at 3 Adaption credits (estimated) or 120 outside calls, both set in [`product_test.py`](product_test.py).
+The report starts with any value shown with confidence that is wrong, then PASS, SLOW or FAIL for each step, and holds no document text.
+It ends with the steps to try saved cases by hand. Exit code 1 means a step failed or did not run.
+
 ## Hosting
 
 `Dockerfile` (repository root) builds the service with pinned versions and runs it as a non-root user. CI builds it, starts it in fixture mode, calls `/healthz` and sends one sample check.
