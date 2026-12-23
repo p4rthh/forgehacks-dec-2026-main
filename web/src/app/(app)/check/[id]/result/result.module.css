@@ -141,9 +141,15 @@
   padding-block: clamp(2.5rem, 5vw, 4.5rem);
 }
 
-.parts {
-  display: grid;
-  gap: clamp(3rem, 5vw, 4.5rem);
+/* Between two pale bands, so that each reads as its own part. */
+.keepBand {
+  --color-border: color-mix(in srgb, var(--cobalt) 30%, var(--sky));
+  background: var(--sky);
+}
+
+/* Very dark blue, then the dark grey footer: the line keeps them apart. */
+.last {
+  border-bottom: 2px solid rgb(224 234 255 / 0.36);
 }
 
 .help {
@@ -290,7 +296,7 @@
 }
 
 .startOver {
-  justify-self: start;
+  margin-top: var(--space-6);
 }
 
 @media (max-width: 48rem) {

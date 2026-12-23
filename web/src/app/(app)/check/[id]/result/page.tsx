@@ -16,7 +16,7 @@ import { KeepResult } from "./keep-result";
 import styles from "./result.module.css";
 import { SimilarJobs } from "./similar-jobs";
 
-/** Five bands, the most important first: the biggest change, every term, what to do, keeping it, similar jobs. */
+/** Five bands: the biggest change, every term, keeping the result, similar jobs, what to do next. */
 export default function ResultPage() {
   const { t } = useLanguage();
   const router = useRouter();
@@ -45,25 +45,23 @@ export default function ResultPage() {
         <BiggestChange result={data} />
       </Screen>
       <Screen className={styles.band}>
-        <div className={styles.parts}>
-          <section>
-            <h2>{t.result.everyTerm}</h2>
-            <p className={styles.help}>{t.result.everyTermHelp}</p>
-            <Comparison result={data} />
-          </section>
-        </div>
+        <h2>{t.result.everyTerm}</h2>
+        <p className={styles.help}>{t.result.everyTermHelp}</p>
+        <Comparison result={data} />
       </Screen>
-      <Screen ground="night" className={styles.band}>
+      <Screen className={`${styles.band} ${styles.keepBand}`}>
+        <KeepResult result={data} path={`/check/${id}/result`} />
+      </Screen>
+      {serviceConnected && (
+        <Screen className={styles.band}>
+          <SimilarJobs result={data} />
+        </Screen>
+      )}
+      <Screen ground="night" className={`${styles.band} ${styles.last}`}>
         <NextSteps />
-      </Screen>
-      <Screen className={styles.band}>
-        <div className={styles.parts}>
-          <KeepResult result={data} path={`/check/${id}/result`} />
-          {serviceConnected && <SimilarJobs result={data} />}
-          <Link className={`button ${styles.startOver}`} href="/check" onClick={clearDraft}>
-            {t.result.startOver}
-          </Link>
-        </div>
+        <Link className={`button ${styles.startOver}`} href="/check" onClick={clearDraft}>
+          {t.result.startOver}
+        </Link>
       </Screen>
     </>
   );

@@ -1,14 +1,14 @@
 {
   "example": {
-    "workerName": "Example Worker",
+    "workerName": "Arjun Kumar",
     "documents": {
       "promise": {
         "language": "en",
-        "text": "Basic pay: AED 2,000 per month.\nFood allowance: AED 300 per month.\nTotal package: USD 626 per month.\nDuty: 8 hours a day.\nFriday is the weekly day off.\nJob: AC Technician.\nContract: 2 years.\nAgent fee: company pays everything.\nNo deductions from salary."
+        "text": "Hello! Urgent opening in Riyadh, Saudi Arabia. [INVENTED DEMO DATA]\nRole: AC Technician\nBasic salary: 2200 SAR/month\nAllowances: Free housing included\nDuty: 8 hours/day\nWeekly rest: 1 day off per week\nContract length: 24 months\nProbation period: 90 days\nFree visa — no fees for the worker\nWorker keeps passport\nDeductions are not permitted\nRecruiting agency: INVENTED Sunrise Gulf Manpower"
       },
       "contract": {
         "language": "ar",
-        "text": "الراتب الأساسي: ١٢٠٠ درهم شهريًا.\nبدل السكن والطعام: ١١٠٠ درهم شهريًا.\nإجمالي الأجر: ٢٣٠٠ درهم شهريًا.\nالمهنة: عامل نظافة.\nمدة العقد: سنتان.\nيتحمل العامل تكاليف الاستقدام.\nيحتفظ صاحب العمل بجواز سفر العامل.\nلا يجوز الخصم من الأجر."
+        "text": "الوظيفة: فني تكييف / Job title: Air Conditioning Technician\nالراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً / Basic salary: 1600 SAR/month\nبدل السكن: ٦٠٠ ريال سعودي شهرياً / Housing allowance: 600 SAR/month\nإجمالي الأجر الشهري: ٢٢٠٠ ريال سعودي شهرياً / Total monthly pay: 2200 SAR/month\nساعات العمل اليومية: ٨ ساعات يومياً / Daily hours: 8 hours/day\nالراحة الأسبوعية: ١ يوم إجازة أسبوعياً / Weekly rest: 1 day off per week\nمدة العقد: ٢٤ شهراً / Contract length: 24 months\nفترة التجربة: ٩٠ يوماً / Probation period: 90 days\nرسوم الاستقدام: يتحمل الطرف الثاني (العامل) رسوم الاستقدام / Second Party (Worker) pays recruitment fees\nمبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000\nجواز السفر: يحتفظ العامل بجواز سفره ولا يجوز حجزه / Worker keeps passport; employer does not keep passport\nالخصومات: لا يجوز خصم أي مبالغ من أجر العامل / Deductions are not permitted\nمكتب التوظيف: INVENTED Sunrise Gulf Manpower / Recruiting agent: INVENTED Sunrise Gulf Manpower\nرقم الترخيص: B-0999/DEL/DEMO/2026 / Agent licence: B-0999/DEL/DEMO/2026"
       }
     }
   },
@@ -18,11 +18,11 @@
     "documents": {
       "promise": {
         "language": "en",
-        "text": "Basic pay: AED 2,000 per month.\nFood allowance: AED 300 per month.\nTotal package: USD 626 per month.\nDuty: 8 hours a day.\nFriday is the weekly day off.\nJob: AC Technician.\nContract: 2 years.\nAgent fee: company pays everything.\nNo deductions from salary."
+        "text": "Hello! Urgent opening in Riyadh, Saudi Arabia. [INVENTED DEMO DATA]\nRole: AC Technician\nBasic salary: 2200 SAR/month\nAllowances: Free housing included\nDuty: 8 hours/day\nWeekly rest: 1 day off per week\nContract length: 24 months\nProbation period: 90 days\nFree visa — no fees for the worker\nWorker keeps passport\nDeductions are not permitted\nRecruiting agency: INVENTED Sunrise Gulf Manpower"
       },
       "contract": {
         "language": "ar",
-        "text": "الراتب الأساسي: ١٢٠٠ درهم شهريًا.\nبدل السكن والطعام: ١١٠٠ درهم شهريًا.\nإجمالي الأجر: ٢٣٠٠ درهم شهريًا.\nالمهنة: عامل نظافة.\nمدة العقد: سنتان.\nيتحمل العامل تكاليف الاستقدام.\nيحتفظ صاحب العمل بجواز سفر العامل.\nلا يجوز الخصم من الأجر."
+        "text": "الوظيفة: فني تكييف / Job title: Air Conditioning Technician\nالراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً / Basic salary: 1600 SAR/month\nبدل السكن: ٦٠٠ ريال سعودي شهرياً / Housing allowance: 600 SAR/month\nإجمالي الأجر الشهري: ٢٢٠٠ ريال سعودي شهرياً / Total monthly pay: 2200 SAR/month\nساعات العمل اليومية: ٨ ساعات يومياً / Daily hours: 8 hours/day\nالراحة الأسبوعية: ١ يوم إجازة أسبوعياً / Weekly rest: 1 day off per week\nمدة العقد: ٢٤ شهراً / Contract length: 24 months\nفترة التجربة: ٩٠ يوماً / Probation period: 90 days\nرسوم الاستقدام: يتحمل الطرف الثاني (العامل) رسوم الاستقدام / Second Party (Worker) pays recruitment fees\nمبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000\nجواز السفر: يحتفظ العامل بجواز سفره ولا يجوز حجزه / Worker keeps passport; employer does not keep passport\nالخصومات: لا يجوز خصم أي مبالغ من أجر العامل / Deductions are not permitted\nمكتب التوظيف: INVENTED Sunrise Gulf Manpower / Recruiting agent: INVENTED Sunrise Gulf Manpower\nرقم الترخيص: B-0999/DEL/DEMO/2026 / Agent licence: B-0999/DEL/DEMO/2026"
       }
     },
     "facts": [
@@ -32,22 +32,22 @@
         "promise": {
           "fact": "basic_pay",
           "status": "read",
-          "value": 2000,
-          "unit": "AED/month",
-          "source_text": "Basic pay: AED 2,000 per month.",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "Basic salary: 2200 SAR/month",
           "page": 1,
-          "reading_a": 2000,
-          "reading_b": 2000
+          "reading_a": 2200,
+          "reading_b": 2200
         },
         "contract": {
           "fact": "basic_pay",
           "status": "read",
-          "value": 1200,
-          "unit": "AED/month",
-          "source_text": "الراتب الأساسي: ١٢٠٠ درهم شهريًا.",
+          "value": 1600,
+          "unit": "SAR/month",
+          "source_text": "الراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً / Basic salary: 1600 SAR/month",
           "page": 1,
-          "reading_a": 1200,
-          "reading_b": 1200
+          "reading_a": 1600,
+          "reading_b": 1600
         },
         "change_direction": "worse"
       },
@@ -57,24 +57,24 @@
         "promise": {
           "fact": "allowances",
           "status": "read",
-          "value": 300,
-          "unit": "AED/month",
-          "source_text": "Food allowance: AED 300 per month.",
+          "value": "free housing",
+          "unit": null,
+          "source_text": "Allowances: Free housing included",
           "page": 1,
-          "reading_a": 300,
-          "reading_b": 300
+          "reading_a": "free housing",
+          "reading_b": "free housing"
         },
         "contract": {
           "fact": "allowances",
           "status": "read",
-          "value": 1100,
-          "unit": "AED/month",
-          "source_text": "بدل السكن والطعام: ١١٠٠ درهم شهريًا.",
+          "value": 600,
+          "unit": "SAR/month",
+          "source_text": "بدل السكن: ٦٠٠ ريال سعودي شهرياً / Housing allowance: 600 SAR/month",
           "page": 1,
-          "reading_a": 1100,
-          "reading_b": 1100
+          "reading_a": 600,
+          "reading_b": 600
         },
-        "change_direction": "better"
+        "change_direction": "undetermined"
       },
       {
         "fact": "total_pay",
@@ -82,86 +82,82 @@
         "promise": {
           "fact": "total_pay",
           "status": "read",
-          "value": 626,
-          "unit": "USD/month",
-          "source_text": "Total package: USD 626 per month.",
+          "value": 2200.0,
+          "unit": "SAR/month",
+          "source_text": "Basic salary: 2200 SAR/month\nAllowances: Free housing included",
           "page": 1,
-          "reading_a": 626,
-          "reading_b": 626
+          "reading_a": null,
+          "reading_b": null,
+          "worked_out": true
         },
         "contract": {
           "fact": "total_pay",
           "status": "read",
-          "value": 2300,
-          "unit": "AED/month",
-          "source_text": "إجمالي الأجر: ٢٣٠٠ درهم شهريًا.",
+          "value": 2200,
+          "unit": "SAR/month",
+          "source_text": "إجمالي الأجر الشهري: ٢٢٠٠ ريال سعودي شهرياً / Total monthly pay: 2200 SAR/month",
           "page": 1,
-          "reading_a": 2300,
-          "reading_b": 2300
-        },
-        "currency_rounding": {
-          "rate_date": "2026-09-30",
-          "allowance_percent": 0.5,
-          "change_percent": 0.03053105774023202
+          "reading_a": 2200,
+          "reading_b": 2200
         }
       },
       {
         "fact": "daily_hours",
-        "status": "cannot_verify",
+        "status": "same",
         "promise": {
           "fact": "daily_hours",
           "status": "read",
           "value": 8,
           "unit": "hours/day",
-          "source_text": "Duty: 8 hours a day.",
+          "source_text": "Duty: 8 hours/day",
           "page": 1,
           "reading_a": 8,
           "reading_b": 8
         },
         "contract": {
           "fact": "daily_hours",
-          "status": "cannot_verify",
-          "value": null,
-          "unit": null,
-          "source_text": null,
-          "page": null,
-          "reading_a": null,
-          "reading_b": null
+          "status": "read",
+          "value": 8,
+          "unit": "hours/day",
+          "source_text": "ساعات العمل اليومية: ٨ ساعات يومياً / Daily hours: 8 hours/day",
+          "page": 1,
+          "reading_a": 8,
+          "reading_b": 8
         }
       },
       {
         "fact": "days_off",
-        "status": "missing",
+        "status": "same",
         "promise": {
           "fact": "days_off",
           "status": "read",
           "value": 1,
           "unit": "days/week",
-          "source_text": "Friday is the weekly day off.",
+          "source_text": "Weekly rest: 1 day off per week",
           "page": 1,
           "reading_a": 1,
           "reading_b": 1
         },
         "contract": {
           "fact": "days_off",
-          "status": "not_stated",
-          "value": null,
-          "unit": null,
-          "source_text": null,
-          "page": null,
-          "reading_a": null,
-          "reading_b": null
+          "status": "read",
+          "value": 1,
+          "unit": "days/week",
+          "source_text": "الراحة الأسبوعية: ١ يوم إجازة أسبوعياً / Weekly rest: 1 day off per week",
+          "page": 1,
+          "reading_a": 1,
+          "reading_b": 1
         }
       },
       {
         "fact": "job_title",
-        "status": "changed",
+        "status": "same",
         "promise": {
           "fact": "job_title",
           "status": "read",
           "value": "AC Technician",
           "unit": null,
-          "source_text": "Job: AC Technician.",
+          "source_text": "Role: AC Technician",
           "page": 1,
           "reading_a": "AC Technician",
           "reading_b": "AC Technician"
@@ -169,109 +165,109 @@
         "contract": {
           "fact": "job_title",
           "status": "read",
-          "value": "Cleaner",
+          "value": "Air Conditioning Technician",
           "unit": null,
-          "source_text": "المهنة: عامل نظافة.",
+          "source_text": "الوظيفة: فني تكييف / Job title: Air Conditioning Technician",
           "page": 1,
-          "reading_a": "Cleaner",
-          "reading_b": "Cleaner"
-        },
-        "change_direction": "undetermined"
+          "reading_a": "Air Conditioning Technician",
+          "reading_b": "Air Conditioning Technician"
+        }
       },
       {
         "fact": "contract_length_months",
-        "status": "cannot_verify",
+        "status": "same",
         "promise": {
           "fact": "contract_length_months",
           "status": "read",
           "value": 24,
           "unit": "months",
-          "source_text": "Contract: 2 years.",
+          "source_text": "Contract length: 24 months",
           "page": 1,
           "reading_a": 24,
           "reading_b": 24
         },
         "contract": {
           "fact": "contract_length_months",
-          "status": "cannot_verify",
-          "value": null,
-          "unit": null,
-          "source_text": "مدة العقد: سنتان.",
+          "status": "read",
+          "value": 24,
+          "unit": "months",
+          "source_text": "مدة العقد: ٢٤ شهراً / Contract length: 24 months",
           "page": 1,
           "reading_a": 24,
-          "reading_b": 12
+          "reading_b": 24
         }
       },
       {
         "fact": "probation_days",
-        "status": "missing",
+        "status": "same",
         "promise": {
           "fact": "probation_days",
-          "status": "not_stated",
-          "value": null,
-          "unit": null,
-          "source_text": null,
-          "page": null,
-          "reading_a": null,
-          "reading_b": null
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "Probation period: 90 days",
+          "page": 1,
+          "reading_a": 90,
+          "reading_b": 90
         },
         "contract": {
           "fact": "probation_days",
-          "status": "not_stated",
-          "value": null,
-          "unit": null,
-          "source_text": null,
-          "page": null,
-          "reading_a": null,
-          "reading_b": null
+          "status": "read",
+          "value": 90,
+          "unit": "days",
+          "source_text": "فترة التجربة: ٩٠ يوماً / Probation period: 90 days",
+          "page": 1,
+          "reading_a": 90,
+          "reading_b": 90
         }
       },
       {
         "fact": "recruitment_fees_paid_by",
-        "status": "cannot_verify",
+        "status": "changed",
         "promise": {
           "fact": "recruitment_fees_paid_by",
-          "status": "cannot_verify",
-          "value": null,
+          "status": "read",
+          "value": "none",
           "unit": null,
-          "source_text": "Agent fee: company pays everything.",
+          "source_text": "Free visa — no fees for the worker",
           "page": 1,
-          "reading_a": "employer",
-          "reading_b": "shared"
+          "reading_a": "none",
+          "reading_b": "none"
         },
         "contract": {
           "fact": "recruitment_fees_paid_by",
           "status": "read",
           "value": "worker",
           "unit": null,
-          "source_text": "يتحمل العامل تكاليف الاستقدام.",
+          "source_text": "رسوم الاستقدام: يتحمل الطرف الثاني (العامل) رسوم الاستقدام / Second Party (Worker) pays recruitment fees",
           "page": 1,
           "reading_a": "worker",
           "reading_b": "worker"
-        }
+        },
+        "change_direction": "worse"
       },
       {
         "fact": "passport_kept_by_employer",
-        "status": "missing",
+        "status": "same",
         "promise": {
           "fact": "passport_kept_by_employer",
-          "status": "not_stated",
-          "value": null,
+          "status": "read",
+          "value": false,
           "unit": null,
-          "source_text": null,
-          "page": null,
-          "reading_a": null,
-          "reading_b": null
+          "source_text": "Worker keeps passport",
+          "page": 1,
+          "reading_a": false,
+          "reading_b": false
         },
         "contract": {
           "fact": "passport_kept_by_employer",
           "status": "read",
-          "value": true,
+          "value": false,
           "unit": null,
-          "source_text": "يحتفظ صاحب العمل بجواز سفر العامل.",
+          "source_text": "جواز السفر: يحتفظ العامل بجواز سفره ولا يجوز حجزه / Worker keeps passport; employer does not keep passport",
           "page": 1,
-          "reading_a": true,
-          "reading_b": true
+          "reading_a": false,
+          "reading_b": false
         }
       },
       {
@@ -282,7 +278,7 @@
           "status": "read",
           "value": false,
           "unit": null,
-          "source_text": "No deductions from salary.",
+          "source_text": "Deductions are not permitted",
           "page": 1,
           "reading_a": false,
           "reading_b": false
@@ -292,7 +288,7 @@
           "status": "read",
           "value": false,
           "unit": null,
-          "source_text": "لا يجوز الخصم من الأجر.",
+          "source_text": "الخصومات: لا يجوز خصم أي مبالغ من أجر العامل / Deductions are not permitted",
           "page": 1,
           "reading_a": false,
           "reading_b": false
@@ -310,30 +306,12 @@
         }
       },
       {
-        "fact": "job_title",
-        "indicator": "deception",
-        "source": {
-          "title": "ILO indicators of forced labour, 2025 revised edition, section 3.2",
-          "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5",
-          "quote": "False promises may concern not only wages and working conditions"
-        }
-      },
-      {
         "fact": "recruitment_fees_paid_by",
         "indicator": "debt_bondage",
         "source": {
           "title": "ILO indicators of forced labour, 2025 revised edition, section 3.9",
           "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=12",
           "quote": "No recruitment fees or related costs"
-        }
-      },
-      {
-        "fact": "passport_kept_by_employer",
-        "indicator": "retention_of_identity_documents",
-        "source": {
-          "title": "ILO indicators of forced labour, 2025 revised edition, section 3.7",
-          "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=10",
-          "quote": "at any time, without needing prior approval"
         }
       }
     ],
@@ -342,28 +320,151 @@
         "rule_id": "IN_RA_FEE_CAP",
         "country": "IN",
         "fact": "recruitment_fee_amount",
-        "status": "cannot_check",
-        "contract_says": "not stated",
+        "status": "differs_from_rule",
+        "contract_says": "65,000 INR (contract)",
         "rule_says": "A registered Indian recruiting agent may charge at most 30,000 INR plus 18% GST (35,400 INR total) and must issue a receipt.",
-        "summary": "Cannot check against the published rule because the fee amount is not stated.",
+        "summary": "Differs from the published rule: 65,000 INR (contract) exceeds the published cap of 35,400 INR.",
         "source": {
           "title": "Press Information Bureau / Ministry of External Affairs, Government of India",
           "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1985025",
           "quote": "service charges more than Rs. 30,000 + GST (18%), in respect of services provided by it to that emigrant and the recruiting agent shall issue a receipt to the emigrant for the amount collected by it in this regard.",
           "checked_date": "2026-12-19"
         }
+      },
+      {
+        "rule_id": "SA_MRW_2025",
+        "country": "SA",
+        "fact": "basic_pay",
+        "status": "differs_from_rule",
+        "contract_says": "1,600 SAR/month (air conditioning technician)",
+        "rule_says": "Published 2025 minimum referral wage (in SAR/month) set by the Embassy of India, Riyadh for listed occupations.",
+        "summary": "Differs from the published rule: 1,600 SAR/month is below the published 2025 referral wage of 2,000 SAR/month for air conditioning technician.",
+        "source": {
+          "title": "Embassy of India, Riyadh — Referral Wages for 2025",
+          "url": "https://www.eoiriyadh.gov.in/page/referral-wages/",
+          "quote": "Referral Wages for 2025 Category Wages (In SR)",
+          "checked_date": "2026-12-19"
+        }
+      },
+      {
+        "rule_id": "SA_RECRUITMENT_FEES",
+        "country": "SA",
+        "fact": "recruitment_fees_paid_by",
+        "status": "differs_from_rule",
+        "contract_says": "worker pays recruitment fees",
+        "rule_says": "The employer bears the fees for recruitment of non-Saudi workers, residence permits (Iqama), and work permits.",
+        "summary": "Differs from the published rule: the contract states the worker pays recruitment fees.",
+        "source": {
+          "title": "Saudi Ministry of Human Resources and Social Development — Labor Law, Article 40(1)",
+          "url": "https://www.hrsd.gov.sa/sites/default/files/2017-05/LABOR%20LAW.pdf",
+          "quote": "An employer shall incur the fees pertaining to recruitment of non-Saudi workers, the fees of the residence permit (Iqama) and work permit together with their renewal",
+          "checked_date": "2026-12-19"
+        }
       }
-    ]
+    ],
+    "recruiter_facts": {
+      "recruiting_agent_name": {
+        "promise": {
+          "fact": "recruiting_agent_name",
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "Recruiting agency: INVENTED Sunrise Gulf Manpower",
+          "page": 1,
+          "reading_a": "INVENTED Sunrise Gulf Manpower",
+          "reading_b": "INVENTED Sunrise Gulf Manpower"
+        },
+        "contract": {
+          "fact": "recruiting_agent_name",
+          "status": "read",
+          "value": "INVENTED Sunrise Gulf Manpower",
+          "unit": null,
+          "source_text": "مكتب التوظيف: INVENTED Sunrise Gulf Manpower / Recruiting agent: INVENTED Sunrise Gulf Manpower",
+          "page": 1,
+          "reading_a": "INVENTED Sunrise Gulf Manpower",
+          "reading_b": "INVENTED Sunrise Gulf Manpower"
+        }
+      },
+      "recruiting_agent_license": {
+        "promise": {
+          "fact": "recruiting_agent_license",
+          "status": "not_stated",
+          "value": null,
+          "unit": null,
+          "source_text": null,
+          "page": null,
+          "reading_a": null,
+          "reading_b": null
+        },
+        "contract": {
+          "fact": "recruiting_agent_license",
+          "status": "read",
+          "value": "B-0999/DEL/DEMO/2026",
+          "unit": null,
+          "source_text": "رقم الترخيص: B-0999/DEL/DEMO/2026 / Agent licence: B-0999/DEL/DEMO/2026",
+          "page": 1,
+          "reading_a": "B-0999/DEL/DEMO/2026",
+          "reading_b": "B-0999/DEL/DEMO/2026"
+        }
+      },
+      "recruitment_fee_amount": {
+        "promise": {
+          "fact": "recruitment_fee_amount",
+          "status": "read",
+          "value": 0,
+          "unit": null,
+          "source_text": "Free visa — no fees for the worker",
+          "page": 1,
+          "reading_a": 0,
+          "reading_b": 0
+        },
+        "contract": {
+          "fact": "recruitment_fee_amount",
+          "status": "read",
+          "value": 65000,
+          "unit": "INR",
+          "source_text": "مبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000",
+          "page": 1,
+          "reading_a": 65000,
+          "reading_b": 65000
+        }
+      },
+      "fee_comparison": {
+        "fact": "recruitment_fee_amount",
+        "status": "changed",
+        "promise": {
+          "fact": "recruitment_fee_amount",
+          "status": "read",
+          "value": 0,
+          "unit": null,
+          "source_text": "Free visa — no fees for the worker",
+          "page": 1,
+          "reading_a": 0,
+          "reading_b": 0
+        },
+        "contract": {
+          "fact": "recruitment_fee_amount",
+          "status": "read",
+          "value": 65000,
+          "unit": "INR",
+          "source_text": "مبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية / Recruitment fee: INR 65,000",
+          "page": 1,
+          "reading_a": 65000,
+          "reading_b": 65000
+        },
+        "change_direction": "worse"
+      }
+    }
   },
   "cases": [
     {
       "id": "SD-002",
       "invented": true,
-      "workerName": "Example Worker",
+      "workerName": "Arjun Kumar",
       "openedOn": "2026-12-14",
       "status": "new",
       "changedCount": 3,
-      "warningCount": 4,
+      "warningCount": 2,
       "result": {
         "id": "example",
         "invented": true,
@@ -384,8 +485,8 @@
             "promise": {
               "fact": "basic_pay",
               "status": "read",
-              "value": 2000,
-              "unit": "AED/month",
+              "value": 2200,
+              "unit": "SAR/month",
               "page": 1,
               "source_text": null,
               "reading_a": null,
@@ -394,8 +495,8 @@
             "contract": {
               "fact": "basic_pay",
               "status": "read",
-              "value": 1200,
-              "unit": "AED/month",
+              "value": 1600,
+              "unit": "SAR/month",
               "page": 1,
               "source_text": null,
               "reading_a": null,
@@ -409,8 +510,8 @@
             "promise": {
               "fact": "allowances",
               "status": "read",
-              "value": 300,
-              "unit": "AED/month",
+              "value": "free housing",
+              "unit": null,
               "page": 1,
               "source_text": null,
               "reading_a": null,
@@ -419,14 +520,14 @@
             "contract": {
               "fact": "allowances",
               "status": "read",
-              "value": 1100,
-              "unit": "AED/month",
+              "value": 600,
+              "unit": "SAR/month",
               "page": 1,
               "source_text": null,
               "reading_a": null,
               "reading_b": null
             },
-            "change_direction": "better"
+            "change_direction": "undetermined"
           },
           {
             "fact": "total_pay",
@@ -434,8 +535,8 @@
             "promise": {
               "fact": "total_pay",
               "status": "read",
-              "value": 626,
-              "unit": "USD/month",
+              "value": 2200.0,
+              "unit": "SAR/month",
               "page": 1,
               "source_text": null,
               "reading_a": null,
@@ -444,22 +545,17 @@
             "contract": {
               "fact": "total_pay",
               "status": "read",
-              "value": 2300,
-              "unit": "AED/month",
+              "value": 2200,
+              "unit": "SAR/month",
               "page": 1,
               "source_text": null,
               "reading_a": null,
               "reading_b": null
-            },
-            "currency_rounding": {
-              "rate_date": "2026-09-30",
-              "allowance_percent": 0.5,
-              "change_percent": 0.03053105774023202
             }
           },
           {
             "fact": "daily_hours",
-            "status": "cannot_verify",
+            "status": "same",
             "promise": {
               "fact": "daily_hours",
               "status": "read",
@@ -472,10 +568,10 @@
             },
             "contract": {
               "fact": "daily_hours",
-              "status": "cannot_verify",
-              "value": null,
-              "unit": null,
-              "page": null,
+              "status": "read",
+              "value": 8,
+              "unit": "hours/day",
+              "page": 1,
               "source_text": null,
               "reading_a": null,
               "reading_b": null
@@ -483,7 +579,7 @@
           },
           {
             "fact": "days_off",
-            "status": "missing",
+            "status": "same",
             "promise": {
               "fact": "days_off",
               "status": "read",
@@ -496,10 +592,10 @@
             },
             "contract": {
               "fact": "days_off",
-              "status": "not_stated",
-              "value": null,
-              "unit": null,
-              "page": null,
+              "status": "read",
+              "value": 1,
+              "unit": "days/week",
+              "page": 1,
               "source_text": null,
               "reading_a": null,
               "reading_b": null
@@ -507,7 +603,7 @@
           },
           {
             "fact": "job_title",
-            "status": "changed",
+            "status": "same",
             "promise": {
               "fact": "job_title",
               "status": "read",
@@ -521,18 +617,17 @@
             "contract": {
               "fact": "job_title",
               "status": "read",
-              "value": "cleaner",
+              "value": "air conditioning technician",
               "unit": null,
               "page": 1,
               "source_text": null,
               "reading_a": null,
               "reading_b": null
-            },
-            "change_direction": "undetermined"
+            }
           },
           {
             "fact": "contract_length_months",
-            "status": "cannot_verify",
+            "status": "same",
             "promise": {
               "fact": "contract_length_months",
               "status": "read",
@@ -545,9 +640,9 @@
             },
             "contract": {
               "fact": "contract_length_months",
-              "status": "cannot_verify",
-              "value": null,
-              "unit": null,
+              "status": "read",
+              "value": 24,
+              "unit": "months",
               "page": 1,
               "source_text": null,
               "reading_a": null,
@@ -556,23 +651,23 @@
           },
           {
             "fact": "probation_days",
-            "status": "missing",
+            "status": "same",
             "promise": {
               "fact": "probation_days",
-              "status": "not_stated",
-              "value": null,
-              "unit": null,
-              "page": null,
+              "status": "read",
+              "value": 90,
+              "unit": "days",
+              "page": 1,
               "source_text": null,
               "reading_a": null,
               "reading_b": null
             },
             "contract": {
               "fact": "probation_days",
-              "status": "not_stated",
-              "value": null,
-              "unit": null,
-              "page": null,
+              "status": "read",
+              "value": 90,
+              "unit": "days",
+              "page": 1,
               "source_text": null,
               "reading_a": null,
               "reading_b": null
@@ -580,11 +675,11 @@
           },
           {
             "fact": "recruitment_fees_paid_by",
-            "status": "cannot_verify",
+            "status": "changed",
             "promise": {
               "fact": "recruitment_fees_paid_by",
-              "status": "cannot_verify",
-              "value": null,
+              "status": "read",
+              "value": "none",
               "unit": null,
               "page": 1,
               "source_text": null,
@@ -600,17 +695,18 @@
               "source_text": null,
               "reading_a": null,
               "reading_b": null
-            }
+            },
+            "change_direction": "worse"
           },
           {
             "fact": "passport_kept_by_employer",
-            "status": "missing",
+            "status": "same",
             "promise": {
               "fact": "passport_kept_by_employer",
-              "status": "not_stated",
-              "value": null,
+              "status": "read",
+              "value": false,
               "unit": null,
-              "page": null,
+              "page": 1,
               "source_text": null,
               "reading_a": null,
               "reading_b": null
@@ -618,7 +714,7 @@
             "contract": {
               "fact": "passport_kept_by_employer",
               "status": "read",
-              "value": true,
+              "value": false,
               "unit": null,
               "page": 1,
               "source_text": null,
@@ -662,15 +758,6 @@
             }
           },
           {
-            "fact": "job_title",
-            "indicator": "deception",
-            "source": {
-              "title": "ILO indicators of forced labour, 2025 revised edition, section 3.2",
-              "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5",
-              "quote": "False promises may concern not only wages and working conditions"
-            }
-          },
-          {
             "fact": "recruitment_fees_paid_by",
             "indicator": "debt_bondage",
             "source": {
@@ -678,20 +765,11 @@
               "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=12",
               "quote": "No recruitment fees or related costs"
             }
-          },
-          {
-            "fact": "passport_kept_by_employer",
-            "indicator": "retention_of_identity_documents",
-            "source": {
-              "title": "ILO indicators of forced labour, 2025 revised edition, section 3.7",
-              "url": "https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=10",
-              "quote": "at any time, without needing prior approval"
-            }
           }
         ]
       },
       "recruiter": {
-        "recruiterName": "Example Overseas Agency",
+        "recruiterName": "INVENTED Sunrise Gulf Manpower",
         "matches": [
           {
             "caseId": "SD-001",
@@ -898,10 +976,10 @@
           },
           {
             "fact": "probation_days",
-            "status": "missing",
+            "status": "cannot_verify",
             "promise": {
               "fact": "probation_days",
-              "status": "not_stated",
+              "status": "cannot_verify",
               "value": null,
               "unit": null,
               "page": null,
@@ -1015,7 +1093,7 @@
         ]
       },
       "recruiter": {
-        "recruiterName": "Example Overseas Agency",
+        "recruiterName": "INVENTED Sunrise Gulf Manpower",
         "matches": [
           {
             "caseId": "SD-002",
@@ -1023,7 +1101,7 @@
             "changedFacts": [
               "basic_pay",
               "allowances",
-              "job_title"
+              "recruitment_fees_paid_by"
             ]
           }
         ]

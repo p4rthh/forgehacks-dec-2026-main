@@ -140,7 +140,16 @@ export interface CheckResult {
   documents: Documents;
   facts: ComparedFact[];
   warnings: WarningSign[];
+  /** Only what the app shows of it: how much the recruitment fee is, and whether that changed. */
+  recruiter_facts?: {
+    recruitment_fee_amount?: { promise: FeeAmount; contract: FeeAmount };
+    fee_comparison?: { status: ComparisonStatus; change_direction?: ChangeDirection | null; currency_rounding?: CurrencyRounding };
+    [other: string]: unknown;
+  };
 }
+
+/** An amount of money paid once, for example 65,000 INR. */
+export type FeeAmount = Omit<Fact, "fact">;
 
 export interface CaseSummary {
   id: string;

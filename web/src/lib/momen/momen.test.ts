@@ -102,8 +102,7 @@ test("an unread side keeps no value", () => {
   assert.equal(saved.contract_number, null);
 });
 
-test("the demo comparison survives saving and loading, without its quotes", () => {
-  const demo = JSON.parse(readFileSync("src/lib/api/demo-data.json", "utf8")).result as CheckResult;
+function survivesSaving(demo: CheckResult) {
   const stripped = stripResult(demo);
   const text = JSON.stringify(stripped);
   for (const item of demo.facts) {
@@ -111,6 +110,8 @@ test("the demo comparison survives saving and loading, without its quotes", () =
       if (quote) assert.ok(!text.includes(quote));
     }
   }
+  const fee = demo.recruiter_facts?.recruitment_fee_amount;
+  for (const quote of [fee?.promise.source_text, fee?.contract.source_text]) assert.ok(!quote || !text.includes(quote));
   const restored = restoreComparison(stripped.rows);
   assert.equal(restored.facts.length, demo.facts.length);
   assert.equal(stripped.changedCount, demo.facts.filter((f) => f.status === "changed").length);
@@ -127,7 +128,13 @@ test("the demo comparison survives saving and loading, without its quotes", () =
     assert.equal(item.contract.source_text, null);
     assert.equal(item.contract.page, null);
   }
-});
+}
+
+test("a comparison with every kind of row survives saving and loading, without its quotes", () =>
+  survivesSaving(JSON.parse(readFileSync("e2e/every-row.json", "utf8"))));
+
+test("so does the example", () =>
+  survivesSaving(JSON.parse(readFileSync("src/lib/api/demo-data.json", "utf8")).result));
 
 test("units keep their meaning", () => {
   const cases: [FactName, string, string | null][] = [

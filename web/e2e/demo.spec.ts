@@ -33,102 +33,36 @@ test("walks the invented example from upload to the support group case", async (
   // It goes on by itself.
   await waitForResult(page);
   await expectInvented(page);
+  const row = (fact: string) => page.locator(`[data-fact="${fact}"]`);
   const facts = page.locator("[data-fact]");
-  await expect(facts).toHaveCount(11);
-  // Every kind of row the engine can produce, worst first.
+  // The story of testset/demo/expected.json, the same as on the home page.
   expect(await facts.evaluateAll((items) => items.map((i) => [i.getAttribute("data-fact"), i.getAttribute("data-kind")]))).toEqual([
     ["basic_pay", "worse"],
-    ["job_title", "undetermined"],
-    ["allowances", "better"],
-    ["days_off", "omitted"],
-    ["probation_days", "neither"],
-    ["passport_kept_by_employer", "contractOnly"],
-    ["daily_hours", "unreadable"],
-    ["contract_length_months", "disagree"],
-    ["recruitment_fees_paid_by", "disagree"],
-    ["total_pay", "rounding"],
-    ["deductions_permitted", "same"],
+    ["recruitment_fees_paid_by", "worse"],
+    ["allowances", "undetermined"],
+    ...["total_pay", "daily_hours", "days_off", "job_title", "contract_length_months", "probation_days",
+      "passport_kept_by_employer", "deductions_permitted"].map((fact) => [fact, "same"]),
   ]);
-
-  // The most important change, first and huge.
   const biggest = page.locator('[data-biggest="basic_pay"]');
-  await expect(biggest).toContainText("2,000 AED a month");
-  await expect(biggest).toContainText("1,200 AED a month");
-  await expect(biggest).toContainText("800 AED a month less than promised.");
+  await expect(biggest).toContainText("2,200 SAR a month");
+  await expect(biggest).toContainText("1,600 SAR a month");
+  await expect(biggest).toContainText("600 SAR a month less than promised.");
+  await expect(row("recruitment_fees_paid_by").locator("summary")).toContainText("No one");
+  await expect(row("recruitment_fees_paid_by").locator("summary")).toContainText("Worker, 65,000 INR");
+  await expect(row("allowances").locator("summary")).toContainText("Free housing");
+  await expect(row("allowances").locator("summary")).toContainText("600 SAR a month");
+  await expect(row("total_pay")).toBeHidden();
 
-  // Closed: the values and a label. The same ones are folded away.
-  const basicPayRow = page.locator('[data-fact="basic_pay"]');
-  await expect(basicPayRow).toContainText("Changed: worse");
-  await expect(basicPayRow.locator("blockquote").first()).toBeHidden();
-  await expect(page.locator('[data-fact="total_pay"]')).toBeHidden();
-  for (const [status, count] of [["changed", 3], ["missing", 3], ["cannot_verify", 3], ["same", 2]]) {
-    await expect(page.locator(`[data-count="${status}"] strong`)).toHaveText(String(count));
-  }
-  // A sign is one quiet line in each row it was seen in, and explained once, in the first.
-  await expect(page.locator('[data-sign="deception"]')).toHaveCount(2);
-  await expect(basicPayRow.locator("[data-sign]")).toHaveText("Warning sign: Deception");
-  await expect(page.locator('[data-indicator="deception"]')).toHaveCount(1);
-  await expect(page.locator('[data-indicator="deception"]')).toBeHidden();
-  await basicPayRow.locator("summary").click();
-  await expect(basicPayRow.locator("blockquote").first()).toBeVisible();
   await openRows(page);
-
-  const row = (fact: string) => page.locator(`[data-fact="${fact}"]`);
-
-  // Worse: both sides and the Arabic quote.
-  const basicPay = row("basic_pay");
-  await expect(basicPay).toContainText("The contract is worse for the worker than the promise.");
-  await expect(basicPay.getByText("2,000 AED a month").first()).toBeVisible();
-  await expect(basicPay.getByText("1,200 AED a month").first()).toBeVisible();
-  await expect(basicPay.locator('blockquote[lang="ar"]')).toHaveAttribute("dir", "rtl");
-
-  // Each sign once, with the terms it was seen in and its ILO quote and page.
-  const sign = (indicator: string) => page.locator(`[data-indicator="${indicator}"]`);
-  const deception = sign("deception");
-  await expect(deception).toContainText("Deception");
-  await expect(deception).toContainText("Basic pay · Job");
-  await expect(deception.getByRole("link", { name: /ILO indicators of forced labour, 2025 revised edition, section 3\.2/ })).toBeVisible();
-  await expect(deception).toContainText("False promises may concern not only wages and working conditions");
-  await expect(deception).toContainText("Page 5");
-
-  await expect(page.locator('[data-fact="job_title"]')).toContainText('The warning sign "Deception" is explained under Basic pay.');
-
-  // Better: shown, never with a warning.
-  await expect(row("allowances")).toContainText("Changed: better");
-  await expect(row("allowances").getByText("1,100 AED a month").first()).toBeVisible();
-  await expect(page.locator('[data-facts~="allowances"]')).toHaveCount(0);
-
-  // Different, direction unclear.
-  await expect(row("job_title")).toContainText("Changed");
-  await expect(row("job_title")).toContainText("We cannot tell which is better for the worker");
-
-  // Same within currency rounding: the signed percent and the rate date.
-  await expect(row("total_pay")).toContainText("apart from currency conversion");
-  await expect(row("total_pay").locator("[data-rounding]")).toContainText("+0.03%");
-  await expect(row("total_pay").locator("[data-rounding]")).toContainText("2026-09-30");
-  await expect(row("total_pay").locator("[data-rounding]")).toContainText("0.5%");
-  await expect(row("deductions_permitted")).toContainText("Same");
-
-  // Cannot verify says why: unreadable, or the two readings disagreed.
-  await expect(row("daily_hours")).toContainText("could not be read from the document");
-  await expect(row("contract_length_months")).toContainText("the readings did not match");
-  await expect(row("contract_length_months")).toContainText("Reading 1: 24 months. Reading 2: 12 months.");
-
-  // The three Missing cases.
-  await expect(row("days_off")).toContainText("Not in the contract");
-  await expect(row("probation_days")).toContainText("Neither document says this.");
-  await expect(row("passport_kept_by_employer")).toContainText("Only in the contract");
-
-  // Warnings also appear on Cannot verify and Missing rows.
-  const debt = sign("debt_bondage");
-  await expect(row("recruitment_fees_paid_by")).toContainText("Cannot verify");
-  await expect(debt).toContainText("Debt bondage");
-  await expect(debt).toContainText("No recruitment fees or related costs");
-  await expect(debt).toContainText("Page 12");
-  const passport = sign("retention_of_identity_documents");
-  await expect(passport).toContainText("Retention of identity documents");
-  await expect(passport).toContainText("at any time, without needing prior approval");
-  await expect(passport).toContainText("Page 10");
+  await expect(row("basic_pay")).toContainText("Basic salary: 2200 SAR/month");
+  await expect(row("basic_pay").locator('blockquote[lang="ar"]')).toContainText("الراتب الأساسي: ١٦٠٠ ريال سعودي شهرياً");
+  // Who pays and how much are on two lines of the contract.
+  await expect(row("recruitment_fees_paid_by").locator('blockquote[lang="ar"]')).toHaveCount(2);
+  await expect(row("recruitment_fees_paid_by")).toContainText("مبلغ رسوم الاستقدام: ٦٥,٠٠٠ روبية هندية");
+  await expect(row("total_pay")).toContainText("Worked out by us, not printed");
+  await expect(page.locator("[data-indicator]")).toHaveCount(2);
+  await expect(row("basic_pay").locator('[data-indicator="deception"]')).toContainText("Page 5");
+  await expect(row("recruitment_fees_paid_by").locator('[data-indicator="debt_bondage"]')).toContainText("Page 12");
 
   // Never says a change is "not an ILO indicator", and never says a contract is safe or legal.
   await expect(page.getByText(/not (one of )?the ILO|not an ILO/i)).toHaveCount(0);
@@ -144,7 +78,8 @@ test("walks the invented example from upload to the support group case", async (
   // The summary says it is invented, and that saving is not needed to keep it.
   const summary = page.getByRole("region", { name: "Summary of the result" });
   await expect(summary).toContainText("Invented example.");
-  await expect(summary).toContainText("Basic pay: Promised: 2,000 AED a month → Contract: 1,200 AED a month");
+  await expect(summary).toContainText("Basic pay: Promised: 2,200 SAR a month → Contract: 1,600 SAR a month");
+  await expect(summary).toContainText("Promised: No one → Contract: Worker, 65,000 INR");
   await expect(summary).toContainText("not legal advice");
   await expect(page.getByText("If you close or reload the page, it is lost.")).toBeVisible();
   // Neither an account nor a check service is connected in this build, so neither is offered.
@@ -152,29 +87,28 @@ test("walks the invented example from upload to the support group case", async (
   await expect(page.getByRole("heading", { name: "Pay for similar jobs" })).toHaveCount(0);
 
   // Recruiter matches are private to the support group.
-  await expect(page.getByText("Example Overseas Agency")).toHaveCount(0);
+  await expect(page.getByText("INVENTED Sunrise Gulf Manpower")).toHaveCount(0);
   await capture("4-result");
 
   await page.getByRole("button", { name: "हिन्दी" }).click();
   await expect(page.getByRole("heading", { name: "क्या बदला" })).toBeVisible();
   await expect(row("basic_pay")).toContainText("बदला: वादे से बुरा");
-  await expect(row("basic_pay")).toContainText("2,000 AED हर महीने");
+  await expect(row("basic_pay")).toContainText("2,200 SAR हर महीने");
   await expect(page.getByTestId("next-steps")).toContainText("आप आगे क्या कर सकते हैं");
   await capture("5-result-hindi");
   await page.getByRole("button", { name: "English" }).click();
 
   await followNav(page, "Cases");
   await expectInvented(page);
-  await expect(page.getByRole("link", { name: /SD-002/ })).toContainText("4 warning signs");
+  await expect(page.getByRole("link", { name: /SD-002/ })).toContainText("2 warning signs");
   await capture("6-cases");
 
   await page.getByRole("link", { name: /SD-002/ }).click();
   await expect(page.getByRole("heading", { name: "Case SD-002" })).toBeVisible();
-  await expect(page.getByText("Example Overseas Agency")).toBeVisible();
+  await expect(page.getByText("INVENTED Sunrise Gulf Manpower")).toBeVisible();
   await openRows(page);
-  // A saved case keeps no quotes and no reason for a failed reading.
-  await expect(page.locator("blockquote")).toHaveCount(3); // only the ILO quotes, one a sign
-  await expect(row("daily_hours")).toContainText("Saved cases do not keep the reason");
+  // A saved case keeps no quotes.
+  await expect(page.locator("blockquote")).toHaveCount(2); // only the ILO quotes, one a sign
   await capture("7-case");
 
   // A saved case with blank values and a number whose currency was not kept.
@@ -188,6 +122,7 @@ test("walks the invented example from upload to the support group case", async (
   await expect(row("daily_hours")).toContainText("8 hours a day");
   await expect(row("daily_hours")).toHaveAttribute("data-kind", "uncomparable");
   await expect(row("daily_hours")).toContainText("cannot be compared");
+  await expect(row("probation_days")).toContainText("Saved cases do not keep the reason");
   await capture("8-case-blanks");
 
   expect(problems).toEqual([]);

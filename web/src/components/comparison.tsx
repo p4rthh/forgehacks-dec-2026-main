@@ -1,6 +1,6 @@
 "use client";
 
-import type { CheckResult, DocumentLanguage, Fact, FactName, FactValue } from "@/lib/api/types";
+import type { CheckResult, DocumentLanguage, Fact, FactName, FactValue, FeeAmount } from "@/lib/api/types";
 import styles from "./comparison.module.css";
 import { formatValue, signedPercent } from "./format";
 import { ArrowIcon, ChevronIcon } from "./icons";
@@ -8,7 +8,7 @@ import { useLanguage } from "./language";
 import { readingsDisagree } from "./row-kind";
 import { StatusTag } from "./status-tag";
 import { groupedSigns, SignText, type Sign } from "./warning-signs";
-import { sideText, sortedTerms, STATUS_ORDER, type Term } from "./terms";
+import { feeText, sideText, sortedTerms, STATUS_ORDER, type Term } from "./terms";
 
 type Languages = [promise: DocumentLanguage, contract: DocumentLanguage];
 
@@ -22,7 +22,7 @@ export function Comparison({
   result,
   stored = false,
 }: {
-  result: Pick<CheckResult, "facts" | "warnings"> & { documents?: CheckResult["documents"] };
+  result: Pick<CheckResult, "facts" | "warnings" | "recruiter_facts"> & { documents?: CheckResult["documents"] };
   stored?: boolean;
 }) {
   const { t } = useLanguage();
@@ -78,7 +78,7 @@ export function Comparison({
 }
 
 function Row({
-  term: { row, kind },
+  term: { row, kind, fee },
   stored,
   languages,
   signs,
@@ -105,11 +105,11 @@ function Row({
           </span>
           {kind !== "neither" && (
             <span className={styles.values}>
-              <ShortSide label={t.result.promised} fact={row.promise} />
+              <ShortSide label={t.result.promised} fact={row.promise} fee={fee?.promise} />
               <span className={styles.arrow}>
                 <ArrowIcon />
               </span>
-              <ShortSide label={t.result.contract} fact={row.contract} marked={row.status === "changed"} />
+              <ShortSide label={t.result.contract} fact={row.contract} fee={fee?.contract} marked={row.status === "changed"} />
             </span>
           )}
           <span className={styles.answer}>
@@ -132,8 +132,8 @@ function Row({
           )}
           {kind !== "neither" && (
             <div className={styles.sides}>
-              <Side label={t.result.promised} stored={stored} fact={row.promise} lang={languages[0]} />
-              <Side label={t.result.contract} stored={stored} fact={row.contract} lang={languages[1]} />
+              <Side label={t.result.promised} stored={stored} fact={row.promise} fee={fee?.promise} lang={languages[0]} />
+              <Side label={t.result.contract} stored={stored} fact={row.contract} fee={fee?.contract} lang={languages[1]} />
             </div>
           )}
           {signs.map(({ sign, home }, index) =>
@@ -152,33 +152,46 @@ function Row({
 }
 
 /** One document's value in the closed row. */
-function ShortSide({ label, fact, marked = false }: { label: string; fact: Fact; marked?: boolean }) {
+function ShortSide({ label, fact, fee, marked = false }: { label: string; fact: Fact; fee?: FeeAmount; marked?: boolean }) {
   const { t } = useLanguage();
   return (
     <span className={styles.value} data-read={fact.status === "read" || undefined}>
       <span className="visually-hidden">{label}: </span>
-      <span className={marked ? styles.marked : undefined}>{sideText(t, fact)}</span>
+      <span className={marked ? styles.marked : undefined}>{sideText(t, fact, fee)}</span>
       {fact.worked_out && <small className={styles.workedOut}>{t.result.workedOut}</small>}
     </span>
   );
 }
 
 /** One document in the opened row: its value, its exact words and the page. */
-function Side({ label, stored, fact, lang }: { label: string; stored: boolean; fact: Fact; lang: DocumentLanguage }) {
+function Side({
+  label,
+  stored,
+  fact,
+  fee,
+  lang,
+}: {
+  label: string;
+  stored: boolean;
+  fact: Fact;
+  fee?: FeeAmount;
+  lang: DocumentLanguage;
+}) {
   const { t } = useLanguage();
-  const show = (value: FactValue) =>
-    value === null ? t.result.nothingFound : formatValue(t, fact.fact, value, fact.unit) || t.result.notRecorded;
+  const show = (value: FactValue, unit: string | null) =>
+    value === null ? t.result.nothingFound : formatValue(t, fact.fact, value, unit) || t.result.notRecorded;
+  const unverified = [fact, fee].filter((read) => read?.status === "cannot_verify") as Pick<Fact, "status" | "reading_a" | "reading_b" | "unit">[];
 
   return (
     <div className={styles.side} data-side-status={fact.status}>
       <h3>{label}</h3>
-      <p className={styles.sideValue}>{fact.status === "not_stated" ? t.result.notStated : sideText(t, fact)}</p>
+      <p className={styles.sideValue}>{fact.status === "not_stated" && !feeText(t, fact, fee) ? t.result.notStated : sideText(t, fact, fee)}</p>
       {fact.worked_out && <p className={styles.note}>{t.result.workedOutHelp}</p>}
-      {fact.status === "cannot_verify" && (
-        <p className={styles.note}>
-          {readingsDisagree(fact) ? (
+      {unverified.map((read, index) => (
+        <p key={index} className={styles.note}>
+          {readingsDisagree(read) ? (
             <>
-              {t.result.disagreeSide} {t.result.readingsDiffer(show(fact.reading_a), show(fact.reading_b))}
+              {t.result.disagreeSide} {t.result.readingsDiffer(show(read.reading_a, read.unit), show(read.reading_b, read.unit))}
             </>
           ) : stored ? (
             t.result.notSavedSide
@@ -187,15 +200,24 @@ function Side({ label, stored, fact, lang }: { label: string; stored: boolean; f
           )}{" "}
           {t.result.clearerPhoto}
         </p>
-      )}
-      {fact.source_text && (
-        <>
-          <blockquote lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-            {fact.source_text}
-          </blockquote>
-          {fact.page !== null && <p className={styles.note}>{t.result.page(fact.page)}</p>}
-        </>
-      )}
+      ))}
+      <Quote source={fact} lang={lang} />
+      {/* The amount of a fee is often printed on a line of its own. */}
+      {fee && fee.source_text !== fact.source_text && <Quote source={fee} lang={lang} />}
     </div>
+  );
+}
+
+/** The exact words of a document and their page. */
+function Quote({ source, lang }: { source: Pick<Fact, "source_text" | "page">; lang: DocumentLanguage }) {
+  const { t } = useLanguage();
+  if (!source.source_text) return null;
+  return (
+    <>
+      <blockquote lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+        {source.source_text}
+      </blockquote>
+      {source.page !== null && <p className={styles.note}>{t.result.page(source.page)}</p>}
+    </>
   );
 }

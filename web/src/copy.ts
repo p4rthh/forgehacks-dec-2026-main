@@ -245,7 +245,12 @@ const en = {
       contractOnly: "The contract says this. It was not in the promise.",
     } satisfies Record<RowKind, string>,
     /** In the closed row, where a value would stand. */
-    short: { notWritten: "Not written", cannotVerify: "Cannot verify" },
+    short: {
+      notWritten: "Not written",
+      cannotVerify: "Cannot verify",
+      feeNoPayer: (amount: string) => `${amount}, not clear who pays`,
+      feeCannotVerify: "amount: cannot verify",
+    },
     rounding: (percent: string, date: string, allowance: string) =>
       `In the contract the amount is ${percent} compared with the promise, at exchange rates of ${date}. A difference up to ${allowance} is treated as currency rounding, not a change.`,
     less: (amount: string) => `${amount} less than promised.`,
@@ -668,7 +673,12 @@ const hi: Copy = {
       neither: "किसी भी दस्तावेज़ में यह नहीं लिखा।", // REVIEW
       contractOnly: "अनुबंध में यह लिखा है। वादे में नहीं था।", // REVIEW
     },
-    short: { notWritten: "नहीं लिखा", cannotVerify: "पुष्टि नहीं" }, // REVIEW
+    short: {
+      notWritten: "नहीं लिखा", // REVIEW
+      cannotVerify: "पुष्टि नहीं", // REVIEW
+      feeNoPayer: (amount) => `${amount}, कौन देगा यह साफ़ नहीं`, // REVIEW
+      feeCannotVerify: "रकम: पुष्टि नहीं", // REVIEW
+    },
     rounding: (percent, date, allowance) =>
       `अनुबंध में रकम वादे से ${percent} है, ${date} की विनिमय दर पर। ${allowance} तक का अंतर मुद्रा बदलने का गोल-अंतर माना जाता है, बदलाव नहीं।`, // REVIEW
     less: (amount) => `वादे से ${amount} कम।`, // REVIEW

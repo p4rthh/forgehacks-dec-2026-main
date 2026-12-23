@@ -3,7 +3,7 @@
 import { ArrowIcon } from "@/components/icons";
 import { useLanguage } from "@/components/language";
 import { sideText, sortedTerms } from "@/components/terms";
-import type { CheckResult, ComparedFact, Fact } from "@/lib/api/types";
+import type { CheckResult, ComparedFact, Fact, FeeAmount } from "@/lib/api/types";
 import styles from "./result.module.css";
 
 /** The first thing on the result: the most important change, huge. Without a change it says exactly what that means. */
@@ -25,16 +25,16 @@ export function BiggestChange({ result }: { result: CheckResult }) {
     );
   }
 
-  const { row, kind } = first;
+  const { row, kind, fee } = first;
   return (
     <div data-biggest={row.fact}>
       <h2 className={styles.term}>{t.facts[row.fact]}</h2>
       <div className={styles.change}>
-        <BigValue label={t.result.promised} fact={row.promise} />
+        <BigValue label={t.result.promised} fact={row.promise} fee={fee?.promise} />
         <span className={styles.bigArrow}>
           <ArrowIcon />
         </span>
-        <BigValue label={t.result.contract} fact={row.contract} isNew />
+        <BigValue label={t.result.contract} fact={row.contract} fee={fee?.contract} isNew />
       </div>
       <p className={styles.meaning}>{difference(row, t.result) ?? t.result.explain[kind]}</p>
     </div>
@@ -59,9 +59,9 @@ function moneyGap({ promise, contract }: ComparedFact): number | null {
   return gap === 0 ? null : gap;
 }
 
-function BigValue({ label, fact, isNew = false }: { label: string; fact: Fact; isNew?: boolean }) {
+function BigValue({ label, fact, fee, isNew = false }: { label: string; fact: Fact; fee?: FeeAmount; isNew?: boolean }) {
   const { t } = useLanguage();
-  const text = sideText(t, fact);
+  const text = sideText(t, fact, fee);
   const number = typeof fact.value === "number" && fact.status === "read" ? fact.value.toLocaleString("en-IN") : null;
   // An amount stands alone, huge, with its currency under it. Anything else is words, set smaller when long.
   const money = number !== null && /^[A-Za-z]{3}\//.test(fact.unit ?? "") && text.includes(number);
