@@ -78,6 +78,27 @@ class MeterTests(unittest.TestCase):
                     send()
         self.assertEqual([c.credits for c in meter.calls], [0.0, tool.ASSUMED_CREDITS])
 
+    def test_once_stopped_nothing_goes_out_to_any_service(self):
+        dear = {"usage": {"prompt_tokens": 1_000_000, "completion_tokens": 0}}
+        seen: list = []
+        meter = tool.Meter(max_credits=0.5)
+        with patch.object(urllib.request.OpenerDirector, "open", provider([dear, {}, {}, {}], seen)), \
+                meter.installed():
+            send()
+            with self.assertRaises(tool.LimitReached):
+                send()
+            # Gemini and Kariaa cost no credits, and are still not asked.
+            for url in ("https://generativelanguage.googleapis.com/v1beta/models/x:generateContent",
+                        "https://kariaa.example/search"):
+                with self.assertRaises(tool.LimitReached):
+                    urllib.request.urlopen(urllib.request.Request(url, data=b"{}", method="POST"))
+            # A call that was running ends refused and frees its share: still stopped.
+            with meter._changed:
+                meter.calls[0].credits = 0.0
+            with self.assertRaises(tool.LimitReached):
+                send()
+        self.assertEqual(len(seen), 1)
+
     def test_urllib_is_put_back(self):
         before = urllib.request.OpenerDirector.open
         with tool.Meter().installed():
@@ -98,6 +119,39 @@ class ReportTests(unittest.TestCase):
         text = tool.report([tool.Result("invented step", "FAIL", outcome.detail, wrong=outcome.wrong)], [], None)
         self.assertLess(text.index("basic_pay"), text.index("The real services"))
         self.assertNotIn("999999", text)
+
+
+    def test_a_worked_out_total_is_reported_unless_the_documents_bear_it_out(self):
+        promise, contract = tool.truth(1)
+        rows = [{"fact": name, "promise": dict(promise[name]), "contract": dict(contract[name])} for name in FACT_NAMES]
+        total = next(row for row in rows if row["fact"] == "total_pay")
+        total["contract"] = {"status": "read", "value": 999999, "unit": "SAR/month", "worked_out": True}
+        for answer, wrong in (("adds up: x", 0), ("DOES NOT ADD UP: x", 1), ("cannot be checked: x", 1)):
+            with self.subTest(answer), patch.object(tool, "check_sum", return_value=answer):
+                self.assertEqual(len(tool.judge_check(1, {"facts": rows}, "invented step").wrong), wrong)
+
+    def test_a_brief_without_its_warning_signs_or_invented_mark_is_reported(self):
+        case = tool.samples.cases()[tool.CASE_ID]
+        line = lambda *ids: {"ids": [f"case:{case['id']}", *ids]}
+        sections = {
+            "key_changes": [line(f"fact:{row['fact']}") for row in case["facts"] if row["status"] == "changed"],
+            "warning_signs": [line(f"fact:{sign['fact']}") for sign in case["warnings"]],
+        }
+        good = {"status": "draft", "invented": True, "sections": sections, "run": {"outcome": "code_only"}}
+
+        def outcome(reply):
+            with patch.object(tool, "ask", return_value=(200, reply)):
+                return tool.case_brief(0, model_expected=False)
+
+        self.assertEqual((outcome(good).ok, outcome(good).wrong), (True, []))
+        for label, reply in (
+            ("a sign left out", {**good, "sections": {**sections, "warning_signs": sections["warning_signs"][1:]}}),
+            ("a sign added", {**good, "sections": {**sections, "warning_signs": [
+                *sections["warning_signs"], line("fact:job_title")]}}),
+            ("not marked invented", {**good, "invented": False}),
+        ):
+            with self.subTest(label):
+                self.assertEqual(len(outcome(reply).wrong), 1)
 
 
 class WholeRunTests(unittest.TestCase):

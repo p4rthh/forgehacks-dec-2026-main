@@ -66,6 +66,8 @@ NO_SIGNS = {"no_signs_found", "no_signs_in_translation"}
 CLEAR_CODES = {"reader_failed", "reader_not_connected", "service_busy", "timeout", "rate_limited",
                "daily_limit_reached"}
 FAKE_SETTINGS = ("SAMEDEAL_FAKE_READERS", "SAMEDEAL_FAKE_SCAM_CHECK", "SAMEDEAL_FAKE_JOB_MARKET")
+# Switched off for every run: fixture mode, the backup readers and a hosted source list would change what is tried.
+SETTINGS_OFF = (*FAKE_SETTINGS, "SAMEDEAL_BACKUP_READERS", "SAMEDEAL_SOURCES_DATASET_ID")
 KEYS = ("GEMINI_API_KEY", "ADAPTION_API_KEY")
 MAX_REPLY_BYTES = 5_000_000
 
@@ -148,7 +150,10 @@ class Meter:
     def _start(self, call: Call) -> None:
         with self._changed:
             held = self._in_flight * ASSUMED_CREDITS + (ASSUMED_CREDITS if call.service == "adaption" else 0)
-            if self.fault is None and (len(self.calls) >= self.max_calls or self.credits + held > self.max_credits):
+            # Once stopped, nothing more goes out, whoever asks and however cheap it would be.
+            if self.fault is None and (
+                self.stopped or len(self.calls) >= self.max_calls or self.credits + held > self.max_credits
+            ):
                 self.stopped = True
                 raise LimitReached("the limit of this run is reached")
             self.calls.append(call)
@@ -319,8 +324,13 @@ def judge_check(pair: int, payload: dict, label: str) -> Outcome:
         for side, document in (("promise", promise), ("contract", contract)):
             read = facts[name][side]
             if name == "total_pay" and read["status"] == "read" and read.get("worked_out"):
-                if check_sum(read, document).startswith("DOES NOT"):
+                answer = check_sum(read, document)
+                if answer.startswith("DOES NOT"):
                     wrong.append(f"{label}: {name}, {side}: a total worked out by code does not add up")
+                # Its parts cannot settle it, so only a total the document states itself can bear it out.
+                elif answer.startswith("cannot be checked") and judge(read, document[name]) != "right":
+                    wrong.append(f"{label}: {name}, {side}: a total worked out by code that nothing in the "
+                                 "document bears out")
                 continue
             verdict = judge(read, document[name])
             seen[verdict] += 1
@@ -414,6 +424,16 @@ def case_brief(port: int, *, model_expected: bool) -> Outcome:
     outcome = word((payload.get("run") or {}).get("outcome"))
     detail = f"{word(payload.get('status'))}, {len(changed) - len(missing)} of {len(changed)} changes named, run {outcome}"
     wrong = [f"case brief: leaves out {len(missing)} changed term(s)"] if missing else []
+    signs = {f"fact:{sign['fact']}" for sign in case["warnings"]}
+    named = {item for line in (payload.get("sections") or {}).get("warning_signs") or []
+             for item in line.get("ids", []) if item.startswith("fact:")}
+    if signs - named:
+        wrong.append(f"case brief: leaves out the warning sign on {len(signs - named)} term(s)")
+    if named - signs:
+        wrong.append(f"case brief: shows a warning sign on {len(named - signs)} term(s) that have none")
+    if payload.get("invented") is not True:
+        wrong.append("case brief: an invented case is not marked as invented")
+    detail += f", {len(signs & named)} of {len(signs)} warning signs shown"
     ok = payload.get("status") == "draft" and (not model_expected or outcome == "finished")
     return Outcome(ok, detail, wrong)
 
@@ -421,7 +441,7 @@ def case_brief(port: int, *, model_expected: bool) -> Outcome:
 def run_live(meter: Meter) -> list[Result]:
     """The product against the real services. ``meter`` must be installed."""
     results = []
-    with environment(dict.fromkeys(FAKE_SETTINGS)):
+    with environment(dict.fromkeys(SETTINGS_OFF)):
         with service() as port:
             results.append(run_step(meter, "health", SLOW["health"], lambda: health(port)))
             for agent in (False, True):
@@ -516,7 +536,7 @@ def run_bad_days() -> list[Result]:
         ("cut-off reply", _models_fail("cut off")),
         ("Kariaa down", _kariaa_down),
     )
-    settings = dict.fromkeys((*FAKE_SETTINGS, "SAMEDEAL_BACKUP_READERS", "SAMEDEAL_SOURCES_DATASET_ID"))
+    settings = dict.fromkeys(SETTINGS_OFF)
     results = []
     with environment({**settings, **dict.fromkeys(KEYS, "invented-for-a-faked-day")}):
         for day, fault in days:
