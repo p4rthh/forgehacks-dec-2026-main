@@ -99,7 +99,7 @@ const en = {
       line: "A worker can choose to share a case with a group that can help.",
       control: "Sharing is off until the worker turns it on. They can turn it off again.",
       on: "Share this case",
-      keeps: "Only the worker sees",
+      keeps: "The group never sees",
       keepsItems: ["The offer and the contract", "The worker's name", "Passport details", "Phone numbers"],
       sees: "The group sees",
       seesItems: ["What changed", "Warning signs", "Country and date", "The recruiter's name and licence"],
@@ -796,7 +796,7 @@ const hi: Copy = {
       line: "मज़दूर चाहे तो अपना मामला ऐसे समूह को दिखा सकता है जो मदद कर सके।", // REVIEW
       control: "जब तक मज़दूर चालू न करे, कुछ साझा नहीं होता। वह इसे फिर बंद भी कर सकता है।", // REVIEW
       on: "यह मामला साझा करें", // REVIEW
-      keeps: "सिर्फ़ मज़दूर को दिखता है", // REVIEW
+      keeps: "समूह को कभी नहीं दिखता", // REVIEW
       keepsItems: ["ऑफ़र और अनुबंध", "मज़दूर का नाम", "पासपोर्ट की जानकारी", "फ़ोन नंबर"], // REVIEW
       sees: "समूह को दिखता है", // REVIEW
       seesItems: ["क्या बदला", "चेतावनी के संकेत", "देश और तारीख़", "भर्ती एजेंट का नाम और लाइसेंस"], // REVIEW

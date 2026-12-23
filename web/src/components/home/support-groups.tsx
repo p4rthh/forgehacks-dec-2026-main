@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useLanguage } from "@/components/language";
 import styles from "./support-groups.module.css";
 
-/** A case being handed over: the switch goes on, the card moves across, and what only the worker sees stays behind. */
+/** A case being handed over: the switch goes on, the card moves across, and what the group never sees stays behind. */
 export function SupportGroups() {
   const { t } = useLanguage();
   const { groups, share } = t.home;
