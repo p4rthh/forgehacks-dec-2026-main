@@ -58,10 +58,10 @@ const fanMaterial = (seed: number) =>
     transparent: true,
     depthWrite: false,
     side: 2,
-    uniforms: { uColor: color(), uPower: { value: 0 }, uTime: { value: 0 }, uClear: { value: 0 }, uSeed: { value: seed } },
+    uniforms: { uColor: color(), uPower: { value: 0 }, uTime: { value: 0 }, uClear: { value: 0 }, uHot: { value: 0 }, uSeed: { value: seed } },
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
-      uniform vec3 uColor; uniform float uPower, uTime, uSeed, uClear; varying vec3 vAcross;
+      uniform vec3 uColor; uniform float uPower, uTime, uSeed, uClear, uHot; varying vec3 vAcross;
       void main() {
         float u = vAcross.x, v = vAcross.y / vAcross.z;
         float px = fwidth(v) + 1e-5;
@@ -80,7 +80,10 @@ const fanMaterial = (seed: number) =>
         /* Where the light has to cross other words it thins out in the middle, so they stay easy to read. */
         float middle = 1.0 - 0.72 * uClear * smoothstep(0.06, 0.25, u) * (1.0 - smoothstep(0.72, 0.95, u));
         float a = (0.18 + 0.42 * source + 0.10 * land) * edge + rays * (0.34 + 0.2 * land + 0.2 * source);
-        gl_FragColor = vec4(uColor, clamp(a * middle, 0.0, 0.92) * uPower * smoothstep(0.0, 0.03, u));
+        /* A laser: a denser sheet, with rays that are white-hot in the middle. */
+        a += uHot * (0.20 * edge + rays * 0.35);
+        vec3 color = mix(uColor, vec3(1.0, 0.55, 0.45), uHot * clamp(rays * 0.4 + source * 0.3, 0.0, 0.6));
+        gl_FragColor = vec4(color, clamp(a * middle, 0.0, 0.95) * uPower * smoothstep(0.0, 0.03, u));
         #include <colorspace_fragment>
       }`,
   });
@@ -91,17 +94,19 @@ const barMaterial = () =>
     depthWrite: false,
     depthTest: false,
     side: 2,
-    uniforms: { uColor: color(), uPower: { value: 0 } },
+    uniforms: { uColor: color(), uPower: { value: 0 }, uHot: { value: 0 } },
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
-      uniform vec3 uColor; uniform float uPower; varying vec3 vAcross;
+      uniform vec3 uColor; uniform float uPower, uHot; varying vec3 vAcross;
       void main() {
         /* across.x runs along the bar, v from the lit side to just past the leading edge. */
         float v = vAcross.y / vAcross.z, u = vAcross.x;
         float ends = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.90, 1.0, u));
         float core = 1.0 - smoothstep(0.022, 0.034, abs(v - 0.93));
-        float wake = pow(clamp(v / 0.93, 0.0, 1.0), 2.4) * step(v, 0.93) * 0.2;
-        gl_FragColor = vec4(uColor, max(core * 0.95, wake) * ends * uPower);
+        float wake = pow(clamp(v / 0.93, 0.0, 1.0), 2.4) * step(v, 0.93) * (0.2 + 0.3 * uHot);
+        float off = (v - 0.93) / 0.05;
+        wake = max(wake, uHot * 0.5 * exp(-off * off));
+        gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.92, 0.88), core * uHot), max(core * 0.95, wake) * ends * uPower);
         #include <colorspace_fragment>
       }`,
   });
@@ -154,8 +159,12 @@ export class Beam {
     this.bar.mesh.material.uniforms.uPower.value = power;
   }
 
-  paint(color: string) {
-    for (const strip of [...this.fans, this.bar]) strip.mesh.material.uniforms.uColor.value.set(color);
+  /** `hot` 1 makes it a laser. */
+  paint(color: string, hot = 0) {
+    for (const strip of [...this.fans, this.bar]) {
+      strip.mesh.material.uniforms.uColor.value.set(color);
+      strip.mesh.material.uniforms.uHot.value = hot;
+    }
   }
 
   dispose() {

@@ -114,6 +114,20 @@ export class Scan {
     });
   }
 
+  /** The middle of the first line, which sets how deep in the scene the page is taken to be. */
+  get centre() {
+    const { left, right, top, bottom } = this.lines[0];
+    return { x: (left + right) / 2, y: (top + bottom) / 2 };
+  }
+
+  /** Stops reading at once. The light goes out and the colour drains off the letters by itself. */
+  finish() {
+    if (this.phase !== "solved") this.t = 0;
+    this.phase = "solved";
+    this.t = Math.max(this.t, LAST_GLOW);
+    delete this.target.dataset.scanning;
+  }
+
   dispose() {
     delete this.target.dataset.scanning;
     this.lines.forEach((line) => line.words.forEach(clear));

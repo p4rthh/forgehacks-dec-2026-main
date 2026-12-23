@@ -1,9 +1,9 @@
-import { Color, MeshBasicMaterial, MeshPhysicalMaterial, ShaderMaterial, Vector2, Vector3, type IUniform } from "three";
+import { Color, MeshBasicMaterial, MeshDepthMaterial, MeshPhysicalMaterial, ShaderMaterial, Vector2, Vector3, type IUniform } from "three";
 import type { FoxLook } from "./look";
-import { BRIM, COLLAR, EAR_WIDEST, EYE } from "./shapes";
+import { BEND, BRIM, COLLAR, EAR_WIDEST, EYE } from "./shapes";
 
 const GLASS = "#05080e";
-const SCAN_EYE = /* glsl */ `vec3(0.035, 0.30, 1.0)`;
+const SCAN_EYE = "uScanEye";
 
 /** What the eyes and the light lines are doing. */
 export type FaceUniforms = {
@@ -26,6 +26,15 @@ export type FaceUniforms = {
   /** Where the scan's light falls on the fox from, in view space, and how strong it is. */
   uSpillAt: IUniform<Vector3>;
   uSpill: IUniform<number>;
+  /** The colour of a scan: in the eyes, along the lines, and where it falls on the shell. */
+  uScanEye: IUniform<Vector3>;
+  uScanLine: IUniform<Vector3>;
+  uScanSpill: IUniform<Vector3>;
+  /** How far the back is curled, and how far the coat's hem is thrown out. */
+  uBend: IUniform<number>;
+  uFlare: IUniform<number>;
+  /** 1 while the hat is off: nothing shades the top of the head. */
+  uBare: IUniform<number>;
 };
 
 export const faceUniforms = (): FaceUniforms => ({
@@ -42,6 +51,12 @@ export const faceUniforms = (): FaceUniforms => ({
   uDial: { value: 0 },
   uSpillAt: { value: new Vector3() },
   uSpill: { value: 0 },
+  uScanEye: { value: new Vector3(0.035, 0.3, 1) },
+  uScanLine: { value: new Vector3(0.16, 0.5, 1) },
+  uScanSpill: { value: new Vector3(0.1, 0.36, 1) },
+  uBend: { value: 0 },
+  uFlare: { value: 0 },
+  uBare: { value: 0 },
 });
 
 /** How far below the glass the eyes sit. */
@@ -50,12 +65,12 @@ export const EYE_DEPTH = 0.03;
 /** Half the width and height of the smart lens. */
 export const LENS = { a: 0.37, b: 0.235 };
 
-type Part = "head" | "jaw" | "body" | "shin" | "paw" | "ear" | "hat" | "coat" | "collar" | "sleeve" | "plate";
+type Part = "head" | "jaw" | "body" | "hips" | "thigh" | "shin" | "paw" | "ear" | "hat" | "coat" | "collar" | "sleeve" | "plate";
 
 /** How bright a light line is at `s` along its run: a slow breath, a pulse that travels now and then, and the charge. */
 export const LINE_POWER = /* glsl */ `
 uniform float uCharge, uGlowing;
-uniform vec3 uLine;
+uniform vec3 uLine, uScanLine;
 float linePower(float s) {
   float breath = 0.58 + 0.16 * sin(uTime * 1.15 - s * 4.0);
   float trip = (mod(uTime, 6.5) / 1.9 - 0.15 - s) / 0.075;
@@ -67,7 +82,7 @@ float linePower(float s) {
 }
 vec3 lineColor(float s) {
   float front = smoothstep(s - 0.03, s + 0.03, uCharge);
-  return mix(uLine, vec3(0.16, 0.50, 1.0), front * 0.8);
+  return mix(uLine, uScanLine, front * 0.8);
 }
 `;
 
@@ -78,8 +93,8 @@ varying vec3 vPart;
 varying float vAo;
 uniform vec3 uPale, uDark, uInner, uGlass, uBounce, uIris, uMetal, uLining, uBand;
 uniform vec2 uLids, uBrows, uGaze;
-uniform vec3 uSpillAt;
-uniform float uSpill;
+uniform vec3 uSpillAt, uScanSpill, uScanEye;
+uniform float uSpill, uBare;
 uniform float uPupil, uSmirk, uScan, uTime;
 ${LINE_POWER}
 
@@ -194,6 +209,12 @@ const PARTS: Record<Part, string> = {
     groove(cap, 0.0075, 1.0);
     /* One clean seam up the bridge, splitting round the brow. */
     groove(ax - 0.10 - 0.10 * smoothstep(0.95, 0.35, z), 0.0065, front * step(0.0, edge) * step(z, 1.26));
+    /* The top of the head, under the hat: a dark band where the hat sits, a pale blaze, and one line of light round it. */
+    float dome = length(vec2(vPart.x, (z + 0.02) * 0.9)) - 0.47, above = step(0.5, y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uPale, above * aa(dome, 0.0));
+    groove(dome, 0.0075, above);
+    line(dome + 0.055, 0.0085, 0.72, above);
+    groove(ax - 0.13 - 0.1 * smoothstep(0.3, -0.5, z), 0.0065, above * step(dome, -0.1));
     /* Behind the cheek: the shell's back half. */
     groove(z + 0.34, 0.0075, 1.0);
 
@@ -238,6 +259,31 @@ const PARTS: Record<Part, string> = {
     groove(sock, 0.008, step(0.3, ax) * step(-0.40, z));
     /* A seam over the knuckles, like the front paws. */
     groove(z - 0.425 + 1.6 * (ax - 0.65) * (ax - 0.65), 0.0095, step(0.3, ax) * step(0.07, y) * step(y, 0.3));
+  `,
+  hips: /* glsl */ `
+    float ax = abs(vPart.x), y = vPart.y, z = vPart.z;
+    /* Pale chest, in three plates. */
+    float bib = max(ax - 0.10 - 0.24 * smoothstep(0.8, 1.7, y), 0.06 - z);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uPale, aa(bib, 0.0));
+    groove(y - 1.24 - 0.5 * ax, 0.0075, step(0.1, z));
+    groove(y - 1.52 - 0.5 * ax, 0.0075, step(0.1, z));
+    /* A belt line under the coat, and one seam down the middle. */
+    groove(y - 0.70 + 0.55 * (z + 0.6), 0.0075, step(z, 0.05));
+    groove(vPart.x, 0.007, step(y, 0.62));
+  `,
+  thigh: /* glsl */ `
+    float y = vPart.y, z = vPart.z;
+    /* The same joint as on the haunch it unfolds from. */
+    vec2 h = vec2(z - 0.03, y + 0.05);
+    float side = step(0.12, abs(vPart.x));
+    float ring = length(h) - 0.135;
+    gMetal = max(side * aa(abs(ring), 0.014), step(y, -0.525));
+    groove(length(h) - 0.162, 0.007, side);
+    groove(length(h) - 0.06, 0.007, side);
+    line(length(h) - 0.092, 0.0075, 0.36, side);
+    groove(y + 0.36 - 0.35 * z, 0.0075, 1.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uDark, aa(y + 0.36 - 0.35 * z, 0.0));
+    groove(y + 0.515, 0.0065, 1.0);
   `,
   shin: /* glsl */ `
     diffuseColor.rgb = uDark;
@@ -350,6 +396,39 @@ const SURFACE: Partial<Record<Part, [roughness: number, clearcoat: number]>> = {
   paw: [0.4, 0.35],
 };
 
+/** Curls whatever spans the hips. The same turn as `Rig.bend` gives everything above them. */
+function bendVertices(shader: { vertexShader: string }, hem = false) {
+  const v = (p: readonly number[]) => `vec2(${p.map((n) => n.toFixed(3)).join(", ")})`;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      /* glsl */ `#include <common>
+      uniform float uBend, uFlare;
+      vec2 curled(vec2 p, vec2 at) {
+        float a = uBend * smoothstep(${BEND.start.toFixed(2)}, ${BEND.end.toFixed(2)}, dot(at - ${v(BEND.from)}, ${v(BEND.along)}));
+        float c = cos(a), s = sin(a);
+        return vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+      }`,
+    )
+    .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nobjectNormal.yz = curled(objectNormal.yz, position.yz);")
+    .replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      ${hem ? "transformed += normal * uFlare * (1.0 - smoothstep(0.55, 1.05, position.y)) * (0.75 + 0.25 * sin(position.x * 9.0 + position.z * 7.0));" : ""}
+      transformed.yz = curled(transformed.yz - ${v(BEND.pivot)}, position.yz) + ${v(BEND.pivot)};`,
+    );
+}
+
+/** What the bending parts cast their shadow with. */
+export function bentDepth(face: FaceUniforms) {
+  const material = new MeshDepthMaterial();
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uBend: face.uBend, uFlare: face.uFlare });
+    bendVertices(shader);
+  };
+  return material;
+}
+
 /** A satin shell with drawn seams. The face's uniforms are shared by every part, so its light runs through all of them. */
 function shellMaterial(part: Part, face: FaceUniforms, tints: Tints) {
   const [roughness, clearcoat] = SURFACE[part] ?? [0.42, 0.42];
@@ -377,6 +456,7 @@ function shellMaterial(part: Part, face: FaceUniforms, tints: Tints) {
         "#include <begin_vertex>",
         `#include <begin_vertex>\nvPart = position;\nvAo = ao;${tail ? "\nvFlow = plate.x;\nvLit = plate.y;\nvTone = plate.z;" : ""}`,
       );
+    if (part === "body" || part === "hips" || part === "coat") bendVertices(shader, part === "coat");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${extra}${COMMON}`)
       .replace(
@@ -408,11 +488,12 @@ function shellMaterial(part: Part, face: FaceUniforms, tints: Tints) {
         "#include <aomap_fragment>",
         /* glsl */ `#include <aomap_fragment>
         {
-          float open = mix(0.30, 1.0, vAo);
-          vec3 bounce = mix(uBounce, vec3(1.0), vAo);
+          float clear = ${part === "head" ? "mix(vAo, max(vAo, 0.92), uBare * smoothstep(0.0, 0.36, vPart.y))" : "vAo"};
+          float open = mix(0.30, 1.0, clear);
+          vec3 bounce = mix(uBounce, vec3(1.0), clear);
           reflectedLight.indirectDiffuse *= open * bounce;
-          reflectedLight.indirectSpecular *= mix(0.25, 1.0, vAo);
-          reflectedLight.directDiffuse *= mix(0.72, 1.0, vAo);
+          reflectedLight.indirectSpecular *= mix(0.25, 1.0, clear);
+          reflectedLight.directDiffuse *= mix(0.72, 1.0, clear);
           /* Keep reflections off the eyes. */
           reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, min(reflectedLight.indirectSpecular, vec3(0.05)), gGlass);
           clearcoatSpecularIndirect = mix(clearcoatSpecularIndirect, min(clearcoatSpecularIndirect, vec3(0.13)), gGlass);
@@ -421,10 +502,10 @@ function shellMaterial(part: Part, face: FaceUniforms, tints: Tints) {
           /* Cloth: a soft bright edge where it turns away from the eye. */
           float turned = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
           reflectedLight.indirectDiffuse += (diffuseColor.rgb + 0.02) * gSoft * turned * 1.1 * vAo;
-          /* Blue spill from the scan. Diffuse only: a real light here would leave hard specks in the glaze. */
+          /* Spill from the scan. Diffuse only: a real light here would leave hard specks in the glaze. */
           vec3 toGlow = uSpillAt + vViewPosition;
           float far = max(length(toGlow), 0.001);
-          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.10, 0.36, 1.0) * uSpill
+          reflectedLight.directDiffuse += diffuseColor.rgb * uScanSpill * uSpill
             * max(dot(normal, toGlow / far), 0.0) / (1.0 + far * far * 0.45);
         }`,
       );
@@ -504,7 +585,7 @@ export function foxMaterials(face: FaceUniforms) {
   const tint = () => ({ value: new Color() });
   const tints: Tints = { pale: tint(), dark: tint(), inner: tint(), bounce: tint(), iris: tint(), metal: tint(), lining: tint(), band: tint(), line: tint() };
   const shell = (part: Part) => shellMaterial(part, face, tints);
-  const shells = { head: shell("head"), jaw: shell("jaw"), body: shell("body"), shin: shell("shin"), paw: shell("paw"), ear: shell("ear"), plate: shell("plate") };
+  const shells = { head: shell("head"), jaw: shell("jaw"), body: shell("body"), hips: shell("hips"), thigh: shell("thigh"), shin: shell("shin"), paw: shell("paw"), ear: shell("ear"), plate: shell("plate") };
   const cloth = { coat: shell("coat"), collar: shell("collar"), sleeve: shell("sleeve") };
   const hat = shell("hat");
   const joint = new MeshPhysicalMaterial({ roughness: 0.55, clearcoat: 0.2, clearcoatRoughness: 0.4 });
@@ -513,15 +594,19 @@ export function foxMaterials(face: FaceUniforms) {
   const metal = new MeshPhysicalMaterial({ roughness: 0.36, metalness: 0.85 });
   const module = new MeshPhysicalMaterial({ color: "#12151d", roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.08 });
   const light = new MeshBasicMaterial({ toneMapped: false });
+  const tuft = new MeshPhysicalMaterial({ roughness: 0.42, clearcoat: 0.42, clearcoatRoughness: 0.24 });
+  const flap = new MeshPhysicalMaterial({ roughness: 0.72, clearcoat: 0.06 });
   const lens = lensMaterial(face, tints);
   return {
-    materials: { ...shells, ...cloth, hat, joint, nose, metal, module, light, lens },
+    materials: { ...shells, ...cloth, hat, joint, nose, metal, module, light, lens, tuft, flap },
     paint(look: FoxLook) {
       Object.values(shells).forEach((m) => m.color.set(look.shell));
       // The tail's plates carry their own colours.
       shells.plate.color.set("#ffffff");
       Object.values(cloth).forEach((m) => m.color.set(look.coat));
       hat.color.set(look.hat);
+      flap.color.set(look.hat).multiplyScalar(0.8);
+      tuft.color.set(look.pale);
       joint.color.set(look.joint);
       nose.color.set(look.nose);
       metal.color.set(look.metal);

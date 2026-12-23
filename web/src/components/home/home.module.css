@@ -27,12 +27,17 @@
   --home-bar: 4.5rem;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
+  /* "How it works": the cobalt with the light turned down. */
+  --home-night: #060a1c;
+  --home-night-near: #0a1236;
+  --home-laser: #ff3527;
+  --home-laser-hot: #ffd9d2;
+  /* How long the first screen is held while the headline breaks, and how far the colour takes to go dark. */
+  --home-hold: 26svh;
+  --home-dusk: 34svh;
+
   position: relative;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
   overflow-x: clip;
-  background: linear-gradient(var(--home-ground-far), var(--home-ground) 62%, var(--home-ground-near));
   color: var(--home-ink);
   font-family: var(--home-font);
   font-size: clamp(1.0625rem, 0.95vw, 1.375rem);
@@ -53,11 +58,93 @@
   opacity: 1;
 }
 
+/* The grounds */
+
+.ground {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* While the attack plays, the page ends below the first screen. Everything past that is still there, only cut off. */
+.page[data-hold] {
+  height: var(--home-cut);
+  overflow: clip;
+}
+
+.groundHero {
+  flex: none;
+  height: calc(100svh + var(--home-hold));
+  background: var(--home-ground-near);
+}
+
+.groundHero > div {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  background: linear-gradient(var(--home-ground-far), var(--home-ground) 62%, var(--home-ground-near));
+}
+
+/* The cobalt runs down into the dark without an edge. */
+.groundHow {
+  flex: 1;
+  padding-top: var(--home-dusk);
+  /* For browsers that cannot mix colours. */
+  background: var(--home-night);
+  background: linear-gradient(
+    in oklab,
+    var(--home-ground-near),
+    color-mix(in oklab, var(--home-ground-near) 52%, var(--home-night)) calc(var(--home-dusk) * 0.5),
+    var(--home-night-near) var(--home-dusk),
+    var(--home-night) calc(var(--home-dusk) * 1.9)
+  );
+}
+
+/* The first screen stays put for a while, then leaves. Plain scrolling throughout. */
+.track {
+  position: relative;
+}
+
+.track::after {
+  content: "";
+  display: block;
+  height: var(--home-hold);
+}
+
+/* Nothing moves, or nothing can. */
+.page[data-still] {
+  --home-hold: 0px;
+}
+
+.screen {
+  position: sticky;
+  top: 0;
+  min-height: 100svh;
+  padding-top: var(--home-bar);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Its pieces are drawn in the same place. It stays there for reading aloud and for copying. */
+.screen[data-broken] .headline {
+  opacity: 0;
+}
+
 /* Bar */
 
-.bar {
-  position: relative;
+.barTrack {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--home-bar) + var(--home-hold));
   z-index: 1;
+  pointer-events: none;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  pointer-events: auto;
   height: var(--home-bar);
   padding: 0 var(--home-gutter);
   display: flex;
@@ -286,6 +373,7 @@
 @media (max-width: 48rem) {
   .page {
     --home-bar: 4rem;
+    --home-hold: 22svh;
   }
 
   .actions {
@@ -351,6 +439,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .page {
+    --home-hold: 0px;
+  }
+
   .canvas,
   .strong,
   .strongSmall,

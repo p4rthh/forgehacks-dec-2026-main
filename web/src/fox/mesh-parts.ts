@@ -1,7 +1,7 @@
 import { meshField, meshSurface, type Field, type MeshData } from "./sdf";
-import { body, brimPoint, coat, collar, crown, ear, everything, facedJaw, fox, hattedHead, head, jaw, JOINTS, lowerLeg, nose, paw, upperLeg } from "./shapes";
+import { body, brimPoint, coat, collar, crown, ear, everything, facedJaw, fox, hattedHead, head, hips, jaw, JOINTS, lowerLeg, nose, paw, thigh, upperLeg } from "./shapes";
 
-export type PartName = "head" | "jaw" | "crown" | "brim" | "body" | "coat" | "collar" | "ear" | "upperLeg" | "lowerLeg" | "paw" | "nose";
+export type PartName = "head" | "jaw" | "crown" | "brim" | "body" | "hips" | "thigh" | "coat" | "collar" | "ear" | "upperLeg" | "lowerLeg" | "paw" | "nose";
 export type Parts = Record<PartName, MeshData>;
 
 /** Turns every modelled part into triangles. A second or two of work, so it normally runs in a worker. */
@@ -20,6 +20,8 @@ export function meshParts(detail: number): Parts {
     crown: meshField(crown, { min: [-0.9, 0.25, -1], max: [0.9, 1.5, 1], cell: cell * 0.6, occluder: hattedHead }),
     brim: meshSurface(brimPoint, 112, 28, hattedHead),
     body: meshField(body, { min: [-1, -0.08, -1.5], max: [1, 2.3, 0.8], cell, occluder: everything }),
+    hips: meshField(hips, { min: [-0.9, -0.08, -1.5], max: [0.9, 2.3, 0.8], cell, occluder: (x, y, z) => Math.min(hips(x, y, z), coat(x, y, z), collar(x, y, z)) }),
+    thigh: meshField(thigh, { min: [-0.4, -0.7, -0.4], max: [0.4, 0.4, 0.45], cell: cell * 0.8, occluder: (x, y, z) => Math.min(thigh(x, y, z), hips(x + 0.33, y + 0.58, z - 0.7)) }),
     coat: meshField(coat, { min: [-0.85, 0.4, -1.4], max: [0.85, 2.1, 0.85], cell: cell * 0.68, occluder: everything }),
     collar: meshField(collar, { min: [-1, 1.5, -0.8], max: [1, 2.6, 1.1], cell: cell * 0.7, occluder: everything }),
     ear: meshField(ear, {

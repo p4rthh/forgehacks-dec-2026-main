@@ -21,6 +21,8 @@ export type TailPose = {
   curl: number;
   /** 0 the plates lie flat, 1 they stand open. */
   fan: number;
+  /** 0 its own shape, 1 wrapped down and forward under the body, as in a roll. */
+  wrap?: number;
   /** A wave of open plates: how far it has run from the root to the tip, and how strong it is. */
   ripple: number;
   rippling: number;
@@ -73,14 +75,15 @@ export class Tail {
     this.plates.instanceColor!.needsUpdate = true;
   }
 
-  pose({ sway, lift, curl, fan, ripple, rippling, t }: TailPose) {
+  pose({ sway, lift, curl, fan, wrap = 0, ripple, rippling, t }: TailPose) {
     const { at, frame, along } = this;
     at[0].set(0, 0, 0);
     for (let i = 0; i < at.length; i++) {
       const k = i / (RINGS - 1);
       // Out from under the coat, up in one long sweep, and over at the end.
-      const rise = 0.62 + 1.14 * smoothstep(0.0, 0.58, k) + lift * k - (0.85 + curl) * smoothstep(0.55, 1.15, k) + 0.09 * k * Math.sin(t * 0.8 - k * 2.2);
-      const heading = 0.95 + sway * k * k + 0.16 * k * Math.sin(t - k * 2.6);
+      const free = 0.62 + 1.14 * smoothstep(0.0, 0.58, k) + lift * k - (0.85 + curl) * smoothstep(0.55, 1.15, k) + 0.09 * k * Math.sin(t * 0.8 - k * 2.2);
+      const rise = free + (-1.7 - 2.2 * k - free) * wrap;
+      const heading = (0.95 + sway * k * k + 0.16 * k * Math.sin(t - k * 2.6)) * (1 - wrap) + 0.12 * wrap;
       along.set(Math.cos(rise) * Math.sin(heading), Math.sin(rise), -Math.cos(rise) * Math.cos(heading));
       frame[i].setFromUnitVectors(UP, along);
       if (i + 1 < at.length) at[i + 1].copy(at[i]).addScaledVector(along, STEP);
