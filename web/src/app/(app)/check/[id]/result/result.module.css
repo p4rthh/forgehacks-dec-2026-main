@@ -345,6 +345,12 @@
     visibility: hidden;
   }
 
+  /* Hidden parts still take up room, which would print as empty pages. */
+  .top,
+  .band:not(:has(.summary)) {
+    display: none;
+  }
+
   .summary {
     position: absolute;
     inset: 0 0 auto;
