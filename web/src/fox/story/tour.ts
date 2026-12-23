@@ -318,7 +318,6 @@ export class Tour {
     if (q < 1) {
       const crouch = hump(0.02, 0.15, 0.25, q), air = smooth(0.19, 0.3, q) * (1 - smooth(0.66, 0.78, q)), land = hump(0.74, 0.84, 1, q);
       add({
-        coat: hump(0, 0.1, 0.22, q) * 0.9,
         lift: -0.4 * crouch - 0.42 * land + 0.05 * air,
         bend: 0.34 * crouch + 0.3 * land + 0.1 * air,
         neck: 0.08 * crouch + 0.12 * land - 0.12 * air,
