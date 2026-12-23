@@ -103,6 +103,20 @@ tables:
         - contract_currency
         - contract_period
         - contract_measure
+        - fee_status
+        - fee_change_direction
+        - promise_fee_status
+        - promise_fee_number
+        - promise_fee_number_max
+        - promise_fee_approx
+        - promise_fee_currency
+        - promise_worked_out
+        - contract_fee_status
+        - contract_fee_number
+        - contract_fee_number_max
+        - contract_fee_approx
+        - contract_fee_currency
+        - contract_worked_out
         - saved_case_id
       hasCustomCondition: true
       condition: Queried data/saved_case/owner_account_id = Logged in user/id
@@ -219,6 +233,20 @@ tables:
         - contract_currency
         - contract_period
         - contract_measure
+        - fee_status
+        - fee_change_direction
+        - promise_fee_status
+        - promise_fee_number
+        - promise_fee_number_max
+        - promise_fee_approx
+        - promise_fee_currency
+        - promise_worked_out
+        - contract_fee_status
+        - contract_fee_number
+        - contract_fee_number_max
+        - contract_fee_approx
+        - contract_fee_currency
+        - contract_worked_out
         - saved_case_id
       hasCustomCondition: true
       condition: Queried data/saved_case/share/id is not null
