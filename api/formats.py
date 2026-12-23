@@ -195,7 +195,7 @@ class NextStep(TypedDict):
     """What the worker can do about one unverified fact. Fixed wording; see agent/next_steps.py."""
 
     document: Literal["promise", "contract"]
-    fact: FactName
+    fact: FactName | RecruiterFactName
     action: Literal["retake_page", "check_page", "ask_question", "check_document"]
     page: int | None
     en: str

@@ -122,6 +122,32 @@ SENTENCES: dict[str, tuple[str, str]] = {
 }
 
 
+# A term both papers were read for that code still could not compare: units that do not
+# convert, or a total it could not work out.
+NOT_COMPARED = (
+    "We could not compare “{label}” between the job promise and the contract. Ask the recruiter or "
+    "employer: “{question}” Ask for the answer in writing.",
+    "नौकरी के वादे और अनुबंध के बीच “{label}” की तुलना नहीं हो सकी। भर्ती एजेंट या नियोक्ता से पूछें: "  # REVIEW
+    "“{question}” लिखित जवाब माँगें।",  # REVIEW
+)
+
+# The recruiter's name and licence are shown as read and never judged.
+RECRUITER: dict[str, tuple[str, str]] = {
+    "recruiting_agent_name": (
+        "We could not confirm the recruiter’s name in the {document}. Ask the recruiter for the full "
+        "name of their agency, in writing.",
+        "{document} में भर्ती एजेंट के नाम की पुष्टि नहीं हो सकी। भर्ती एजेंट से कहें कि वे अपनी एजेंसी का "  # REVIEW
+        "पूरा नाम लिखकर दें।",  # REVIEW
+    ),
+    "recruiting_agent_license": (
+        "We could not confirm the recruiter’s licence number in the {document}. Ask the recruiter for "
+        "the licence number and which authority issued it, in writing.",
+        "{document} में भर्ती एजेंट के लाइसेंस नंबर की पुष्टि नहीं हो सकी। भर्ती एजेंट से कहें कि वे लाइसेंस "  # REVIEW
+        "नंबर और उसे जारी करने वाले विभाग का नाम लिखकर दें।",  # REVIEW
+    ),
+}
+
+
 @dataclass(frozen=True)
 class Seen:
     """One reading, reduced to what code worked out about it. It holds no document text."""
@@ -197,6 +223,31 @@ def step(document: str, fact: str, action: str, page: int | None) -> dict[str, A
         "en": english.format(label=label, document=name, question=question, page=page),
         "hi": hindi.format(label=label_hi, document=name_hi, question=question_hi, page=page),
     }
+
+
+def complete(steps: list[dict[str, Any]], result: dict[str, Any]) -> list[dict[str, Any]]:
+    """`steps` and one for everything the finished comparison still leaves open without one."""
+    more = []
+    covered = {item["fact"] for item in steps}
+    for row in result["facts"]:
+        name = row["fact"]
+        if row["status"] == "cannot_verify" and name in FACT_NAMES and name not in covered:
+            label, label_hi, question, question_hi = FACTS[name]
+            english, hindi = NOT_COMPARED
+            more.append({
+                "document": "contract", "fact": name, "action": "ask_question", "page": None,
+                "en": english.format(label=label, question=question),
+                "hi": hindi.format(label=label_hi, question=question_hi),
+            })
+    for name, (english, hindi) in RECRUITER.items():
+        pair = (result.get("recruiter_facts") or {}).get(name) or {}
+        for document, (word, word_hi) in DOCUMENTS.items():
+            if (pair.get(document) or {}).get("status") == "cannot_verify":
+                more.append({
+                    "document": document, "fact": name, "action": "ask_question", "page": None,
+                    "en": english.format(document=word), "hi": hindi.format(document=word_hi),
+                })
+    return [*steps, *more]
 
 
 def checks_for(source: Any) -> Checks:
