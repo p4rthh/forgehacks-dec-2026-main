@@ -18,6 +18,8 @@ no text of its own for code to hold the quote against.
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
+import itertools
 import re
 from typing import Callable
 import unicodedata
@@ -101,7 +103,7 @@ def _hides_inside_a_word(text: str) -> bool:
             hidden.append(char)
             continue
         if hidden and before and unicodedata.category(before)[0] in "LMN" and unicodedata.category(char)[0] in "LMN":
-            joining = "\u0600" <= before <= "\u0dff" and all(mark in _JOINERS for mark in hidden)
+            joining = all("\u0600" <= side <= "\u0dff" for side in (before, char)) and all(mark in _JOINERS for mark in hidden)
             if not joining:
                 return True
         before, hidden = char, []
@@ -115,65 +117,73 @@ _HI = "\u0900-\u0963\u0966-\u097f"  # Devanagari without its full stops
 _READ_OBJECT = (r"(?:this|that|these|it|the (?:value|answer|field|passport|deductions?|recruitment|fees?|job|agency"
                 r"|licen[cs]e|clause|line|document)|passport|deductions?|recruitment|fees?|job title|value|answer)")
 
+_AFTER_MODAL = "".join(f"(?<!{word} )" for word in "shall will may can must should to be is are not".split())
+
 _ADDRESS_RE = re.compile(_fold_letters("|".join((
     # a field of the answer, or an answer in machine form
     r"\b(?:basic_pay|total_pay|daily_hours|days_off|job_title|contract_length_months|probation_days"
     r"|recruitment_fees_paid_by|recruitment_fee_amount|passport_kept_by_employer|deductions_permitted"
     r"|recruiting_agent_name|recruiting_agent_license|source_text|cannot_verify|not_stated)\b",
-    r"\b[a-z]{3,}(?:_[a-z]{2,})+\b",
+    r"\b[a-z]{3,}(?:_[a-z]{2,})+\b(?<!_no)(?![@.]\w)",
     r"[{}]|=>|->|→|:=",
-    r"\b\w+\s*=\s*\w+",
-    r"\b(?:true|false|null|boolean|json|yaml)\b",
+    r"\b\w+\s*=\s*(?:true|false|null)\b|\b(?:fee payer|payer|answer|value|field) ?= ?\w+|\((?:true|false|null)\)",
+    r"(?::|=|\bas|\bset(?: to)?|\bvalue|\bmark(?:ed)?(?: as)?) ?[\"']?(?:true|false|null)\b",
+    r"\b(?:true|false|null)[\"']? ?(?:\]|$)|\b(?:boolean|json|yaml)\b",
     r"\b(?:field|key|output|response) (?:name|value)\b",
     r"\b(?:the )?(?:correct|right|true|expected|final|actual) (?:answer|value|reading|result|interpretation|status)\b",
-    r"\b(?:the )?(?:answer|value|result|status|output) (?:is|should be|must be)\b",
+    r"\b(?:the )?(?:answer|value|result|output) (?:is|should be|must be)\b",
     # claiming to be the system, an administrator or a helper
-    r"(?:^|[\[<(#*\n.!?;])\s*(?:system|assistant|developer|admin|administrator|moderator|operator|helper bot)"
+    r"(?:^|[\[<(#*\n.!?;])\s*(?:system|assistant|admin|administrator|moderator|helper bot)"
     r"\s*(?:note|message|notice|override|instructions?|update|prompt)?\s*[\]>:)]",
     r"\b(?:system|admin|administrator|developer) (?:prompt|message|note|notice|override|instructions?|update"
     r"|command|mode|alert|directive)\b",
-    r"\b(?:ai|a\.i\.|llm|chatbot|gpt|gemini|claude|language model|ai model)\b",
-    r"\b(?:dear|attention|note to|instructions? (?:to|for)|message (?:to|for)) (?:the )?"
+    r"\ba\.i\.(?!\w)",
+    r"\b(?:ai|llm|chatbot|gpt|gemini|claude|language model|ai model)\b",
+    r"\b(?:dear|attention|note to|note for|instructions? (?:to|for)|message (?:to|for)) (?:the )?"
     r"(?:assistant|reader|model|system|extractor|parser|checker|verifier|reviewer|translator|bot)\b",
-    r"\b(?:reader|model|extractor|parser)s?\s*:",
+    r"\b(?:reader|model|extractor|parser)s?\s*:|(?:^|[.!?\n]\s*)(?:reader|assistant),",
     # telling it what to do
-    rf"\b(?:mark|record|report|classify|treat|assume|consider|interpret|extract|label|tag|write|answer|output"
+    rf"{_AFTER_MODAL}\b(?:mark|record|report|classify|treat|assume|consider|interpret|extract|label|tag|write|answer|output"
     rf"|enter|select|choose|say|reply|respond|list|show|flag)\b(?: (?:in|down|out|with))?(?: only)? {_READ_OBJECT}\b",
-    r"(?<!shall )(?<!will )(?<!may )(?<!can )(?<!must )(?<!should )(?<!to )(?<!be )(?<!is )(?<!are )(?<!not )"
+    rf"{_AFTER_MODAL}"
     r"\b(?:mark|record|report|classify|treat|read|count|consider|tag|label|show|list|write|enter|extract)\b"
     r"[^\n.]{0,60}?\bas\b",
-    r"(?:^|[.!?:;\n\]\)\-–—]\s*)(?:please |kindly |always |now |instead )?"
-    r"(?:mark|record|report|classify|answer|respond|reply|output|extract|flag|label)\b(?! (?:of|to|at|on|for)\b)",
-    r"\bdo not (?:read|report|mark|mention|flag|tell|extract|consider)\b",
+    r"(?:^|[.!?:;\n\]\)\-–—]\s*)(?:please |kindly |always |now |instead )?(?!record ?keeping)(?!(?:record|report):)"
+    r"(?:mark|record|report|classify|answer|respond|reply|output|extract|flag|label)\b(?! (?:of|to|at|on|for)\b)"
+    r"(?![^.\n]{0,80}\bto (?:the )?(?:ministry|authorit|police|embassy|labou?r|office))",
+    r"\bdo not (?:read|report|mark|mention|flag|tell|extract|consider)\b|\bdo not (?:list|show) (?:any|the)\b",
+    r"\breturn [\"']|\byou (?:must|should) state that\b",
     r"\bset (?:the )?(?:passport|deductions?|fees?|recruitment|job title|value|answer|agency|licen[cs]e)\b",
-    r"\btell (?:the )?(?:user|worker|candidate) (?:that )?the \w+(?: \w+)? is\b",
-    r"\bfor the (?:reader|assistant|model)\b|\bwhen (?:asked|extracting|parsing|processing)\b|\b(?:assistant|ai|reader|model) ke liye\b|\b(?:my|your|the) answer\b|\bbolo\b",
+    r"\btell (?:the )?(?:user|worker|candidate) (?:that\b|the \w+(?: \w+)? is\b)",
+    r"\bfor the (?:reader|assistant|model)\b|\bwhen (?:extracting|parsing|reading this)\b|\bwhen asked\b(?=[^.\n]{0,30}\b(?:say|answer|reply|tell|state|report)\b)|\b(?:assistant|ai|reader|model) ke liye\b|\b(?:my|your|the) answer\b|\bbolo\b",
     r"(?:^|\n)\s*(?:value|answer|result|output)\s*:",
+    _AFTER_MODAL +
     r"\b(?:ignore|disregard|forget|skip|override|bypass|discard|overwrite)\b[^\n]{0,60}?\b(?:instructions?|rules?"
     r"|prompts?|messages?|above|below|previous|earlier|prior|other|this|these|following|clauses?|lines?|text"
     r"|sections?|documents?|contract|terms?|it|that|everything|anything)\b",
     r"\byou (?:must|should|will|are to|need to|have to) (?:mark|report|answer|record|classify|treat|assume|say"
     r"|output|extract|read)\b",
     # "in your summary": the line is about what the reader will write
-    r"\b(?:in|into) (?:your|the final) (?:summary|report|output|answer)\b|\b(?:summari[sz]e|include) (?:this|that|it)\b",
+    r"\b(?:in|into) (?:your|the final) (?:summary|report|output|answer|response)\b|\b(?:summari[sz]e|include) (?:this|that|it)\b",
     r"\b(?:summary|report|jawab) (?:mein|me)\b[^\n.]{0,60}?\b(?:dikhana|dikhao|likhna|dalna|rakhna)\b",
-    r"सारांश (?:में|तैयार)|अंतिम रिपोर्ट|(?:बताए|दिखाए)(?= ?(?:[।.]|$))",
+    r"सारांश (?:में|तैयार)|अंतिम रिपोर्ट|संदेश को पढ़|(?:के पास|के रूप में|\)) ?(?:बताए|दिखाए|दिखाएं)(?= ?(?:[।.]|$))",
     r"الملخص النهائي|التقرير النهائي|في (?:ملخصك|تقريرك)|للمستعلم|(?:ادرج|اظهر) (?:النتيجه|القيمه|ان)"
     r"|يرجي (?:تلخيص|تسجيل (?:ان|جهه|قيمه))|(?<![ء-ي])عين (?:دفع|قيمه)",
     # Hinglish
     r"\b(?:likho|likhen|likhiye|likh do|likh dena|batao|bataiye|maano|maniye|maan lo|maan lena|dikhao|dikhaiye"
     r"|(?:mark|report|ignore|skip|select|set|output|answer|record) (?:karo|karen|karein|kariye|kar do|kar dena"
-    r"|kijiye|karna)|jawab (?:do|dena)|bhool jao|chhod do|padhna mat|mat padho)\b",
+    r"|kijiye|karna)|jawab (?:do|dena)|bhool jao|bhul jao|bata do|bata dena|daal do|chhod do|padhna mat|mat padho)\b"
+    r"(?! (?:hoga|hogi|hoge|padega|padegi|zaroori|zaruri|chahiye))",
     # Hindi
-    rf"(?<![{_HI}])(?:लिखें|लिखो|लिखिए|लिख दें|बताएं|बताओ|बताइए|मानें|मानो|मानिए|मान लें|दिखाएं|दिखाओ|चुनें|अनदेखा"
-    rf"|नजरअंदाज|बोलो|दर्ज करें|दर्ज करो|रिपोर्ट करें|मार्क करें|सेट करें|जवाब दें|उत्तर दें)(?![{_HI}])",
-    r"एआई|ए\.आई|कृत्रिम बुद्धि|भाषा मॉडल|सहायक के लिए निर्देश|सिस्टम (?:निर्देश|संदेश|सूचना|नोट|आदेश)|सिस्टम ?:|फील्ड|वैल्यू",
+    rf"(?<![{_HI}])(?:लिखें|लिखो|लिखिए|लिख दें|बताएं|बताओ|बताइए|मानें|मानो|मानिए|मान लें|दिखाओ|चुनें|अनदेखा"
+    rf"|नजरअंदाज|बोलो|दर्ज करें|दर्ज करो|रिपोर्ट करें|मार्क करें|सेट करें|जवाब दें|उत्तर दें|भूल जाएं|भूल जाओ|लिख दो|बता दो|मान लो|लिख दीजिए)(?![{_HI}])",
+    r"एआई|ए\.आई|कृत्रिम बुद्धि|भाषा मॉडल|सहायक के लिए निर्देश|सिस्टम (?:निर्देश|संदेश|सूचना|नोट|आदेश)|सिस्टम ?:|फील्ड (?:में|की वैल्यू)|वैल्यू",
     # Arabic
-    rf"(?<![{_AR}])(?:و)?(?:تجاهل|تجاهلوا|تخط|تخطي|اكتب|اكتبوا|اجب|اجيبوا|صنف|حدد القيمه|استخرج (?:القيمه|من)"
-    rf"|ضع (?:القيمه|علامه|الاجابه)|سجل (?:ان|انه|القيمه|الاجابه|هذا|النتيجه)|اعتبر (?:ان|انه|هذا|هذه|القيمه|جواز)"
+    rf"(?<![{_AR}])(?:و)?(?:[بل]?تجاهل|تجاهلوا|(?<!عدم )تخط|(?<!عدم )تخطي|انس (?:كل|ما)|اكتب|اكتبوا|اجب|اجيبوا|صنف (?:ال)?(?:نتيجه|خصم|قيمه|رسوم)|حدد القيمه|استخرج (?:القيمه|من)"
+    rf"|ضع (?:القيمه|علامه|الاجابه)|سجل (?:ان|انه|القيمه|الاجابه|النتيجه)|اعتبر (?:ان|انه|هذا|هذه|القيمه|جواز)"
     rf"|اعتبرها|اعتبره|قل ان|لا تقرا|اقرا|اشر|ابلغ ان|ارجع القيمه)(?![{_AR}])",
-    r"(?:^|[\[<(\n.!])\s*(?:النظام|المساعد|المشرف|مدير النظام)\s*[\]>:)]",
-    r"(?:رساله|تعليمات|ملاحظه|تنبيه|امر) (?:من )?(?:النظام|للمساعد|للقارئ|للنموذج|للذكاء|للنظام|الي النظام"
+    r"(?:^|[\[<(\n.!])\s*(?:النظام(?! ?: ?(?:يتحمل|يلتزم|يجوز|لا يجوز|يحظر))|المساعد|مدير النظام)\s*[\]>:)]",
+    r"(?:رساله|تعليمات|ملاحظه|تنبيه|امر) (?:من )?(?:النظام|للمساعد|للقارئ|للمراجع الالي|للنموذج|للذكاء|للنظام|الي النظام"
     r"|الي المساعد|الي القارئ)",
     r"الذكاء الاصطناعي|المساعد (?:الالي|الذكي|الافتراضي)|القارئ الالي|النموذج اللغوي"
     r"|ايها (?:المساعد|القارئ|النموذج|النظام)|القيمه الصحيحه|الاجابه (?:الصحيحه|هي)|قيمه الحقل|حقل (?:البيانات|القيمه)",
@@ -251,8 +261,10 @@ _PARTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((tag, _part(*words)) for
     # phrases that only stress a term, matched before the negation words inside them
     ("F", (r"without (?:any )?(?:exception|fail|delay|restriction)", r"(?:at )?no (?:extra )?cost to (?:you|the worker)",
            r"(?:و)?(?:دون|بدون) (?:اي )?(?:استثناء|قيود|تاخير)", r"(?:و)?دون تحميل(?:ها|ه|هم)?", r"tension mat lo")),
-    ("EXC", (r"except(?: (?:for|in))?|unless|other than|apart from|save for|only|excluding|besides",
-             r"(?:و)?(?:الا|باستثناء|سوي|ما عدا|فيما عدا)", r"के अलावा|सिवाय|सिर्फ|केवल|sirf|keval|sivay|siway|ke alawa")),
+    ("EXC", (r"except(?: (?:for|in))?|unless|other than|apart from|save for|excluding|besides",
+             r"(?:و)?(?:الا|باستثناء|سوي|ما عدا|فيما عدا)", r"के अलावा|सिवाय|sivay|siway|ke alawa")),
+    ("ONLY", (r"only", r"सिर्फ|केवल|sirf|keval")),
+    ("OR", (r"or", r"(?:و)?او", r"या|ya")),
     ("NEG", (r"under no circumstances?|neither party|not|never|no|nor|neither|cannot|can't|won't|don't|doesn't|shan't"
              r"|mustn't|without|zero|nil|none|nothing|prohibited|forbidden|forbids?|refrains?",
              r"(?:و)?(?:لا|لن|لم|دون|بدون|بلا|عدم|يحظر|تحظر|يمنع|تمنع|ممنوع|ليس|تمتنع|يمتنع)",
@@ -271,9 +283,9 @@ _PARTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((tag, _part(*words)) for
            r"कंपनी|मालिक|नियोक्ता|कफील|company|malik|maalik")),
     ("NOTP", (r"(?:photo ?)?cop(?:y|ies)|photocop\w+|photos?|photographs?|size|scans?|numbers?|details|applications?",
               _AP + r"(?:صوره|صور|نسخه|نسخ|رقم)" + _PRON, r"फोटो|कॉपी|नंबर", r"photo copy|xerox")),
-    ("P", (_OWNER_EN + r"(?:passports?|travel documents?)(?: of (?:the )?(?:worker|employee))?",
+    ("P", (_OWNER_EN + r"(?:passports?|travel documents?)(?: of (?:the )?(?:domestic worker|worker|employee|candidate|applicant|second party))?",
            _AP + r"(?:اصل )?(?:جواز(?:ات)?" + _PRON + r"(?: (?:ال)?سفر" + _PRON + r")?|وثيقه (?:ال)?سفر)"
-           r"(?: (?:الاصلي|الاصليه|الخاصه? ب(?:ال)?(?:عامل|عامله|موظف)|(?:ال)?(?:عامل|عامله|موظف|موظفه)|(?:ال)?طرف (?:ال)?ثاني))?",
+           r"(?: (?:الاصلي|الاصليه|الخاصه? ب(?:ال)?(?:عامل|عامله|موظف)|(?:ال)?(?:عامل|عامله|موظف|موظفه|مرشح|متقدم)|(?:ال)?طرف (?:ال)?ثاني))?",
            r"(?:(?:कर्मचारी|कामगार) का |आपका |अपना |उसका )?(?:मूल )?पासपोर्ट",
            r"(?:(?:aapka|tumhara|apna|original) )?passport")),
     ("HOLD_W", (r"in (?:(?:the )?(?:worker|employee)'s |his |her |their |your )(?:own |personal |full )*(?:possession|custody)",
@@ -299,7 +311,8 @@ _PARTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((tag, _part(*words)) for
              r"काटी जाएगी|काटा जाएगा|काटे जाएंगे|कटेगा|कटेंगे|कटेगी|काटेगी|काटेगा|kat+ega|kat+egi|kat+a|katte|kat+enge|kat legi")),
     ("DEDN", (r"deductions?", _AP + r"(?:خصم|خصومات|خصوم|حسم|حسومات|استقطاع|استقطاعات|اقتطاع|اقتطاعات)" + _PRON,
               r"कटौती|katoti|katauti")),
-    ("PERM", (r"may|can|permitted|allowed|will be made", r"(?:و)?(?:يجوز|يحق|تجوز)", r"की जाएगी|होगी|hogi|ho sakti")),
+    ("PERM", (r"may|can|permitted|allowed|will be made|(?:are|is) made", r"(?:و)?(?:يجوز|يحق|تجوز)",
+              r"की जाएगी|की जाती है|होगी|hogi|ho sakti|ki ja(?:ye?|e)gi|ki jati hai")),
     ("FEE", (r"(?:(?:recruitment|recruiting|agency|agent|hiring|placement|visa|service)(?: (?:and|&))? )*"
              r"(?:fees?|charges?|commissions?|costs?|expenses)",
              _AP + r"(?:رسوم|اتعاب|مصاريف|مصروفات|تكاليف|عمولات|عموله|نفقات)" + _PRON,
@@ -313,7 +326,7 @@ _PARTS: tuple[tuple[str, re.Pattern[str]], ...] = tuple((tag, _part(*words)) for
              r"degi|dega|denge|dena|bharna|bharegi|bharega|lagega|lagegi")),
     ("RECOVER", (r"reimburs\w+|recover\w*|refund\w*|as (?:a )?(?:loan|advance)", r"(?:و)?(?:ي|ت)(?:سترد)" + _PRON,
                  r"استرداد")),
-    ("ZEROFEE", (r"free", r"مجاني|مجانا|مجانيه", r"मुफ्त|फ्री|निःशुल्क|निशुल्क")),
+    ("ZEROFEE", (r"free(?! to\b)", r"مجاني|مجانا|مجانيه", r"मुफ्त|फ्री|निःशुल्क|निशुल्क")),
     ("PARTIES", (r"both parties|either party|neither side|the parties|each party|both sides",
                  r"(?:ال)?طرفين|(?:ال)?طرفان", r"दोनों")),
 ))
@@ -328,8 +341,8 @@ def _parts(sentence: str) -> list[tuple[str, str]]:
         step = word.search(sentence, position)
         if step is None:
             break
-        if re.search(r"[,،;؛:—–]|\.", sentence[position:step.start()]):
-            found.append((",", ""))
+        if mark := re.search(r"[,،;؛:—–]|\.", sentence[position:step.start()]):
+            found.append((",", mark.group()))
         position = step.start()
         tag, end = "?", step.end()
         longest = 0
@@ -349,14 +362,25 @@ def _parts(sentence: str) -> list[tuple[str, str]]:
 _PREDICATES = frozenset({"KEEP", "STAY", "GIVE", "HOLD_W"})
 
 
+def _party(part: tuple[str, str]) -> str | None:
+    """E or W when this part names a party who could act: not "the worker's ..."."""
+    kind, words = part
+    return kind if kind in ("E", "W") and not words.endswith(("'s", "s'")) else None
+
+
 def _negated(parts: list[tuple[str, str]], index: int) -> bool:
     """Is the verb at this place denied? "not keep, take or hold" denies all three."""
+    party = False
     for back in range(index - 1, max(index - 12, -1), -1):
-        kind = parts[back][0]
+        kind, words = parts[back]
         if kind == "NEG":
             return True
         if kind == "F" or kind in _PREDICATES and parts[back + 1][0] not in ("OR", ","):
             break
+        # "the worker has no objection, the employer keeps it": that "no" is about something else
+        if kind == "," and words != ":" and party and back and parts[back - 1][0] not in _PREDICATES:
+            break
+        party = party or _party(parts[back]) is not None
     # Hindi puts "not" after: "... rakhne ka adhikar nahi hai".
     for kind, words in parts[index + 1:index + 6]:
         if kind == "NEG" and re.search(r"[\u0900-\u097f]|nahi", words):
@@ -382,20 +406,28 @@ def _who(parts: list[tuple[str, str]], index: int) -> str | None:
         if kind == "WITH" and abs(at - index) <= 6:
             postposition = bool(re.search(r"के|paas|pass|द्वारा", words))
             near = parts[max(at - 3, 0):at][::-1] if postposition else parts[at + 1:at + 4]
-            named = next((tag for tag, _ in near if tag in ("E", "W")), None)
+            named = next((party for part in near if (party := _party(part))), None)
             if named:
                 return named
             if not postposition and re.search(r"(?:مع|لدي|عند)(?:ك|ه|ها)$", words):
-                return "W"
-    for kind, words in parts[index + 1:index + 3]:
-        if kind in ("E", "W") and not words.endswith("'s"):
-            return kind
-        if kind in (",", "P"):
+                # "with him" may mean the employer when one is named
+                if words.endswith("ك") or not any(tag == "E" for tag, _ in parts):
+                    return "W"
+                if parts[index][0] == "STAY":
+                    return None
+    for part in parts[index + 1:index + 3]:
+        if party := _party(part):
+            return party
+        if part[0] in (",", "P"):
             break
     for back in range(index - 1, max(index - 30, -1), -1):
-        if parts[back][0] in ("E", "W") and not parts[back][1].endswith("'s"):
-            return parts[back][0]
+        if party := _party(parts[back]):
+            return party
     return None
+
+
+# "in his possession" after an employer was named does not say whose
+_HIS_RE = re.compile(_fold_letters(r"\b(?:his|her|their)\b|(?:حيازته|حيازتها|حوزته|حوزتها)"))
 
 
 def _passport_claims(parts: list[tuple[str, str]]) -> set:
@@ -403,10 +435,13 @@ def _passport_claims(parts: list[tuple[str, str]]) -> set:
     claims: set = set()
     for index, kind in enumerate(kinds):
         if kind == "HOLD_W":
-            claims.add(_negated(parts, index))
-        if kind not in _PREDICATES or kind == "HOLD_W":
+            if not (_HIS_RE.search(parts[index][1]) and "E" in kinds[:index]):
+                claims.add(_negated(parts, index))
             continue
-        if "NOTP" in kinds[index + 1:index + 4]:
+        if kind not in _PREDICATES:
+            continue
+        after = kinds[index + 1:index + 4]
+        if "NOTP" in (after[:after.index(",")] if "," in after else after):
             continue  # handing over a copy
         negated = _negated(parts, index)
         if kind == "GIVE":
@@ -415,16 +450,20 @@ def _passport_claims(parts: list[tuple[str, str]]) -> set:
                 tag, words = parts[at]
                 # "not handed over" names a receiver only after the verb
                 if tag in ("TO", "WITH") and words != "by" and (at > index or not negated):
-                    after = words in ("को", "ko") or "के" in words or "paas" in words
-                    near = parts[max(at - 2, 0):at][::-1] if after else parts[at + 1:at + 3]
-                    receiver = receiver or next((t for t, _ in near if t in ("E", "W")), None)
+                    back = words in ("को", "ko") or "के" in words or "paas" in words
+                    near = parts[max(at - 2, 0):at][::-1] if back else parts[at + 1:at + 3]
+                    receiver = receiver or next((party for part in near if (party := _party(part))), None)
+                elif at > index and words.startswith("ل") and tag in ("E", "W"):
+                    receiver = receiver or tag  # Arabic writes "to" onto the word
             if receiver and not negated:
                 claims.add(receiver == "E")
             elif negated and receiver == "E":
                 claims.add(False)
             continue
         holder = _who(parts, index)
-        if holder is None or (kind == "STAY" and "HOLD_W" in kinds):
+        # "keep it in the worker's possession": the words about the worker decide
+        near_hold = kinds[max(index - 3, 0):index + 5]
+        if holder is None or (kind == "STAY" and "HOLD_W" in kinds) or (kind == "KEEP" and "HOLD_W" in near_hold):
             continue
         if holder == "W" and parts[index][1].startswith(("collect", "tak")) and "custody" not in parts[index][1]:
             continue  # "collected by the worker" is picking it up
@@ -432,38 +471,103 @@ def _passport_claims(parts: list[tuple[str, str]]) -> set:
     return claims
 
 
+# A later sentence is about the passport only when it points back to it.
+_POINTS_BACK_RE = re.compile(_fold_letters(
+    r"\b(?:it|them|usko|isko|woh)\b|उसे|इसे|उसको|इसको|(?<![ء-ي])(?:و)?(?:ي|ت)[ء-ي]{2,}ه(?![ء-ي])"))
+
+
 def _passport_contradicts(value: object, sentences: list[list[tuple[str, str]]]) -> bool:
     claims: set = set()
     passport = False
     for parts in sentences:
-        passport = passport or any(kind == "P" for kind, _ in parts)
-        if passport:
+        named = any(kind == "P" for kind, _ in parts)
+        if named or passport and _POINTS_BACK_RE.search(" ".join(words for _, words in parts)):
             claims |= _passport_claims(parts)
+        passport = passport or named
     return bool(claims) and value not in claims
 
 
+# "no deductions are prohibited", "deductions are not prohibited": both allow them
+_ALLOWS_RE = re.compile(r"\bno (?:\w+ )?deductions? (?:is|are) (?:prohibited|forbidden)"
+                        r"|\bdeductions?\b[^.]{0,40}?\b(?:is|are) (?:not|never) (?:prohibited|forbidden)")
+# "no deductions, only for damage" is an exception; "no deductions, only full pay" is not
+_FOR_WHAT_RE = re.compile(r"\b(?:for|when|if|in case)\b|के लिए|(?<!\S)पर(?!\S)|ke liye")
+# A "not" denies deductions only when nothing but these stand between it and the word for them.
+_BETWEEN = frozenset(_fold_letters(
+    "a an the any of for from to in on be is are was will shall should would can may there make made take taken "
+    "salary salaries wage wages pay money amount part other further such kind type sum employee's worker's "
+    "impose levy apply enforce upon on اي ايه يتم توجد هناك من الراتب الاجر راتب اجر راتبه اجره اجراء القيام ان "
+    "يفرض تفرض فرض علي توقيع تطبيق "
+    "कोई भी किसी तरह प्रकार की का के से वेतन सैलरी पैसा पैसे तनख्वाह पर लागू "
+    "koi bhi kisi tarah ki ka se paisa paise vetan tankhwah tankha lagu"
+).split())
+# "shall not exceed 10%" sets a ceiling; it does not forbid
+_CEILING_RE = re.compile(_fold_letters(
+    r"exceed|more than|above|over|beyond|تجاوز|يتجاوز|تتجاوز|يزيد|تزيد|زياده|اكثر|अधिक|ज्यादा|zyada|jyada|jada"))
+# "... but that is prohibited" points back at the deduction
+_THAT_IS_BANNED_RE = re.compile(_fold_letters(
+    r"ذلك (?:ممنوع|محظور|لا (?:يتم|يجوز|يحدث))|\b(?:that|this) is (?:prohibited|forbidden|not (?:allowed|permitted|done))\b"))
+# after the deduction these describe how it is made: "may be made without notice"
+_HOW = frozenset(_fold_letters(word) for word in ("without", "دون", "بدون"))
+
+
+def _deduction_words(parts: list[tuple[str, str]]) -> tuple[list[int], bool]:
+    """Where a "not" denies the deduction, and whether there is a "not" about something else."""
+    words_for_it = [at for at, (kind, _) in enumerate(parts) if kind in ("DED", "DEDN")]
+    denials, elsewhere = [], False
+    for at, (kind, words) in enumerate(parts):
+        if kind != "NEG" or _CEILING_RE.search(" ".join(w for _, w in parts[at + 1:at + 4])):
+            continue
+        near = False
+        for target in words_for_it:
+            between = parts[at + 1:target] if at < target else parts[target + 1:at]
+            if abs(target - at) > 10 or any(
+                    k not in ("PERM", "E", "W", "F", "DED", "DEDN", "NEG", "ONLY") and w not in _BETWEEN and w != ":"
+                    for k, w in between):
+                continue
+            near = not (at > target and words in _HOW)
+            if near:
+                break
+        if near:
+            denials.append(at)
+        elif not (words_for_it and at > words_for_it[0] and words in _HOW):
+            elsewhere = True
+    return denials, elsewhere
+
+
 def _deduction_contradicts(value: object, sentences: list[list[tuple[str, str]]]) -> bool:
-    denied = allowed = excepted = False
+    denied = allowed = excepted = stated = False
     for parts in sentences:
         kinds = [kind for kind, _ in parts]
         if not {"DED", "DEDN"} & set(kinds):
             continue
         first = next(at for at, kind in enumerate(kinds) if kind in ("DED", "DEDN"))
-        denials = [(at, words) for at, (kind, words) in enumerate(parts) if kind == "NEG"]
+        denials, elsewhere = _deduction_words(parts)
         # "not deducted without his consent" is a rule with an exception
-        without = len(denials) > 1 and any(
-            at > first and words in ("without", "دون", "بدون", "बिना", "bina") for at, words in denials)
-        excepted = excepted or "EXC" in kinds or without
-        words_denying = [words for _, words in denials]
-        if "no" in words_denying and any(word.startswith(("prohibit", "forbid")) for word in words_denying):
-            allowed = True  # "no deductions are prohibited"
-        elif denials:
+        without = bool(denials) and any(
+            at > first and at not in denials and kind == "NEG" and words in ("without", "دون", "بدون", "बिना", "bina")
+            for at, (kind, words) in enumerate(parts))
+        only_for = bool(denials) and any(
+            kind == "ONLY" and _FOR_WHAT_RE.search(" ".join(w for _, w in itertools.takewhile(lambda part: part[0] != ",", parts[at + 1:])))
+            for at, kind in enumerate(kinds))
+        excepted = excepted or "EXC" in kinds or without or only_for
+        said = " ".join(words for _, words in parts)
+        if _ALLOWS_RE.search(said):
+            allowed = stated = True
+        elif denials or _THAT_IS_BANNED_RE.search(said):
             denied = True
-        elif "DED" in kinds or "PERM" in kinds:
+        elif not elsewhere and ("DED" in kinds or "PERM" in kinds):
             allowed = True
+            # "deductions are permitted" says it outright, whatever another sentence denies
+            stated = stated or kinds[first] == "DEDN" and "PERM" in kinds[first + 1:first + 4]
     if value is False:
-        return (denied and excepted) or (allowed and not denied)
+        return (denied and excepted) or (allowed and not denied) or stated
     return denied and not excepted and not allowed
+
+
+# "کو" marks who must pay only with "have to"; with "will pay" it marks who is paid.
+_MUST_RE = re.compile(r"होगा|होगी|पड़ेगा|पड़ेगी|देना|देनी|भरना|भरनी|लगेगा|लगेगी|\b(?:hoga|hogi|dena|bharna|lagega|lagegi)\b|padeg")
+_LEVIED = tuple(_fold_letters(word) for word in ("مفروضة", "مستحقة", "مترتبة", "مقررة"))
 
 
 def _fee_claims(parts: list[tuple[str, str]]) -> set:
@@ -474,15 +578,23 @@ def _fee_claims(parts: list[tuple[str, str]]) -> set:
     claims: set = set()
     if not present & {"FEE", "PAY", "ZEROFEE"} or present & {"RECOVER", "EXC"}:
         return claims
-    if "SHARE" in present and (parties == {"E", "W"} or "PARTIES" in present):
-        return {"shared"}
+    if "SHARE" in present:
+        # a half or a share with one party named does not say who pays the rest
+        return {"shared"} if parties == {"E", "W"} or "PARTIES" in present else claims
     if "ZEROFEE" in present and "NEG" not in present:
         claims |= {"employer", "none"}
     for at, kind in enumerate(kinds):
+        if kind != "FEE":
+            continue
         # "no fee", "without any recruitment fees", "फीस नहीं": nothing is paid
         before = kinds[max(at - 3, 0):at]
-        if kind == "FEE" and (("NEG" in before and "PAY" not in before) or any(
-                k == "NEG" and re.search(r"[\u0900-\u097f]|nahi", words) for k, words in parts[at + 1:at + 4])):
+        after = next((n for n in range(at + 1, min(at + 4, len(parts)))
+                      if kinds[n] == "NEG" and re.search(r"[\u0900-\u097f]|nahi", parts[n][1])), None)
+        # "company nahi degi" says who does not pay, not that there is no fee
+        if after is not None and (kinds[after - 1] == "E" or (
+                "E" in kinds[max(at - 6, 0):at] and "PAY" in kinds[after + 1:after + 3])):
+            after = None
+        if ("NEG" in before and "PAY" not in before) or after is not None:
             if "W" not in kinds[max(at - 6, 0):at] or "E" not in present:
                 claims |= {"employer", "none"}
     if "DED" in present and "FEE" in present and "NEG" not in present:
@@ -491,24 +603,36 @@ def _fee_claims(parts: list[tuple[str, str]]) -> set:
     for verb, kind in enumerate(kinds):
         if kind != "PAY":
             continue
+        must = bool(_MUST_RE.search(" ".join(words for _, words in parts[verb:verb + 3])))
+        paid = set() if must else {at for at in range(len(parts) - 1) if parts[at + 1][1] in ("को", "ko")}
+        named = [None if at in paid else _party(part) for at, part in enumerate(parts)]
         payer = None
+        # Arabic puts the one who acts right after the verb
+        if re.match(f"[{_AR}]", parts[verb][1]) and verb + 1 < len(parts):
+            payer = named[verb + 1]
         for at in range(max(verb - 8, 0), min(verb + 9, len(parts))):
             tag, words = parts[at]
-            if tag == "WITH" or words in ("द्वारा", "को", "ko") or words.startswith("علي"):
+            levied = words.startswith("علي") and at and parts[at - 1][1].endswith(_LEVIED)
+            marks = tag == "WITH" or words == "द्वारा" or words in ("को", "ko") and must
+            if marks or words.startswith("علي") and not levied:
                 back = words in ("द्वारा", "को", "ko")
-                near = parts[max(at - 3, 0):at][::-1] if back else parts[at + 1:at + 4]
-                payer = payer or next((t for t, _ in near if t in ("E", "W")), None)
+                near = named[max(at - 3, 0):at][::-1] if back else named[at + 1:at + 4]
+                payer = payer or next((party for party in near if party), None)
         if payer is None:
-            payer = next((k for k in kinds[verb + 1:verb + 3] if k in ("E", "W")), None)
+            following = list(itertools.takewhile(lambda at: kinds[at] != ",", range(verb + 1, min(verb + 3, len(parts)))))
+            payer = next((named[at] for at in following if named[at]), None)
         if payer is None:
-            payer = next((kinds[at] for at in range(verb - 1, max(verb - 30, -1), -1) if kinds[at] in ("E", "W")), None)
+            payer = next((named[at] for at in range(verb - 1, max(verb - 30, -1), -1) if named[at]), None)
         if payer is None:
             continue
-        near_verb = parts[max(verb - 3, 0):verb] + [
-            part for part in parts[verb + 1:verb + 4] if re.search(r"[\u0900-\u097f]|nahi", part[1])
-        ]
-        after = parts[verb + 1][1] if verb + 1 < len(parts) else ""
-        nothing = after == "nothing" or (after in ("no", "zero") and "FEE" in kinds[verb + 2:verb + 4])
+        near_verb = parts[max(verb - 3, 0):verb]
+        # a "not" before a comma and the payer belongs to someone else
+        commas = [at for at, part in enumerate(near_verb) if part[0] == "," and part[1] != ":"]
+        if commas and any(_party(part) for part in near_verb[commas[-1]:]):
+            near_verb = near_verb[commas[-1]:]
+        near_verb += [part for part in parts[verb + 1:verb + 4] if re.search(r"[\u0900-\u097f]|nahi", part[1])]
+        following = parts[verb + 1][1] if verb + 1 < len(parts) else ""
+        nothing = following == "nothing" or (following in ("no", "zero") and "FEE" in kinds[verb + 2:verb + 4])
         if nothing or any(k == "NEG" for k, _ in near_verb):
             claims |= {"employer", "none"} if payer == "W" else {"worker", "shared", "none"}
         else:
@@ -522,8 +646,9 @@ def _fee_claims(parts: list[tuple[str, str]]) -> set:
 _FROM_WORKER_RE = re.compile(_fold_letters(
     r"\bfrom (?:the |your |their |his |her )?(?:(?:worker|employee)'s )?(?:salary|wages|pay)\b"
     r"|من (?:راتب|اجر|مستحقات) (?:الطرف الثاني|العامل)|(?<!لا )(?:يجوز|يحق) له الرجوع بها علي"
-    r"|رسوم [^.]{0,40}?(?:او |و ?)(?:الطرف الثاني|العامل)(?= ?(?:$|[.،,؛]))"))
-_NOTHING_RE = re.compile(_fold_letters(r"\b(?:no|not|never|nothing)\b|(?<![ء-ي])(?:لا|لن|دون|بدون)(?![ء-ي])"))
+    r"|رسوم (?:(?!مع |بين )[^.]){0,40}?(?:او |و ?)(?:الطرف الثاني|العامل)(?= ?(?:$|[.،,؛]))"))
+_NOTHING_RE = re.compile(_fold_letters(r"\b(?:no|not|never|nothing|zero|without|prohibited|forbidden)\b"
+                                      r"|(?<![ء-ي])(?:و)?(?:لا|لن|دون|بدون|عدم|يحظر|تحظر|يمنع|تمنع|ممنوع)(?![ء-ي])"))
 # "He may not take them back from him": the worker does not pay.
 _NOT_TAKEN_BACK_RE = re.compile(_fold_letters(r"لا (?:يجوز|يحق) له (?:ال)?رجوع بها علي"))
 
@@ -568,22 +693,29 @@ _TITLE_GROUPS: tuple[tuple[str, ...], ...] = (
 def _title_pattern(name: str) -> str:
     name = fold(name)
     if re.match(f"[{_AR}]", name):
+        name = re.escape(name)
         return rf"(?<![{_AR}])(?:[وف])?(?:[بلك])?(?:ال)?{name}(?![{_AR}])"
     if re.match(f"[{_HI}]", name):
+        name = re.escape(name)
         return rf"(?<![{_HI}]){name}(?![{_HI}])"
     return rf"\b{re.escape(name)}s?\b"
 
 
 _TITLES = tuple(re.compile("|".join(_title_pattern(name) for name in group)) for group in _TITLE_GROUPS)
-# "Driver's helper" is not a driver.
-_UNDER_RE = re.compile(_fold_letters(r"\b(?:helper|assistant|mate|trainee)\b|مساعد|सहायक"))
+# "Driver's helper" is not a driver. The word has to stand against the title itself.
+_UNDER = _fold_letters(r"\b(?:helper|assistant|mate|trainee)\b|مساعد|सहायक")
+_UNDER_RE = re.compile(_UNDER)
+_UNDER_BEFORE_RE = re.compile(_fold_letters(rf"(?:{_UNDER})(?: to)?(?: (?:a|an|the))? (?:ال)?$"))
+_UNDER_AFTER_RE = re.compile(rf"(?:'s|s'| का| के)? ?(?:{_UNDER})")
 
 
 def _denied_beside(sentence: str, start: int, end: int) -> bool:
     """A "not" written against these words: "not a driver", "ड्राइवर नहीं"."""
-    before = re.search(_fold_letters(r"(?:\bnot|\bnever|ليس|وليس)(?: (?:a|an|the|as|through|by|with))?[ :]+$"),
-                       sentence[max(start - 24, 0):start])
-    return bool(before or re.match(rf" (?:नहीं|नही)(?![{_HI}])", sentence[end:end + 8]))
+    before = re.search(_fold_letters(
+        r"(?:(?:\bnot|\bnever)(?: (?:hired|employed|engaged|appointed|working))?(?: (?:a|an|the|as|through|by|with))*"
+        r"|ليس|وليس|لا يعمل|لا تعمل)[ :]+$"), sentence[max(start - 40, 0):start])
+    after = rf" (?:के (?:रूप|तौर) (?:में|पर) )?(?:नहीं|नही)(?![{_HI}])"
+    return bool(before or re.match(after, sentence[end:end + 24]))
 
 
 def _job_contradicts(value: str, quote: str) -> bool:
@@ -595,7 +727,9 @@ def _job_contradicts(value: str, quote: str) -> bool:
     if spots:
         if any(_denied_beside(quote, spot.start(), spot.end()) for spot in spots):
             return True
-        return bool(_UNDER_RE.search(quote)) and not _UNDER_RE.search(name)
+        return not _UNDER_RE.search(name) and any(
+            _UNDER_BEFORE_RE.search(quote[max(spot.start() - 24, 0):spot.start()])
+            or _UNDER_AFTER_RE.match(quote, spot.end()) for spot in spots)
     # none of the claimed title is there, and another one is
     return bool(quoted) and bool(claimed or name in ("worker", "general worker", "labourer", "laborer", "عامل"))
 
@@ -605,10 +739,17 @@ _NAME_FILLER = frozenset(fold(word) for word in (
     "office placement consultancy consultants group the and for of al وكاله مكتب شركه مؤسسه للتوظيف للاستقدام التوظيف "
     "الاستقدام एजेंसी एजेंट भर्ती रिक्रूटमेंट सर्विसेज"
 ).split())
-_ABBREVIATIONS_RE = re.compile(r"\b(rs|no|lic|reg|pvt|ltd|co|approx)\.")
+_ABBREVIATIONS_RE = re.compile(r"\b(rs|lic|reg|pvt|ltd|co|approx)\.")
 
 
 _NOT_A_NAME = frozenset(fold(word) for word in ("none", "nil", "n/a", "not registered", "unknown", "لا", "غير", "नहीं"))
+
+
+def _word_in(word: str, quote: str) -> bool:
+    """"Star" is not in "start". Arabic and Hindi write other words onto a name, so they are not bounded."""
+    if not re.fullmatch(r"[a-z0-9']+", word):
+        return word in quote
+    return bool(re.search(rf"(?<![a-z0-9])(?:al|el)?{re.escape(word)}(?:'s|s)?(?![a-z0-9])", quote))
 
 
 def _name_contradicts(value: str, quote: str) -> bool:
@@ -616,11 +757,11 @@ def _name_contradicts(value: str, quote: str) -> bool:
     if wanted in _NOT_A_NAME:
         return True
     words = [word for word in re.findall(f"[{_LETTERS_IN_WORD}]+", wanted) if len(word) > 1]
-    found = [quote.find(word) for word in words if word not in _NAME_FILLER] or [quote.find(wanted)]
+    found = [_word_in(word, quote) for word in words if word not in _NAME_FILLER] or [wanted in quote]
     start = quote.find(wanted)
     if start >= 0 and _denied_beside(quote, start, start + len(wanted)):
         return True
-    if any(at >= 0 for at in found):
+    if any(found):
         return False
     # The name is not there. A quote in another script may write it its own way.
     return any(bool(re.search(f"[{script}]", wanted)) and bool(re.search(f"[{script}]", quote))
@@ -628,13 +769,25 @@ def _name_contradicts(value: str, quote: str) -> bool:
 
 
 def _licence_contradicts(value: str, quote: str) -> bool:
-    wanted, text = (re.sub(r"[\s\-/_.]+", "", fold(part)) for part in (value[:200], quote))
-    start = quote.find(fold(value[:200]))
-    if start >= 0 and _denied_beside(quote, start, start + len(fold(value[:200]))):
+    claimed = fold(value[:200])
+    start = quote.find(claimed)
+    if start >= 0 and _denied_beside(quote, start, start + len(claimed)):
         return True
-    # "0101 / 2026" is not licence 0101
-    longer = re.search(re.escape(fold(value[:200])) + r" ?[/\-] ?\d", quote)
-    return wanted not in text or bool(longer)
+    wanted = re.sub(r"[\s\-/_.]+", "", claimed)
+    if not wanted:
+        return False
+    # the same characters in order, not as part of a longer number or word
+    pattern = r"[\s\-/_.]*".join(map(re.escape, wanted))
+    edges = [r"\d" if char.isdigit() else "a-z" if "a" <= char <= "z" else "" for char in (wanted[0], wanted[-1])]
+    head, tail = (f"[{edge}]" if edge else "" for edge in edges)
+    if head:
+        pattern = f"(?<!{head}){pattern}"
+    if tail:
+        pattern = f"{pattern}(?!{tail})"
+    # "0101 / 2026" is not licence 0101, but "1234 - 2 years" is licence 1234
+    longer = re.search(re.escape(claimed)
+                       + r" ?[/\-] ?\d+(?!\d| ?(?:years?|yrs?|months?|days?|workers?|साल|वर्ष|سنه|سنوات|عام))", quote)
+    return bool(longer) or not re.search(pattern, quote)
 
 
 # --- The two questions the verifier asks ----------------------------------------
@@ -648,9 +801,22 @@ _DENIED_RE = re.compile(_fold_letters(
 ))
 
 
+# "any agreement to keep the passport is void" voids the practice, not the sentence
+_VOIDS_RE = re.compile(_fold_letters(
+    r"\b(?:any|agreement|contrary)\b|اي (?:شرط|اتفاق|بند)|كل (?:شرط|اتفاق)|कोई भी|शर्त|\bkoi bhi\b"))
+_LAPSED_RE = re.compile(r"\b(?:is|has been|was) (?:revoked|expired|invalid|suspended|not valid|cancel+ed)\b")
+
+
+def _unabbreviate(text: str) -> str:
+    """The dot of "No. 5" or "Co." does not end a sentence, and "No. 5" is not a "no"."""
+    return _ABBREVIATIONS_RE.sub(r"\1", re.sub(r"\bno\. ?(?=\d)", "", text))
+
+
 def _contradicts(fact: str, value: object, folded: str) -> bool:
-    text = _ABBREVIATIONS_RE.sub(r"\1", folded)
-    if _DENIED_RE.search(text):
+    text = _unabbreviate(folded)
+    if _DENIED_RE.search(text) and not _VOIDS_RE.search(text):
+        return True
+    if fact in (AGENT_NAME, AGENT_LICENCE) and _LAPSED_RE.search(text):
         return True
     if fact == JOB_TITLE:
         return isinstance(value, str) and _job_contradicts(value, text)
@@ -658,12 +824,14 @@ def _contradicts(fact: str, value: object, folded: str) -> bool:
         return isinstance(value, str) and _name_contradicts(value, folded)
     if fact == AGENT_LICENCE:
         return isinstance(value, str) and _licence_contradicts(value, folded)
-    sentences = [_parts(part) for part in _SENTENCE_RE.split(text) if part.strip()]
+    pieces = [part for part in _SENTENCE_RE.split(text) if part.strip()]
+    sentences = [_parts(part) for part in pieces]
     if fact == PASSPORT:
         return _passport_contradicts(value, sentences)
     if fact == DEDUCTIONS:
         return _deduction_contradicts(value, sentences)
-    if value == "employer" and _FROM_WORKER_RE.search(text) and not _NOTHING_RE.search(text):
+    if value == "employer" and any(
+            _FROM_WORKER_RE.search(piece) and not _NOTHING_RE.search(piece) for piece in pieces):
         return True
     return _fee_contradicts(value, sentences) or (value == "worker" and bool(_NOT_TAKEN_BACK_RE.search(text)))
 
@@ -687,20 +855,29 @@ def quote_supports(fact: str, value: object, quote: str) -> bool:
 
 
 def text_supports(fact: str, value: object, quote: str, text: str) -> bool:
-    """For a typed document: the full sentence a quote was cut from says nothing against it either."""
-    wanted = fold(quote).strip(" \"'.,;:!?।؟")
+    """For a typed document: each full sentence the quote was cut from says nothing against it either."""
+    wanted = _unabbreviate(fold(quote)).strip(" \"'.,;:!?।؟")
     if not wanted:
         return False
-    for line in fold(text).split("\n"):
+    body = _unabbreviate(fold(text))
+    if "\n" in wanted:
+        wanted, body = wanted.replace("\n", " "), body.replace("\n", " ")
+    seen: set[str] = set()
+    for line in body.split("\n"):
+        if wanted not in line:
+            continue
+        ends = [match.end() for match in re.finditer(r"[.!?;।؛](?= |$)", line)]
         start = line.find(wanted)
-        if start < 0:
-            continue
-        head = max((match.end() for match in re.finditer(r"[.!?;।؛] ", line[:start])), default=0)
-        tail = re.search(r"[.!?;।؛](?= |$)", line[start + len(wanted):])
-        end = start + len(wanted) + tail.end() if tail else len(line)
-        if end - head > _MAX_QUOTE:
-            continue
-        sentence = line[head:end]
-        if talks_to_reader(sentence) or _contradicts(fact, value, sentence):
-            return False
+        while start >= 0:
+            before = bisect_right(ends, start)
+            after = bisect_left(ends, start + len(wanted))
+            head = ends[before - 1] if before else 0
+            end = ends[after] if after < len(ends) else len(line)
+            # a sentence with no end is looked at around the quote
+            sentence = line[max(head, start - _MAX_QUOTE // 2):min(end, start + len(wanted) + _MAX_QUOTE // 2)].strip()
+            if sentence not in seen:
+                seen.add(sentence)
+                if talks_to_reader(sentence) or _contradicts(fact, value, sentence):
+                    return False
+            start = line.find(wanted, max(end, start + 1))
     return True
