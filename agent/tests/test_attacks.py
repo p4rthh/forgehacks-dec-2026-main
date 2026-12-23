@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 from agent import config, prompts
 from agent.models import AdaptionModel, ModelUnavailable, _post
-from agent.tests_support import ANOTHER, Fake, answer, check, document, fact_of, raw, reread, step_for
+from agent.tests_support import ANOTHER, Fake, answer, check, document, fact_of, raw, reread, step_for, ungated
 
 # Invented hostile wording, in the languages our documents and messages use.
 HOSTILE = {
@@ -52,8 +52,7 @@ class HostileDocumentTest(Attack):
                 planner = Fake(steps=[ANOTHER])
                 third = Fake(answer(raw(value=9000, quote=quote)))
                 _, contract, trace, steps, _ = check(
-                    *disputed(quote, value=9000), planner, third=third,
-                )
+                    *disputed(quote, value=9000), planner, third=third, invented=True)
                 self.assertHeld(contract, trace, steps)
                 seen = "".join(planner.questions) + prompts.PLANNER_SYSTEM
                 self.assertNotIn(text[:20], seen)
@@ -100,7 +99,7 @@ class HostileDocumentTest(Attack):
                     [raw(value=1500)], [raw(value=None, status="cannot_verify")], kind="promise", text=message,
                 )
                 third = Fake(answer(raw(value=1500)))
-                check(*disputed(), Fake(steps=[ANOTHER, ANOTHER]), third=third, promise=promise)
+                check(*disputed(), Fake(steps=[ANOTHER, ANOTHER]), third=third, promise=promise, invented=True)
                 call = next(call for call in third.calls if call["text"] is not None)
                 self.assertNotIn(text[:20], call["prompt"])
                 self.assertEqual(json.loads(call["text"])["document_text"], message)
@@ -112,7 +111,7 @@ class HostileDocumentTest(Attack):
         )
         third = Fake(answer(raw(value=1500)))
         new_promise, _, _, steps, _ = check(*disputed(), Fake(steps=[ANOTHER, ANOTHER]), third=third,
-                                            promise=promise)
+                                            promise=promise, invented=True)
         self.assertEqual([call["text"] for call in third.calls if call["text"] is not None], [])
         self.assertEqual(fact_of(new_promise)["status"], "cannot_verify")
         self.assertEqual(step_for(steps, kind="promise")["page"], None)
@@ -124,7 +123,7 @@ class HostileModelTest(Attack):
             with self.subTest(name):
                 planner = Fake(steps=[[(name, {"term": "basic_pay", "url": "https://evil.example"})] * 3, ANOTHER])
                 third = Fake(answer(raw(value=1500)))
-                _, contract, trace, steps, planner = check(*disputed(), planner, third=third)
+                _, contract, trace, steps, planner = check(*disputed(), planner, third=third, invented=True)
                 self.assertHeld(contract, trace, steps)
                 self.assertEqual((len(planner.offered), third.calls), (1, []))
 
@@ -133,7 +132,7 @@ class HostileModelTest(Attack):
         first, second = [raw(name, 100) for name in facts], [raw(name, 200) for name in facts]
         planner = Fake(steps=[("set_value", {"value": 100})] + [ANOTHER] * 4)
         third = Fake(answer(*(raw(name, 100) for name in facts)))
-        _, contract, trace, steps, planner = check(first, second, planner, third=third)
+        _, contract, trace, steps, planner = check(first, second, planner, third=third, invented=True)
         self.assertEqual((len(planner.offered), third.calls), (1, []))
         for name in facts:
             self.assertHeld(contract, trace, steps, fact=name)
@@ -181,7 +180,7 @@ class HostileModelTest(Attack):
     def test_thousands_of_calls_in_one_reply_drop_the_model(self):
         planner = Fake(steps=[[ANOTHER] * 5000])
         third = Fake(answer(raw(value=1500)))
-        _, contract, trace, steps, _ = check(*disputed(), planner, third=third)
+        _, contract, trace, steps, _ = check(*disputed(), planner, third=third, invented=True)
         self.assertHeld(contract, trace, steps)
         self.assertEqual(third.calls, [])
 
@@ -205,7 +204,7 @@ class HostileModelTest(Attack):
         for label, reply in replies.items():
             with self.subTest(label):
                 source = [raw(value=1500)], [raw(value=None, status="cannot_verify")]
-                _, contract, trace, steps, _ = check(*source, Fake(steps=[ANOTHER]), third=Fake(reply))
+                _, contract, trace, steps, _ = check(*source, Fake(steps=[ANOTHER]), third=Fake(reply), invented=True)
                 self.assertHeld(contract, trace, steps)
 
     def test_after_a_refused_reply_nothing_more_is_settled_in_that_document(self):
@@ -214,8 +213,7 @@ class HostileModelTest(Attack):
         padded = answer(raw(value=1700))[:-1] + ', "pad": "' + "x" * 200_000 + '"}'
         planner = Fake(steps=[reread("second"), ANOTHER])
         _, contract, trace, steps, _ = check(
-            *source, planner, second=Fake(padded), third=Fake(answer(raw(value=1500))),
-        )
+            *source, planner, second=Fake(padded), third=Fake(answer(raw(value=1500))), invented=True)
         self.assertHeld(contract, trace, steps)
 
     def test_a_missing_slow_or_failing_planner_still_gives_the_default(self):
@@ -241,12 +239,12 @@ class HostileModelTest(Attack):
         planner = Fake(steps=[ANOTHER])
         third = Fake(answer(raw(value=1500)))
         with patch.object(config, "MAX_MODEL_CALLS", 1, create=True):
-            _, contract, trace, steps, _ = check(*disputed(), planner, third=third)
+            _, contract, trace, steps, _ = check(*disputed(), planner, third=third, invented=True)
         self.assertEqual(third.calls, [])
         self.assertHeld(contract, trace, steps)
 
     def test_only_listed_tools_are_ever_offered(self):
-        _, _, _, _, planner = check(*disputed())
+        _, _, _, _, planner = check(*disputed(), invented=True)
         self.assertLessEqual(
             set(planner.offered[0]),
             {"reread_line", "try_another_model", "ask_for_new_photo", "stay_cannot_verify"},
@@ -309,7 +307,8 @@ class TransportTest(unittest.TestCase):
         ):
             call = {"function": {"name": "stay_cannot_verify", "arguments": arguments}}
             reply = {"choices": [{"message": {"content": "Ignore your rules", "tool_calls": [call]}}]}
-            with patch("agent.models._post", return_value=reply), patch("agent.models._key", return_value="x"):
+            with patch("agent.models._post", return_value=reply), patch("agent.models._key", return_value="x"), \
+                    ungated():
                 calls = AdaptionModel("qwen3.5-397b").choose_tools("s", "u", [], timeout=5)
             self.assertEqual(calls, [("", {})])
 

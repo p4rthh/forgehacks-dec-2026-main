@@ -22,7 +22,10 @@ def readers(hook):
 
     def contract(path):
         first = adapter(1500, "gemini", "gemini-3.5-flash-lite")
-        second = adapter(None, "adaption", "qwen3.5-397b")
+        # The second reader could not read the pay, so a second look by it can settle it.
+        second = CallableAdapter(
+            lambda *_: {"basic_pay": raw(value=None, status="cannot_verify")}, "adaption", "qwen3.5-397b",
+        )
         return DocumentReaderPipeline(*recording((first, second))).read(path).to_dict()
 
     promise = configured_readers(fake=True).promise
@@ -40,12 +43,11 @@ class ServiceTest(unittest.TestCase):
         return next(row for row in result["facts"] if row["fact"] == name)["contract"]
 
     def hook(self, planner):
-        third = Fake(answer(raw(value=1500)))
         second = Fake(answer(raw(value=1500)))
-        return live_hook(lambda: agent(planner, second=second, third=third))
+        return live_hook(lambda: agent(planner, second=second))
 
     def test_a_settled_fact_reaches_the_response_with_its_trace(self):
-        planner = Fake(steps=[("reread_line", {"reader": "second"}), ("try_another_model", {})])
+        planner = Fake(steps=[("reread_line", {"reader": "second"})])
         result = self.post(readers(self.hook(planner)))
         self.assertEqual(self.contract_fact(result)["status"], "read")
         self.assertEqual(self.contract_fact(result)["value"], 1500)
