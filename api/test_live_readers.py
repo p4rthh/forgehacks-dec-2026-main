@@ -455,15 +455,42 @@ class RetryTests(unittest.TestCase):
                     contract_reading()
                 self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 1)
 
-    def test_no_retry_once_the_check_has_expired(self):
+    def test_no_call_and_no_retry_once_the_check_has_expired(self):
         token = reading_service.check_deadline.set(monotonic() - 1)
         try:
             with fake_models({DEEPSEEK: [status(503)]}, backup=False) as models:
-                with self.assertRaises(HTTPError):
+                with self.assertRaises(TimeoutError):
                     contract_reading()
         finally:
             reading_service.check_deadline.reset(token)
-        self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 1)
+        self.assertEqual(models.calls, [])
+
+    def test_a_call_still_running_when_the_check_ends_is_not_waited_for(self):
+        token = reading_service.check_deadline.set(monotonic() + 0.3)
+        started = monotonic()
+        try:
+            with fake_models({GEMINI: "hang", DEEPSEEK: "hang"}, backup=False), self.assertRaises(TimeoutError):
+                contract_reading()
+        finally:
+            reading_service.check_deadline.reset(token)
+        self.assertLess(monotonic() - started, 3)  # the call's own limit here is 5 s
+
+    def test_a_request_is_given_only_the_time_the_check_has_left(self):
+        class Slow:
+            timeout_s = 45
+
+            def read_document(self, **_request):
+                return {}
+
+        for left, most in ((3.0, 3.0), (600.0, 45)):
+            adapter = Slow()
+            token = reading_service.check_deadline.set(monotonic() + left)
+            try:
+                reading_service._ModelCall(PRIMARY_READERS[1], adapter, {}).result()
+            finally:
+                reading_service.check_deadline.reset(token)
+            self.assertLessEqual(adapter.timeout_s, most)
+            self.assertGreater(adapter.timeout_s, most - 1)
 
     def test_the_default_daily_cap_stays_at_125_while_worst_case_fits_83(self):
         calls_per_check, max_tries = 2, 1 + len(reading_service.RETRY_PAUSES_SECONDS)
