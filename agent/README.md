@@ -1,20 +1,40 @@
 # The disagreement agent
 
-SameDeal reads each document twice. When the two readings disagree, a fact becomes "Cannot verify". This agent takes those facts, and only those, and chooses what to do next.
+SameDeal reads each document twice. When the two readings disagree, a fact becomes "Cannot verify". This agent takes those facts, tries to settle them, and for every fact still "Cannot verify" tells the worker the next thing to do.
+
+The order is strictly code first, tools and the model second: code works out what is allowed, the model picks among that, and code checks the pick and writes every sentence.
 
 **Off by default.** Set `SAMEDEAL_AGENT=1` on the check server to turn it on.
 
 ## What it does
 
-A planner model sees every open fact of a document, both readings with their quotes and the steps already taken. Once per round it picks one tool for each open fact:
+A planner model is asked about every open fact of a document. It is not shown the document: only fact names, page numbers and fixed words code worked out (whether each reading passed its checks, whether the supported ones agree, the steps already taken). Once per round it picks one tool for each open fact:
 
 | Tool | What happens |
 |---|---|
 | `reread_line` | One reader reads larger, higher-resolution sections of every page again, for the disputed facts only. Each reader does this once; its answer counts for every open fact |
 | `try_another_model` | A third model, from a company neither reader belongs to, reads the document |
-| `translate_back_and_compare` | Checks whether two quotes say the same thing. Advice only |
-| `ask_for_new_photo` | Ends with a request for a clearer photo of one page |
-| `stay_cannot_verify` | Ends. The fact stays "Cannot verify" |
+| `ask_for_new_photo` | Ends with a request for a new photo of the page code has evidence for. Offered only for facts where that fits |
+| `stay_cannot_verify` | Ends. The fact stays "Cannot verify". It may name one of the next steps code allows for that fact |
+
+## The next step
+
+`next_steps.py` decides it for **every** fact still "Cannot verify", including those neither reader found, with or without a model.
+
+| What the readers did | Default | The planner may pick instead |
+|---|---|---|
+| A reading passed its checks, and one page is evidenced | `check_page` | `ask_question` |
+| The same, for recruitment fees, the passport or deductions | `ask_question` | `check_page` |
+| Nothing passed, a reader said it could not read it, page evidenced | `retake_page` | `ask_question` |
+| Nothing passed otherwise, page evidenced | `ask_question` | `retake_page` |
+| No page evidenced, or a typed message | `ask_question` | `check_document` |
+| What each reader said is not known (cached readings) | `check_document` | `ask_question` |
+
+A page is evidenced when the document has one page, or all readings that found the term give the same page and either two companies give it or a second look at single pages found it there. The sentence says to count from the first page sent, because a printed page number is often different.
+
+It never says a photo is blurred and never names a line: every page the agent sees has passed the photo check, and there are no text positions.
+
+The wording, in English and Hindi, is in one table in `next_steps.py`. The Hindi is marked `REVIEW`: no person has read it.
 
 ## Who decides
 
@@ -30,18 +50,59 @@ A model that fails, times out, is rate limited or leaves a fact out of its answe
 
 ## Limits
 
-Set in `config.py`: 4 rounds (so 4 steps per fact), 24 steps per document, 2 quote comparisons per document, 60 seconds for the whole check, 35 seconds per call, and 10 seconds always kept back from the API's 145 so the normal result is sent in time. Unfinished facts are returned as the two readings left them.
+Set in `config.py`: 4 rounds (so 4 steps per fact), 24 steps per document, 40 model calls per check, 60 seconds for the whole check, 35 seconds per call, and 10 seconds always kept back from the API's 145 so the normal result is sent in time. Unfinished facts are returned as the two readings left them.
+
+After 3 refused steps in one check the planner is dropped and code finishes. A step is refused when the tool is not offered, an argument is missing, extra or not one of the values offered, the term is not open, or a second call is made for one term.
+
+A reply from a reading model is thrown away whole when it is too long, is not strict JSON (duplicate keys, NaN, Infinity) or has unknown fields, over-long text or `true` for a number. Nothing more is then settled in that document, because the thrown-away reply might have held the answer that objects.
 
 ## In the response
 
-`agent_trace` is an optional field: one entry per disputed fact with `document`, `fact`, `status`, `steps` (`step`, `action`, `reason`, `outcome`) and sometimes `new_photo_page`. All of its wording is fixed text in the code, so it carries no document text and nothing a model wrote. Nothing is written to disk. In fixture mode the trace is the invented one in `demo_trace.json` and no provider is called.
+Both fields are optional and appear only when the agent is on.
+
+`next_steps`: one entry per fact still "Cannot verify": `document` (`promise` or `contract`), `fact`, `action`, `page` (a number for `retake_page` and `check_page`, else null), `en` and `hi`.
+
+`agent_trace`: one entry per disputed fact with `document`, `fact`, `status`, `steps` (`step`, `action`, `reason`, `outcome`) and sometimes `new_photo_page`.
+
+All wording in both is fixed text in the code, so it carries no document text and nothing a model wrote. Nothing is written to disk. In fixture mode both come from `demo_trace.json`, the term they are about is shown as "Cannot verify", and no provider is called.
+
+## The 22 rules of issue 68, for this agent
+
+`gate.py` is the one place the shared guard (`agent_guard/`) plugs in. "Guard" below means the rule waits for it.
+
+| Rule | How it stands here | Where |
+|---|---|---|
+| 1 input checks | Model replies and tool arguments: length, strict JSON, types, unknown fields. The first two readings are taken as `reader/` gives them | `gate.py` |
+| 2 clean text | Guard | `gate.document_data` |
+| 3 where a value came from | No tags. Structure only: the planner gets code-made words, document text goes in a data part | guard |
+| 4 least data | Planner gets fact names, page numbers, fixed words | `resolver.py` `view` |
+| 5 document text as data | A pasted message is a JSON field, not sent at all over 8,000 characters. Images go as images. The quote comparison, which joined quotes to instructions, is removed | `gate.document_data` |
+| 6 flag instructions | Guard | `gate.document_data` |
+| 7 listed tools, exact arguments | Held | `resolver.py` `_allowed` |
+| 8 no model value or sentence | Held. A third or second look is a reading that code checks | `rules.py`, `next_steps.py` |
+| 9 order and state | Held: nothing for a finished term, no look twice, step and round limits | `resolver.py` |
+| 10 no tool that acts outside | Held: the four tools above only | `prompts.py` `tools` |
+| 11 text beside a call | Held: never read | `models.py` |
+| 12 tool results untrusted | Held for replies (rule 1) | `gate.reply_ok` |
+| 13 one case per run | Held: one agent and its state per check | `hook.py` |
+| 14 code writes every sentence | Held, English and Hindi. `agent_trace` wording is English only | `next_steps.py`, `prompts.py` |
+| 15 check again before returning | Steps are built from the final readings, only for facts still unverified. Pages are range checked | `next_steps.build` |
+| 16 no verdicts, no recruiter name | Held by the fixed table, which has no name in it. No draft mark: nothing here is approved or sent | `next_steps.py` |
+| 17 plain text | Held: no markup, link or formula in the table | `next_steps.py` |
+| 18 limits | Steps, refused steps, calls, time and reply size held. Requests at once and per visitor are `api/limits.py`. Tokens and money per run are not capped | `config.py`, `models.py` |
+| 19 keys and address | Held: fixed HTTPS addresses, every redirect refused, errors carry only a type or status | `models.py` |
+| 20 logs and errors | Held: the agent logs nothing | |
+| 21 no real case to a model | **Not held.** With the agent on, a real upload's pages go to the reading models again, and term names and page numbers to the planner | `gate.may_call` |
+| 22 run record with rule numbers | Guard. `agent_trace` shows allowed and refused steps without rule numbers | |
 
 ## What it does not do
 
-- Recruiter facts are left as they are.
-- It needs what each model said, so it does not run on a result served from the demo readings cache.
+- Recruiter facts are left as they are, with no next step.
+- A comparison row that is "Cannot verify" although both readings read the term (units that cannot be compared, a total the engine could not work out) has no next step.
+- It needs what each model said, so it does not retry facts on a result served from the demo readings cache; those get the general step.
 - There are no text positions on the page, so "rereading the line" means rereading every page in two overlapping halves.
+- No live model has been run against these tool definitions.
 
 ## Checking it
 
-`python -m pytest agent` runs offline with fake models. `python -m agent.evaluate --live --cases H01 --out <dir>` runs the real models on `testset/hard`, records the two readings once and reports before and after on those same readings. It spends credits.
+`python -m pytest agent` runs offline with fake models; `tests/test_attacks.py` is the hostile documents and hostile model. `python -m agent.evaluate --live --cases H01 --out <dir>` runs the real models on `testset/hard`, records the two readings once and reports before and after on those same readings. It spends credits.

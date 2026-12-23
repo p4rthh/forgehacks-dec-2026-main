@@ -8,6 +8,9 @@ Every sentence comes from the tables below. The only things put into one are a
 fact's label and question, the document's name and a page number that code checked,
 so no text from a document or a model can reach a sentence.
 
+A page number is the page's place in what was sent, which is often not the number
+printed on it, so the sentence says which count it means.
+
 Every page the agent sees has already passed the photo check, so there is no
 wording about blur, glare or a line on the page: nothing here could show it.
 """
@@ -34,8 +37,8 @@ FACTS: dict[str, tuple[str, str, str, str]] = {
     ),
     "allowances": (
         "allowances", "भत्ते",  # REVIEW
-        "Which allowances will I get, such as housing, food or transport, and how much is each?",
-        "मुझे कौन-कौन से भत्ते मिलेंगे, जैसे रहने, खाने या आने-जाने के, और हर एक कितना है?",  # REVIEW
+        "Will I get any allowances, such as housing, food or transport? If so, how much is each?",
+        "क्या मुझे कोई भत्ते मिलेंगे, जैसे रहने, खाने या आने-जाने के? अगर हाँ, तो हर एक कितना है?",  # REVIEW
     ),
     "total_pay": (
         "total pay", "कुल वेतन",  # REVIEW
@@ -64,13 +67,13 @@ FACTS: dict[str, tuple[str, str, str, str]] = {
     ),
     "probation_days": (
         "probation period", "परीक्षण अवधि",  # REVIEW
-        "How long is the probation period, and what happens to my pay and my job during it?",
-        "परीक्षण अवधि कितनी लंबी है, और उस दौरान मेरे वेतन और नौकरी का क्या होगा?",  # REVIEW
+        "Is there a probation period? If so, how long is it, and what happens to my pay and my job during it?",
+        "क्या कोई परीक्षण अवधि है? अगर हाँ, तो वह कितनी लंबी है, और उस दौरान मेरे वेतन और नौकरी का क्या होगा?",  # REVIEW
     ),
     "recruitment_fees_paid_by": (
         "who pays recruitment fees", "भर्ती की फ़ीस कौन देगा",  # REVIEW
-        "Who pays the recruitment fees, and will I have to pay anything?",
-        "भर्ती की फ़ीस कौन देगा, और क्या मुझे कुछ भी देना होगा?",  # REVIEW
+        "Are there any recruitment fees? Who pays them, and will I have to pay anything?",
+        "क्या भर्ती की कोई फ़ीस है? वह कौन देगा, और क्या मुझे कुछ भी देना होगा?",  # REVIEW
     ),
     "passport_kept_by_employer": (
         "who keeps your passport", "पासपोर्ट किसके पास रहेगा",  # REVIEW
@@ -92,16 +95,16 @@ DOCUMENTS: dict[str, tuple[str, str]] = {
 
 SENTENCES: dict[str, tuple[str, str]] = {
     "retake_page": (
-        "We could not confirm “{label}” from page {page} of the {document}. "
-        "Send a new, closer photo or scan of page {page}.",
-        "{document} के पेज {page} से “{label}” की पुष्टि नहीं हो सकी। "  # REVIEW
-        "पेज {page} की पास से ली गई नई फ़ोटो या स्कैन भेजें।",  # REVIEW
+        "We could not confirm “{label}” from page {page} of the {document}, counting from the first "
+        "page you sent. Send a new, closer photo or scan of that page.",
+        "{document} के पेज {page} से “{label}” की पुष्टि नहीं हो सकी (पन्ने आपके भेजे पहले पन्ने से गिनें)। "  # REVIEW
+        "उसी पेज की पास से ली गई नई फ़ोटो या स्कैन भेजें।",  # REVIEW
     ),
     "check_page": (
-        "We could not confirm “{label}”. Check it yourself on page {page} of the {document}, "
-        "or ask someone you trust to read it with you.",
-        "“{label}” की पुष्टि नहीं हो सकी। {document} के पेज {page} पर इसे खुद जाँचें, "  # REVIEW
-        "या किसी भरोसेमंद व्यक्ति के साथ बैठकर पढ़ें।",  # REVIEW
+        "We could not confirm “{label}”. Check it yourself on page {page} of the {document}, counting "
+        "from the first page you sent, or ask someone you trust to read it with you.",
+        "“{label}” की पुष्टि नहीं हो सकी। {document} के पेज {page} पर इसे खुद जाँचें "  # REVIEW
+        "(पन्ने आपके भेजे पहले पन्ने से गिनें), या किसी भरोसेमंद व्यक्ति के साथ बैठकर पढ़ें।",  # REVIEW
     ),
     "ask_question": (
         "We could not confirm “{label}” in the {document}. Ask the recruiter or employer: "

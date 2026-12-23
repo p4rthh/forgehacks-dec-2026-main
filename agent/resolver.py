@@ -15,7 +15,7 @@ from typing import Any, Callable, TypeVar
 from agent import config, gate, next_steps, prompts
 from agent.models import Model, ModelUnavailable, Usage, build_model
 from agent.pages import READ_PDF_DPI, ZOOM_PDF_DPI, bands, full_page, render_pages
-from agent.rules import Checks, Observation, decide
+from agent.rules import Observation, decide
 from reader.schema import FACT_NAMES, Fact, RawFactExtraction, ReadMode
 
 SLOT_MODES: dict[str, ReadMode] = {"first": "direct_original", "second": "via_english", "third": "direct_original"}
@@ -608,7 +608,9 @@ class Agent:
         """Return each document's reading, with accepted facts, and the traces.
 
         `looked` is filled with what was read of each fact and the next step the
-        planner picked, for agent/next_steps.py. Returns within `budget` seconds. Work still running then is dropped and
+        planner picked, for agent/next_steps.py.
+
+        Returns within `budget` seconds. Work still running then is dropped and
         its facts stay as they were.
         """
         run = _Run(budget)

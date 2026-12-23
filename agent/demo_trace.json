@@ -28,8 +28,8 @@
       "fact": "probation_days",
       "action": "check_page",
       "page": 1,
-      "en": "We could not confirm “probation period”. Check it yourself on page 1 of the contract, or ask someone you trust to read it with you.",
-      "hi": "“परीक्षण अवधि” की पुष्टि नहीं हो सकी। अनुबंध के पेज 1 पर इसे खुद जाँचें, या किसी भरोसेमंद व्यक्ति के साथ बैठकर पढ़ें।"
+      "en": "We could not confirm “probation period”. Check it yourself on page 1 of the contract, counting from the first page you sent, or ask someone you trust to read it with you.",
+      "hi": "“परीक्षण अवधि” की पुष्टि नहीं हो सकी। अनुबंध के पेज 1 पर इसे खुद जाँचें (पन्ने आपके भेजे पहले पन्ने से गिनें), या किसी भरोसेमंद व्यक्ति के साथ बैठकर पढ़ें।"
     }
   ]
 }

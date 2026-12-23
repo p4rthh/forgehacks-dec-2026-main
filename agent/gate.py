@@ -45,6 +45,16 @@ def strict_json(text: str) -> Any:
     return decoder.raw_decode(text, idx=start)[0]
 
 
+def strict_arguments(text: str) -> dict[str, Any]:
+    """A tool call's arguments: one short JSON object and nothing else."""
+    if len(text) > MAX_ARGUMENT_CHARS:
+        raise ValueError("arguments too long")
+    value = json.loads(text, object_pairs_hook=_no_duplicates, parse_constant=_no_constant)
+    if not isinstance(value, dict):
+        raise ValueError("not an object")
+    return value
+
+
 def may_call(provider: str) -> bool:
     """Whether a model may be called now. The shared guard decides here (rules 18 and 21)."""
     return True

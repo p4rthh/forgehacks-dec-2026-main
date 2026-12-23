@@ -168,10 +168,7 @@ class AdaptionModel:
         for call in requested if isinstance(requested, list) else []:
             try:
                 name = str(call["function"]["name"])
-                text = str(call["function"].get("arguments") or "{}")
-                if len(text) > gate.MAX_ARGUMENT_CHARS or not text.strip().startswith("{"):
-                    raise ValueError("arguments")
-                arguments = gate.strict_json(text)
+                arguments = gate.strict_arguments(str(call["function"].get("arguments") or "{}"))
             except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
                 name, arguments = "", {}
             calls.append((name, arguments))

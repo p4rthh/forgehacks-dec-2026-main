@@ -8,8 +8,7 @@ import unittest
 
 from agent import next_steps
 from agent.hook import DEMO_TRACE
-from agent.tests_support import ANOTHER, Fake, answer, document, fact_of, raw, reread
-from agent.tests.test_attacks import check, step_for
+from agent.tests_support import ANOTHER, Fake, answer, check, document, fact_of, raw, reread, step_for
 from reader.schema import FACT_NAMES
 
 VERDICTS = re.compile(
