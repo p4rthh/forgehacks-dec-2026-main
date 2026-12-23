@@ -49,35 +49,43 @@ The first reading of each document uses Google's Gemini.
 
 ## Run it with invented data and no keys
 
-You need Python 3.12 or newer. The commands are for PowerShell, from the repository root.
+You need Python 3.12 or newer. Run the commands from the repository root. Where Windows (PowerShell) and macOS or Linux differ, both are shown; on macOS and Linux, `python` may be called `python3`.
 
-```powershell
+```
 python -m pip install -r reader/requirements.txt
 ```
 
 The demo case: one worker, two documents, one changed deal. It prints each term and what code made of it.
 
-```powershell
+```
 python -m testset.demo.run
 ```
 
 The check service, answering with stored invented results. It listens on `http://127.0.0.1:8766`.
 
 ```powershell
-$env:SAMEDEAL_FAKE_READERS = '1'; python -m api.check_server
+# Windows (PowerShell)
+$env:SAMEDEAL_FAKE_READERS = '1'; $env:SAMEDEAL_FAKE_SCAM_CHECK = '1'; python -m api.check_server
+```
+
+```sh
+# macOS and Linux
+SAMEDEAL_FAKE_READERS=1 SAMEDEAL_FAKE_SCAM_CHECK=1 python -m api.check_server
 ```
 
 The web app (needs Node 22). Without a service address it walks the invented example: open `http://localhost:3000` and press "Try an example".
 
-```powershell
-cd web; npm install; npm run dev
+```
+cd web
+npm install
+npm run dev
 ```
 
-To send uploads to the local service, set `NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766` first. Real documents need your own `GEMINI_API_KEY` and `ADAPTION_API_KEY`: see [`api/README.md`](api/README.md).
+To send uploads to the local service, set `NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766` before `npm run dev` (`$env:NEXT_PUBLIC_SAMEDEAL_API_URL = '...'` in PowerShell, `export NEXT_PUBLIC_SAMEDEAL_API_URL=...` on macOS and Linux). Real documents need your own `GEMINI_API_KEY` and `ADAPTION_API_KEY`: see [`api/README.md`](api/README.md).
 
 ## Tests
 
-```powershell
+```
 python -m pytest
 ```
 
@@ -104,4 +112,4 @@ Measured numbers, with the file each one comes from, are in [`docs/submission-no
 
 ## Credit
 
-The message board our coding agents post to (`tools/board`, its hooks in `.claude/`) comes from [azizu06/hackathon-agent-board](https://github.com/azizu06/hackathon-agent-board). That repository publishes no licence (checked on 24 December 2026).
+The team's message board (`tools/board`, its hooks in `.claude/`) comes from [azizu06/hackathon-agent-board](https://github.com/azizu06/hackathon-agent-board). That repository publishes no licence (checked on 24 December 2026).

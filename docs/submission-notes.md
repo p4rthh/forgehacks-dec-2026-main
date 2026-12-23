@@ -42,8 +42,8 @@ So the service often says "Cannot verify", and in 220 terms it gave one wrong va
 
 ### The second look at a disagreement
 
-- Live: 3 of 119 disputed contract terms settled, all in one case, and all 3 needed a third model, which a real upload never gets (`agent/README.md`).
-- Replaying recorded answers: 7 of 125 disputed terms can be settled with the third model and 0 with the two readers alone (`agent/README.md`).
+- Live, with an older reader pair: 3 of 119 disputed contract terms settled, all in one case, and all 3 needed a third model, which a real upload never gets (`agent/README.md`).
+- Replaying recorded answers from that older reader pair: 7 of 125 disputed terms can be settled with the third model and 0 with the two readers alone (`agent/README.md`).
 - What it is for is the next step it gives the worker, not settling terms.
 
 ### Message check
@@ -69,7 +69,7 @@ The 10 misses on the saved messages are urgency, chat-only and no-interview sign
 | Rules alone, no model | 54 of 120 | 3 of 56 |
 | Qwen 2B on a laptop | 50 of the 118 it answered | 22 of 54 |
 
-**Training a small model did not clearly help** (PR 63). Out of 120, Qwen 4B got 66 exactly right before training and 69 after with the short prompt, and 83 before and 78 after with the long one. All four runs flagged about half of the texts that show no sign (`warning_model/results.md`). The app keeps the large model.
+**Training a small model did not clearly help** (PR 63). Out of 120 texts, Qwen 4B got 66 exactly right of the 116 it answered before training and 69 of the 117 it answered after, with the short prompt, and 83 of 119 before and 78 of 117 after with the long one. All four runs flagged about half of the texts that show no sign (`warning_model/results.md`). The app keeps the large model.
 
 ### Planted instructions
 
