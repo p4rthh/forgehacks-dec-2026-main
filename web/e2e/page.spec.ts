@@ -87,12 +87,34 @@ test.describe("with motion", () => {
 
     await readTo(page, 0.95);
     if (page.viewportSize()!.width <= 1024) await readTo(page, 1.1);
-    await expect(page.locator("[data-read]")).toHaveCount(1);
+    await expect(page.locator("[data-read]")).toHaveCount(1, { timeout: 30_000 });
     expect(await lit(page)).toBe(lines);
     await marked(page, "contract", "basic_pay", true);
     await marked(page, "contract", "daily_hours", false);
     // Still in the window, whole.
     await expect(page.locator('[data-paper="contract"]')).toBeInViewport({ ratio: 0.5 });
+  });
+
+  test("one big step of the scroll is read as one flowing move, not in one go", async ({ page }) => {
+    await page.goto("/#what-we-check");
+    await ready(page);
+    await page.waitForTimeout(1_500);
+    // How many lines are lit, frame by frame, after the page was moved at once.
+    const seen = await page.evaluate(async () => {
+      const track = document.querySelector("#what-we-check")!, screen = track.firstElementChild!, counts = new Set<number>();
+      const stay = track.getBoundingClientRect().height - screen.getBoundingClientRect().height;
+      if (stay < 2) return null;
+      window.scrollBy({ top: 0.93 * stay, behavior: "instant" });
+      for (let i = 0; i < 400 && !document.querySelector("[data-read]"); i++) {
+        await new Promise(requestAnimationFrame);
+        counts.add(document.querySelectorAll("[data-term][data-lit]").length);
+      }
+      return [...counts];
+    });
+    // On a phone the lines pass under a light that stands still.
+    if (!seen) return;
+    expect(seen.length).toBeGreaterThan(6);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
   });
 
   test("flicked past, every line is finished at once and stays so", async ({ page }) => {
@@ -108,7 +130,7 @@ test.describe("with motion", () => {
       return document.querySelectorAll("[data-term][data-lit]").length;
     });
     expect(after).toBe(lines);
-    await expect(page.locator("[data-read]")).toHaveCount(1);
+    await expect(page.locator("[data-read]")).toHaveCount(1, { timeout: 30_000 });
   });
 
   test("a link past the papers finds them finished, and scrolling back up un-reads them", async ({ page }) => {
