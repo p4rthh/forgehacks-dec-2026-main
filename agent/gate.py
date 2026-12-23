@@ -21,6 +21,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 import json
 import math
+import re
 from typing import Any, Iterable
 
 from agent import config, prompts
@@ -79,6 +80,10 @@ def strict_arguments(text: str) -> dict[str, Any]:
 # Providers the agent has a client for.
 PROVIDERS = ("adaption", "gemini")
 Pair = tuple[str, str]  # provider, model id
+# It goes into a request address, so no "..", "?", "#" or space.
+MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?")
+# The largest page number a planner call may give.
+MAX_PAGES = 100
 
 
 @dataclass(frozen=True)
@@ -99,7 +104,7 @@ def upload_of(reading: dict[str, Any], *, invented: bool = False, third: Iterabl
     for key in ("model_a", "model_b"):
         name = reading.get(key)
         provider, _, model_id = name.partition(":") if isinstance(name, str) else ("", "", "")
-        if provider not in PROVIDERS or config.company_of(model_id) is None:
+        if provider not in PROVIDERS or not MODEL_ID.fullmatch(model_id) or config.company_of(model_id) is None:
             return Upload(frozenset())
         pairs.add((provider, model_id))
     known = invented is True
@@ -124,15 +129,17 @@ class Plan:
     tools: list[dict[str, Any]]
 
 
-def _only(value: Any, words: frozenset[str]) -> bool:
-    """True when every string in `value`, keys included, is one of `words`."""
+def _only(value: Any, words: frozenset[str], key: str = "") -> bool:
+    """True when every string in `value`, keys included, is one of `words`, and every number a page."""
     if isinstance(value, dict):
-        return all(key in words and _only(item, words) for key, item in value.items())
+        return all(name in words and _only(item, words, name) for name, item in value.items())
     if isinstance(value, list):
-        return all(_only(item, words) for item in value)
+        return all(_only(item, words, key) for item in value)
     if isinstance(value, str):
         return value in words
-    return value is None or isinstance(value, int)
+    if value is None or isinstance(value, bool):
+        return True
+    return isinstance(value, int) and key in ("page", "pages_in_document") and 0 <= value <= MAX_PAGES
 
 
 def _planner_ok(plan: Plan, invented: bool) -> bool:
@@ -140,7 +147,10 @@ def _planner_ok(plan: Plan, invented: bool) -> bool:
         return False
     try:
         payload = json.loads(plan.user, **STRICT)
-        return _only(payload, prompts.PLANNER_WORDS) and _only(plan.tools, prompts.tool_words(invented))
+        return (
+            isinstance(payload, dict) and _only(payload, prompts.PLANNER_WORDS)
+            and _only(plan.tools, prompts.tool_words(invented))
+        )
     except (TypeError, ValueError, RecursionError):
         return False
 
@@ -162,14 +172,21 @@ class Refused(Exception):
 
 
 # The call `send` is making on this thread. A new thread starts with none.
-_passed: ContextVar[tuple[str, str, Any] | None] = ContextVar("samedeal_passed", default=None)
+_passed: ContextVar[tuple[str, str, tuple] | None] = ContextVar("samedeal_passed", default=None)
+
+
+def _copy(request: Read | Plan) -> tuple:
+    """What was checked, copied, so that changing the request afterwards is seen."""
+    if isinstance(request, Read):
+        return ("read", request.prompt, tuple(bytes(image) for image in request.images), request.text)
+    return ("plan", request.system, request.user, json.dumps(request.tools, sort_keys=True))
 
 
 def send(model: Any, request: Read | Plan, upload: Upload | None, timeout: float) -> Any:
     """The one way to call a model."""
     if not may_call(model, request, upload):
         raise Refused("not allowed")
-    token = _passed.set((model.provider, model.model_id, request))
+    token = _passed.set((model.provider, model.model_id, _copy(request)))
     try:
         if isinstance(request, Read):
             return model.complete_json(request.prompt, images=request.images, text=request.text, timeout=timeout)
@@ -180,7 +197,13 @@ def send(model: Any, request: Read | Plan, upload: Upload | None, timeout: float
 
 def passed(model: Any, request: Read | Plan) -> bool:
     """For the model clients: is this exactly what `send` is passing to this model now?"""
-    return _passed.get() == (model.provider, model.model_id, request)
+    return holds(model) and _passed.get()[2] == _copy(request)
+
+
+def holds(model: Any) -> bool:
+    """Whether `send` is calling this model now."""
+    now = _passed.get()
+    return now is not None and now[:2] == (model.provider, model.model_id)
 
 
 def document_data(text: str) -> str | None:

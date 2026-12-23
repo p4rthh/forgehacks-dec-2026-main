@@ -7,6 +7,8 @@ and each test records which provider and model received images or text.
 from __future__ import annotations
 
 import ast
+import base64
+import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +16,8 @@ from threading import Event
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+
+from PIL import Image
 
 from agent import config, evaluate, gate, prompts
 from agent.hook import live_hook
@@ -31,6 +35,18 @@ MESSAGE = f"Basic salary 1500 SAR per month. {MARKER}."
 
 def name(pair):
     return ":".join(pair)
+
+
+def shade(data):
+    """The grey level of a sent image's corner, to tell one document's pages from another's."""
+    with Image.open(io.BytesIO(base64.b64decode(data))) as image:
+        return image.convert("L").getpixel((0, 0))
+
+
+def black_page():
+    with io.BytesIO() as stream:
+        Image.new("RGB", (1000, 1400), "black").save(stream, format="PNG")
+        return stream.getvalue()
 
 
 def insist(terms, offered):
@@ -67,14 +83,16 @@ class Wire:
         if "generativelanguage" in url:
             pair = ("gemini", url.split("/models/")[1].split(":")[0])
             parts = body["contents"][0]["parts"]
-            images = sum("inline_data" in part for part in parts)
+            images = [part["inline_data"]["data"] for part in parts if "inline_data" in part]
             texts = [part["text"] for part in parts if "text" in part]
         else:
             pair = ("adaption", body["model"])
             parts = body["messages"][0]["content"]
-            images = sum(part["type"] == "image_url" for part in parts)
+            images = [part["image_url"]["url"].partition(",")[2] for part in parts if part["type"] == "image_url"]
             texts = [part["text"] for part in parts if part["type"] == "text"]
-        self.reads.append({"to": pair, "images": images, "texts": texts})
+        self.reads.append({
+            "to": pair, "images": len(images), "shades": {shade(data) for data in images}, "texts": texts,
+        })
         reply = self.replies.get(pair[1], answer(raw(value=1500)))
         if callable(reply):
             reply = reply()
@@ -203,10 +221,11 @@ class HostilePlannerTest(unittest.TestCase):
             live_hook()(
                 promise_reading=promise.reading, contract_reading=contract_read_by().reading,
                 promise_readings=promise.raw, contract_readings=contract_read_by().raw,
-                promise_file=(png_bytes(), ".png"), promise_text=None,
+                promise_file=(black_page(), ".png"), promise_text=None,
                 contract_file=(png_bytes(), ".png"), deadline=None,
             )
-        self.assertEqual(sorted(call["to"] for call in wire.reads), sorted([GLM, QWEN]))
+        sent = sorted((call["to"], sorted(call["shades"])) for call in wire.reads)
+        self.assertEqual(sent, [(GLM, [0]), (QWEN, [255])])
 
 
 class FailingReaderTest(unittest.TestCase):
@@ -256,6 +275,8 @@ class UnknownReaderTest(unittest.TestCase):
         bad = (
             None, "", "gemini", "gemini:", ":gemini-3.5-flash-lite", "fixture:direct",
             "openai:gpt-5", "adaption:mystery-1", 7, ["adaption", "qwen3.5-397b"],
+            "gemini:other/../gemini-fake", "gemini:gemini-3.5-flash-lite?extra=1", "gemini:gemini-3.5 flash",
+            "gemini:gemini-3.5-flash-lite#x",
         )
         for key in ("model_a", "model_b"):
             for value in bad:
@@ -348,6 +369,11 @@ class GateTest(unittest.TestCase):
             "an image": self.plan(json.dumps({**base, "document": "data:image/png;base64,AAAA"})),
             "not JSON": self.plan(MESSAGE),
             "a fraction": self.plan(json.dumps({**base, "pages_in_document": 1500.5})),
+            "a number on its own": self.plan(json.dumps(15001700)),
+            "a list": self.plan(json.dumps([1])),
+            "a number where a word goes": self.plan(json.dumps({**base, "document": 1500})),
+            "a number too large for a page": self.plan(json.dumps({**base, "pages_in_document": 15001700})),
+            "a huge page": self.plan(json.dumps({**base, "open_terms": [{"page": 10 ** 4000}]})),
             "other instructions": self.plan(system=prompts.PLANNER_SYSTEM + " " + MESSAGE),
             "invented-only instructions": self.plan(system=prompts.PLANNER_SYSTEM_INVENTED),
             "a third model on offer": self.plan(tools=prompts.tools(
@@ -380,6 +406,30 @@ class GateTest(unittest.TestCase):
                 gate.send(Smuggler(QWEN[1]), gate.Read("p", (), None), self.upload(), 5)
         self.assertEqual(wire.reads, [])
 
+    def test_a_request_changed_after_the_check_is_not_sent(self):
+        class Grows(AdaptionModel):
+            def choose_tools(self, system, user, tools, *, timeout):
+                tools.append({"document_text": MESSAGE})
+                return super().choose_tools(system, user, tools, timeout=timeout)
+
+        class Rewrites(AdaptionModel):
+            def complete_json(self, prompt, *, images, text, timeout):
+                images[0][:] = b"other bytes"
+                return super().complete_json(prompt, images=images, text=text, timeout=timeout)
+
+        with Wire() as wire:
+            with self.assertRaises(ModelUnavailable):
+                gate.send(Grows(config.PLANNER[1]), self.plan(), self.upload(), 5)
+            with self.assertRaises(ModelUnavailable):
+                gate.send(Rewrites(QWEN[1]), gate.Read("p", (bytearray(b"image"),), None), self.upload(), 5)
+        self.assertEqual((wire.reads, wire.plans), ([], []))
+
+    def test_the_request_body_cannot_be_posted_without_the_gate_either(self):
+        with Wire() as wire:
+            with self.assertRaises(ModelUnavailable):
+                AdaptionModel(GLM[1])._chat({"messages": [{"role": "user", "content": MESSAGE}]}, 5)
+        self.assertEqual((wire.reads, wire.plans), ([], []))
+
     def test_a_wrong_model_built_for_a_reader_gets_nothing(self):
         def build():
             def other(provider, model_id):
@@ -396,6 +446,14 @@ AGENT = Path(__file__).resolve().parents[1]
 MODEL_METHODS = {"complete_json", "choose_tools"}
 NETWORK = {"urllib", "http", "socket", "requests", "httpx", "aiohttp", "ssl", "subprocess"}
 FROM_ADAPTERS = {"ModelAdapter", "parse_model_json_response", "DEFAULT_ADAPTION_BASE_URL"}
+PRIVATE = {"_post", "_open", "_chat", "_passed"}
+
+
+def sources():
+    """Every source file of the agent, subfolders too, but not its tests."""
+    for path in sorted(AGENT.glob("**/*.py")):
+        if "tests" not in path.parts and path.name != "tests_support.py":
+            yield path.relative_to(AGENT).as_posix(), path.read_text(encoding="utf-8")
 
 
 def bypasses(filename, source):
@@ -409,20 +467,26 @@ def bypasses(filename, source):
                 found.append(ast.unparse(node))
             if node.attr == "read_document" and filename != "capture.py":
                 found.append(ast.unparse(node))
-            if node.attr in ("_post", "_open", "_passed") and filename not in ("models.py", "gate.py"):
+            if node.attr in PRIVATE and filename not in ("models.py", "gate.py"):
                 found.append(ast.unparse(node))
         elif isinstance(node, ast.Constant):
             if node.value in MODEL_METHODS:
                 found.append(repr(node.value))
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             module = getattr(node, "module", None)
-            modules = [module] if module else [alias.name for alias in node.names]
             names = {alias.name for alias in node.names}
+            modules = [module] if module else list(names)
             if filename != "models.py" and any(item.split(".")[0] in NETWORK for item in modules):
                 found.append(ast.unparse(node))
-            if "reader.adapters" in modules and not names <= FROM_ADAPTERS:
+            # The whole adapters module, however it is named, or anything in it not listed here.
+            whole = "reader.adapters" in (names if module is None else {f"{module}.{item}" for item in names})
+            if whole or (module == "reader.adapters" and not names <= FROM_ADAPTERS):
                 found.append(ast.unparse(node))
-            if filename not in ("models.py", "gate.py") and names & {"_post", "_open", "_passed"}:
+            if filename not in ("models.py", "gate.py") and names & PRIVATE:
+                found.append(ast.unparse(node))
+        elif isinstance(node, ast.Call) and filename != "gate.py":
+            # Only the gate may say what is known about an upload.
+            if ast.unparse(node.func).split(".")[-1] == "Upload":
                 found.append(ast.unparse(node))
         elif isinstance(node, ast.Name) and node.id in ("__import__", "importlib", "eval", "exec"):
             found.append(node.id)
@@ -431,11 +495,9 @@ def bypasses(filename, source):
 
 class NoBypassTest(unittest.TestCase):
     def test_no_model_call_in_the_agent_bypasses_the_gate(self):
-        for path in sorted(AGENT.glob("**/*.py")):
-            if "tests" in path.parts or path.name == "tests_support.py":
-                continue
-            with self.subTest(path.name):
-                self.assertEqual(bypasses(path.name, path.read_text(encoding="utf-8")), [])
+        for filename, source in sources():
+            with self.subTest(filename):
+                self.assertEqual(bypasses(filename, source), [])
 
     def test_the_check_above_would_catch_one(self):
         planted = (
@@ -448,6 +510,10 @@ class NoBypassTest(unittest.TestCase):
             "from agent.models import _post",
             "models._post(url, {}, body, 5)",
             "gate._passed.set(None)",
+            "model._chat(body, 5)",
+            "from reader import adapters",
+            "import reader.adapters",
+            "gate.Upload(readers, frozenset(), True)",
         )
         for source in planted:
             with self.subTest(source):
@@ -455,12 +521,10 @@ class NoBypassTest(unittest.TestCase):
 
     def test_only_the_evaluation_run_says_documents_are_invented(self):
         said = {}
-        for path in sorted(AGENT.glob("*.py")):
-            if path.name == "tests_support.py":
-                continue
-            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        for filename, source in sources():
+            for node in ast.walk(ast.parse(source)):
                 if isinstance(node, ast.keyword) and node.arg == "invented":
-                    said.setdefault(path.name, set()).add(ast.unparse(node.value))
+                    said.setdefault(filename, set()).add(ast.unparse(node.value))
         # gate.py and resolver.py only hand on what their caller gave.
         self.assertEqual(said.pop("evaluate.py"), {"True"})
         self.assertNotIn("True", {value for values in said.values() for value in values})

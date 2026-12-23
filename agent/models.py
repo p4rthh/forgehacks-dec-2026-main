@@ -118,6 +118,8 @@ class AdaptionModel:
         self.usage = usage
 
     def _chat(self, body: dict[str, Any], timeout: float) -> dict[str, Any]:
+        if not gate.holds(self):
+            raise ModelUnavailable("not allowed")
         payload = _post(
             f"{DEFAULT_ADAPTION_BASE_URL}/chat/completions",
             {"Authorization": f"Bearer {_key('ADAPTION_API_KEY')}"},

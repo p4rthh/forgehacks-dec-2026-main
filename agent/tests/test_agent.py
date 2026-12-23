@@ -18,7 +18,7 @@ from agent.resolver import eligible, parse_answer
 from agent.rules import Checks, Observation, decide
 from agent.tests_support import (
     ANOTHER, GEMINI, INJECTION, THIRD, Fake, agent, answer, disagreement, document, fact_of,
-    invented_agent, png_bytes, raw, reread, run,
+    invented_agent, png_bytes, raw, reread, run, ungated,
 )
 from reader.adapters import CallableAdapter
 from reader.schema import FACT_NAMES
@@ -336,7 +336,7 @@ class FailureTest(unittest.TestCase):
             for model in (AdaptionModel("qwen3.5-397b"), GeminiModel("gemini-3.5-flash-lite")):
                 with patch("agent.models._open", side_effect=error), \
                         patch("agent.models._key", return_value="not-a-key"), \
-                        patch("agent.gate.passed", return_value=True):
+                        ungated():
                     with self.assertRaises(ModelUnavailable) as caught:
                         model.complete_json("p", images=[], text=None, timeout=5)
                 self.assertEqual(caught.exception.rate_limited, limited)
@@ -346,7 +346,7 @@ class FailureTest(unittest.TestCase):
                        {"finish_reason": "stop", "message": {"content": ""}}, {}):
             with patch("agent.models._post", return_value={"choices": [choice]}), \
                     patch("agent.models._key", return_value="not-a-key"), \
-                    patch("agent.gate.passed", return_value=True):
+                    ungated():
                 with self.assertRaises(ModelUnavailable):
                     AdaptionModel("qwen3.5-397b").complete_json("p", images=[], text=None, timeout=5)
 

@@ -30,7 +30,7 @@ For a real upload:
 
 The planner gets no document content on any path: fact names, page numbers and fixed words. It is the one model named in `config.PLANNER` (DeepSeek through Adaption), whoever read the document.
 
-`gate.py` enforces this. `send` is the one way to call a model, `may_call` refuses whatever is not listed, a planner call may hold only the fixed words code puts in it, and the model clients send only the request `send` is passing on. `tests/test_real_upload.py` fails if code in `agent/` reaches a model another way. It reads the source, so it catches a plain call, name or import, not code written to get round it.
+`gate.py` enforces this. `send` is the one way to call a model, `may_call` refuses whatever is not listed, a planner call may hold only the fixed words code puts in it and page numbers, and the model clients send only the request `send` is passing on. `tests/test_real_upload.py` fails if code in `agent/` reaches a model another way. It reads the source, so it catches a plain call, name or import, not code written to get round it.
 
 ### What this costs
 
