@@ -12,7 +12,7 @@ from threading import Lock, Semaphore, Thread
 from time import monotonic
 from typing import Any, Callable, TypeVar
 
-from agent import config, prompts
+from agent import config, gate, next_steps, prompts
 from agent.models import Model, ModelUnavailable, Usage, build_model
 from agent.pages import READ_PDF_DPI, ZOOM_PDF_DPI, bands, full_page, render_pages
 from agent.rules import Checks, Observation, decide
@@ -26,7 +26,7 @@ PRIORITY = (
     "contract_length_months", "probation_days", "job_title",
 )
 FINISHING = ("ask_for_new_photo", "stay_cannot_verify")
-MAX_QUOTE_CHARS = 300
+LANGUAGES = ("en", "hi", "ar")
 
 Answer = TypeVar("Answer")
 
@@ -101,8 +101,12 @@ class _Stopped(Exception):
     """The time budget is spent."""
 
 
+class _CallLimit(ModelUnavailable):
+    """This check has made all the model calls it may."""
+
+
 class _Run:
-    """Time limit and results shared by every fact of one check."""
+    """Time limit, counts and results shared by every fact of one check."""
 
     def __init__(self, budget: float) -> None:
         self.end = monotonic() + budget
@@ -110,6 +114,8 @@ class _Run:
         self.closed = False
         self.accepted: dict[tuple[str, str], Fact] = {}
         self.rate_limited: set[str] = set()
+        self.made = 0  # model calls
+        self.refused = 0  # steps the planner asked for that code refused
         self._calls = Semaphore(config.PARALLEL_CALLS)
 
     def call(self, model: Model, request: Callable[[float], Answer]) -> Answer:
@@ -119,6 +125,12 @@ class _Run:
         try:
             if model.provider in self.rate_limited:
                 raise ModelUnavailable("rate limited", rate_limited=True)
+            if not gate.may_call(model.provider):
+                raise ModelUnavailable("not allowed")
+            with self.lock:
+                if self.made >= config.MAX_MODEL_CALLS:
+                    raise _CallLimit("call limit")
+                self.made += 1
             return request(self.timeout())
         except ModelUnavailable as exc:
             if exc.rate_limited:
@@ -126,6 +138,15 @@ class _Run:
             raise
         finally:
             self._calls.release()
+
+    def refuse(self, count: int) -> None:
+        with self.lock:
+            self.refused += count
+
+    def dropped(self) -> bool:
+        """Too many refused steps: the planner is not listened to again."""
+        with self.lock:
+            return self.refused >= config.MAX_REFUSED_STEPS
 
     def timeout(self) -> float:
         left = self.end - monotonic()
@@ -141,15 +162,16 @@ class _Document:
         self.agent = agent
         self.run = run
         self.promise = source.kind == "promise"
-        self.language = str(source.reading.get("language_hint") or ("en" if self.promise else "ar"))
+        # It goes into a prompt, so only a known code may.
+        language = source.reading.get("language_hint")
+        self.language = language if language in LANGUAGES else ("en" if self.promise else "ar")
         self.page_count = int(source.reading.get("page_count") or 1)
         self.has_images = source.contents is not None
-        self.checks = Checks(
-            promise_mode=self.promise, corpus=None if self.has_images else source.text,
-            page_count=self.page_count,
-        )
+        self.checks = next_steps.checks_for(source)
+        self.data = None if self.has_images else gate.document_data(source.text or "")
         self.steps = 0
-        self.translations = 0
+        # A reply was thrown away, and it might have held the answer that objects.
+        self.tainted = False
         self.looked: set[str] = set()  # slots that have reread
         self.asked_third = False
         self._images_lock = Lock()
@@ -161,7 +183,8 @@ class _Document:
             self.slots[slot] = (config.company_of(model_id), agent.build(provider, model_id))
         companies = {company for company, _ in self.slots.values()}
         self.slots["third"] = (None, None)
-        if None not in companies:
+        # A third reader needs the pages or the whole pasted text.
+        if None not in companies and (self.has_images or self.data is not None):
             for provider, model_id in agent.third_models:
                 company = config.company_of(model_id)
                 if company is not None and company not in companies:
@@ -187,10 +210,17 @@ class _Document:
         assert model is not None
         pages = [full_page(image) for image in self.images(READ_PDF_DPI)] if self.has_images else []
         prompt = prompts.reading_prompt(SLOT_MODES["third"], self.language, promise=self.promise)
-        text = None if self.has_images else self.source.text
+        if not self.has_images:
+            prompt = f"{prompt}\n\n{prompts.DATA_FIELD}"
         return self.run.call(
-            model, lambda timeout: model.complete_json(prompt, images=pages, text=text, timeout=timeout),
+            model, lambda timeout: model.complete_json(prompt, images=pages, text=self.data, timeout=timeout),
         )
+
+    def accepts(self, answer: str) -> bool:
+        if gate.reply_ok(answer):
+            return True
+        self.tainted = True
+        return False
 
     def reread(self, slot: str) -> list[tuple[int, str]] | None:
         """One model's answers about the disputed facts, from larger sections of every page.
@@ -223,11 +253,6 @@ class _Document:
         return [(index + 1, answer) for index, answer in enumerate(answers) if answer is not None]
 
 
-def _quote(raw: RawFactExtraction | None) -> str | None:
-    text = (raw.source_text or "").strip() if raw else ""
-    return text[:MAX_QUOTE_CHARS] or None
-
-
 def _add_step(trace: dict[str, Any], action: str, reason: str, outcome: str) -> None:
     steps = trace["steps"]
     steps.append({"step": len(steps) + 1, "action": action, "reason": reason, "outcome": outcome})
@@ -243,7 +268,7 @@ class _FactCase:
         for slot, mode in (("first", "direct_original"), ("second", "via_english")):
             raw = document.source.raw[mode].get(fact) or RawFactExtraction(fact=fact, status="not_stated")
             self.observations.append(Observation(slot, document.slots[slot][0], "page", raw))
-        self.compared = False
+        self.picked: str | None = None  # the next step the planner chose, if it did
         self.invalid = 0
         self.done = False
         self.trace: dict[str, Any] = {
@@ -253,6 +278,7 @@ class _FactCase:
     def note(
         self, action: str, reason: str, outcome: str, *,
         accepted: Fact | None = None, photo: int | None = None, done: bool = False,
+        picked: str | None = None,
     ) -> None:
         """Record a step, and with it its result, unless the run is already over."""
         run = self.document.run
@@ -262,6 +288,7 @@ class _FactCase:
             _add_step(self.trace, action, reason, outcome)
             # The fact ends in the same moment as its last step, so a timeout cannot split them.
             self.done = self.done or done
+            self.picked = picked or self.picked
             if photo is not None:
                 self.trace["new_photo_page"] = photo
             if accepted is not None:
@@ -274,31 +301,26 @@ class _FactCase:
         self.invalid += 1
         self.note("invalid", reason, "Nothing was done.", done=self.invalid >= config.MAX_INVALID_REQUESTS)
 
-    def quotes(self) -> list[str]:
-        found: list[str] = []
-        for item in self.observations:
-            quote = _quote(item.raw)
-            if quote and quote not in found:
-                found.append(quote)
-        return found
+    def options(self) -> list[tuple[str, int | None]]:
+        """The next steps that fit what has been read of this fact so far."""
+        document = self.document
+        readings = next_steps.seen(self.observations, document.checks)
+        return next_steps.options(self.fact, readings, document.page_count, document.has_images)
 
     def view(self) -> dict[str, Any]:
-        """What the planner is told about this fact. Quotes are untrusted data."""
+        """What the planner is told: what code worked out, and no text from any document or reader."""
         checks = self.document.checks
-        readings = []
-        for item in self.observations:
-            status = item.raw.status
-            if status == "read" and not checks.passes(item.raw):
-                status = "cannot_verify"
-            value = item.raw.value
-            readings.append({
-                "reader": item.slot, "view": item.view, "status": status,
-                "value": value[:MAX_QUOTE_CHARS] if isinstance(value, str) else value,
-                "unit": item.raw.unit and item.raw.unit[:40], "quote": _quote(item.raw), "page": item.raw.page,
-            })
+        supported = [item for item in self.observations if checks.passes(item.raw)]
         return {
             "term": self.fact,
-            "readings_untrusted": readings,
+            "readings": [
+                {"reader": item.slot, "view": item.view, "found": item.found, "page": item.page}
+                for item in next_steps.seen(self.observations, checks)
+            ],
+            "supported_readings_agree": (
+                all(checks.agree(supported[0], item) for item in supported[1:]) if len(supported) > 1 else None
+            ),
+            "next_steps": [action for action, _ in self.options() if action != "retake_page"],
             "steps_taken": [{"action": step["action"], "outcome": step["outcome"]} for step in self.trace["steps"]],
         }
 
@@ -332,13 +354,16 @@ class _Rounds:
             # A third model is only worth a closer look once it has read the whole document.
             and (slot != "third" or document.asked_third)
         ] if document.has_images else []
-        comparable = [case.fact for case in cases if len(case.quotes()) >= 2 and not case.compared]
+        options = {case.fact: [action for action, _ in case.options()] for case in cases}
         return prompts.tools(
             terms=[case.fact for case in cases],
             rereads=usable,
             another=document.slots["third"][1] is not None and not document.asked_third,
-            comparable=comparable if document.translations < config.MAX_TRANSLATIONS_PER_DOCUMENT else [],
-            page_count=document.page_count if document.has_images else None,
+            retakes=[fact for fact, actions in options.items() if "retake_page" in actions],
+            next_steps=[
+                action for action in next_steps.ACTIONS
+                if action != "retake_page" and any(action in actions for actions in options.values())
+            ],
         )
 
     def run(self) -> None:
@@ -347,6 +372,9 @@ class _Rounds:
         for _ in range(config.MAX_STEPS_PER_FACT):
             cases = self.open()
             if not cases:
+                return
+            if run.dropped():
+                self.stop("the planner asked for too many steps that are not available")
                 return
             if document.steps >= config.MAX_STEPS_PER_DOCUMENT:
                 self.stop("the step limit for this document was reached")
@@ -363,6 +391,9 @@ class _Rounds:
                     planner,
                     lambda timeout: planner.choose_tools(prompts.PLANNER_SYSTEM, question, tools, timeout=timeout),
                 )
+            except _CallLimit:
+                self.stop("the call limit for this check was reached")
+                return
             except ModelUnavailable:
                 self.stop("the planner could not be reached")
                 return
@@ -377,16 +408,20 @@ class _Rounds:
         chosen: list[tuple[_FactCase, str, dict[str, Any]]] = []
         seen: set[str] = set()
         refused: set[str] = set()
-        translations = config.MAX_TRANSLATIONS_PER_DOCUMENT - document.translations
         for name, arguments in calls:
             term = arguments.get("term")
             case = by_term.get(term) if isinstance(term, str) else None
             if case is None or case.fact in seen:
+                # A term that is not open, or a second call for one.
+                document.run.refuse(1)
                 continue
             seen.add(case.fact)
-            comparing = name == "translate_back_and_compare"
-            if not _allowed(name, arguments, tools) or (comparing and translations <= 0):
+            fits = _allowed(name, arguments, tools) and (
+                "next_step" not in arguments or arguments["next_step"] in [action for action, _ in case.options()]
+            )
+            if not fits:
                 refused.add(case.fact)
+                document.run.refuse(1)
                 continue
             if not document.take_step():
                 case.note(
@@ -394,8 +429,15 @@ class _Rounds:
                     done=True,
                 )
                 continue
-            translations -= comparing
             chosen.append((case, name, arguments))
+
+        if document.run.dropped():
+            # Nothing from this reply is carried out; code finishes.
+            for case in self.open():
+                if case.fact in refused:
+                    case.wasted("the planner asked for a step that is not available")
+            self.stop("the planner asked for too many steps that are not available")
+            return
 
         asked = {case.fact: (name, arguments) for case, name, arguments in chosen}
 
@@ -410,11 +452,15 @@ class _Rounds:
                 continue
             name, arguments = asked.get(case.fact, (None, {}))
             if name == "stay_cannot_verify":
-                case.note(name, worded(arguments), "The term stays 'Cannot verify'.", done=True)
+                case.note(
+                    name, worded(arguments), "The term stays 'Cannot verify'.", done=True,
+                    picked=arguments.get("next_step"),
+                )
             elif name == "ask_for_new_photo":
-                page = arguments["page"]
-                outcome = f"Please take a clearer photo of page {page}. The term stays 'Cannot verify'."
-                case.note(name, worded(arguments), outcome, photo=page, done=True)
+                # The page is the one code has evidence for; the planner cannot name one.
+                page = dict(case.options())["retake_page"]
+                outcome = f"Please send a new photo of page {page}. The term stays 'Cannot verify'."
+                case.note(name, worded(arguments), outcome, photo=page, done=True, picked="retake_page")
             elif name is None and case.invalid + 1 >= config.MAX_INVALID_REQUESTS:
                 case.wasted(
                     "the planner asked for a step that is not available" if case.fact in refused
@@ -442,7 +488,7 @@ class _Rounds:
                     case.describe(who, [item.raw for item in found]) if found
                     else f"{who} gave no reading for this term, so nothing changed."
                 )
-            accepted = decide(case.observations, document.checks)
+            accepted = None if document.tainted else decide(case.observations, document.checks)
             own = arguments["reader"] if name == "reread_line" else "another" if name == "try_another_model" else None
             if accepted is not None:
                 # Name the look that settled it, which may be one asked for another fact.
@@ -461,8 +507,6 @@ class _Rounds:
                 case.wasted("the planner asked for a step that is not available")
             elif name is None:
                 case.wasted("the planner chose no step for this term")
-            elif name == "translate_back_and_compare":
-                case.note(name, reason, self._translate(case))
             else:
                 case.note(name, reason, outcomes.get(own, "No answer came in time, so nothing changed."))
 
@@ -500,6 +544,8 @@ class _Rounds:
 
     def _third(self) -> tuple[dict[str, list[Observation]], str | None]:
         answer = self.document.third_reading()
+        if not self.document.accepts(answer):
+            return {}, "The third reader gave no reading, so nothing changed."
         company = self.document.slots["third"][0]
         found = {}
         for case in self.cases:
@@ -512,6 +558,8 @@ class _Rounds:
         answers = self.document.reread(slot)
         if answers is None:
             return {}, f"The {slot} reader could not be reached for every page, so nothing changed."
+        if not all([self.document.accepts(answer) for _, answer in answers]):
+            return {}, f"The {slot} reader gave no reading, so nothing changed."
         company = self.document.slots[slot][0]
         found = {}
         for case in self.cases:
@@ -524,46 +572,17 @@ class _Rounds:
             ]
         return found, None
 
-    def _translate(self, case: _FactCase) -> str:
-        document = self.document
-        quotes = case.quotes()
-        if case.compared or len(quotes) < 2 or document.translations >= config.MAX_TRANSLATIONS_PER_DOCUMENT:
-            return "The quotes were not compared."
-        case.compared = True
-        document.translations += 1
-        translator, prompt = document.agent.translator, prompts.translate_prompt(quotes[0], quotes[1])
-        try:
-            answer = document.run.call(
-                translator,
-                lambda timeout: translator.complete_json(prompt, images=[], text=None, timeout=timeout),
-            )
-            same = json.loads(answer).get("same")
-        except (ModelUnavailable, ValueError, AttributeError, RecursionError):
-            return "The quotes could not be compared."
-        if same == "yes":
-            return "The two quotes appear to say the same thing. This alone cannot settle the term."
-        if same == "no":
-            return "The two quotes appear to say different things."
-        return "It is unclear whether the two quotes say the same thing."
-
 
 def _allowed(name: str, arguments: dict[str, Any], tools: list[dict[str, Any]]) -> bool:
+    """An offered tool, with exactly its arguments, each one of the values offered."""
     for tool in tools:
         function = tool["function"]
         if function["name"] != name:
             continue
-        for key, schema in function["parameters"]["properties"].items():
-            if key == "reason":
-                continue
-            value = arguments.get(key)
-            if "enum" in schema:
-                if not isinstance(value, str) or value not in schema["enum"]:
-                    return False
-            elif not isinstance(value, int) or isinstance(value, bool):
-                return False
-            elif not schema["minimum"] <= value <= schema["maximum"]:
-                return False
-        return True
+        schema = function["parameters"]["properties"]
+        if not set(function["parameters"]["required"]) <= set(arguments) <= set(schema):
+            return False
+        return all(isinstance(value, str) and value in schema[key]["enum"] for key, value in arguments.items())
     return False
 
 
@@ -572,25 +591,24 @@ class Agent:
         self,
         *,
         planner: Model | None = None,
-        translator: Model | None = None,
         build: Callable[[str, str], Model | None] | None = None,
         third_models: tuple[tuple[str, str], ...] = config.THIRD_MODELS,
         usage: Usage | None = None,
     ) -> None:
         self.build = build or (lambda provider, model_id: build_model(provider, model_id, usage))
         planner = planner or self.build(*config.PLANNER)
-        translator = translator or self.build(*config.TRANSLATOR)
-        assert planner is not None and translator is not None
+        assert planner is not None
         self.planner = planner
-        self.translator = translator
         self.third_models = third_models
 
     def resolve(
         self, documents: list[AgentDocument], budget: float,
+        looked: dict[tuple[str, str], tuple[list[Observation], str | None]] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """Return each document's reading, with accepted facts, and the traces.
 
-        Returns within `budget` seconds. Work still running then is dropped and
+        `looked` is filled with what was read of each fact and the next step the
+        planner picked, for agent/next_steps.py. Returns within `budget` seconds. Work still running then is dropped and
         its facts stay as they were.
         """
         run = _Run(budget)
@@ -637,6 +655,8 @@ class Agent:
                     )
                     _add_step(trace, "limit", why, "The term stays 'Cannot verify'.")
                 traces.append(trace)
+                if looked is not None:
+                    looked[key] = (list(case.observations), case.picked)
 
         readings = []
         for source in documents:

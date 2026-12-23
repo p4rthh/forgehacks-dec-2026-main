@@ -1,11 +1,11 @@
 {
   "invented": true,
-  "note": "Written by hand for the fixture demo. No model was called. It describes the invented contract in testset/cases/case_001, whose probation_days fact is already read there.",
+  "note": "Written by hand for the fixture demo. No model was called. It describes the invented contract in testset/cases/case_001: the demo shows probation_days as 'Cannot verify' so there is a next step to show.",
   "trace": [
     {
       "document": "contract",
       "fact": "probation_days",
-      "status": "read",
+      "status": "cannot_verify",
       "steps": [
         {
           "step": 1,
@@ -15,11 +15,21 @@
         },
         {
           "step": 2,
-          "action": "try_another_model",
-          "reason": "one reader did not find this term",
-          "outcome": "Two readers from different companies now agree, so the term is read."
+          "action": "stay_cannot_verify",
+          "reason": "no further step is likely to settle it",
+          "outcome": "The term stays 'Cannot verify'."
         }
       ]
+    }
+  ],
+  "next_steps": [
+    {
+      "document": "contract",
+      "fact": "probation_days",
+      "action": "check_page",
+      "page": 1,
+      "en": "We could not confirm “probation period”. Check it yourself on page 1 of the contract, or ask someone you trust to read it with you.",
+      "hi": "“परीक्षण अवधि” की पुष्टि नहीं हो सकी। अनुबंध के पेज 1 पर इसे खुद जाँचें, या किसी भरोसेमंद व्यक्ति के साथ बैठकर पढ़ें।"
     }
   ]
 }

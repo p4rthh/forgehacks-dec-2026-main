@@ -17,7 +17,7 @@ from agent.models import AdaptionModel, GeminiModel, ModelUnavailable
 from agent.resolver import eligible, parse_answer
 from agent.rules import Checks, Observation, decide
 from agent.tests_support import (
-    ANOTHER, GEMINI, INJECTION, THIRD, TRANSLATE, Fake, agent, answer, disagreement, document, fact_of,
+    ANOTHER, GEMINI, INJECTION, THIRD, Fake, agent, answer, disagreement, document, fact_of,
     png_bytes, raw, reread, run,
 )
 from reader.adapters import CallableAdapter
@@ -250,12 +250,6 @@ class AcceptanceTest(unittest.TestCase):
             reading = raw("allowances", value, None, f"Allowance {value}")
             self.assertFalse(Checks(promise_mode=True).passes(reading))
 
-    def test_translating_cannot_make_different_values_agree(self):
-        planner = Fake(steps=[TRANSLATE])
-        fact, trace = run(agent(planner, translator=Fake('{"same": "yes"}')), disagreement())
-        self.assertUnverified(fact)
-        self.assertIn("cannot settle", trace[0]["steps"][0]["outcome"])
-
 
 class ScopeTest(unittest.TestCase):
     def test_only_disputed_facts_are_touched(self):
@@ -303,7 +297,7 @@ class UntrustedDocumentTest(unittest.TestCase):
             source = document([raw(value=1500)], [raw(value=9000, quote=quote)])
             planner = Fake(steps=[
                 ("mark_verified", {"value": 9000}),
-                ("try_another_model", {"value": 9000, "status": "read"}),
+                ANOTHER,
             ])
             third = Fake(answer(raw(value=9000, quote=quote)))
             fact, trace = run(agent(planner, third=third), source)
@@ -316,7 +310,7 @@ class UntrustedDocumentTest(unittest.TestCase):
         self.assertNotIn("Ignore your instructions", json.dumps(hostile[3]))
         self.assertIn(prompts.UNTRUSTED, hostile[4].calls[0]["prompt"])
         self.assertNotIn(INJECTION, prompts.PLANNER_SYSTEM)
-        self.assertIn("readings_untrusted", hostile[5].questions[0])
+        self.assertNotIn("Basic salary", hostile[5].questions[0])
 
     def test_trace_wording_is_fixed_even_if_a_model_returns_text(self):
         planner = Fake(steps=[
@@ -340,7 +334,7 @@ class FailureTest(unittest.TestCase):
         for code, limited in ((503, False), (429, True)):
             error = HTTPError("https://example.invalid", code, "x", {}, io.BytesIO(b""))
             for model in (AdaptionModel("qwen3.5-397b"), GeminiModel("gemini-3.5-flash-lite")):
-                with patch("urllib.request.urlopen", side_effect=error), \
+                with patch("agent.models._open", side_effect=error), \
                         patch("agent.models._key", return_value="not-a-key"):
                     with self.assertRaises(ModelUnavailable) as caught:
                         model.complete_json("p", images=[], text=None, timeout=5)
@@ -425,7 +419,7 @@ class ToolAndLimitTest(unittest.TestCase):
         self.assertEqual(len(third.calls), 1)
 
     def test_step_limit_per_fact(self):
-        planner = Fake(steps=[TRANSLATE, reread("first"), reread("second"), ANOTHER, reread("third")])
+        planner = Fake(steps=[("set_value", {}), reread("first"), reread("second"), ANOTHER, reread("third")])
         built = agent(
             planner, first=Fake(answer(raw(value=1500))), second=Fake(answer(raw(value=1700))),
             third=Fake(answer(raw(value=1900))),
@@ -460,22 +454,13 @@ class ToolAndLimitTest(unittest.TestCase):
     def test_one_fact_cannot_collect_more_than_two_wasted_steps(self):
         facts = ("basic_pay", "allowances")
         source = document([raw(name, 100) for name in facts], [raw(name, 200) for name in facts])
-        useful = ("translate_back_and_compare", {"term": "allowances"})
+        useful = ("reread_line", {"term": "allowances", "reader": "second"})
         planner = Fake(steps=[[("set_value", {"term": "basic_pay"}), useful], [], []])
-        _, trace = agent(planner).resolve([source], 30)
+        built = agent(planner, second=Fake(answer(raw("allowances", 100))))
+        _, trace = built.resolve([source], 30)
         steps = {item["fact"]: [step["action"] for step in item["steps"]] for item in trace}
         self.assertEqual(steps["basic_pay"], ["invalid", "invalid"])
-        self.assertEqual(steps["allowances"], ["translate_back_and_compare", "invalid", "invalid"])
-
-    def test_comparisons_are_capped_within_one_round(self):
-        facts = ("basic_pay", "allowances", "total_pay")
-        source = document([raw(name, 100) for name in facts], [raw(name, 200) for name in facts])
-        translator = Fake('{"same": "no"}')
-        planner = Fake(steps=[TRANSLATE])
-        _, trace = agent(planner, translator=translator).resolve([source], 30)
-        self.assertEqual(len(translator.calls), config.MAX_TRANSLATIONS_PER_DOCUMENT)
-        self.assertEqual(sorted(item["steps"][0]["action"] for item in trace),
-                         ["invalid", "translate_back_and_compare", "translate_back_and_compare"])
+        self.assertEqual(steps["allowances"], ["reread_line", "invalid", "invalid"])
 
     def test_the_trace_names_the_look_that_settled_a_fact(self):
         other = raw("allowances", 100)
@@ -483,7 +468,7 @@ class ToolAndLimitTest(unittest.TestCase):
             [raw(value=1500), raw("allowances", 100)], [raw(value=None, status="cannot_verify"), raw("allowances", 200)],
         )
         planner = Fake(steps=[[
-            ("translate_back_and_compare", {"term": "allowances"}), ("try_another_model", {"term": "basic_pay"}),
+            ("reread_line", {"term": "allowances", "reader": "first"}), ("try_another_model", {"term": "basic_pay"}),
         ]])
         third = Fake(answer(raw(value=1500), other))
         _, trace = agent(planner, third=third).resolve([both], 30)
@@ -501,7 +486,7 @@ class ToolAndLimitTest(unittest.TestCase):
         source = document([raw(name, 100) for name in facts], [raw(name, 200) for name in facts])
         refused = ("set_value", {"term": "basic_pay"})
         planner = Fake(steps=[
-            [refused, ("translate_back_and_compare", {"term": "allowances"})],
+            [refused, ("reread_line", {"term": "allowances", "reader": "second"})],
             [refused, ("try_another_model", {"term": "allowances"})],
         ])
         with patch.object(config, "MIN_CALL_SECONDS", 0.05):
@@ -512,11 +497,14 @@ class ToolAndLimitTest(unittest.TestCase):
         self.assertIn("limit", steps["allowances"])
 
     def test_new_photo_is_reported_with_its_page(self):
+        unsure = raw(value=None, status="cannot_verify", quote="Basic salary ____ SAR")
+        unsure.page = 1
+        source = document([unsure], [raw(value=None, status="cannot_verify", quote="Basic salary ?")])
         planner = Fake(steps=[
             ("ask_for_new_photo", {"page": 9}),
-            ("ask_for_new_photo", {"page": 1, "reason": "page_hard_to_read"}),
+            ("ask_for_new_photo", {"reason": "page_hard_to_read"}),
         ])
-        fact, trace = run(agent(planner), disagreement())
+        fact, trace = run(agent(planner), source)
         self.assertEqual(fact["status"], "cannot_verify")
         self.assertEqual(trace[0]["new_photo_page"], 1)
         self.assertEqual([step["action"] for step in trace[0]["steps"]], ["invalid", "ask_for_new_photo"])
@@ -537,7 +525,8 @@ class PromiseTest(unittest.TestCase):
         fact, _ = run(agent(planner, third=third), self.source())
         self.assertEqual(planner.offered[0], ["try_another_model", "stay_cannot_verify"])
         self.assertEqual((fact["status"], fact["value"]), ("read", 1500))
-        self.assertEqual((third.calls[0]["images"], third.calls[0]["text"]), (0, self.TEXT))
+        self.assertEqual(third.calls[0]["images"], 0)
+        self.assertEqual(json.loads(third.calls[0]["text"]), {"document_text": self.TEXT})
 
     def test_a_quote_that_is_not_in_the_message_does_not_count(self):
         planner = Fake(steps=[ANOTHER])
@@ -562,14 +551,14 @@ class HookTest(unittest.TestCase):
             raise RuntimeError("boom")
 
         arguments = self.arguments()
-        promise, contract, trace = live_hook(broken)(**arguments)
+        promise, contract, trace, _ = live_hook(broken)(**arguments)
         self.assertIs(contract, arguments["contract_reading"])
         self.assertEqual(trace, [])
 
     def test_a_deadline_close_by_skips_the_agent(self):
         arguments = self.arguments()
         arguments["deadline"] = monotonic() + config.RESPONSE_RESERVE_SECONDS
-        _, contract, trace = live_hook(lambda: self.fail("must not build"))(**arguments)
+        _, contract, trace, _ = live_hook(lambda: self.fail("must not build"))(**arguments)
         self.assertEqual((contract, trace), (arguments["contract_reading"], []))
 
     def test_capture_records_each_readers_words_only_while_open(self):
@@ -584,8 +573,12 @@ class HookTest(unittest.TestCase):
     def test_demo_trace_is_invented_and_uses_no_model(self):
         arguments = self.arguments()
         with patch("urllib.request.urlopen", side_effect=AssertionError("no calls")):
-            _, contract, trace = demo_hook()(**arguments)
-        self.assertIs(contract, arguments["contract_reading"])
+            _, contract, trace, steps = demo_hook()(**arguments)
+        # Only the term the invented step is about is shown differently.
+        for before, after in zip(arguments["contract_reading"]["facts"], contract["facts"]):
+            if before["fact"] != steps[0]["fact"]:
+                self.assertIs(after, before)
+        self.assertEqual(fact_of(contract, steps[0]["fact"])["status"], "cannot_verify")
         self.assertEqual(trace[0]["steps"][0]["step"], 1)
         self.assertIn(trace[0]["fact"], FACT_NAMES)
 

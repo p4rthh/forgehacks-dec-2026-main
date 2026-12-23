@@ -10,11 +10,12 @@ from typing import Any, Protocol, Sequence
 from urllib.error import HTTPError
 import urllib.request
 
-from agent import config
+from agent import config, gate
 from reader.adapters import DEFAULT_ADAPTION_BASE_URL
 from reader.env import get_backend_api_key
 
 MAX_ANSWER_TOKENS = 4096
+MAX_REPLY_BYTES = 2_000_000
 
 
 class ModelUnavailable(Exception):
@@ -62,14 +63,30 @@ class Model(Protocol):
         """Return the name and arguments of each tool the model called."""
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the key to whatever address the reply names."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+def _open(request: urllib.request.Request, timeout: float) -> Any:
+    return urllib.request.build_opener(_NoRedirect).open(request, timeout=timeout)
+
+
 def _post(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> dict[str, Any]:
     request = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json", **headers}, method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        with _open(request, timeout) as response:
+            body = response.read(MAX_REPLY_BYTES + 1)
+        if len(body) > MAX_REPLY_BYTES:
+            raise ModelUnavailable("reply too large")
+        payload = json.loads(body.decode("utf-8"))
+    except ModelUnavailable:
+        raise
     except HTTPError as exc:
         raise ModelUnavailable(f"HTTP {exc.code}", rate_limited=exc.code == 429) from None
     except Exception as exc:
@@ -151,10 +168,13 @@ class AdaptionModel:
         for call in requested if isinstance(requested, list) else []:
             try:
                 name = str(call["function"]["name"])
-                arguments = json.loads(call["function"].get("arguments") or "{}")
+                text = str(call["function"].get("arguments") or "{}")
+                if len(text) > gate.MAX_ARGUMENT_CHARS or not text.strip().startswith("{"):
+                    raise ValueError("arguments")
+                arguments = gate.strict_json(text)
             except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
                 name, arguments = "", {}
-            calls.append((name, arguments if isinstance(arguments, dict) else {}))
+            calls.append((name, arguments))
         return calls
 
 

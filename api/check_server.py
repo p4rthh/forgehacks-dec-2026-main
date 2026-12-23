@@ -379,9 +379,9 @@ def _run_check(
         contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract))
     _raise_if_retake(_reading_retake_issues("contract", contract_reading))
 
-    trace = []
+    trace, next_steps = [], []
     if readers.agent is not None:
-        promise_reading, contract_reading, trace = readers.agent(
+        promise_reading, contract_reading, trace, next_steps = readers.agent(
             promise_reading=promise_reading,
             contract_reading=contract_reading,
             promise_readings=promise_readings,
@@ -399,6 +399,8 @@ def _run_check(
     result = check_readings(promise_reading, contract_reading, documents, invented=readers.invented)
     if trace:
         result["agent_trace"] = trace
+    if next_steps:
+        result["next_steps"] = next_steps
     return result
 
 

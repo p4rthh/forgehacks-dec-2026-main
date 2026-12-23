@@ -100,15 +100,14 @@ def reread(slot):
 
 
 ANOTHER = ("try_another_model", {})
-TRANSLATE = ("translate_back_and_compare", {})
 
 
-def agent(planner, *, first=None, second=None, third=None, translator=None):
+def agent(planner, *, first=None, second=None, third=None):
     models = {
         "gemini-3.5-flash-lite": first, "qwen3.5-397b": second, THIRD: third,
     }
     return Agent(
-        planner=planner, translator=translator or Fake("{}"),
+        planner=planner,
         build=lambda provider, model_id: models.get(model_id),
         third_models=(("adaption", THIRD),),
     )

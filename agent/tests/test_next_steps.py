@@ -1,0 +1,157 @@
+"""The next step code gives for a fact that ends "Cannot verify". Offline."""
+
+from __future__ import annotations
+
+import json
+import re
+import unittest
+
+from agent import next_steps
+from agent.hook import DEMO_TRACE
+from agent.tests_support import ANOTHER, Fake, answer, document, fact_of, raw, reread
+from agent.tests.test_attacks import check, step_for
+from reader.schema import FACT_NAMES
+
+VERDICTS = re.compile(
+    r"\b(legal|illegal|safe|unsafe|scam|fraud|cheat|fake|verified)\b|कानूनी|गैरकानूनी|धोखा|घोटाला|सुरक्षित|फर्जी",
+    re.IGNORECASE,
+)
+PASSPORT = "The employer keeps the passport"
+
+
+def unsure(quote="Basic salary ____ SAR per month", page=1, fact="basic_pay"):
+    entry = raw(fact, None, None, quote, status="cannot_verify")
+    entry.page = page
+    return entry
+
+
+class NormalCaseTest(unittest.TestCase):
+    def one(self, first, second, planner=None, **options):
+        _, contract, _, steps, _ = check(first, second, planner, **options)
+        return contract, step_for(steps, first[0].fact)
+
+    def test_two_different_figures_on_one_page(self):
+        _, step = self.one([raw(value=1500)], [raw(value=1700)])
+        self.assertEqual((step["action"], step["page"]), ("check_page", 1))
+        self.assertIn("page 1 of the contract", step["en"])
+        self.assertIn("अनुबंध के पेज 1", step["hi"])
+        # The value is never stated or implied.
+        self.assertNotRegex(step["en"] + step["hi"], "1500|1700")
+
+    def test_a_page_both_readers_give_is_named_and_one_they_differ_on_is_not(self):
+        _, same = self.one([raw(value=1500, page=2)], [raw(value=1700, page=2)], pages=3)
+        self.assertEqual((same["action"], same["page"]), ("check_page", 2))
+        _, differ = self.one([raw(value=1500, page=2)], [raw(value=1700, page=3)], pages=3)
+        self.assertEqual((differ["action"], differ["page"]), ("ask_question", None))
+
+    def test_one_readers_word_alone_does_not_name_a_page(self):
+        _, step = self.one([raw(value=1500, page=2)], [raw()], pages=3)
+        self.assertEqual((step["action"], step["page"]), ("ask_question", None))
+
+    def test_terms_about_conduct_get_a_question_first(self):
+        first = [raw("passport_kept_by_employer", True, None, PASSPORT)]
+        second = [raw("passport_kept_by_employer", False, None, "The worker keeps the passport")]
+        _, step = self.one(first, second)
+        self.assertEqual((step["action"], step["page"]), ("ask_question", None))
+        self.assertIn("passport", step["en"])
+        _, chosen = self.one(first, second, Fake(steps=[("stay_cannot_verify", {"next_step": "check_page"})]))
+        self.assertEqual((chosen["action"], chosen["page"]), ("check_page", 1))
+
+    def test_a_line_a_reader_could_not_read_asks_for_a_new_photo_of_that_page(self):
+        _, step = self.one([unsure(page=2)], [unsure(page=2)], pages=2)
+        self.assertEqual((step["action"], step["page"]), ("retake_page", 2))
+        self.assertIn("page 2", step["en"])
+        # Every page passed the photo check, so nothing here says the photo is blurred.
+        self.assertNotRegex(step["en"], "(?i)blur|dark|glare|line")
+
+    def test_an_unsupported_reading_offers_a_new_photo_only_as_a_choice(self):
+        source = [raw(value=1500, quote="Basic salary 1700 SAR per month")], [raw()]
+        _, step = self.one(*source)
+        self.assertEqual((step["action"], step["page"]), ("ask_question", None))
+        planner = Fake(steps=[("ask_for_new_photo", {})])
+        _, contract, trace, steps, planner = check(*source, planner)
+        self.assertEqual((step_for(steps)["action"], step_for(steps)["page"]), ("retake_page", 1))
+        self.assertEqual(trace[0]["new_photo_page"], 1)
+
+    def test_a_term_no_reader_found_gets_a_question_and_no_page(self):
+        _, contract, trace, steps, _ = check([raw(value=1500)], [raw(value=1500)])
+        step = step_for(steps, "job_title")
+        self.assertEqual((step["action"], step["page"]), ("ask_question", None))
+
+    def test_every_unverified_fact_of_both_documents_has_exactly_one_step(self):
+        promise, contract, _, steps, _ = check([raw(value=1500)], [raw(value=1700)])
+        for kind, reading in (("promise", promise), ("contract", contract)):
+            open_facts = [item["fact"] for item in reading["facts"] if item["status"] == "cannot_verify"]
+            self.assertEqual(sorted(open_facts), sorted(item["fact"] for item in steps if item["document"] == kind))
+
+    def test_a_settled_fact_has_no_next_step(self):
+        planner = Fake(steps=[reread("second"), ANOTHER])
+        _, contract, _, steps, _ = check(
+            [raw(value=1500)], [raw(value=1700)], planner,
+            second=Fake(answer(raw(value=1500))), third=Fake(answer(raw(value=1500))),
+        )
+        self.assertEqual(fact_of(contract)["status"], "read")
+        self.assertNotIn(("contract", "basic_pay"), [(item["document"], item["fact"]) for item in steps])
+
+    def test_a_typed_promise_never_names_a_page_or_asks_for_a_photo(self):
+        text = "Basic salary 1500 SAR per month"
+        promise = document([raw(value=1500, quote=text)], [unsure(text)], kind="promise", text=text)
+        _, _, _, steps, _ = check([raw(value=1500)], [raw(value=1700)], promise=promise)
+        for step in steps:
+            if step["document"] == "promise":
+                self.assertIn(step["action"], ("ask_question", "check_document"))
+                self.assertIsNone(step["page"])
+                self.assertIn("job promise", step["en"])
+
+    def test_without_each_readers_words_only_the_general_step_is_given(self):
+        source = document([raw(value=1500)], [raw(value=1700)])
+        source.raw = {}
+        source.contents, source.extension = b"x", ".png"
+        steps = next_steps.build([source], [source.reading])
+        step = step_for(steps)
+        self.assertEqual((step["action"], step["page"]), ("check_document", None))
+
+    def test_a_document_that_needs_a_new_photo_already_gets_no_step(self):
+        source = document([raw(value=1500)], [raw(value=1700)])
+        source.reading["quality"]["needs_retake"] = True
+        self.assertEqual(next_steps.build([source], [source.reading]), [])
+
+
+class WordingTest(unittest.TestCase):
+    def every_sentence(self):
+        for fact in FACT_NAMES:
+            for kind in ("promise", "contract"):
+                for action in next_steps.ACTIONS:
+                    yield fact, next_steps.step(kind, fact, action, 2)
+
+    def test_every_fact_has_its_own_question_in_both_languages(self):
+        self.assertEqual(set(next_steps.FACTS), set(FACT_NAMES))
+        for column in range(4):
+            self.assertEqual(len({words[column] for words in next_steps.FACTS.values()}), len(FACT_NAMES))
+
+    def test_wording_is_plain_text_with_no_verdict(self):
+        for _, step in self.every_sentence():
+            for language in ("en", "hi"):
+                text = step[language]
+                self.assertNotRegex(text, r"[<>{}]|https?:|www\.|^[=+\-@]")
+                self.assertNotRegex(text, VERDICTS)
+            self.assertRegex(step["hi"], "[ऀ-ॿ]")
+            self.assertNotRegex(step["en"], "[ऀ-ॿ]")
+
+    def test_only_a_page_step_names_a_page(self):
+        for _, step in self.every_sentence():
+            named = step["action"] in ("retake_page", "check_page")
+            self.assertEqual(step["page"], 2 if named else None)
+            self.assertEqual("page 2" in step["en"], named)
+            self.assertEqual("पेज 2" in step["hi"], named)
+
+    def test_the_demo_step_is_invented_and_uses_the_same_wording(self):
+        record = json.loads(DEMO_TRACE.read_text(encoding="utf-8"))
+        self.assertIs(record["invented"], True)
+        self.assertTrue(record["next_steps"])
+        for item in record["next_steps"]:
+            self.assertEqual(item, next_steps.step(item["document"], item["fact"], item["action"], item["page"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

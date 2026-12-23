@@ -54,15 +54,21 @@ class ServiceTest(unittest.TestCase):
     def test_without_the_agent_the_response_has_no_new_field(self):
         result = self.post(readers(None))
         self.assertNotIn("agent_trace", result)
+        self.assertNotIn("next_steps", result)
         self.assertEqual(self.contract_fact(result)["status"], "cannot_verify")
 
-    def test_fixture_mode_adds_only_the_invented_trace_and_calls_nothing(self):
+    def test_fixture_mode_shows_the_invented_step_and_calls_nothing(self):
         with patch("agent.models._post", side_effect=AssertionError("no provider calls")):
             plain = self.post(configured_readers(fake=True))
             traced = self.post(configured_readers(fake=True, agent=True))
         self.assertNotIn("agent_trace", plain)
+        self.assertNotIn("next_steps", plain)
         self.assertEqual(traced.pop("agent_trace")[0]["fact"], "probation_days")
-        plain.pop("id"), traced.pop("id")
+        self.assertEqual([item["fact"] for item in traced.pop("next_steps")], ["probation_days"])
+        self.assertEqual(self.contract_fact(traced, "probation_days")["status"], "cannot_verify")
+        for result in (plain, traced):
+            result.pop("id")
+            result["facts"] = [row for row in result["facts"] if row["fact"] != "probation_days"]
         self.assertEqual(plain, traced)
 
 
