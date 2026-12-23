@@ -5,7 +5,8 @@ Facts and warnings come from the real comparison engine over invented readings.
 
 from __future__ import annotations
 
-from case_agent.inputs import BriefCase, BriefInput, parse_input
+from agent_guard.invented import all_invented
+from case_agent.inputs import BriefInput
 from engine.compare import compare
 from engine.warnings import warning_signs
 
@@ -115,19 +116,10 @@ def is_stored(data: BriefInput) -> bool:
     """Whether every case in this checked input is one of the invented cases above.
 
     Code decides this from the stored values, never from the input's own flag. A
-    case may leave the recruiter out, but may not change anything.
+    case may leave the recruiter out, but may not change anything. The guard keeps
+    the list, and a test fails when the cases here change and it does not.
     """
-    known = {case["id"]: case for case in (parse_input({"case": c})["case"] for c in cases().values())}
-
-    def stored(case: BriefCase) -> bool:
-        original = known.get(case["id"])
-        if original is None:
-            return False
-        if "recruiter" not in case:
-            original = {key: value for key, value in original.items() if key != "recruiter"}
-        return case == original
-
-    return all(stored(case) for case in (data["case"], *data["matches"]))
+    return all_invented([data["case"], *data["matches"]])
 
 
 def inputs() -> dict[int, dict]:

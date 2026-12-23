@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import time
 import unittest
+from unittest.mock import patch
 
 from case_agent import samples, sources, text
 from case_agent.agent import TOOLS, run_agent
@@ -43,6 +44,12 @@ class FakeModel:
 
 def write(section: str, *items: dict) -> dict:
     return call("write_section", section=section, items=list(items))
+
+
+def look(*refs_: str) -> list[dict]:
+    """The read calls a model must make before it writes about these refs."""
+    return [call("read_fact", fact=name) if kind == "fact" else call("read_warning", number=int(name))
+            for kind, name in (ref.split(":") for ref in refs_)]
 
 
 def lines(brief: dict, section: str | None = None) -> list[dict]:
@@ -127,7 +134,8 @@ class CodeOnlyBriefTests(unittest.TestCase):
         self.assertNotIn("SAR", as_text(brief, "en"))
 
     def test_no_document_request_is_tied_to_an_unverified_fact(self):
-        model = FakeModel([write("documents", {"document": "job_papers", "ref": "fact:job_title"})])
+        model = FakeModel(look("fact:job_title")
+                          + [write("documents", {"document": "job_papers", "ref": "fact:job_title"})])
         brief = run_agent(data(104), model)
         self.assertEqual(rejected(brief), 1)
         self.assertNotIn("fact:job_title", refs(brief, "documents", "fact:"))
@@ -205,7 +213,8 @@ class AgentTests(unittest.TestCase):
         model = FakeModel(
             [call("read_fact", fact="basic_pay"), call("read_warning", number=1),
              call("list_related_cases"), call("compare_cases", fact="basic_pay"),
-             call("look_up_source", query="recruitment fees")],
+             call("look_up_source", number=int(fee.split(":")[1])),
+             *look("fact:passport_kept_by_employer", "fact:job_title", "fact:recruitment_fees_paid_by", fee)],
             [write("summary", {"ref": "fact:passport_kept_by_employer"}),
              write("key_changes", {"ref": "fact:basic_pay", "promise": 1800, "contract": 1200},
                    {"ref": "fact:job_title"}),
@@ -227,7 +236,10 @@ class AgentTests(unittest.TestCase):
     def test_wrong_claims_are_removed_and_counted(self):
         fee = self.warning_ref(data(102), "recruitment_fees_paid_by")
         passport = self.warning_ref(data(102), "passport_kept_by_employer")
-        model = FakeModel([
+        model = FakeModel(look(
+            "fact:basic_pay", "fact:passport_kept_by_employer", "fact:probation_days",
+            "fact:contract_length_months", fee, passport, "warning:1",
+        ), [
             write("key_changes",
                   {"ref": "fact:basic_pay", "promise": 1800, "contract": 1500},
                   {"ref": "fact:basic_pay", "promise": "1800", "contract": "1200"},
@@ -257,13 +269,14 @@ class AgentTests(unittest.TestCase):
 
     def test_duplicates_and_a_fourth_summary_point_are_removed(self):
         item = {"ref": "fact:basic_pay", "promise": 1800, "contract": 1200}
-        model = FakeModel([write("key_changes", item, item), write("summary", *(
-            {"ref": f"fact:{f}"} for f in ("basic_pay", "daily_hours", "job_title", "contract_length_months")))])
+        facts = ("basic_pay", "daily_hours", "job_title", "contract_length_months")
+        model = FakeModel(look(*(f"fact:{f}" for f in facts)), [
+            write("key_changes", item, item), write("summary", *({"ref": f"fact:{f}"} for f in facts))])
         self.assertEqual(rejected(run_agent(data(102), model)), 2)
 
     def test_the_whole_passage_is_printed_not_the_shortened_quote(self):
         fee = self.warning_ref(data(102), "recruitment_fees_paid_by")
-        model = FakeModel([write("warning_signs", {
+        model = FakeModel(look(fee), [write("warning_signs", {
             "ref": fee, "source_id": "rule:SA_RECRUITMENT_FEES", "quote": "fees of the residence permit"})])
         brief = run_agent(data(102), model)
         self.assertEqual(rejected(brief), 0)
@@ -278,7 +291,7 @@ class AgentTests(unittest.TestCase):
                 row["contract"]["value"] = "a title outside the list"
         script = lambda: FakeModel(
             [call("read_fact", fact="job_title"), call("list_related_cases"),
-             call("compare_cases", fact="job_title"), call("look_up_source", query="job")])
+             call("compare_cases", fact="job_title"), call("look_up_source", number=1)])
         attacked_model, clean_model = script(), script()
         attacked = run_agent(data(106), attacked_model)
         plain = run_agent(clean, clean_model)
@@ -318,8 +331,10 @@ class AgentTests(unittest.TestCase):
         model = FakeModel([broken, call("read_fact", fact="nope"), call("read_warning", number=True),
                            call("write_section", section="letters", items=[])])
         brief = run_agent(data(102), model)
-        self.assertEqual(brief["run"]["outcome"], "finished")
-        self.assertTrue(all("error" in r for r in model.results()))
+        # Three refused steps drop the model: the fourth call is not carried out and code finishes.
+        self.assertEqual((brief["run"]["outcome"], brief["run"]["steps"]), ("model_dropped", 3))
+        self.assertEqual(brief["sections"], run_agent(data(102), None)["sections"])
+        self.assertEqual([s["rule"] for s in brief["run"]["guard"]["steps"] if not s["allowed"]], [7, 7, 7])
 
 
 class ReviewedBugTests(unittest.TestCase):
@@ -337,7 +352,8 @@ class ReviewedBugTests(unittest.TestCase):
         self.assertFalse(sources.covers(fees, "recruitment_fees_paid_by", "debt_bondage", "QA"))
 
     def test_another_question_does_not_replace_could_not_be_verified(self):
-        model = FakeModel([write("open_questions", {"ref": "fact:basic_pay", "variant": "what_promised"})])
+        model = FakeModel(look("fact:basic_pay")
+                          + [write("open_questions", {"ref": "fact:basic_pay", "variant": "what_promised"})])
         brief = run_agent(data(104), model)
         asked = [s["en"] for s in lines(brief, "open_questions") if "fact:basic_pay" in s["ids"]]
         self.assertEqual(len(asked), 2)
@@ -377,19 +393,23 @@ class ReviewedBugTests(unittest.TestCase):
             parse_input(raw)
 
     def test_the_model_cannot_supply_a_job_title(self):
-        model = FakeModel([write("key_changes", {"ref": "fact:job_title", "promise": "driver"})])
+        model = FakeModel(look("fact:job_title")
+                          + [write("key_changes", {"ref": "fact:job_title", "promise": "driver"})])
         self.assertEqual(rejected(run_agent(data(102), model)), 1)
 
     def test_a_warning_ref_does_not_get_a_document_about_an_unverified_fact(self):
-        model = FakeModel([write("documents", {"document": "promise_original", "ref": "warning:1"})])
+        model = FakeModel(look("warning:1")
+                          + [write("documents", {"document": "promise_original", "ref": "warning:1"})])
         self.assertEqual(rejected(run_agent(data(104), model)), 1)
 
     def test_a_pattern_must_list_every_case_with_the_same_change(self):
         raw = data(102)
         raw["matches"].append(dict(raw["matches"][0], id=100))
-        model = FakeModel([write("pattern", {"ref": "fact:basic_pay", "cases": ["match1"]},
+        model = FakeModel(look("fact:basic_pay", "fact:daily_hours"), [write("pattern", {"ref": "fact:basic_pay", "cases": ["match1"]},
                                  {"ref": "fact:daily_hours", "cases": ["match2", "match1"]})])
-        brief = run_agent(raw, model)
+        # A changed case is not on the guard's list of invented ones, so this test vouches for it.
+        with patch("agent_guard.invented.all_invented", return_value=True):
+            brief = run_agent(raw, model)
         self.assertEqual(rejected(brief), 1)
         self.assertEqual(brief["stats"]["by_agent"], 1)
 
@@ -404,7 +424,7 @@ class ReviewedBugTests(unittest.TestCase):
         self.assertEqual((brief["run"]["outcome"], rejected(brief)), ("finished", 1))
 
     def test_the_search_is_bounded_by_the_call_limit(self):
-        model = FakeModel([call("look_up_source", query="recruitment fees")])
+        model = FakeModel([call("look_up_source", number=1)])
         started = time.monotonic()
         brief = run_agent(data(102), model, search=lambda q: time.sleep(5), call_seconds=0.05)
         self.assertLess(time.monotonic() - started, 2)
@@ -437,7 +457,8 @@ class LimitTests(unittest.TestCase):
             self.assertEqual(brief["run"]["outcome"], "model_failed", reply)
 
     def test_the_step_limit_keeps_checked_items_and_code_completes(self):
-        model = FakeModel([write("key_changes", self.ITEM)], *[[call("list_related_cases")]] * 9)
+        model = FakeModel(look("fact:basic_pay") + [write("key_changes", self.ITEM)],
+                          *[[call("list_related_cases")]] * 9)
         brief = run_agent(data(102), model, max_steps=3)
         self.assertEqual((brief["run"]["outcome"], brief["run"]["steps"]), ("step_limit", 3))
         self.assertEqual(brief["stats"]["by_agent"], 1)
@@ -484,11 +505,16 @@ class SourceTests(unittest.TestCase):
         self.assertFalse([p for p in found if p["country"] not in (None, "IN")])
 
     def test_the_agent_uses_the_search_and_reports_it(self):
-        model = FakeModel([call("look_up_source", query="fees")])
-        quote = sources.passages()[2]["quote"]
-        brief = run_agent(data(102), model, search=lambda query: [quote])
+        warnings = parse_input(data(102))["case"]["warnings"]
+        number = next(i for i, w in enumerate(warnings, 1) if w["indicator"] == "debt_bondage")
+        model = FakeModel([call("look_up_source", number=number)])
+        quote = next(p["quote"] for p in sources.passages() if p["source_id"] == "ilo:debt_bondage")
+        queries: list[str] = []
+        brief = run_agent(data(102), model, search=lambda query: queries.append(query) or [quote])
         self.assertEqual(brief["run"]["searches"], {"adaption_file_search": 1})
         self.assertEqual(model.results()[0]["sources"][0]["passage"], quote)
+        # Code wrote the query.
+        self.assertEqual(queries, [f"debt bondage {warnings[number - 1]['fact'].replace('_', ' ')} SA"])
 
 
 if __name__ == "__main__":

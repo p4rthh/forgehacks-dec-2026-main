@@ -6,6 +6,7 @@ on:
       - "Dockerfile"
       - ".dockerignore"
       - "agent/**"
+      - "agent_guard/**"
       - "api/**"
       - "case_agent/**"
       - "engine/**"
