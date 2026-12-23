@@ -11,6 +11,7 @@ import copy
 import re
 from typing import Literal, NotRequired, TypedDict
 
+from agent_guard import Guard, plain_text
 from api.formats import ComparedFact, Fact
 from case_agent import text
 from case_agent.inputs import BriefCase, BriefInput, matched_on
@@ -26,6 +27,9 @@ PRIORITY = (
     "probation_days",
 )
 MAX_SUMMARY = 3
+MAX_ITEMS = 40  # in one write_section call
+MAX_BAD_OUTPUT = 2  # more failed sentences than this and code writes the brief again
+ITEM_FIELDS = frozenset({"ref", "promise", "contract", "source_id", "quote", "cases", "variant", "document"})
 _DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 
@@ -148,7 +152,9 @@ def _strict_equal(given: object, stored: object) -> bool:
 class Builder:
     """Collects checked sentences for one case."""
 
-    def __init__(self, data: BriefInput):
+    def __init__(self, data: BriefInput, *, invented: bool | None = None):
+        """``invented`` is for a caller who cannot trust the cases' own flags."""
+        self.invented = invented
         self.case: BriefCase = data["case"]
         self.facts = {row["fact"]: row for row in self.case["facts"]}
         # Only earlier or same-day cases that share a recruiter detail count as related.
@@ -329,8 +335,11 @@ class Builder:
 
     # ---- the model's entry point ------------------------------------------
 
-    def write_section(self, section: object, items: object) -> dict:
-        """Check each item on its own. Failed items are removed and counted."""
+    def write_section(self, section: object, items: object, read: set[str] | None = None) -> dict:
+        """Check each item on its own. Failed items are removed and counted.
+
+        With `read`, an item must be about something the model has looked at.
+        """
         writers = {
             "summary": lambda i: self.summary(i.get("ref")),
             "key_changes": lambda i: self.key_change(i.get("ref"), i.get("promise"), i.get("contract")),
@@ -339,13 +348,20 @@ class Builder:
             "open_questions": lambda i: self.question(i.get("ref"), i.get("variant")),
             "documents": lambda i: self.document(i.get("document"), i.get("ref")),
         }
-        if not isinstance(section, str) or section not in writers or not isinstance(items, list):
-            return {"error": "unknown section or items is not a list"}
+        if not isinstance(section, str) or section not in writers or not isinstance(items, list) \
+                or len(items) > MAX_ITEMS:
+            return {"accepted": 0, "rejected": []}
         accepted, rejected = 0, []
         for number, item in enumerate(items, 1):
             try:
                 if not isinstance(item, dict):
                     raise Rejected("the item is not an object")
+                if set(item) - ITEM_FIELDS:
+                    raise Rejected("the item has a field that is not allowed")
+                ref = item.get("ref")
+                if read is not None and isinstance(ref, str) and ref not in read:
+                    self._target(ref)  # a ref that does not exist is said to be just that
+                    raise Rejected("read it before writing about it")
                 writers[section](item)
                 accepted += 1
             except Rejected as error:
@@ -394,20 +410,94 @@ class Builder:
         every = [s for rows in sections.values() for s in rows]
         by_agent = sum(s["by"] == "agent" for s in every)
         dated = _fill(text.CASE_DATE, case_id=self.case["id"], date=self.case["openedOn"])
+        # Called invented only when this case and every case it is linked to are.
+        invented = self.invented
+        if invented is None:
+            invented = all(c["invented"] for c in (self.case, *(other for _, other, _ in self.related)))
+        label = tuple(f"{text.INVENTED[i]} " if invented else "" for i in range(2))
         return {
             "case_id": self.case["id"],
             "case_date": self.case["openedOn"],
-            "invented": True,
+            "invented": invented,
             "status": "draft",
             "approved_by": None,
-            "notice_en": f"{text.INVENTED[0]} {dated[0]} {text.NOTICE[0]}",
-            "notice_hi": f"{text.INVENTED[1]} {dated[1]} {text.NOTICE[1]}",
+            "notice_en": f"{label[0]}{dated[0]} {text.NOTICE[0]}",
+            "notice_hi": f"{label[1]}{dated[1]} {text.NOTICE[1]}",
             "sections": sections,
             "stats": {
                 "written": len(every), "by_agent": by_agent, "by_code": len(every) - by_agent,
                 "removed": len(self.removed), "removed_reasons": list(self.removed),
             },
         }
+
+
+def _as_plain(row: Sentence) -> Sentence:
+    return {**row, "en": plain_text(row["en"]), "hi": plain_text(row["hi"])}
+
+
+def check_output(brief: Brief, data: BriefInput, guard: Guard) -> Brief:
+    """The last look before a brief is returned.
+
+    Every value, source and reference is checked again against the stored case: code
+    writes the whole brief again from a fresh copy and a sentence stays only if it
+    matches. More than a few failures and only the freshly written brief is returned.
+    """
+    fresh = Builder(copy.deepcopy(data))
+    fresh._complete()
+    bad = 0
+    for name, rows in brief["sections"].items():
+        kept = []
+        for row in rows:
+            if _holds(row, fresh):
+                kept.append(_as_plain(row))
+            else:
+                bad += 1
+                guard.refuse("output_item", 15)
+        brief["sections"][name] = kept
+    if bad:
+        if bad > MAX_BAD_OUTPUT:
+            written = Builder(data).build()["sections"]
+            brief["sections"] = {name: [_as_plain(row) for row in rows] for name, rows in written.items()}
+        stats = brief["stats"]
+        every = [s for rows in brief["sections"].values() for s in rows]
+        stats["written"], stats["by_agent"] = len(every), sum(s["by"] == "agent" for s in every)
+        stats["by_code"] = stats["written"] - stats["by_agent"]
+        stats["removed"] += bad
+        stats["removed_reasons"] += ["a sentence did not match the stored case"] * bad
+        brief["run"]["guard"] = guard.record()
+    brief["status"], brief["approved_by"] = "draft", None  # only a person approves
+    return brief
+
+
+def _holds(row: Sentence, fresh: Builder) -> bool:
+    """Whether code, asked again, writes exactly this sentence from the stored case."""
+    section, ids = row["section"], row["ids"]
+    for (where, _), sentence in fresh.entries.items():
+        if where == section and (sentence["en"], sentence["hi"], sentence["ids"]) == (row["en"], row["hi"], ids):
+            return True
+    ref = ids[1] if len(ids) > 1 else None
+    if ref is None:
+        return False
+    # Every way the model may have asked for this sentence, each tried on an empty builder.
+    if section == "summary":
+        ways = [lambda b: b.summary(ref)]
+    elif section == "open_questions":
+        ways = [lambda b, v=variant: b.question(ref, v) for variant in text.QUESTIONS]
+    elif section == "documents":
+        ways = [lambda b, d=document: b.document(d, ref) for document in text.DOCUMENTS]
+    elif section == "warning_signs":
+        ways = [lambda b, k=key, q=p["quote"]: b.warning_sign(ref, k, q) for key, p in fresh.passages.items()]
+    else:
+        return False
+    for way in ways:
+        again = Builder({"case": fresh.case, "matches": [other for _, other, _ in fresh.related]})
+        try:
+            way(again)
+        except Rejected:
+            continue
+        if any((s["en"], s["hi"], s["ids"]) == (row["en"], row["hi"], ids) for s in again.entries.values()):
+            return True
+    return False
 
 
 def approve(brief: Brief, approved_by: str) -> Brief:

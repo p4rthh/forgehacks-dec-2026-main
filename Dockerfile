@@ -10,7 +10,9 @@ RUN pip install --no-cache-dir --only-binary=:all: -r api/requirements-deploy.tx
 RUN useradd --system --uid 10001 --no-create-home samedeal
 
 COPY agent ./agent
+COPY agent_guard ./agent_guard
 COPY api ./api
+COPY case_agent ./case_agent
 COPY engine ./engine
 COPY reader ./reader
 # The message check reuses this prompt and quote check. Its training data and test set stay out.

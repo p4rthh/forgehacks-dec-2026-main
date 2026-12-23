@@ -19,6 +19,8 @@ DEFAULT_CONCURRENT_CHECKS = 4
 # A check makes two Gemini calls, each retried up to twice: 500 free requests a day are sure to cover 83 checks,
 # and 125 only while the two calls need no more than two retries between them.
 DEFAULT_DAILY_LIVE_CHECKS = 125
+# Model-written case briefs have their own, so pressing an example again and again cannot use up checks.
+DEFAULT_DAILY_LIVE_BRIEFS = 25
 DEFAULT_UPLOAD_MB = 80
 # One request can be a little over 20 MiB, so a smaller budget could never take it.
 MIN_UPLOAD_MB = 21
@@ -144,6 +146,7 @@ class Limits:
 
     visitors: VisitorLimit | None = None
     daily: DailyCap | None = None
+    briefs: DailyCap | None = None
     concurrent_checks: int = DEFAULT_CONCURRENT_CHECKS
     client_ip_header: str | None = None
     upload_bytes: int = DEFAULT_UPLOAD_MB * 1024 * 1024
@@ -164,6 +167,7 @@ def limits_from_env(environ: Mapping[str, str]) -> Limits:
     return Limits(
         visitors=VisitorLimit(number("SAMEDEAL_VISITOR_LIMIT", DEFAULT_VISITOR_REQUESTS, lowest=1)),
         daily=DailyCap(number("SAMEDEAL_DAILY_LIVE_LIMIT", DEFAULT_DAILY_LIVE_CHECKS, lowest=0)),
+        briefs=DailyCap(number("SAMEDEAL_DAILY_BRIEF_LIMIT", DEFAULT_DAILY_LIVE_BRIEFS, lowest=0)),
         concurrent_checks=number("SAMEDEAL_MAX_CHECKS", DEFAULT_CONCURRENT_CHECKS, lowest=1),
         client_ip_header=header or None,
         upload_bytes=number("SAMEDEAL_MAX_UPLOAD_MB", DEFAULT_UPLOAD_MB, lowest=MIN_UPLOAD_MB) * 1024 * 1024,
