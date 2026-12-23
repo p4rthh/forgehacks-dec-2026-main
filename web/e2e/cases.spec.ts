@@ -185,15 +185,18 @@ test("the support group sees shared cases only, and edits a case's progress", as
 
 test("a person edits and approves the brief, and a later edit takes the approval back", async ({ page }) => {
   // The build without accounts, where the invented cases have a draft.
+  // A sign seen in several terms is one line that names them all.
+  const signs = page.getByRole("region", { name: "Brief" }).getByRole("listitem").filter({ hasText: "Warning sign to look into" });
+  await page.goto("http://localhost:3100/cases/SD-001");
+  await expect(signs).toHaveCount(1);
+  await expect(signs).toContainText(/deception, about “[^”]+”, “[^”]+”\. Source/);
+
   await page.goto("http://localhost:3100/cases/SD-002");
   await expect(page.getByText("Draft. Check it before you use it.")).toBeVisible();
   await expect(page.getByRole("button", { name: /send/i })).toHaveCount(0);
   await expect(page.getByText("Nothing is sent from here.")).toBeVisible();
 
-  // A sign seen in several terms is one line that names them all.
-  const signs = page.getByRole("region", { name: "Brief" }).getByRole("listitem").filter({ hasText: "Warning sign to look into" });
-  await expect(signs).toHaveCount(3);
-  await expect(signs.filter({ hasText: "deception" })).toContainText(/about “[^”]+”, “[^”]+”\. Source/);
+  await expect(signs).toHaveCount(2);
 
   await page.getByRole("button", { name: "Approve this brief" }).click();
   await expect(page.getByText("A person has to approve the brief.")).toBeVisible();
