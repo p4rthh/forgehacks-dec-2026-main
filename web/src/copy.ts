@@ -221,6 +221,7 @@ const en = {
       "A picture could not be opened. It may be damaged. Take the photo again, or save it again as PNG or JPG.",
     invalid_pdf:
       "The contract PDF could not be opened. It may be damaged, empty or locked with a password. Use another PDF, or add a photo of the contract instead.",
+    pdf_too_slow: "The contract PDF took too long to open. Use another PDF, or add a photo of the contract instead.", // REVIEW
     too_many_pages: "The contract PDF has too many pages. It can have 4 pages at most.",
     needs_retake:
       "A photo is not clear enough to read. Take the photo again, closer and in good light.",
@@ -912,6 +913,7 @@ const hi: Copy = {
       "कोई तस्वीर खुल नहीं सकी। हो सकता है वह ख़राब हो। फ़ोटो फिर से लें, या उसे PNG या JPG में फिर से सहेजें।", // REVIEW
     invalid_pdf:
       "अनुबंध का PDF खुल नहीं सका। वह ख़राब, खाली या पासवर्ड से बंद हो सकता है। दूसरा PDF इस्तेमाल करें, या अनुबंध की फ़ोटो जोड़ें।", // REVIEW
+    pdf_too_slow: "अनुबंध का PDF खुलने में बहुत ज़्यादा समय लगा। दूसरा PDF इस्तेमाल करें, या अनुबंध की फ़ोटो जोड़ें।", // REVIEW
     too_many_pages: "अनुबंध के PDF में बहुत ज़्यादा पेज हैं। ज़्यादा से ज़्यादा 4 पेज हो सकते हैं।", // REVIEW
     needs_retake:
       "फ़ोटो साफ़ नहीं है, इसलिए पढ़ी नहीं जा सकी। फ़ोटो फिर से लें, थोड़ा पास से और अच्छी रोशनी में।", // REVIEW

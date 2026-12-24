@@ -208,6 +208,7 @@ export const SERVICE_CODES = [
   "unsupported_file_type",
   "invalid_image",
   "invalid_pdf",
+  "pdf_too_slow",
   "too_many_pages",
   "needs_retake",
   "rate_limited",
