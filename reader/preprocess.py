@@ -898,12 +898,18 @@ def check_page_quality(
     full_hist = thumb.histogram()
     paper_bbox = _find_paper_bbox(thumb)
 
-    screenshot = _is_screenshot(image)
+    screen: list[bool] = []
+
+    def screenshot() -> bool:
+        # Asked only when a check is about to refuse, so a good page costs nothing more.
+        if not screen:
+            screen.append(_is_screenshot(image))
+        return screen[0]
 
     is_dark, dark_stats = _detect_too_dark(thumb, full_hist, paper_bbox)
     # A dark-theme screen has bright writing. A picture with none is still too dark to read.
     bright_writing = sum(full_hist[175:]) >= BRIGHT_WRITING_SHARE * sum(full_hist)
-    if is_dark and not (screenshot and bright_writing):
+    if is_dark and not (bright_writing and screenshot()):
         issues.append(
             QualityIssue(
                 code="unreadable_file",
@@ -917,7 +923,7 @@ def check_page_quality(
         )
 
     has_glare, glare_stats = _detect_glare(thumb, paper_bbox)
-    if has_glare and not screenshot:
+    if has_glare and not screenshot():
         issues.append(
             QualityIssue(
                 code="glare_detected",
@@ -945,7 +951,8 @@ def check_page_quality(
         )
 
     # A screen has no paper edge for the writing to run off.
-    is_cut_off, cut_stats = (False, {}) if screenshot else _detect_cut_off(thumb, paper_bbox)
+    is_cut_off, cut_stats = _detect_cut_off(thumb, paper_bbox)
+    is_cut_off = is_cut_off and not screenshot()
     if is_cut_off:
         issues.append(
             QualityIssue(
@@ -959,11 +966,11 @@ def check_page_quality(
             )
         )
 
-    if check_completeness and total_pages == 1 and not is_cut_off and not screenshot:
+    if check_completeness and total_pages == 1 and not is_cut_off:
         missing_page, missing_stats = _detect_page_missing(
             thumb, paper_bbox, pdf_page_text=pdf_page_text
         )
-        if missing_page:
+        if missing_page and not screenshot():
             issues.append(
                 QualityIssue(
                     code="unreadable_file",
