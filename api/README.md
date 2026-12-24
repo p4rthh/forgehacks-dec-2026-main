@@ -193,3 +193,14 @@ At start the service prints one line: live or fixture for each part, the allowed
 - **Allowed origins stop other websites, not scripts:** a request with no `Origin` header is accepted, so the limits above are what protects the credits.
 - Keys are set as the host's secret variables (`reader/env.py` reads them). Never put them in the image or the repository; `.dockerignore` leaves `.env` files out.
 
+### Check a deployed service
+
+```powershell
+python -m api.deploy_check --service https://<service> --site https://<site>
+```
+
+It only gets the two addresses and prints one line per check, `PASS`, `FAIL` or `NOT CHECKED`; the exit code is 1 on any `FAIL`. It looks at https, the health address, the allowed origins, uploads just under and over 10 MiB, bad input, the per-visitor limit and whether the site was built for this service. It takes about a minute, longer on a slow line.
+
+- **By default it spends nothing:** every upload it sends is refused before a model reads it, so the model keys are not tried. `--one-check` adds one real contract check on the invented papers.
+- **It uses up your allowance.** The limit is tried by reaching it, so that address is refused for up to 10 minutes. If the service counts the proxy's address instead of the visitor's, everyone is. `--no-limit-probe` leaves it out; `--visitor-limit` says what `SAMEDEAL_VISITOR_LIMIT` was set to, if not 60.
+- **One thing it cannot see:** from one machine, the proxy's address and yours look alike. While yours is refused, try one check from another network. The service's start-up line also says which `client_ip_header` it was given.
