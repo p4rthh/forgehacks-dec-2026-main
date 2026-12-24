@@ -1,5 +1,7 @@
 """An upload that trickles in is given up on (#19)."""
 
+import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -9,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from api import check_server
+from api import check_server, upload_folder
 from api.limits import Limits
 from api.upload_folder import PREFIX, UploadFolder
 from api.reading_service import configured_readers
@@ -116,6 +118,26 @@ class LeftBehindTests(unittest.TestCase):
                 second.close()
                 running_one.close()
             self.assertFalse(running_one.path.exists())
+
+    @unittest.skipIf(os.name == "nt", "Windows cannot delete an open lock file")
+    def test_a_folder_is_removed_only_while_its_lock_is_held(self) -> None:
+        # A service starting at the same moment must not take a folder that is about to go.
+        with tempfile.TemporaryDirectory() as base:
+            left = Path(base) / (PREFIX + "left")
+            left.mkdir()
+            (left / upload_folder.LOCK_NAME).write_bytes(b"")
+            taken_meanwhile = []
+            remove = shutil.rmtree
+
+            def while_removing(folder, **options):
+                with (Path(folder) / upload_folder.LOCK_NAME).open("r+b") as other:
+                    taken_meanwhile.append(upload_folder._lock(other))
+                remove(folder, **options)
+
+            with patch.object(upload_folder.shutil, "rmtree", while_removing):
+                upload_folder.clear_left_behind(base)
+            self.assertEqual(taken_meanwhile, [False])
+            self.assertFalse(left.exists())
 
 
 if __name__ == "__main__":

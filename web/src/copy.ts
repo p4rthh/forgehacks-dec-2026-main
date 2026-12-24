@@ -225,7 +225,7 @@ const en = {
       "A picture could not be opened. It may be damaged. Take the photo again, or save it again as PNG or JPG.",
     invalid_pdf:
       "The PDF could not be opened. It may be damaged or empty. Open it and save it as a new PDF (Print, then Save as PDF), or add a photo of the pages instead.",
-    pdf_too_slow: "The contract PDF took too long to open. Use another PDF, or add a photo of the contract instead.", // REVIEW
+    pdf_too_slow: "The PDF took too long to open. Use another PDF, or add a photo of the pages instead.", // REVIEW
     password_protected_pdf:
       "The PDF is locked with a password. Open it with the password, save a copy without one (Print, then Save as PDF), and add that copy. Or add a photo of the pages.",
     too_many_pages: "The PDF has too many pages. It can have 20 pages at most. Save only the pages of the job terms as a new PDF.",
@@ -927,7 +927,7 @@ const hi: Copy = {
       "कोई तस्वीर खुल नहीं सकी। हो सकता है वह ख़राब हो। फ़ोटो फिर से लें, या उसे PNG या JPG में फिर से सहेजें।", // REVIEW
     invalid_pdf:
       "PDF खुल नहीं सका। वह ख़राब या खाली हो सकता है। उसे खोलकर नई PDF में सहेजें (प्रिंट करें, फिर PDF के रूप में सहेजें), या पेजों की फ़ोटो जोड़ें।", // REVIEW
-    pdf_too_slow: "अनुबंध का PDF खुलने में बहुत ज़्यादा समय लगा। दूसरा PDF इस्तेमाल करें, या अनुबंध की फ़ोटो जोड़ें।", // REVIEW
+    pdf_too_slow: "PDF खुलने में बहुत ज़्यादा समय लगा। दूसरा PDF इस्तेमाल करें, या पेजों की फ़ोटो जोड़ें।", // REVIEW
     password_protected_pdf:
       "PDF पासवर्ड से बंद है। पासवर्ड से उसे खोलें, बिना पासवर्ड वाली कॉपी सहेजें (प्रिंट करें, फिर PDF के रूप में सहेजें), और वह कॉपी जोड़ें। या पेजों की फ़ोटो जोड़ें।", // REVIEW
     too_many_pages: "PDF में बहुत ज़्यादा पेज हैं। ज़्यादा से ज़्यादा 20 पेज हो सकते हैं। सिर्फ़ नौकरी की शर्तों वाले पेज एक नई PDF में सहेजें।", // REVIEW

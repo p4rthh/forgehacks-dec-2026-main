@@ -45,7 +45,12 @@ def clear_left_behind(base: str) -> None:
             with lock.open("r+b") as handle:
                 if not _lock(handle):
                     continue  # its service is running
-            shutil.rmtree(folder, ignore_errors=True)
+                # Removed while the lock is held, so a folder being made this moment cannot
+                # be taken by its owner and then deleted. Windows cannot delete an open file.
+                if os.name != "nt":
+                    shutil.rmtree(folder, ignore_errors=True)
+            if os.name == "nt":
+                shutil.rmtree(folder, ignore_errors=True)
 
 
 class UploadFolder:
