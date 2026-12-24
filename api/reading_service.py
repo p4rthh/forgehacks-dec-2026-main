@@ -20,6 +20,7 @@ from api.formats import FACT_NAMES, DocumentLanguage, DocumentReading, Fact, Fac
 
 if TYPE_CHECKING:
     from agent.hook import AgentHook
+    from api.limits import Places
 
 REPO = Path(__file__).resolve().parents[1]
 TESTSET = REPO / "testset"
@@ -68,6 +69,8 @@ model_call_observer: Callable[[str, float, str, dict | None], None] | None = Non
 MODEL_CALL_THREAD = "samedeal-model-call"
 # When the running check expires (monotonic seconds); the server sets it around each read.
 check_deadline: ContextVar[float | None] = ContextVar("samedeal_check_deadline", default=None)
+# The running check's share of Gemini's requests a minute; the server sets it as it does the deadline.
+gemini_places: "ContextVar[Places | None]" = ContextVar("samedeal_gemini_places", default=None)
 LIVE_INCLUDE_RECRUITER_FACTS = True
 _READER_CACHE_FILES = (
     "reader/adapters.py",
@@ -152,6 +155,7 @@ class _ModelCall:
                 adapter.timeout_s = min(adapter.timeout_s, left)
         # No retry starts once this call's time is up.
         self._retry_before = self._deadline
+        self._places = gemini_places.get() if model.provider == "gemini" else None
         Thread(target=self._run, args=(adapter, request), name=MODEL_CALL_THREAD, daemon=True).start()
 
     def give_up(self) -> None:
@@ -160,6 +164,8 @@ class _ModelCall:
 
     def _run(self, adapter: Any, request: dict[str, Any]) -> None:
         try:
+            if self._places is not None:
+                self._places.take()
             took = self._attempt(adapter, request)
             for number, pause in enumerate((*RETRY_PAUSES_SECONDS, LATE_503_PAUSE_SECONDS)):
                 if number == len(RETRY_PAUSES_SECONDS) and not (
@@ -171,6 +177,8 @@ class _ModelCall:
                 sleep(pause)
                 if monotonic() >= self._retry_before:  # the pause may have overrun, or nobody is waiting
                     break
+                if self._places is not None and not self._places.take():
+                    break  # one more request this minute would only be turned away
                 took = self._attempt(adapter, request)
         finally:
             self._done.set()

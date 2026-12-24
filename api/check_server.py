@@ -13,7 +13,9 @@ import json
 import os
 from pathlib import Path
 import re
+import selectors
 import signal
+import socket
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -32,9 +34,12 @@ from api.formats import FACT_NAMES, RECRUITER_FACT_NAMES, CheckResult, DocumentR
 from api.job_market import (
     JOB_MARKET_PATH, MAX_REQUEST_BYTES, JobMarketInputError, job_market_from_env, parse_request,
 )
-from api.limits import Limits, UploadBudget, limits_from_env, visitor_key
+from api.limits import (
+    GEMINI_CALLS_PER_CHECK, GEMINI_WAIT_SECONDS, Limits, MinuteBudget, Places, UploadBudget, limits_from_env,
+    visitor_key,
+)
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
-from api.reading_service import CheckReaders, ReaderUnavailable, check_deadline, configured_readers
+from api.reading_service import CheckReaders, ReaderUnavailable, check_deadline, gemini_places, configured_readers
 from api.upload_folder import UploadFolder
 from api.scam_check import MessageCheckResult, check_message
 from reader.env import get_backend_api_key
@@ -447,10 +452,15 @@ def _read_file(
         return reader(path)
 
 
+class VisitorGone(Exception):
+    """The caller closed the connection: there is nobody to read for."""
+
+
 def _run_check(
     parts: dict[str, bytes], readers: CheckReaders, cache: ReadingsCache | None = None,
     *, deadline: float | None = None, before_live: Callable[[], None] | None = None,
-    folder: UploadFolder | None = None,
+    folder: UploadFolder | None = None, gemini: MinuteBudget | None = None,
+    gone: Callable[[], bool] | None = None,
 ) -> CheckResult:
     if "contract_file" not in parts:
         raise CheckError("missing_contract_file", HTTPStatus.BAD_REQUEST)
@@ -458,20 +468,31 @@ def _run_check(
         raise CheckError("exactly_one_promise_required", HTTPStatus.BAD_REQUEST)
 
     counted = False
+    places: Places | None = None
 
     def read(kind: str, contents: bytes, callback: Callable[[], DocumentReading]) -> DocumentReading:
         def before_deadline() -> DocumentReading:
-            nonlocal counted
+            nonlocal counted, places
             if deadline is not None and monotonic() >= deadline:
                 raise TimeoutError
+            if gone is not None and gone():
+                raise VisitorGone
             # Only a check that reaches a reader counts: not a refused upload or a cached reading.
             if before_live is not None and not counted:
+                # Both Gemini requests are held before anything is read or spent.
+                if gemini is not None:
+                    wait = GEMINI_WAIT_SECONDS if deadline is None else min(GEMINI_WAIT_SECONDS, deadline - monotonic())
+                    places = gemini.hold(GEMINI_CALLS_PER_CHECK, wait)
+                    if places is None:
+                        raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
                 before_live()
                 counted = True
             token = check_deadline.set(deadline)
+            held = gemini_places.set(places)
             try:
                 return callback()
             finally:
+                gemini_places.reset(held)
                 check_deadline.reset(token)
 
         return cache.read(kind, contents, before_deadline) if cache is not None else before_deadline()
@@ -505,20 +526,24 @@ def _run_check(
 
         return capture()
 
-    with captured() as promise_readings:
-        if promise is not None:
-            promise_reading = read("promise", promise.contents,
-                                   lambda: _read_file(promise, lambda path: readers.promise(path=path), folder))
-        else:
-            assert promise_text is not None
-            promise_reading = read("promise", promise_text.encode(), lambda: readers.promise(text=promise_text))
-    _raise_if_retake(_reading_retake_issues("promise", promise_reading))
-    # A table of "missing" rows would look like a finding. With nothing to compare, say so instead.
-    if not _states_any(promise_reading):
-        raise CheckError("no_terms_in_promise", HTTPStatus.UNPROCESSABLE_ENTITY)
+    try:
+        with captured() as promise_readings:
+            if promise is not None:
+                promise_reading = read("promise", promise.contents,
+                                       lambda: _read_file(promise, lambda path: readers.promise(path=path), folder))
+            else:
+                assert promise_text is not None
+                promise_reading = read("promise", promise_text.encode(), lambda: readers.promise(text=promise_text))
+        _raise_if_retake(_reading_retake_issues("promise", promise_reading))
+        # A table of "missing" rows would look like a finding. With nothing to compare, say so instead.
+        if not _states_any(promise_reading):
+            raise CheckError("no_terms_in_promise", HTTPStatus.UNPROCESSABLE_ENTITY)
 
-    with captured() as contract_readings:
-        contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract, folder))
+        with captured() as contract_readings:
+            contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract, folder))
+    finally:
+        if places is not None:
+            places.release()  # no model is asked after the two readings
     _raise_if_retake(_reading_retake_issues("contract", contract_reading))
     if not _states_any(contract_reading, CONTRACT_TERMS):
         raise CheckError("not_a_contract", HTTPStatus.UNPROCESSABLE_ENTITY)
@@ -582,6 +607,8 @@ def _run_message_check(
 
 class CheckServer(ThreadingHTTPServer):
     stopping = False  # set by ask_to_stop
+    # Connections waiting to be taken. With the library's 5, some of 30 arriving together waited about a second.
+    request_queue_size = 128
 
     def handle_error(self, request: object, client_address: object) -> None:
         # The default prints the whole traceback, and an error's text can quote a document or a
@@ -631,13 +658,14 @@ class CheckServer(ThreadingHTTPServer):
         if self.limits.daily is not None and not self.limits.daily.take():
             raise CheckError("daily_limit_reached", HTTPStatus.TOO_MANY_REQUESTS)
 
-    def run_check(self, parts: dict[str, bytes]) -> CheckResult:
+    def run_check(self, parts: dict[str, bytes], gone: Callable[[], bool] | None = None) -> CheckResult:
         if not self.check_slots.acquire(blocking=False):
             raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
         try:
             pending = self.pool.submit(
                 _run_check, parts, self.readers, self.cache, deadline=monotonic() + self.check_timeout,
                 before_live=None if self.readers.invented else self.count_live_check, folder=self.uploads,
+                gemini=self.limits.gemini, gone=gone,
             )
         except RuntimeError:
             self.check_slots.release()
@@ -824,6 +852,17 @@ class CheckHandler(BaseHTTPRequestHandler):
         values = self.headers.get_all(header, []) if header else []
         return visitor_key(self.client_address[0], values)
 
+    def _visitor_left(self) -> bool:
+        """True once the caller has closed the connection. Asked from the thread doing the check."""
+        try:
+            with selectors.DefaultSelector() as waiting:
+                waiting.register(self.connection, selectors.EVENT_READ)
+                return bool(waiting.select(0)) and self.connection.recv(1, socket.MSG_PEEK) == b""
+        except ConnectionError:
+            return True
+        except (OSError, ValueError):
+            return False  # when in doubt, the check goes on
+
     def _check_visitor(self, key: str) -> None:
         visitors = self.server.limits.visitors
         if visitors is not None and not visitors.allow(key):
@@ -909,13 +948,16 @@ class CheckHandler(BaseHTTPRequestHandler):
             with self.server.parse_lock:
                 form = _parse_form(self.headers.get("Content-Type", ""), body, fields=fields)
             del body  # the form holds its own copy of the files
-            result = self.server.run_message_check(form) if self.path == MESSAGE_CHECK_PATH else self.server.run_check(form)
+            if self.path == MESSAGE_CHECK_PATH:
+                result = self.server.run_message_check(form)
+            else:
+                result = self.server.run_check(form, gone=self._visitor_left)
             self._reply(HTTPStatus.OK, result)
         except CheckError as exc:
             self._fail(exc.status, {"error": exc.code, **exc.details})
         except (JobMarketInputError, CaseBriefError) as exc:
             self._fail(exc.status, {"error": exc.code})
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, VisitorGone):
             return
         except ReaderUnavailable as exc:
             self._fail(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"}, exc)
