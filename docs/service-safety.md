@@ -41,6 +41,60 @@ Points 3, 6, 8, 9 and 10 were worked on 2026-12-24 (#85), offline with fake mode
 9. **After the 145 second limit** the caller gets `timeout`: **narrowed**. A model call now gets only the time its check has left, both for our wait and as the request's own limit, so the check gives up its place when its time is up. The request's limit bounds each wait for the network, not the whole reply: a reply that trickles in can still run on after the place is given back, and for that long more calls can be running than there are places.
 10. **A message written to steer the translating model** could get warning signs left out of the translation, which is all Kariaa sees: **narrowed**. The rules read the original words as well as the translation, for a picture too (the model is asked for both, and a translation that does not fit is refused). A message that code sees speaking to an AI is now never answered "no signs": it is "could not check", with any sign code found still listed. That check is a list of patterns, so new wording passes; on the 336 invented messages in `warning_model/testset` it also marks two ordinary ones (a Hindi and a Hinglish line saying an agency that kept passports was removed). A picture's original words are read by the same model that translates them, so one steered into writing other words as "the original" is not caught. Not tried against a live model.
 
+## Many visitors at once (#111)
+
+`python -m api.load_check` starts the real service with stand-in readers that answer after 4 to 12 s, one time in ten after 30 s, and one time in ten with an error or a timeout. It sends checks all at once and measures from outside. No model is called and every file is invented. The service has 3 places (`SAMEDEAL_MAX_CHECKS=3`), as it is hosted.
+
+Run on 2026-12-25 IST in the service's own container, held to the hosted limits (4 processors, 4 GB), on a GitHub Actions runner:
+
+| File | At once | Answers | Served: median / longest s | Told busy: median / longest s | Peak MB |
+| --- | --- | --- | --- | --- | --- |
+| small PDF | 1 | 1 ok | 14.6 / 14.6 | - | 185 |
+| small PDF | 3 | 2 ok, 1 timeout | 16.2 / 16.2 | - | 305 |
+| small PDF | 10 | 3 ok, 7 busy | 15.4 / 20.8 | 0.0 / 0.0 | 305 |
+| small PDF | 30 | 2 ok, 1 reader failed, 27 busy | 43.0 / 43.0 | 0.1 / 0.1 | 307 |
+| 20 page scan, 4 MB | 1 | 1 ok | 26.3 / 26.3 | - | 346 |
+| 20 page scan, 4 MB | 3 | 1 ok, 2 timeout | 24.9 / 24.9 | - | 906 |
+| 20 page scan, 4 MB | 10 | 2 ok, 1 timeout, 7 busy | 31.2 / 31.2 | 1.3 / 1.8 | 1172 |
+| 20 page scan, 4 MB | 30 | 2 ok, 1 reader failed, 27 busy | 48.4 / 48.4 | 0.7 / 1.9 | 1226 |
+| 50 MP photo, 8 MB | 1 | 1 ok | 18.5 / 18.5 | - | 752 |
+| 50 MP photo, 8 MB | 3 | 1 ok, 2 reader failed | 18.5 / 18.5 | - | 1132 |
+| 50 MP photo, 8 MB | 10 | 2 ok, 1 reader failed, 7 busy | 42.3 / 42.3 | 0.7 / 1.3 | 1515 |
+| 50 MP photo, 8 MB | 30 | 3 ok, 27 busy | 22.3 / 40.4 | 1.0 / 1.5 | 1640 |
+| HEIC photo, 6 MB | 1 | 1 ok | 22.8 / 22.8 | - | 1095 |
+| HEIC photo, 6 MB | 3 | 2 ok, 1 timeout | 42.0 / 42.0 | - | 1256 |
+| HEIC photo, 6 MB | 10 | 3 ok, 7 busy | 22.3 / 41.2 | 0.6 / 1.4 | 1480 |
+| HEIC photo, 6 MB | 30 | 3 ok, 27 busy | 21.4 / 42.6 | 0.9 / 1.5 | 1643 |
+| mixed | 1 | 1 ok | 13.2 / 13.2 | - | 1549 |
+| mixed | 3 | 2 ok, 1 timeout | 45.7 / 45.7 | - | 2017 |
+| mixed | 10 | 3 ok, 7 busy | 20.6 / 22.7 | 0.7 / 1.7 | 1881 |
+| mixed | 30 | 2 ok, 1 reader failed, 27 busy | 22.8 / 22.8 | 0.7 / 2.0 | 1794 |
+
+The "reader failed" and "timeout" answers are the stand-in readers' own, on purpose.
+
+- **No visitor got a broken connection or an error that is not ours.** Over the limit, the answer is `service_busy`, within 2 s even while 30 files of 8 MB were arriving.
+- **Memory:** the most held, the load command included, was 2,094 MB of 4,096.
+- **After 200 checks**, 3 at once: memory at rest was 67 MB at the start, then 874, 886, 886 and 887 MB after each 50. It rises once and stays level. 5 threads, no temporary file left, no place still taken.
+- **A visitor who closed the page** with every place taken: the places were free again after 1.4 s.
+
+What it found, and what was changed:
+
+- **A busy visitor could wait about a second to hear it.** The library keeps only 5 connections waiting to be taken. With 30 arriving together, the median busy answer took 0.5 to 1.0 s; with 128 it takes 0.1 s.
+- **A visitor who closed the page kept the place** until both documents had been read. The service now looks before each reading whether the caller is still there, and stops if not. The place is free when the reading under way ends. Behind a proxy that keeps its own connection open after the browser has gone, this cannot be seen.
+- **Gemini's free tier takes 15 requests a minute, and a check makes 2**, so the 8th check in a minute failed with `reader_failed` (a `429` is not retried). Reproduced with a stand-in Gemini in `api/test_many_visitors.py`. Now the service counts its own requests: a check holds 2 before anything is read or spent, waits up to 20 s for them, and is otherwise told `service_busy` ("Wait a minute and try again"). A day's limit is never waited for.
+
+The limits a visitor can meet today, and what is suggested for hosting:
+
+| Limit | Today | Suggested |
+| --- | --- | --- |
+| Requests from one address (`SAMEDEAL_VISITOR_LIMIT`) | 60 in 10 minutes. Every POST counts, also one answered busy or refused | Keep 60 if `SAMEDEAL_CLIENT_IP_HEADER` is set; 120 while a room of judges shares one address |
+| Address header (`SAMEDEAL_CLIENT_IP_HEADER`) | not set | Set it: without it, behind a proxy, all visitors together share the 60 |
+| Checks at once (`SAMEDEAL_MAX_CHECKS`) | 4 by default, 3 as hosted | Keep 3 |
+| Gemini requests a minute (`SAMEDEAL_GEMINI_PER_MINUTE`) | 15, about 7 checks a minute | Keep 15 on the free tier |
+| Live checks a day (`SAMEDEAL_DAILY_LIVE_LIMIT`) | 125 | Keep: Gemini's 500 requests a day are 250 checks only if nothing is retried |
+
+A few honest tries do not lock a judging room out: a check is one request, and looking up similar jobs or checking a message is one more each. The first limit such a room will meet is Gemini's 7 checks a minute.
+
 ## Tried, and it held
 
 - **Files:** encrypted, zero-page, 5-page and oversized-page PDFs; images claiming 60,000 pixels a side or none; animated, truncated and non-image files; GIF, ZIP, empty and over 10 MB. Each was refused with an error, as were PDFs with 200,000 nested arrays or 100,000 nested dictionaries. A 20,000 pixel image inside a 1.2 MB PDF rendered with a 138 MB peak. A rotated page, a PDF with an attachment and a page tree 20,000 deep were accepted, the last in under a second.
@@ -53,7 +107,7 @@ Points 3, 6, 8, 9 and 10 were worked on 2026-12-24 (#85), offline with fake mode
 ## Not tested
 
 - Real models, and so hidden instructions against them.
-- A deployed host, the Linux container, or sustained load from many callers.
+- A deployed host, or load kept up for hours. The Linux container and many callers at once were tried under #111, above.
 - The operating-system packages in the container's base image.
 - Many callers at once against `/api/message-check` or `/api/job-market`, and a time limit for a whole message check (its calls have their own, of 20 and 5 seconds).
 - Momen, the support list and the web app.

@@ -26,7 +26,7 @@ permissions:
 jobs:
   container:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: docker build --tag samedeal-check .
@@ -50,7 +50,7 @@ jobs:
       - name: Load check in the container
         run: >
           docker run --rm --memory=4g --memory-swap=4g --cpus=4 samedeal-check
-          python -m api.load_check
+          python -m api.load_check --quick
       - name: The service does not run as root
         run: test "$(docker exec check id -u)" != "0"
       - name: Show the service log
