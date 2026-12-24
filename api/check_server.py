@@ -460,6 +460,7 @@ class CheckServer(ThreadingHTTPServer):
         # Without one, code writes every brief: a server never finds a model by itself.
         self.briefs = briefs
         self.limits = limits
+        self.stopping = False
         # One address may hold half of the budget, and always at least one full request.
         self.upload_budget = UploadBudget(limits.upload_bytes, max(MAX_BODY_BYTES, limits.upload_bytes // 2))
         # Parsing a form takes about ten times its size in memory, so one is parsed at a time.
@@ -470,6 +471,16 @@ class CheckServer(ThreadingHTTPServer):
         self.brief_slots = BoundedSemaphore(limits.concurrent_checks)
         self.pool = ThreadPoolExecutor(max_workers=limits.concurrent_checks, thread_name_prefix="samedeal")
         super().__init__(address, CheckHandler)
+
+    def ask_to_stop(self, *signal_details: object) -> None:
+        # Only noted here: a signal can arrive at any point in the code.
+        self.stopping = True
+
+    def service_actions(self) -> None:
+        # serve_forever calls this twice a second, between requests, where leaving is safe.
+        super().service_actions()
+        if self.stopping:
+            raise SystemExit(0)
 
     def count_live_check(self) -> None:
         if self.limits.daily is not None and not self.limits.daily.take():
@@ -570,8 +581,12 @@ class CheckHandler(BaseHTTPRequestHandler):
         line += f" status={int(status)} code={payload['error']}"
         if error is not None:
             line += f" exception={type(error).__name__}"
-        print(line, file=sys.stderr, flush=True)
-        self._reply(status, payload)
+        sys.stderr.write(line + "\n")  # one write, so two requests cannot share a line
+        sys.stderr.flush()
+        try:
+            self._reply(status, payload)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the caller has gone: the line above already says what happened
 
     def _drain_small_rejected_post(self) -> None:
         # Closing with unread bytes can reset a Windows connection before the
@@ -800,10 +815,6 @@ def _startup_line(
     return f"check service on {host}:{port}: " + " ".join(f"{name}={value}" for name, value in fields.items())
 
 
-def _stop(signum: int, frame: object) -> None:
-    raise SystemExit(0)
-
-
 def main() -> None:
     origins = _allowed_origins(os.environ.get("SAMEDEAL_ALLOWED_ORIGINS", DEFAULT_ORIGIN))
     fake = os.environ.get("SAMEDEAL_FAKE_READERS") == "1"
@@ -813,12 +824,12 @@ def main() -> None:
     if readers.model_key is not None:
         cache = ReadingsCache(CACHE_DIRECTORY / "readings.sqlite3", readers.model_key, demo_inputs())
     limits = limits_from_env(os.environ)
-    # A host stops a container with SIGTERM, which process 1 ignores unless it handles it.
-    signal.signal(signal.SIGTERM, _stop)
     with CheckServer(
         _address(os.environ), readers, origins, cache=cache, limits=limits,
         briefs=briefs_from_env(os.environ),
     ) as server:
+        # A host stops a container with SIGTERM, which process 1 ignores unless it handles it.
+        signal.signal(signal.SIGTERM, server.ask_to_stop)
         print(_startup_line(server.server_address[:2], origins, os.environ, limits), flush=True)
         server.serve_forever()
 
