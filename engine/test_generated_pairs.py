@@ -13,6 +13,8 @@ from engine.compare import compare
 from engine.generated_pairs import (
     BETTER, MISSING, SAME, UNDETERMINED, UNVERIFIED, WORSE, check_fee, pair, reading, run, verdicts,
 )
+from engine.recruiter import compare_fee_facts
+from engine.test_compare import fact, reading as quoted
 
 PAIRS = 6000
 DIRECTIONS = {WORSE, BETTER}
@@ -49,6 +51,38 @@ class GeneratedPairTests(unittest.TestCase):
     def test_the_fee_rules_on_many_more_pairs(self):
         faults = [fault for seed in range(20_000) for fault in check_fee(random.Random(seed))]
         self.assertEqual(faults[:5], [])
+
+
+class RoundingAllowanceTests(unittest.TestCase):
+    """The allowance is a share of the promised amount, and exactly the allowance is inside it (#109)."""
+
+    def pay(self, promise, promise_unit, contract, contract_unit):
+        rows = compare(quoted(fact("basic_pay", promise, promise_unit)),
+                       quoted(fact("basic_pay", contract, contract_unit)))
+        return verdicts(rows)["basic_pay"]
+
+    def test_exactly_on_the_allowance_is_inside_it(self):
+        # 500 SAR is 133.33... USD and 51.59 OMR is 134: exactly half a percent apart.
+        self.assertEqual(self.pay(500, "SAR/month", 51.59, "OMR/month"), SAME)
+        self.assertEqual(self.pay(51.59, "OMR/month", 500, "SAR/month"), SAME)
+        self.assertEqual(self.pay(6000, "SAR/year", 51.59, "OMR/month"), SAME)
+        self.assertEqual(self.pay(500, "SAR/month", 51.60, "OMR/month"), BETTER)
+
+    def test_it_is_a_share_of_what_was_promised(self):
+        # 1,000.00 and 995.00 USD: 0.50% of the larger figure, 0.502% of the smaller one.
+        self.assertEqual(self.pay(1000, "USD/month", 3654.65, "AED/month"), SAME)
+        self.assertEqual(self.pay(3654.65, "AED/month", 1000, "USD/month"), BETTER)
+
+    def test_the_fee_follows_the_same_rule(self):
+        def fee(amount, unit):
+            return {**fact("basic_pay", amount, unit), "fact": "recruitment_fee_amount"}
+
+        def answer(promise, contract):
+            row = compare_fee_facts(fee(*promise), fee(*contract))
+            return row.get("change_direction") or row["status"]
+
+        self.assertEqual(answer((500, "SAR"), (51.59, "OMR")), SAME)
+        self.assertEqual(answer((500, "SAR"), (51.60, "OMR")), WORSE)
 
 
 if __name__ == "__main__":

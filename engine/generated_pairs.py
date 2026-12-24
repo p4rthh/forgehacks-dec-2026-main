@@ -259,13 +259,10 @@ def _sign(promise: object, contract: object, *, more_is: str) -> str:
 
 
 def _money_answers(promise: tuple, contract: tuple) -> set[str]:
-    """The honest answers for two amounts. Two answers only at the edge of the rounding allowance:
-    whether it is a share of the promise or of the smaller amount is an open question on #109.
-    """
+    """The honest answer for two amounts. The rounding allowance is a share of the promised one."""
     (a, cur_a, per_a), (b, cur_b, per_b) = promise, contract
     if per_a not in ("month", "year") or per_b not in ("month", "year"):
         return {UNVERIFIED}
-    open_edge = False
     if cur_a != cur_b:
         a = a / Fraction(FX_RATES[cur_a])
         b = b / Fraction(FX_RATES[cur_b])
@@ -274,12 +271,9 @@ def _money_answers(promise: tuple, contract: tuple) -> set[str]:
             allowance = Fraction(5, 1000)
         elif "INR" in (cur_a, cur_b):
             allowance = Fraction(2, 100)
-        if allowance is not None and min(a, b) > 0:
-            if abs(b - a) < allowance * min(a, b):
-                return {SAME}
-            open_edge = abs(b - a) <= allowance * max(a, b)
-    truth = _sign(a, b, more_is=BETTER)
-    return {truth, SAME} if open_edge else {truth}
+        if allowance is not None and abs(b - a) <= allowance * a:
+            return {SAME}
+    return {_sign(a, b, more_is=BETTER)}
 
 
 def _benefits(written: Term) -> frozenset[str]:
@@ -433,8 +427,9 @@ def _may_be_one_sided(name: str, forward: str, back: str, promise: Paper, contra
     """Where the two directions may differ by more than better against worse. Listed on #109."""
     answers = {forward, back}
     money = name in ("basic_pay", "allowances", "total_pay")
-    if money and SAME in answers and SAME in expected(name, promise, contract) & expected(name, contract, promise):
-        if len(expected(name, promise, contract)) > 1:  # the edge of the rounding allowance
+    # Near the edge of the rounding allowance, which is a share of whichever amount was promised.
+    if money and SAME in answers and forward in expected(name, promise, contract):
+        if back in expected(name, contract, promise):
             return True
     if not (answers & {UNDETERMINED, UNVERIFIED} and answers & {WORSE, BETTER}):
         return False
@@ -522,15 +517,15 @@ def check_fee(rng: random.Random) -> list[str]:
         value = money[0]
         return _fee(int(value) if value.denominator == 1 else float(value), money[1])
 
-    forward = compare_fee_facts(fact(a), fact(b))
-    said = forward.get("change_direction") or forward["status"]
-    answers = {SAME} if a[0] == b[0] == 0 else _money_answers(a, b)
-    honest = {{BETTER: WORSE, WORSE: BETTER}.get(one, one) for one in answers}  # a higher fee is worse
-    faults = [] if said in honest else [f"fee {a[0]} {a[1]} to {b[0]} {b[1]}: said {said}, honest {sorted(honest)}"]
-    reverse = compare_fee_facts(fact(b), fact(a))
-    other = reverse.get("change_direction") or reverse["status"]
-    if other != MIRROR[said] and not (len(honest) > 1 and SAME in (said, other)):
-        faults.append(f"fee {a[0]} {a[1]} to {b[0]} {b[1]}: {said} one way and {other} the other way")
+    faults = []
+    for promised, contracted in ((a, b), (b, a)):  # each direction has its own honest answer
+        row = compare_fee_facts(fact(promised), fact(contracted))
+        said = row.get("change_direction") or row["status"]
+        answers = {SAME} if promised[0] == contracted[0] == 0 else _money_answers(promised, contracted)
+        honest = {{BETTER: WORSE, WORSE: BETTER}.get(one, one) for one in answers}  # a higher fee is worse
+        if said not in honest:
+            faults.append(f"fee {promised[0]} {promised[1]} to {contracted[0]} {contracted[1]}: "
+                          f"said {said}, honest {sorted(honest)}")
     return faults
 
 
