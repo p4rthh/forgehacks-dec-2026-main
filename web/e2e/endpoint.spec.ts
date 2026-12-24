@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { COPY } from "../src/copy";
-import { BROKEN_PNG, PDF, PDF_FIVE_PAGES, PNG, PNG_900, TEXT, TOO_BIG } from "./files";
+import { BROKEN_PNG, PDF, PDF_TOO_MANY_PAGES, PNG, PNG_900, TEXT, TOO_BIG } from "./files";
 import { openRows, waitForResult } from "./steps";
 
 // The real thing, end to end: this build of the app (npm run build:service, port 3101) calls the
@@ -191,8 +191,8 @@ const REFUSALS: { name: string; contract: Upload; status: number; code: string; 
     message: COPY.en.problems.invalid_image,
   },
   {
-    name: "a PDF with five pages",
-    contract: { name: "contract.pdf", mimeType: "application/pdf", buffer: PDF_FIVE_PAGES },
+    name: "a PDF with 21 pages",
+    contract: { name: "contract.pdf", mimeType: "application/pdf", buffer: PDF_TOO_MANY_PAGES },
     status: 422,
     code: "too_many_pages",
     message: COPY.en.problems.too_many_pages,
