@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from reader.schema import FACT_NAMES, RECRUITER_FACT_NAMES, ReadMode
 
-_RECRUITER_RULES = f"""Also extract these 3 optional recruiter facts (with the same grounding rules; return status="not_stated" if missing or unreadable):
+_RECRUITER_RULES = f"""Also extract these 3 recruiter facts (with the same grounding rules). Always include all three: status="not_stated" if the document does not state it, status="cannot_verify" if it is written but cannot be read:
 {", ".join(RECRUITER_FACT_NAMES)}
 - recruiting_agent_name: the Indian recruiting agency named on the contract or promise. Copy verbatim (do not invent or normalize). unit=null.
 - recruiting_agent_license: its registration or licence number as printed (e.g. eMigrate / Protector General of Emigrants registration number). Copy it EXACTLY as written — do NOT "fix" its format or drop letters/slashes/punctuation. unit=null.

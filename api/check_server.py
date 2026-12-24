@@ -27,7 +27,7 @@ from api.case_brief import (
     CASE_BRIEF_PATH, MAX_BRIEF_BYTES, CaseBriefError, CaseBriefs, briefs_from_env, read_request,
 )
 from api.checks import check_readings
-from api.formats import FACT_NAMES, CheckResult, DocumentReading, Documents
+from api.formats import FACT_NAMES, RECRUITER_FACT_NAMES, CheckResult, DocumentReading, Documents
 from api.job_market import (
     JOB_MARKET_PATH, MAX_REQUEST_BYTES, JobMarketInputError, job_market_from_env, parse_request,
 )
@@ -52,7 +52,10 @@ CONTRACT_TERMS = frozenset(FACT_NAMES) - {"job_title"}
 # (every contract has a line for pay and length), so that status alone is no sighting.
 # A reader's own "cannot verify" with no value and no quote looks the same and does not
 # count either; that only matters when no other term was found in the whole file.
-MARKED_WHEN_SILENT = frozenset({"basic_pay", "total_pay", "job_title", "contract_length_months"})
+# So is a recruiter fact a reader never answered (#91).
+MARKED_WHEN_SILENT = frozenset(
+    {"basic_pay", "total_pay", "job_title", "contract_length_months", *RECRUITER_FACT_NAMES}
+)
 CONVERT_SECONDS = 20
 # The first bytes of an ISO media file name its kind. These are still pictures in HEIF;
 # the image sequences (msf1, hevc, hevx) are moving pictures and are not taken.

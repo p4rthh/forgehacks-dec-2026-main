@@ -64,7 +64,7 @@ def test_quote_grounding_numeric_in_quote_and_header_guard() -> None:
                 status="read",
                 value="١٢٠٠",
                 unit="SAR/month",
-                source_text="",  # missing quote -> must become not_stated
+                source_text="",  # no quote in either reading -> cannot_verify
                 page=1,
             ),
             "allowances": RawFactExtraction(
@@ -131,7 +131,9 @@ def test_quote_grounding_numeric_in_quote_and_header_guard() -> None:
     )
 
     verified = {f.fact: f for f in verify_dual_readings(a, b)}
-    assert verified["basic_pay"].status == "not_stated"
+    # Neither model said "not stated", so the term is not reported as absent (product rule 3).
+    assert verified["basic_pay"].status == "cannot_verify"
+    assert verified["basic_pay"].value is None
     assert verified["allowances"].status == "cannot_verify"
     assert verified["job_title"].status == "not_stated"
     assert verified["deductions_permitted"].status == "read"

@@ -295,7 +295,9 @@ class ComparisonTests(unittest.TestCase):
             ("no allowance line", None, "not_stated", None),
         ):
             with self.subTest(label=label):
-                found = {"basic_pay": basic, **({"allowances": allowance} if allowance else {})}
+                # Every other term is one the model answered "not stated"; a missing entry is no answer.
+                found = {name: RawFactExtraction(fact=name, status="not_stated") for name in FACT_NAMES}
+                found |= {"basic_pay": basic, **({"allowances": allowance} if allowance else {})}
                 contract = reading(*(asdict(item) for item in verify_dual_readings(dict(found), dict(found))))
                 total = self.total_row(contract, contract)["contract"]
                 self.assertEqual((total["status"], total["value"]), (status, value))
