@@ -1,12 +1,13 @@
 import type { PerspectiveCamera } from "three";
 import type { Box } from "../stage";
 import { clamp } from "../spring";
+import type { Detective, Goal } from "./detective";
 import type { Act } from "./pose";
 import { mix, smooth } from "./ease";
 import { BEAT, type Lean } from "./lean";
 
 // After the big phone: the fox leaps down between two papers and leans on the offer (lean.ts), and is there again at the
-// end to tip its hat. Leap, lean and greeting play by themselves; the scroll only says when.
+// end, looking for the last button (detective.ts). Leap, lean and search play by themselves; the scroll only says when.
 
 /** Seconds from the crouch to standing again. */
 const LEAP = 1.05;
@@ -19,8 +20,8 @@ const AIR = { from: 0.2, to: 0.76 }, ARC = 0.1;
 /** It lets go of the paper this much faster than it leant on it. */
 const LETS_GO = 3.4;
 
-/** The greeting: up from under the brim, paw to the hat, the tip itself, and down again. */
-const GREET = { up: 0.1, paw: 0.45, tip: 1.05, back: 1.75, done: 2.9 } as const;
+/** At the end it sets off once this share of its box is in the window, or half of it for this many seconds. */
+const ARRIVES = { most: 0.84, half: 0.5, after: 0.9 } as const;
 
 type Spot = { el: HTMLElement; left: number; width: number; bottom: number; height: number };
 /** A paper: its middle, half its size, and how far it is turned, in radians. */
@@ -40,8 +41,14 @@ export class Tour {
   private q = 0;
   /** At the end of the page instead. It changes over while neither place can be seen. */
   private last = false;
-  /** How long it has been greeting. */
-  private greet = 0;
+  /** For how long half of the last screen's fox could have been seen. */
+  private near = 0;
+  /** The last button, by its place on the page and in the window. */
+  private button: HTMLElement;
+  /** Where the last screen begins on the page. */
+  private lastTop = 0;
+  private finds: Goal = { left: 0, right: 1, top: 0, bottom: 1 };
+  private findsAt: Goal = { left: 0, right: 1, top: 0, bottom: 1 };
   private width = 1;
   private height = 1;
   private screen: HTMLElement;
@@ -55,7 +62,7 @@ export class Tour {
   private given = 0;
   private seen = { x: 0, y: 0 };
 
-  constructor(page: HTMLElement, private lean: Lean) {
+  constructor(page: HTMLElement, private lean: Lean, private detective: Detective) {
     const find = (selector: string) => page.querySelector<HTMLElement>(selector)!;
     const spot = (name: string): Spot => ({ el: find(`[data-fox="${name}"]`), left: 0, width: 1, bottom: 0, height: 1 });
     const paper = (name: string): Paper => ({ el: find(`[data-paper="${name}"]`), x: 0, y: 0, half: 1, tall: 1, turn: 0 });
@@ -63,6 +70,7 @@ export class Tour {
     this.offer = paper("offer");
     this.contract = paper("contract");
     this.screen = find("[data-screen]");
+    this.button = find("[data-goal]");
   }
 
   /** Where everything is on the page. Only here is the page asked. */
@@ -76,6 +84,9 @@ export class Tour {
       const box = spot.el.getBoundingClientRect(), from = spot === this.spots.end ? -y : screen.top;
       Object.assign(spot, { left: box.left, width: box.width, bottom: box.bottom - from, height: box.height });
     }
+    this.lastTop = this.button.closest("section")!.getBoundingClientRect().top + y;
+    const { left, right, top, bottom } = this.button.getBoundingClientRect();
+    Object.assign(this.finds, { left, right, top: top + y, bottom: bottom + y });
     for (const paper of [this.offer, this.contract]) {
       const { el } = paper, box = el.getBoundingClientRect(), { a, b } = new DOMMatrix(getComputedStyle(el).transform);
       Object.assign(paper, { x: box.left + box.width / 2, y: box.top + box.height / 2 - screen.top, half: el.offsetWidth / 2, tall: el.offsetHeight / 2, turn: Math.atan2(b, a) });
@@ -118,12 +129,19 @@ export class Tour {
   get on() {
     return this.q > 0;
   }
+  get atLast() {
+    return this.last;
+  }
+  /** On the last screen it is still outside the picture: nothing to draw. */
+  get hidden() {
+    return this.last && this.detective.waits;
+  }
   /** It stands on the page between the papers, and goes where the page goes. */
   get planted() {
     return this.q === 1 && !this.last && this.lean.on;
   }
   get resting() {
-    return this.last ? this.greet === 0 || this.greet >= GREET.done : this.lean.resting;
+    return !this.last && this.lean.resting;
   }
   /** Behind the papers, where no floor is to be seen. */
   get behind() {
@@ -183,10 +201,21 @@ export class Tour {
     const give = lean.give.value;
     this.bend(lean.on || Math.abs(give) > 0.004 ? give : 0);
 
-    const end = this.spots.end.bottom - s;
-    // Out of the window, or left for the papers: it has greeted.
-    if ((this.last && end < 0) || (this.greet > 0 && (!this.last || end - this.spots.end.height > height))) this.greet = GREET.done;
-    else if (this.last && (this.greet > 0 || end < height * 1.04)) this.greet = Math.min(GREET.done, this.greet + dt);
+    this.search(dt, s);
+  }
+
+  /** The last screen: it comes in once per visit, stands still in time while it is out of the window, and starts afresh after that. */
+  private search(dt: number, s: number) {
+    const { detective, height } = this, { bottom, height: tall } = this.spots.end, top = bottom - tall - s;
+    if (!this.last || this.lastTop - s > height) {
+      if (!detective.waits) detective.reset();
+      this.near = 0;
+      return;
+    }
+    if (bottom - s < 0 || top > height) return;
+    const seen = (height - top) / tall;
+    if (!detective.waits) detective.clock(dt);
+    else if (seen > ARRIVES.most || (this.near = seen > ARRIVES.half ? this.near + dt : 0) > ARRIVES.after) detective.begin();
   }
 
   /** Taken up with something, so none of its own small habits. */
@@ -198,7 +227,7 @@ export class Tour {
   look(box: Box) {
     const { seen, q, last, lean } = this;
     if (q < 0.8) return Object.assign(seen, { x: this.spots.check.left + this.spots.check.width / 2, y: this.height });
-    if (last ? this.greet >= GREET.done : lean.resting) return null;
+    if (!last && lean.resting) return null;
     return Object.assign(seen, { x: box.left + box.width * 0.6, y: box.bottom - box.height * 0.6 });
   }
 
@@ -227,6 +256,9 @@ export class Tour {
     box.width = mix(box.width, to.width, k);
     box.height = mix(box.height, to.height, k);
     box.bottom = mix(box.bottom, to.bottom, k * k * (1.6 - 0.6 * k)) - 4 * k * (1 - k) * ARC * height;
+    if (!last) return;
+    const { left, right, top, bottom } = this.finds;
+    this.detective.place(box, Object.assign(this.findsAt, { left, right, top: top - s, bottom: bottom - s }), height);
   }
 
   /** Tells the lean where the paper is drawn. Once the camera is where it belongs. */
@@ -241,7 +273,7 @@ export class Tour {
 
   /** What it does with its body, on top of how it stands. `phone` is what it was doing in front of the big one. */
   act(phone: Act): Act {
-    const { q, greet } = this, out: Act = {};
+    const { q } = this, out: Act = {};
     const keep = 1 - smooth(0, 0.22, q);
     if (keep > 0) for (const key in phone) out[key as keyof Act] = (phone[key as keyof Act] ?? 0) * keep;
     const add = (more: Act) => {
@@ -269,26 +301,7 @@ export class Tour {
       add(this.lean.act());
       return out;
     }
-    // At the end it stands on the other side and faces the words. It waits with its face under the brim.
-    const { up, paw, tip, back, done } = GREET, wait = 1 - smooth(up, up + 0.4, greet);
-    const bow = hump(tip, tip + 0.3, back + 0.25, greet), hand = smooth(paw, tip - 0.08, greet) * (1 - smooth(back - 0.05, back + 0.55, greet));
-    const glad = smooth(paw, tip, greet);
-    add({
-      yaw: 0.8,
-      salute: hand,
-      neck: 0.3 * wait + 0.3 * bow,
-      hat: 0.12 * wait + 0.2 * bow,
-      hatUp: 0.09 * bow,
-      bend: 0.05 * wait + 0.14 * bow,
-      tilt: -0.08 * bow,
-      ears: -0.25 * bow,
-      lids: -0.4 * bow,
-      smile: 0.8 * glad * (1 - 0.5 * smooth(back + 0.5, done, greet)),
-      browR: 0.5 * glad * (1 - smooth(back + 0.5, done, greet)),
-      sway: 0.5 * hump(paw, tip + 0.2, done, greet),
-      fan: 0.35 * hump(tip, tip + 0.4, done, greet),
-      raise: 0.2 * bow,
-    });
+    add(this.detective.act());
     return out;
   }
 

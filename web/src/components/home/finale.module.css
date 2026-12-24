@@ -92,6 +92,7 @@
 }
 
 .spot {
+  position: relative;
   grid-area: spot;
   align-self: end;
   justify-self: center;
@@ -234,16 +235,23 @@
   }
 }
 
-/* Without the fox the last screen is only as high as its words. */
-:global([data-still]) .section {
-  grid-template: "title" auto "button" auto / minmax(0, 1fr);
-  min-height: 0;
-  padding-bottom: clamp(3rem, 9svh, 6rem);
-  row-gap: 2.5rem;
+/* Where the fox cannot move there is a picture of it. Not laid out otherwise, so it is not loaded either. */
+.still {
+  display: none;
 }
 
-:global([data-still]) .spot {
-  display: none;
+:global([data-still]) .still {
+  display: contents;
+}
+
+/* It fills the fox's place and never makes it larger. */
+.still img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

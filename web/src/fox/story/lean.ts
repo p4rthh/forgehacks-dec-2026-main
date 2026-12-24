@@ -337,7 +337,8 @@ export class Lean {
     const has = t > BEAT.pocket - 0.04;
     shades.group.visible = has;
     const stays = 1 - smooth(BEAT.pocket, BEAT.out, t);
-    rig.eyepiece.visible = stays > 0.02;
+    // Otherwise it is for others to say: it is put away in the search too (detective.ts).
+    if (stays <= 0.02) rig.eyepiece.visible = false;
     rig.eyepiece.scale.setScalar(Math.max(0.02, stays));
     if (has) {
       this.place(seen);
