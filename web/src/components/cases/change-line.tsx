@@ -28,7 +28,7 @@ export function ChangeLine({ view, size, as: Name = "h2" }: { view: CaseView; si
   }
 
   const say = (fact: Fact, other: Fact) => {
-    if (fact.status === "not_stated") return t.cases.notWritten;
+    if (fact.status === "not_stated") return fact.fact === "recruitment_fees_paid_by" ? t.result.short.noPayer : t.cases.notWritten;
     if (fact.status === "cannot_verify") return t.result.status.cannot_verify;
     // The unit is said once, by the contract, when both have the same one.
     if (fact === row.promise && typeof fact.value === "number" && other.status === "read" && other.unit === fact.unit) {

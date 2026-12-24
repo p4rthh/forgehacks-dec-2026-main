@@ -11,9 +11,13 @@ export function summaryText(t: Copy, result: CheckResult): string {
     sideText(t, fact, fee) + (fact.worked_out ? ` (${t.result.workedOut})` : "");
   const both = ({ row, fee }: (typeof terms)[number]) =>
     `${t.facts[row.fact]}: ${t.result.promised}: ${side(row.promise, fee?.promise)} → ${t.result.contract}: ${side(row.contract, fee?.contract)}`;
-  /** A fee amount is never left out: the row then says both sides. */
+  /** Who pays the recruitment fees, and how much, always says both sides: a paper that is silent is not a no. */
   const orBoth = (short: (term: (typeof terms)[number]) => string) => (term: (typeof terms)[number]) =>
-    feeText(t, term.row.promise, term.fee?.promise) || feeText(t, term.row.contract, term.fee?.contract) ? both(term) : short(term);
+    (term.row.fact === "recruitment_fees_paid_by" && term.kind !== "neither") ||
+    feeText(t, term.row.promise, term.fee?.promise) ||
+    feeText(t, term.row.contract, term.fee?.contract)
+      ? both(term)
+      : short(term);
   const nameOnly = orBoth(({ row }) => t.facts[row.fact]);
 
   const part = (title: string, lines: string[]) => (lines.length ? [[title, ...lines.map((line) => `• ${line}`)].join("\n")] : []);

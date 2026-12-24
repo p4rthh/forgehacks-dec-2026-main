@@ -86,8 +86,28 @@ export function feeText(t: Copy, payer: Fact, fee: FeeAmount | undefined): strin
 export function sideText(t: Copy, fact: Fact, fee?: FeeAmount): string {
   const amount = feeText(t, fact, fee);
   if (fact.status !== "read" && amount) return t.result.short.feeNoPayer(amount);
-  if (fact.status === "not_stated") return t.result.short.notWritten;
+  if (fact.status === "not_stated") return fact.fact === "recruitment_fees_paid_by" ? t.result.short.noPayer : t.result.short.notWritten;
   if (fact.status === "cannot_verify") return t.result.short.cannotVerify;
   const text = formatValue(t, fact.fact, fact.value, fact.unit) || t.result.notRecorded;
   return amount ? `${text}, ${amount}` : text;
+}
+
+/** The one paper that says who pays the recruitment fees, when the other does not say. */
+function onePayer({ row }: Term): "promise" | "contract" | null {
+  if (row.fact !== "recruitment_fees_paid_by") return null;
+  if (row.promise.status === "read" && row.contract.status === "not_stated") return "promise";
+  return row.contract.status === "read" && row.promise.status === "not_stated" ? "contract" : null;
+}
+
+/** The short label of a row. */
+export function kindText(t: Copy, term: Term): string {
+  return term.kind === "omitted" && onePayer(term) ? t.result.onePayer.onlyPromise : t.result.kind[term.kind];
+}
+
+/** What a row means, in one or two plain sentences. */
+export function explainText(t: Copy, term: Term): string {
+  const paper = onePayer(term);
+  if (!paper) return t.result.explain[term.kind];
+  const payer = t.result.onePayer[paper](sideText(t, term.row[paper]));
+  return term.kind === "omitted" || term.kind === "contractOnly" ? payer : `${t.result.explain[term.kind]} ${payer}`;
 }
