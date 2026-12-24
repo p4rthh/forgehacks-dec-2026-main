@@ -8,7 +8,7 @@ import { useLanguage } from "./language";
 import { readingsDisagree } from "./row-kind";
 import { StatusTag } from "./status-tag";
 import { groupedSigns, SignText, type Sign } from "./warning-signs";
-import { feeText, sideText, sortedTerms, STATUS_ORDER, type Term } from "./terms";
+import { explainText, kindText, sideText, sortedTerms, STATUS_ORDER, type Term } from "./terms";
 
 type Languages = [promise: DocumentLanguage, contract: DocumentLanguage];
 
@@ -78,7 +78,7 @@ export function Comparison({
 }
 
 function Row({
-  term: { row, kind, fee },
+  term,
   stored,
   languages,
   signs,
@@ -89,6 +89,7 @@ function Row({
   signs: { sign: Sign; home: FactName }[];
 }) {
   const { t } = useLanguage();
+  const { row, kind, fee } = term;
   const rounding = row.currency_rounding;
 
   return (
@@ -113,14 +114,14 @@ function Row({
             </span>
           )}
           <span className={styles.answer}>
-            <StatusTag status={row.status}>{t.result.kind[kind]}</StatusTag>
+            <StatusTag status={row.status}>{kindText(t, term)}</StatusTag>
           </span>
           <span className={styles.chevron}>
             <ChevronIcon />
           </span>
         </summary>
         <div className={styles.open}>
-          <p>{t.result.explain[kind]}</p>
+          <p>{explainText(t, term)}</p>
           {rounding && (
             <p className={styles.note} data-rounding>
               {t.result.rounding(
@@ -185,7 +186,7 @@ function Side({
   return (
     <div className={styles.side} data-side-status={fact.status}>
       <h3>{label}</h3>
-      <p className={styles.sideValue}>{fact.status === "not_stated" && !feeText(t, fact, fee) ? t.result.notStated : sideText(t, fact, fee)}</p>
+      <p className={styles.sideValue}>{fact.status === "not_stated" && fact.fact !== "recruitment_fees_paid_by" ? t.result.notStated : sideText(t, fact, fee)}</p>
       {fact.worked_out && <p className={styles.note}>{t.result.workedOutHelp}</p>}
       {unverified.map((read, index) => (
         <p key={index} className={styles.note}>

@@ -2,7 +2,7 @@
 
 import { ArrowIcon } from "@/components/icons";
 import { useLanguage } from "@/components/language";
-import { leadingTerm, sideText, sortedTerms } from "@/components/terms";
+import { explainText, leadingTerm, sideText, sortedTerms } from "@/components/terms";
 import type { CheckResult, ComparedFact, Fact, FeeAmount } from "@/lib/api/types";
 import styles from "./result.module.css";
 
@@ -21,7 +21,7 @@ export function BiggestChange({ result }: { result: CheckResult }) {
     );
   }
 
-  const { row, kind, fee } = first;
+  const { row, fee } = first;
   return (
     <div data-biggest={row.fact}>
       <h2 className={styles.term}>{t.facts[row.fact]}</h2>
@@ -32,7 +32,7 @@ export function BiggestChange({ result }: { result: CheckResult }) {
         </span>
         <BigValue label={t.result.contract} fact={row.contract} fee={fee?.contract} isNew />
       </div>
-      <p className={styles.meaning}>{difference(row, t.result) ?? t.result.explain[kind]}</p>
+      <p className={styles.meaning}>{difference(row, t.result) ?? explainText(t, first)}</p>
     </div>
   );
 

@@ -100,6 +100,7 @@ const CODES: [number, (typeof SERVICE_CODES)[number], RegExp][] = [
   [415, "office_file", /save it as a PDF, and add the PDF/],
   [422, "invalid_image", /picture could not be opened/],
   [422, "invalid_pdf", /PDF could not be opened/],
+  [422, "pdf_too_slow", /took too long to open/],
   [422, "password_protected_pdf", /locked with a password/],
   [422, "too_many_pages", /20 pages at most/],
   [422, "not_a_contract", /no job terms .* in the contract file/],
@@ -397,7 +398,18 @@ test("the result goes: change, terms, keep, similar jobs, what to do next", asyn
   ]);
 });
 
-for (const { name, change, kind, shown } of [
+interface FeeCase {
+  name: string;
+  change: { status: string; promise: string | null; contract: string | null; amounts: (number | string | null)[]; compared: string };
+  kind: string;
+  /** What each paper says, in the closed row and in the summary. */
+  shown: [string, string];
+  label?: string;
+  says?: string;
+  hindi?: string;
+}
+
+for (const { name, change, kind, shown, label, says, hindi } of [
   {
     name: "that appears without a payer is a change",
     change: { status: "missing", promise: "none", contract: null, amounts: [0, 65000], compared: "changed" },
@@ -414,7 +426,7 @@ for (const { name, change, kind, shown } of [
     name: "is shown when only the contract gives an amount and nobody is named",
     change: { status: "missing", promise: null, contract: null, amounts: [null, 65000], compared: "missing" },
     kind: "contractOnly",
-    shown: ["Not written", "65,000 INR, not clear who pays"],
+    shown: ["Does not say who pays", "65,000 INR, not clear who pays"],
   },
   {
     name: "is not called the same when an amount cannot be verified",
@@ -445,8 +457,27 @@ for (const { name, change, kind, shown } of [
     change: { status: "missing", promise: "worker", contract: null, amounts: [null, 65000], compared: "missing" },
     kind: "uncomparable",
     shown: ["Worker", "65,000 INR, not clear who pays"],
+    says: "so we do not guess. The promise says who pays: Worker. The contract does not say.",
   },
-]) {
+  {
+    name: "with a payer only in the promise never says the contract said no",
+    change: { status: "missing", promise: "none", contract: null, amounts: [null, null], compared: "missing" },
+    kind: "omitted",
+    shown: ["No one", "Does not say who pays"],
+    label: "Only in the promise",
+    says: "The promise says who pays: No one. The contract does not say.",
+    hindi: "वादे में लिखा है कि फ़ीस कौन देगा: कोई नहीं। अनुबंध में नहीं लिखा कि कौन देगा।",
+  },
+  {
+    name: "with a payer only in the contract says the promise does not say",
+    change: { status: "missing", promise: null, contract: "worker", amounts: [null, null], compared: "missing" },
+    kind: "contractOnly",
+    shown: ["Does not say who pays", "Worker"],
+    label: "Only in the contract",
+    says: "The contract says who pays: Worker. The promise does not say.",
+    hindi: "अनुबंध में लिखा है कि फ़ीस कौन देगा: मज़दूर। वादे में नहीं लिखा कि कौन देगा।",
+  },
+] as FeeCase[]) {
   test(`a recruitment fee ${name}`, async ({ page }) => {
     const side = (value: string | number | null, unit: string | null = null) => ({
       status: value === null ? "not_stated" : value === "unreadable" ? "cannot_verify" : "read",
@@ -478,9 +509,17 @@ for (const { name, change, kind, shown } of [
     await expect(row).toHaveAttribute("data-kind", kind);
     for (const text of shown) await expect(row.locator("summary")).toContainText(text);
     await openRows(page);
-    await expect(row).toContainText(`Quote ${change.amounts[1]}`);
+    if (change.amounts[1] !== null) await expect(row).toContainText(`Quote ${change.amounts[1]}`);
+    if (label) await expect(row.locator("summary")).toContainText(label);
+    if (says) await expect(row).toContainText(says);
+    if (label) await expect(row.locator('[data-side-status="not_stated"]')).toContainText("Does not say who pays");
+    await expect(row).not.toContainText("Not in the contract");
     await expect(page.getByRole("region", { name: "Summary of the result" })).toContainText(
       `Who pays recruitment fees: Promised: ${shown[0]} → Contract: ${shown[1]}`,
     );
+    if (hindi) {
+      await page.getByRole("button", { name: "हिन्दी" }).first().click();
+      await expect(row).toContainText(hindi);
+    }
   });
 }

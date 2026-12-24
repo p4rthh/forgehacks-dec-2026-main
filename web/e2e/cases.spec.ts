@@ -4,7 +4,7 @@ import demo from "../src/lib/api/demo-data.json";
 import type { CheckResult } from "../src/lib/api/types";
 import { restoreComparison, stripResult } from "../src/lib/momen/strip";
 import { briefService, good, STAND_IN } from "./brief-mock";
-import { createMomenMock, SUPPORT, WORKER } from "./momen-mock";
+import { createMomenMock, SUPPORT, WORKER, type SampleCase } from "./momen-mock";
 import sample from "./sample-cases.json";
 import { openRows, waitForResult } from "./steps";
 
@@ -19,8 +19,8 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function connect(page: Page) {
-  const mock = createMomenMock();
+async function connect(page: Page, cases?: SampleCase[]) {
+  const mock = createMomenMock(cases);
   const sent: { query: string; variables: Record<string, any> }[] = [];
   await page.route("http://127.0.0.1:8767/graphql", async (route) => {
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
@@ -296,4 +296,25 @@ test("a saved case leads with the same term as its result", () => {
       facts = facts.filter((row) => row.fact !== lead);
     }
   }
+});
+
+test("a saved case says that a paper does not name who pays, never as if it said no", async ({ page }) => {
+  // Case 102 with one term only: the promise says no one pays the recruitment fees, the contract is silent.
+  const cases = (structuredClone(sample.cases) as unknown as SampleCase[]).map((c) => {
+    if (c.id !== 102) return c;
+    const payer = c.facts.find((f) => f.fact === "recruitment_fees_paid_by")!;
+    const promise = { ...payer.promise, status: "read" as const, value: "none" };
+    const contract = { ...payer.contract, status: "not_stated" as const, value: null, source_text: null, page: null };
+    return { ...c, facts: [{ ...payer, status: "missing" as const, change_direction: undefined, promise, contract }], warnings: [] };
+  });
+  await connect(page, cases);
+  await logIn(page, WORKER);
+  await expect(page.locator('[data-lead="recruitment_fees_paid_by"]')).toContainText("Does not say who pays");
+  await page.goto("/cases/102");
+  await openRows(page);
+  const row = page.locator('[data-fact="recruitment_fees_paid_by"]');
+  await expect(row).toContainText("Only in the promise");
+  await expect(row.locator('[data-side-status="not_stated"]')).toContainText("Does not say who pays");
+  await expect(row).toContainText("The promise says who pays: No one. The contract does not say.");
+  await fits(page);
 });

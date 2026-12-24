@@ -225,6 +225,7 @@ const en = {
       "A picture could not be opened. It may be damaged. Take the photo again, or save it again as PNG or JPG.",
     invalid_pdf:
       "The PDF could not be opened. It may be damaged or empty. Open it and save it as a new PDF (Print, then Save as PDF), or add a photo of the pages instead.",
+    pdf_too_slow: "The PDF took too long to open. Use another PDF, or add a photo of the pages instead.", // REVIEW
     password_protected_pdf:
       "The PDF is locked with a password. Open it with the password, save a copy without one (Print, then Save as PDF), and add that copy. Or add a photo of the pages.",
     too_many_pages: "The PDF has too many pages. It can have 20 pages at most. Save only the pages of the job terms as a new PDF.",
@@ -325,6 +326,13 @@ const en = {
       cannotVerify: "Cannot verify",
       feeNoPayer: (amount: string) => `${amount}, not clear who pays`,
       feeCannotVerify: "amount: cannot verify",
+      noPayer: "Does not say who pays",
+    },
+    /** When only one of the two papers says who pays the recruitment fees. The other one says nothing, which is not a no. */
+    onePayer: {
+      onlyPromise: "Only in the promise",
+      promise: (who: string) => `The promise says who pays: ${who}. The contract does not say.`,
+      contract: (who: string) => `The contract says who pays: ${who}. The promise does not say.`,
     },
     rounding: (percent: string, date: string, allowance: string) =>
       `In the contract the amount is ${percent} compared with the promise, at exchange rates of ${date}. A difference up to ${allowance} is treated as currency rounding, not a change.`,
@@ -926,6 +934,7 @@ const hi: Copy = {
       "कोई तस्वीर खुल नहीं सकी। हो सकता है वह ख़राब हो। फ़ोटो फिर से लें, या उसे PNG या JPG में फिर से सहेजें।", // REVIEW
     invalid_pdf:
       "PDF खुल नहीं सका। वह ख़राब या खाली हो सकता है। उसे खोलकर नई PDF में सहेजें (प्रिंट करें, फिर PDF के रूप में सहेजें), या पेजों की फ़ोटो जोड़ें।", // REVIEW
+    pdf_too_slow: "PDF खुलने में बहुत ज़्यादा समय लगा। दूसरा PDF इस्तेमाल करें, या पेजों की फ़ोटो जोड़ें।", // REVIEW
     password_protected_pdf:
       "PDF पासवर्ड से बंद है। पासवर्ड से उसे खोलें, बिना पासवर्ड वाली कॉपी सहेजें (प्रिंट करें, फिर PDF के रूप में सहेजें), और वह कॉपी जोड़ें। या पेजों की फ़ोटो जोड़ें।", // REVIEW
     too_many_pages: "PDF में बहुत ज़्यादा पेज हैं। ज़्यादा से ज़्यादा 20 पेज हो सकते हैं। सिर्फ़ नौकरी की शर्तों वाले पेज एक नई PDF में सहेजें।", // REVIEW
@@ -1019,6 +1028,12 @@ const hi: Copy = {
       cannotVerify: "पुष्टि नहीं", // REVIEW
       feeNoPayer: (amount) => `${amount}, कौन देगा यह साफ़ नहीं`, // REVIEW
       feeCannotVerify: "रकम: पुष्टि नहीं", // REVIEW
+      noPayer: "कौन देगा, यह नहीं लिखा", // REVIEW
+    },
+    onePayer: {
+      onlyPromise: "सिर्फ़ वादे में", // REVIEW
+      promise: (who) => `वादे में लिखा है कि फ़ीस कौन देगा: ${who}। अनुबंध में नहीं लिखा कि कौन देगा।`, // REVIEW
+      contract: (who) => `अनुबंध में लिखा है कि फ़ीस कौन देगा: ${who}। वादे में नहीं लिखा कि कौन देगा।`, // REVIEW
     },
     rounding: (percent, date, allowance) =>
       `अनुबंध में रकम वादे से ${percent} है, ${date} की विनिमय दर पर। ${allowance} तक का अंतर मुद्रा बदलने का गोल-अंतर माना जाता है, बदलाव नहीं।`, // REVIEW

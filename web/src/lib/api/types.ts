@@ -210,6 +210,7 @@ export const SERVICE_CODES = [
   "office_file",
   "invalid_image",
   "invalid_pdf",
+  "pdf_too_slow",
   "password_protected_pdf",
   "too_many_pages",
   "not_a_contract",
