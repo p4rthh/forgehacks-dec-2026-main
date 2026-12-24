@@ -128,9 +128,9 @@ _WORKING_DAYS_PER_WEEK_RE = re.compile(
     r"(?:"
     r"(?:working\s+days?|workdays?)\s*(?:per\s+week|/week|weekly)\s*[:\-]?\s*(\d+)"
     r"|(\d+)\s*(?:working\s+days?|workdays?)\s*(?:per\s+week|/week|weekly)"
-    r"|أيام\s+(?:ال)?عمل\s*(?:الأسبوعية)?\s*[:\-]?\s*(\d+)\s*(?:أيام|يوم)?\s*(?:في\s+الأسبوع|أسبوعيا)"
-    r"|أيام\s+(?:ال)?عمل(?:\s+[^\d\s.،؛]+){0,3}?\s+(\d+)\s*(?:أيام|يوم)\s+(?:في\s+الأسبوع|أسبوعيا)"
-    r"|(\d+)\s*(?:أيام|يوم)\s+عمل\s*(?:في\s+الأسبوع|أسبوعيا)"
+    r"|أيام\s+(?:ال)?عمل\s*(?:ال[أا]سبوعية)?\s*[:\-]?\s*(\d+)\s*(?:أيام|يوم)?\s*(?:في\s+ال[أا]سبوع|[أا]سبوعيا)"
+    r"|أيام\s+(?:ال)?عمل(?:\s+[^\d\s.،؛]+){0,3}?\s+(\d+)\s*(?:أيام|يوم)\s+(?:في\s+ال[أا]سبوع|[أا]سبوعيا)"
+    r"|(\d+)\s*(?:أيام|يوم)\s+عمل\s*(?:في\s+ال[أا]سبوع|[أا]سبوعيا)"
     r")",
     re.IGNORECASE,
 )
@@ -139,7 +139,7 @@ _WORKING_DAYS_PER_WEEK_RE = re.compile(
 _DAYS_OFF_RE = re.compile(
     r"(?:"
     r"(\d+)\s*(?:days?\s+off|rest\s+days?|day(?:s)?\s+off/week|days?\s+off\s+per\s+week|يوم\s+(?:إجازة|راحة)|أيام\s+(?:إجازة|راحة))"
-    r"|(?:days?\s+off|weekly\s+rest|الراحة\s+الأسبوعية|الإجازة\s+الأسبوعية)\s*[:\-]?\s*(\d+)"
+    r"|(?:days?\s+off|weekly\s+rest|الراحة\s+ال[أا]سبوعية|الإجازة\s+ال[أا]سبوعية)\s*[:\-]?\s*(\d+)"
     r")",
     re.IGNORECASE,
 )
@@ -289,7 +289,7 @@ _DAILY_SCOPE_RE = re.compile(
     re.IGNORECASE,
 )
 _WEEKLY_SCOPE_RE = re.compile(
-    r"\b(?:per\s+week|/week|weekly)\b|أسبوعيا|في\s+الأسبوع|كل\s+أسبوع|الأسبوعية|أسبوعية",
+    r"\b(?:per\s+week|/week|weekly)\b|[أا]سبوعيا|في\s+ال[أا]سبوع|كل\s+[أا]سبوع|ال[أا]سبوعية|[أا]سبوعية",
     re.IGNORECASE,
 )
 _NON_WEEKLY_PERIOD_RE = re.compile(
@@ -390,9 +390,9 @@ _PAID_HOUSING_RE = re.compile(
 
 # Order specific multi-word Gulf currencies (QAR, OMR, BHD) before generic SAR riyal/ريال and KWD dinar/دينار.
 _CURRENCY_QUOTE_PATTERNS: dict[str, str] = {
-    "QAR": r"(?:\bqar\b|\bqr\b|\bqatari\s+riyals?\b|ر\.?ق|ريال\s+قطري)",
-    "OMR": r"(?:\bomr\b|\bro\b|\bomani\s+rials?\b|ر\.?ع|ريال\s+عماني)",
-    "BHD": r"(?:\bbhd\b|\bbd\b|\bbahraini\s+dinars?\b|د\.?ب|دينار\s+بحريني)",
+    "QAR": r"(?:\bqar\b|\bqr\b|\bqatari\s+riyals?\b|ر\.?ق|ريالا?\s+قطري)",
+    "OMR": r"(?:\bomr\b|\bro\b|\bomani\s+rials?\b|ر\.?ع|ريالا?\s+عماني)",
+    "BHD": r"(?:\bbhd\b|\bbd\b|\bbahraini\s+dinars?\b|د\.?ب|دينارا?\s+بحريني)",
     "AED": r"(?:\baed\b|\bdhs?\b|\bdirhams?\b|د\.?إ|درهم(?:\s+إماراتي)?)",
     "KWD": r"(?:\bkwd\b|\bkd\b|\bkuwaiti\s+dinars?\b|د\.?ك|دينار(?:\s+كويتي)?)",
     "INR": r"(?:\binr\b|\brs\.?(?=\s|\d|$)|\brupees?\b|\brupaye\b|\brupiye\b|\brupya\b|रुपये|रुपए|रुपया|₹)",
@@ -1370,6 +1370,9 @@ def _is_unitless_zero_allowance(allowance: Fact) -> bool:
     )
 
 
+_BASIC_WORD_RE = re.compile(r"\bbasic\b|[أا]ساسي|मूल|बेसिक", re.IGNORECASE)
+
+
 def _refuse_unverified_total(facts: dict[str, Fact]) -> None:
     """A total with no printed line is only as good as the pay lines behind it.
 
@@ -1389,5 +1392,7 @@ def _refuse_unverified_total(facts: dict[str, Fact]) -> None:
         and not _is_unitless_zero_allowance(allowances)
         and basic.unit != allowances.unit
     )
-    if parts_unverified or cannot_add:
+    # A pay line that does not call itself basic may be the whole salary, so nobody may claim
+    # there is no total.
+    if parts_unverified or cannot_add or basic.status == "read" and not _BASIC_WORD_RE.search(basic.source_text or ""):
         total.status = "cannot_verify"
