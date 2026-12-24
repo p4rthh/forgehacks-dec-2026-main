@@ -518,7 +518,7 @@ _NUMBER_START = r"(?<!\d)(?<!\d,)"
 _FEE_WORD = (
     r"(?:\bfees?\b|\bfis\b|(?<!\bin )\bcharges?\b|\bcommission\b|(?<!\bin )\badvance\b"
     r"|\b(?:security|refundable|cash)[ \t]+(?:deposit|money|amount)\b|\bdeposit[ \t]+of\b|\bkharch[ae]?\b"
-    rf"|(?:\b{_NUMBER_START}\d[\d,]*|\[number\]|\ba|\bthe)[ \t]+deposit\b"
+    r"|(?:\b\d[\d,]{0,20}|\[number\]|\ba|\bthe)[ \t]+deposit\b"
     r"|एडवांस|डिपॉजिट"  # REVIEW
     r"|फीस|शुल्क|कमीशन|खर्च[ाे]?|सिक्योरिटी)"  # REVIEW
 )
@@ -748,26 +748,27 @@ def _rule(pattern: str) -> re.Pattern[str]:
 
 
 # "Rs. 5000" and "रु. 5000" are not the end of a sentence.
-_SENTENCE_RE = _rule(r"(?<=[.!?;।؟])(?<!rs\.)(?<!inr\.)(?<!रु\.)\s+|(?<=[।؟])|\bbut\b|\bhowever\b|\blekin\b|लेकिन|لكن")
+_SENTENCE_RE = _rule(r"(?<=[.!?;।؟])(?<!\brs\.)(?<!\binr\.)(?<!रु\.)\s+|(?<=[।؟])|\bbut\b|\bhowever\b|\blekin\b|लेकिन|لكن")
 # Written directly, and without the marks _plain would drop.
 _CAUTION_RE = re.compile(
-    r"\b(?:beware|avoid|fraud\w*|fake|scam\w*|cheat\w*|careful|caution|report\w*|savdhan|saavdhan|dhokh?a|jhoo?th?\w*)\b"
+    r"\b(?:beware|avoid|fraud\w*|fake|scam\w*|cheat\w*|careful|caution|report\w*|savdhan|saavdhan|dhokh?a|jhoo?th?\w*|trap\w*|myth|jaal)\b"
     r"|\bred\s+flag|\b(?:do\s+not|don['’]?t|never)\s+(?:trust|believe|accept)\b"
     r"|\bif\s+(?:anyone|someone|somebody|an?\s+(?:agent|recruiter|person))\s+(?:says?|asks?|tells?|offers?)\b"
-    r"|\b(?:jo|agar)\s+(?:koi|bole|kahe)\b|सावधान|धोख|धोखा|फर्जी|ठग|झूठ|नकली|अगर\s+कोई|احذر|احتيال|محتال|كاذب|وهمي|لا تثق",
+    r"|\b(?:jo|agar)\s+(?:koi|bole|kahe)\b|सावधान|धोख|धोखा|फर्जी|ठग|झूठ|नकली|जाल|نصب|अगर\s+कोई|احذر|احتيال|محتال|كاذب|وهمي|لا تثق",
     re.IGNORECASE,
 )
 _DAY_RE = _rule(
     r"\b(?:today|tomorrow|tonight|week|month|aaj|kal|parso|abhi|hafte|(?:mon|tues|wednes|thurs|fri|satur|sun)day|"
-    r"somvar|shukravar)\b|आज|कल|परसों|अभी|हफ्ते|महीने|सोमवार|शुक्रवार|रविवार|اليوم|غدا|اسبوع|الأحد|الاثنين|الجمعة|السبت"
+    r"somvar|shukravar)\b|(?<![\u0900-\u097f])(?:आज|कल|अभी)(?![\u0900-\u097f])|परसों|हफ्ते|महीने|सोमवार|शुक्रवार|रविवार|اليوم|غدا|اسبوع|الأحد|الاثنين|الجمعة|السبت"
 )
 # An interview that is not about getting this job.
 _OTHER_MATTER_RE = _rule(
-    r"\b(?:renew\w*|medical|transfer\w*|rejoin\w*|returning|again|dobara)\b|दोबारा|नवीनीकरण|मेडिकल|تجديد|الفحص|الطبي"
+    r"\b(?:renew\w*|transfer\w*|rejoin\w*|returning|again|dobara|licen[cs]e|police|certificate|family)\b"
+    r"|\b(?:for|to)\s+(?:the\s+|your\s+|a\s+)?medical\b|\bmedical\s+(?:test|ke\s+liye)\b|मेडिकल\s+(?:टेस्ट|के\s+लिए)"
+    r"|दोबारा|नवीनीकरण|लाइसेंस|पुलिस|تجديد|الفحص|الطبي|بطاقة|رخصة|شهادة"
 )
 _JOB_WORD_RE = _rule(
-    r"\b(?:jobs?|visas?|join(?:ing)?|select(?:ion|ed)|hir(?:e|ed|ing)|vacanc\w+|work|naukri|kaam|bharti)\b"
-    r"|नौकरी|भर्ती|वीजा|काम|चयन|وظيفة|توظيف|تاشيرة|عمل"
+    r"\b(?:jobs?|join(?:ing)?|select(?:ion|ed)|hir(?:e|ed|ing)|vacanc\w+|naukri|bharti)\b|नौकरी|भर्ती|चयन|وظيفة|توظيف"
 )
 _INTERVIEW_HI = r"(?:इंटरव्यू|इन्टरव्यू|इंटरव्यु|साक्षात्कार)"
 _AR_START = r"(?<!\w)[وف]?"
@@ -776,7 +777,10 @@ _NO_INTERVIEW_RE = _rule(
     r"\bno\s+(?:need\s+(?:for|of|to\s+(?:give|attend|face))\s+(?:an?\s+|any\s+)?)?interviews?"
     r"(?:\s+(?:is\s+|are\s+)?(?:needed|required|necessary)\b|(?=\s*(?:$|[.!;)\]✅]|,(?!\s*no\s)|just\b|direct\b)))"
     r"|\binterviews?\s+(?:is\s+)?not\s+(?:required|needed|necessary)\b"
-    r"|\b(?:koi\s+interview\s+(?:nahi|nahin|nhi)|interview\s+(?:ki\s+|ka\s+)?(?:koi\s+)?"
+)
+# The same in the other languages, where it may only mean that none is held that day.
+_NO_INTERVIEW_THEN_RE = _rule(
+    r"\b(?:koi\s+interview\s+(?:nahi|nahin|nhi)|interview\s+(?:ki\s+|ka\s+)?(?:koi\s+)?"
     r"(?:zaroorat|zarurat|jarurat|jaroorat)\s+(?:nahi|nahin|nhi))\b"
     rf"|{_INTERVIEW_HI}\s+(?:की\s+)?(?:कोई\s+)?(?:जरूरत|आवश्यकता)\s+नहीं|कोई\s+{_INTERVIEW_HI}\s+नहीं|नो\s+इंटरव्यू"
     rf"|{_AR_START}لا\s+(?:توجد\s+|يشترط\s+|تشترط\s+|داعي\s+ل|حاجة\s+(?:ل|الى\s+))?(?:اجراء\s+)?(?:ال)?مقابلة(?!\w)"
@@ -805,8 +809,8 @@ _ONLY_APP_RE = _rule(
 _BARE_ONLY_RE = _rule(rf"^\W*(?:only\s+{_APP}|{_APP}\s+only)\W*$")
 # Otherwise the sentence has to be about getting in touch for the job.
 _CONTACT_RE = _rule(
-    r"\b(?:contact|message|msg|apply|send|reply|details|cv|resume|biodata|enquir\w*|inquir\w*|interested|calls?|"
-    r"dm|inbox|reach|sampark|baat|bhej\w*)\b|संपर्क|मैसेज|भेज|आवेदन|कॉल|للتواصل|تواصل|راسل|التقديم|ارسل|اتصال"
+    r"\b(?:contact|message|msg|apply|cv|resume|biodata|enquir\w*|inquir\w*|interested|calls?|"
+    r"dm|inbox|reach|sampark|baat)\b|संपर्क|मैसेज|आवेदन|कॉल|للتواصل|تواصل|راسل|التقديم|اتصال"
 )
 _NO_CALLS_RE = _rule(
     r"\bno\s+(?:phone\s+)?calls?\b|\b(?:do\s+not|don['’]?t)\s+call\b|\bcall\s+(?:mat|nahi|na)\s+(?:karo|karein|karen|kare)\b"
@@ -823,7 +827,8 @@ _CLOCK_RE = _rule(r"\b\d{1,2}\s*(?:[ap]\.?m\b|baje\b)|\d\s*बजे")
 # Another way in is offered, so the chat app is not the only one.
 _OTHER_WAY_RE = _rule(
     r"\b(?:visit|walk[\s-]?in|come\s+to|office|e-?mail|website|web\s?site|portal|dial|call\s+(?:us|on|at|the)|"
-    r"(?:phone|tel|mobile)\s*(?:number|no\.?|:)|address\s*:)\b"
+    r"(?:phone|tel|mobile)\s*(?:number|no\.?|:))\b|\baddress\s*:"
+    r"|(?<!\w)(?:ph|contact|landline|mob|मोबाइल|नंबर|للاتصال|جوال)\s*(?:no\.?|number)?\s*[:.-]?\s*\+?\d[\d\s-]{6}"
     r"|\b(?:call|phone|ring|tel|mobile)\b[^.\n]{0,20}\d[\d\s-]{5}"
     r"|ऑफिस|कार्यालय|दफ्तर|वेबसाइट|फोन\s+करें|مكتب|زيارة|زوروا|العنوان|الموقع|هاتف|[@＠﹫]\s?[a-z0-9-]{1,63}\.[a-z]{2}"
 )
@@ -831,24 +836,27 @@ _OTHER_WAY_RE = _rule(
 _CHAT_LINK_RE = _rule(r"^(?:[a-z]+://)?(?:www\.)?(?:wa\.me|t\.me|(?:api|chat)\.whatsapp\.com)\b")
 
 _HURRY_RE = _rule(
-    r"\bhurry\s+up\b|(?:^|[,!:–—-])\s*(?:please\s+|so\s+)?hurry\b(?!\s+of\b)|\bact\s+(?:now|fast)\b|\btoday\s+or\s+never\b"
-    r"|\blast\s+chance\s+(?:to\s+(?:apply|join|go|book|register)|for\s+(?:this\s+)?(?:job|visa))\b"
+    r"\bhurry\s+up\b|(?:^|[,!:–—-])\s*(?:please\s+|so\s+)?hurry\b(?=\s*(?:[!,.]|$|and\s+apply\b))"
+    r"|(?:^|[,!:–—-])\s*(?:please\s+|so\s+)?act\s+(?:now|fast)\b|\btoday\s+or\s+never\b"
+    r"|\blast\s+chance\s+(?:to\s+(?:apply|go)|for\s+(?:this\s+)?(?:job|visa))\b"
     r"|\b(?:only|just)\s+(?:a\s+few|\d{1,3}|one|two|three|four|five)\s+"
-    r"(?:seats?|vacanc(?:y|ies)|positions?|posts?|slots?|openings?|visas?)\s+(?:left|remaining)\b"
-    r"|\b(?:seats?|vacancies|slots?|visas?)\s+(?:are\s+|is\s+)?(?:filling(?:\s+up)?\s+fast|(?:going|running)\s+out\s+fast)\b"
+    r"(?:seats?|vacanc(?:y|ies)|positions?|posts?|openings?|visas?)\s+(?:left|remaining)\b"
+    r"|\b(?:seats?|vacancies|visas?)\s+(?:are\s+|is\s+)?(?:filling(?:\s+up)?\s+fast|(?:going|running)\s+out\s+fast)\b"
     r"|\bjaldi\s+(?:karo|karein|karen|kijiye)\b|\b(?:sirf|bas)\s+\d{1,3}\s+(?:seats?|vacancy|vacancies|jagah|post)\s+(?:bach\w+|baki|baaki|left)\b"
     r"|जल्दी\s+(?:करें|करो|कीजिए|कीजिये)(?![\u0900-\u097f])"
     r"|(?:सिर्फ|केवल|बस)\s+\d{1,3}\s+(?:सीट\S*|पद|जगह\S*)\s+(?:बच|बाकी|शेष)"
-    r"|(?<!\w)(?:اخر\s+فرصة|الفرصة\s+الاخيرة)(?!\w)"
+    r"|(?<!\w)(?:اخر\s+فرصة|الفرصة\s+الاخيرة)\s+(?:للسفر|للتقديم|للحصول\s+على\s+(?:ال)?(?:وظيفة|تاشيرة|فيزا))(?!\w)"
 )
 # Lose it unless you act.
 _OR_LOSE_RE = _rule(
-    r"\b(?:today|tonight|now|immediately)\b[^.!?\n]{0,30}\b(?:or|otherwise|else)\b[^.!?\n]{0,50}\b(?:lose|lost|miss|cancel\w*|gone)\b"
+    r"\b(?:today|tonight|now|immediately)\b[^.!?\n]{0,30}\b(?:or|otherwise|else)\b(?=[^.!?\n]{0,60}\b(?:seats?|jobs?|offers?|visas?)\b)"
+    r"[^.!?\n]{0,50}\b(?:lose|lost|miss|cancel\w*|gone)\b"
     r"|\b(?:warna|varna|nahi\s+toh?|nahin\s+toh?)\b[^.!?\n]{0,40}\b(?:seat|job|visa|offer|mauka|chance)\b[^.!?\n]{0,30}\b(?:chal[ai]\s*j|gay[ai]|cancel|khatam|nikal|miss)"
     r"|(?:वरना|नहीं\s+तो|अन्यथा)[^.।!?\n]{0,50}(?:सीट|नौकरी|वीजा|मौका|ऑफर)[^.।!?\n]{0,30}(?:चली|रद्द|खत्म|निकल)"
     r"|(?<!\w)والا\s+(?:ستفقد|ستخسر|ستضيع|سيضيع|ستلغى|سيلغى)"
 )
 _OR_ELSE_RE = _rule(r"\b(?:nahi|nahin)\s+toh?\b|नहीं\s+तो")
+_NOT_LOST_RE = re.compile(f"{_DENIAL_RE.pattern}|\\bthodi\\b|{_plain('थोड़ी')}", re.IGNORECASE)
 _DEADLINE_RE = _rule(
     r"\b(?:today|tonight|now|immediately|urgently|at\s+once|within\s+\d{1,2}\s*(?:hours?|hrs?|minutes?|mins?))\b"
     r"|\b(?:aaj\s+(?:hi|raat|shaam|ka)|abhi|turant|fauran)\b|आज\s+(?:ही|रात|शाम)|तुरंत|फौरन|अभी"
@@ -856,17 +864,21 @@ _DEADLINE_RE = _rule(
 # Beside a deadline these show that no money is being asked of the worker now.
 _NO_DEMAND_RE = _rule(
     r"\b(?:we['’]?ll|we\s+will|hr|company\s+will|will\s+be\s+(?:paid|sent)|salary|receipts?|slips?|forms?|reimburs\w*|"
-    r"free|without)\b|भेजेंगे|देंगे|देगी|करेंगे|ऑफीस|रसीद|फार्म|फॉर्म|वेतन"
+    r"free|without|pay\s+a\s+visit)\b|भेजेंगे|देंगे|देगी|करेंगे|ऑफीस|रसीद|फार्म|फॉर्म|वेतन|سوف"
 )
 # The fee rule does not read Arabic: an order to pay or send the money itself, with the hour.
-_ARABIC_PAY_NOW_RE = _rule(rf"{_AR_START}(?:ادفع|ادفعوا|حول|حولوا|ارسل|ارسلوا|سدد|سددوا)\s+(?:ال)?(?:رسوم|مبلغ)(?!\w)")
+_ARABIC_PAY_NOW_RE = _rule(rf"{_AR_START}(?:ادفع|ادفعوا|حولوا|ارسل|ارسلوا|سدد|سددوا)\s+(?:ال)?(?:رسوم|مبلغ)(?!\w)")
 _ARABIC_NOW_RE = _rule(rf"{_AR_START}(?:اليوم|فورا|حالا|الان)(?!\w)")
 
 
 def _no_interview(sentence: str) -> bool:
-    if _DAY_RE.search(sentence) or _OTHER_MATTER_RE.search(sentence):
+    if _OTHER_MATTER_RE.search(sentence):
         return False
     if _NO_INTERVIEW_RE.search(sentence):
+        return True
+    if _DAY_RE.search(sentence):
+        return False
+    if _NO_INTERVIEW_THEN_RE.search(sentence):
         return True
     found = _WITHOUT_INTERVIEW_RE.search(sentence)
     if not found or not _JOB_WORD_RE.search(sentence):
@@ -887,7 +899,8 @@ def _chat_only(sentence: str) -> bool:
 
 def _pressure(sentence: str) -> bool:
     lose = _OR_LOSE_RE.search(sentence)
-    if lose and not _DENIAL_RE.search(_OR_ELSE_RE.sub(" ", lose.group(0))):
+    # "warna ... cancel nahi hoga" says the opposite, with the denial after the verb.
+    if lose and not _NOT_LOST_RE.search(_OR_ELSE_RE.sub(" ", sentence[lose.start():])):
         return True
     for found in _HURRY_RE.finditer(sentence):
         if not _DENIAL_RE.search(sentence[max(0, found.start() - 20):found.start()]):
@@ -896,8 +909,10 @@ def _pressure(sentence: str) -> bool:
         return False
     if _ARABIC_PAY_NOW_RE.search(sentence) and _ARABIC_NOW_RE.search(sentence):
         return not _DENIAL_RE.search(sentence)
-    # Who pays, and what is only advice or a denial, is the fee rule's judgement.
-    return bool(_DEADLINE_RE.search(sentence)) and _fee_segment_verdict(sentence) == "demand"
+    # Who pays, and what is only advice or a denial, is what the fee warning already judges.
+    return bool(_DEADLINE_RE.search(sentence)) and any(
+        warning["code"] == "upfront_fee_demand" for warning in _fee_warnings(sentence, "original_message")
+    )
 
 
 # A cheap first look, so a long message with none of these words costs almost nothing.

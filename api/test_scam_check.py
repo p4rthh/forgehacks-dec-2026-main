@@ -1403,6 +1403,9 @@ class MessageCheckRetryTests(unittest.TestCase):
 _MARKED = {
     "hiring_without_interview": [
         "Driver visa for Doha. No interview needed, direct joining.",
+        "No interview needed, join this week.",
+        "No interview required, direct visa after medical.",
+        "इलेक्ट्रिकल हेल्पर चाहिए, कोई इंटरव्यू नहीं।",
         "Direct selection. No interview! Send your CV.",
         "No need for any interview, your visa is ready.",
         "Interview is not required for this helper job.",
@@ -1431,6 +1434,7 @@ _MARKED = {
     "urgency_pressure": [
         "Hurry up! Visa processing closes soon.",
         "Only 3 seats left for Qatar drivers.",
+        "We are hiring cleaners. Hurry!",
         "Seats are filling fast, confirm your name.",
         "Last chance to go to Dubai this month.",
         "Confirm today or you will lose the job.",
@@ -1538,6 +1542,23 @@ _HONEST_FOUND_IN_REVIEW = [
     "Leave requests: WhatsApp only.", "Payslips on WhatsApp only.", "No calls after 9 pm, WhatsApp us.",
     "No calls on WhatsApp please, dial the office number.",
 ]
+_HONEST_FOUND_IN_REVIEW += [
+    "You don’t pay any fee today.", "Food allowance 300 riyals, please send your updated CV today.",
+    "कंपनी वीज़ा की फीस खुद भरती है, आप आज ही पासपोर्ट की कॉपी भेज दें।", "Please pay a visit to the medical centre today.",
+    "Address: Shop 4, Al Karama. Apply on WhatsApp only.", "Ph: 055 1234567. CV on WhatsApp only.",
+    "Contact: +91 98765 43210. Send CV on WhatsApp only.", "मोबाइल: 98765 43210। बायोडाटा सिर्फ व्हाट्सएप पर भेजें।",
+    "For the ID card, send your photo on WhatsApp only.", "Reply to this survey on WhatsApp only.",
+    "For the driving licence an interview is not required.", "An interview is not required for your family visa.",
+    "لا توجد مقابلة للحصول على بطاقة السكن.", "Your work permit was stamped without any interview.",
+    "बिना इंटरव्यू के वीज़ा स्टैंपिंग हो जाती है।", "Offers of jobs without interview are usually traps.",
+    "الوظائف بدون مقابلة غالباً نصب.", "لدينا اجتماع اليوم حول الرسوم الجديدة للسكن.", "سوف أرسل المبلغ لك اليوم.",
+    "Nahi toh bhi offer cancel nahi hoga.", "नहीं तो भी आपकी नौकरी रद्द नहीं होगी।",
+    "Warna job ki joining cancel thodi hogi, aaram se aao.",
+    "Finish your biometrics today otherwise the appointment gets cancelled.", "Reach Gate 3 now or you will miss the shuttle.",
+    "Last chance to join the group health scheme this year.", "اليوم آخر فرصة لتسليم استمارة التأمين الصحي.",
+    "Only 2 slots left for your medical appointment this week.", "Site rule: hurry causes accidents.",
+    "The amended Labour Act now requires a written contract.",
+]
 
 
 class OwnSignRuleTests(unittest.TestCase):
@@ -1582,6 +1603,11 @@ class OwnSignRuleTests(unittest.TestCase):
         )
         self.assertEqual([(w["origin"], w["code"]) for w in result["warnings"]],
                          [("SameDeal", "hiring_without_interview"), ("Kariaa", "urgency_pressure")])
+
+    def test_a_deposit_written_against_its_currency_is_still_found(self):
+        for message in ("INR2,000 deposit send karo.", "Give AED1,500 deposit to the agent."):
+            with self.subTest(message=message):
+                self.assertIn("upfront_fee_demand", [w["code"] for w in local_warnings(message, message)])
 
     def test_a_long_run_of_numbers_or_dots_is_not_slow(self):
         start = monotonic()

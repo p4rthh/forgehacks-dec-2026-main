@@ -148,23 +148,25 @@ Arabic. They never read the translation, so in any other language only Kariaa lo
 signs it is listed once, as SameDeal's. A wrong mark on an honest message was judged worse than a missed sign, so
 each rule is narrow:
 
-- **Urgency** needs a hurry phrase ("hurry up", "only 3 seats left"), "or you lose it", or a sentence in which the
-  fee rule sees money being asked of the worker and a time is set for it. "Urgent requirement", "reply today",
+- **Urgency** needs a hurry phrase ("hurry up", "only 3 seats left"), "or you will lose the job", or a sentence that
+  the fee warning reads as asking the worker for money, with a time set for it. "Urgent requirement", "reply today",
   "send your CV today" and "seats are limited" are not marked: honest notices say them.
-- **Chat only** needs "only", or "no calls", beside the app, in a sentence about getting in touch, with no phone
-  number to call, link, email address, website or office anywhere in the message. A message that simply gives one
-  WhatsApp number is not marked.
-- **No interview** needs it said outright, or "without an interview" said of a job with nothing denying it. A
-  sentence that names a day, or is about a renewal, a medical test or a second interview, is passed over.
+- **Chat only** needs "only", or "no calls", beside the app, in a sentence about contacting or applying, with no
+  labelled phone number, link, email address, website or office anywhere in the message. A message that simply gives
+  one WhatsApp number is not marked.
+- **No interview** needs it said outright, or "without an interview" said of a job or hiring with nothing denying it.
+  A sentence about a renewal, a licence, a medical test or a second interview is passed over. In Hindi, Hinglish and
+  Arabic, and for "without an interview", so is a sentence that names a day.
 
 All three stay quiet in a sentence that asks a question, or that warns against such offers in words the rules know.
 
-**A first version was much looser.** A fresh reading wrote honest messages aimed at its weak spots and got many of
-them marked; the rules were narrowed, and those messages are now tests. They are word patterns all the same:
-**expect that some honest wording is still marked**, and that a warning written in other words does not quiet them.
+**Two earlier versions were looser.** Twice a fresh reading wrote honest messages aimed at the rules' weak spots and
+got most of them marked. The rules were narrowed each time and those messages are now tests, so they show only that
+those are fixed. These are word patterns all the same: **expect that some honest wording is still marked**, and that
+a warning written in other words does not quiet them. Chat only is the weakest of the three.
 
-**Missed:** wording and spelling outside the patterns, a sign spread over two sentences, "limited seats", and most
-signs beside a "no", "not" or a day in the same sentence.
+**Missed:** wording and spelling outside the patterns, a sign spread over two sentences, "limited seats", "without
+interview" said only of a visa or of work, and many signs beside a "no" or "not" in the same sentence.
 
 Measured on the saved invented texts (before, none of the three was marked by any rule of ours):
 
