@@ -62,6 +62,8 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | 429 | `rate_limited`, `daily_limit_reached` |
 | 502 / 503 / 504 | `reader_failed` / `reader_not_connected` or `service_busy` / `timeout` |
 
+What is not one of the requests above gets one of these codes too, never a page from the Python library: a method the service does not serve, 404 `not_found`; an over-long request line or header, or too many headers, 414 or 431 `payload_too_large`; a request that cannot be read as HTTP, 400 `invalid_request_length`. The `Server` header says `samedeal` and no version.
+
 A comparison is only returned when both documents hold something to compare. `no_terms_in_promise`: neither reader found any term in the promise. `not_a_contract`: neither found a single term in the contract file apart from a job title, as with a CV, a photo of something else or a blank page. A term a reader saw but could not settle counts as found. Promise and message text can have 20,000 characters at most.
 
 Run the offline checks with `python -m unittest api.test_check_server api.test_live_readers api.test_scam_check api.test_job_market api.test_limits api.test_case_brief case_agent.test_case_agent engine.test_compare -v`.

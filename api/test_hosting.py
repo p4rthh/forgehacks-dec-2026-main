@@ -3,15 +3,17 @@
 from contextlib import redirect_stderr
 from http.client import HTTPConnection
 import io
+import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 from threading import Timer
 import unittest
 from unittest.mock import patch
 
-from api.check_server import _allowed_origins, _startup_line
+from api.check_server import DEFAULT_ORIGIN, _allowed_origins, _startup_line
 from api.limits import limits_from_env
 from api.reading_service import REPO, CheckReaders, ReaderUnavailable
 from api.test_check_server import image, request, running
@@ -119,6 +121,66 @@ class HealthAndOriginTests(unittest.TestCase):
             with self.subTest(value), self.assertRaises(ValueError):
                 _allowed_origins(value)
         self.assertEqual(_allowed_origins("https://samedeal.vercel.app"), {"https://samedeal.vercel.app"})
+
+
+class LibraryRefusalTests(unittest.TestCase):
+    """What the standard library would answer by itself, with an HTML page naming Python."""
+
+    def answer(self, data):
+        """Send these bytes as they are; return status, headers and body."""
+        def unused(*args, **kwargs):
+            self.fail("A refused request ran a reader")
+
+        output = io.StringIO()
+        with running(CheckReaders(unused, unused)) as server, redirect_stderr(output):
+            with socket.create_connection(server.server_address, timeout=10) as connection:
+                connection.sendall(data)
+                received = b""
+                while chunk := connection.recv(65536):
+                    received += chunk
+        head, _, body = received.partition(b"\r\n\r\n")
+        first, *rest = head.decode("iso-8859-1").split("\r\n")
+        headers = dict(line.split(": ", 1) for line in rest)
+        self.assertEqual(headers["Server"], "samedeal")
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(headers["Vary"], "Origin")
+        for leaked in (b"<", b"Python", b"BaseHTTP", b"INVENTED"):
+            self.assertNotIn(leaked, received)
+        self.assertNotIn("INVENTED", output.getvalue())
+        return int(first.split()[1]), headers, json.loads(body)
+
+    def test_a_method_we_do_not_serve_gets_our_code(self):
+        for method in ("PUT", "DELETE", "PATCH", "TRACE", "INVENTED"):
+            with self.subTest(method):
+                status, headers, body = self.answer(
+                    f"{method} /api/checks HTTP/1.1\r\nOrigin: {DEFAULT_ORIGIN}\r\n"
+                    "Content-Length: 8\r\n\r\nINVENTED".encode(),
+                )
+                self.assertEqual((status, body), (404, {"error": "not_found"}))
+                self.assertEqual(headers["Access-Control-Allow-Origin"], DEFAULT_ORIGIN)
+
+    def test_another_site_is_not_allowed_to_read_it(self):
+        status, headers, _ = self.answer(b"PUT /api/checks HTTP/1.1\r\nOrigin: https://INVENTED.example\r\n\r\n")
+        self.assertEqual(status, 404)
+        self.assertNotIn("Access-Control-Allow-Origin", headers)
+
+    def test_a_request_line_that_is_not_http_gets_our_code(self):
+        for line in (b"INVENTED\r\n", b"GET /INVENTED HTTP/INVENTED\r\n", b"GET / INVENTED HTTP/1.1\r\n",
+                     b"POST /INVENTED\r\n", b"GET / HTTP/2.0\r\n"):
+            with self.subTest(line=line):
+                status, _, body = self.answer(line)
+                self.assertEqual((status, body), (400, {"error": "invalid_request_length"}))
+
+    def test_an_over_long_line_or_too_many_headers_get_our_code(self):
+        start = b"GET /healthz HTTP/1.1\r\n"
+        for label, status, data in (
+            ("request line", 414, b"G" * 65537),
+            ("header", 431, start + b"X-Invented: " + b"a" * (65537 - 12)),
+            ("headers", 431, start + b"".join(b"X-%d: a\r\n" % number for number in range(101))),
+        ):
+            with self.subTest(label):
+                got, _, body = self.answer(data)
+                self.assertEqual((got, body), (status, {"error": "payload_too_large"}))
 
 
 class StopTests(unittest.TestCase):
