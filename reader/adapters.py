@@ -33,11 +33,38 @@ def _strict_flag(raw: Any) -> bool | None:
     return None
 
 
+_STATUSES = ("read", "not_stated", "cannot_verify")
+
+
+class _JsonObject(dict):
+    """A JSON object that remembers the names it was given twice with different answers."""
+
+    conflicting: frozenset[str] = frozenset()
+
+
+def _json_object(pairs: list[tuple[str, Any]]) -> _JsonObject:
+    found = _JsonObject()
+    conflicting = set()
+    for key, value in pairs:
+        if key in found and found[key] != value:
+            conflicting.add(key)
+        found[key] = value
+    found.conflicting = frozenset(conflicting)
+    return found
+
+
+def _unanswered(fact_name: str) -> RawFactExtraction:
+    """No usable answer, which is not the same as the model saying "not stated"."""
+    return RawFactExtraction(fact=fact_name, status="cannot_verify")
+
+
 def _raw_fact(fact_name: str, entry: dict[str, Any]) -> RawFactExtraction:
+    if getattr(entry, "conflicting", None):
+        return _unanswered(fact_name)
     from_header = _strict_flag(entry.get("from_header"))
     conditional_only = _strict_flag(entry.get("conditional_only"))
-    status = entry.get("status", "not_stated")
-    if from_header is None or conditional_only is None:
+    status = entry.get("status")
+    if status not in _STATUSES or from_header is None or conditional_only is None:
         status = "cannot_verify"
     return RawFactExtraction(
         fact=fact_name,
@@ -63,7 +90,7 @@ def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]
                 inner = inner[4:].strip()
             cleaned = inner
 
-    decoder = json.JSONDecoder()
+    decoder = json.JSONDecoder(object_pairs_hook=_json_object)
     data: Any = None
     pos = 0
     while True:
@@ -86,14 +113,22 @@ def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]
         raise ValueError("Model response contained no valid JSON facts object")
 
     raw_container = data.get("facts", data) if isinstance(data, dict) else {}
+    if "facts" in getattr(data, "conflicting", ()):
+        raw_container = {}
+    # A fact answered twice with different answers has no answer: neither one is picked.
+    twice: set[str] = set()
     if isinstance(raw_container, list):
-        raw_facts: dict[str, Any] = {
-            item["fact"]: item
-            for item in raw_container
-            if isinstance(item, dict) and isinstance(item.get("fact"), str)
-        }
+        raw_facts: dict[str, Any] = {}
+        for item in raw_container:
+            if not isinstance(item, dict) or not isinstance(item.get("fact"), str):
+                continue
+            name = item["fact"]
+            if name in raw_facts and raw_facts[name] != item:
+                twice.add(name)
+            raw_facts[name] = item
     elif isinstance(raw_container, dict):
         raw_facts = raw_container
+        twice.update(getattr(raw_container, "conflicting", ()))
     else:
         raw_facts = {}
     # A refusal, an empty reply or a cut-off reply names no fact. Reading that as "not stated"
@@ -104,16 +139,18 @@ def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]
 
     for fact_name in FACT_NAMES:
         entry = raw_facts.get(fact_name)
-        if not isinstance(entry, dict):
-            # A fact the reply left out was not looked at, which is not the same as not stated.
-            parsed[fact_name] = RawFactExtraction(fact=fact_name, status="cannot_verify")
+        # A fact the reply left out was not looked at, which is not the same as not stated.
+        if fact_name in twice or not isinstance(entry, dict):
+            parsed[fact_name] = _unanswered(fact_name)
             continue
         parsed[fact_name] = _raw_fact(fact_name, entry)
     for fact_name in ALL_FACT_NAMES:
         if fact_name in parsed:
             continue
         entry = raw_facts.get(fact_name)
-        if isinstance(entry, dict):
+        if fact_name in twice:
+            parsed[fact_name] = _unanswered(fact_name)
+        elif isinstance(entry, dict):
             parsed[fact_name] = _raw_fact(fact_name, entry)
     return parsed
 

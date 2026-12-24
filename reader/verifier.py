@@ -1158,6 +1158,11 @@ def _values_match(fact_name: str, val_a: FactValue, unit_a: str | None, val_b: F
     return val_a == val_b
 
 
+def _empty_claim(raw: RawFactExtraction) -> bool:
+    """The model said it read the fact, and gave no value or no line for it."""
+    return raw.status == "read" and (raw.value is None or not (raw.source_text or "").strip())
+
+
 def verify_dual_readings(
     reading_a_map: dict[str, RawFactExtraction],
     reading_b_map: dict[str, RawFactExtraction],
@@ -1171,13 +1176,16 @@ def verify_dual_readings(
     fact_list = ALL_FACT_NAMES if include_recruiter_facts else FACT_NAMES
 
     for fact_name in fact_list:
-        raw_a = reading_a_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="not_stated")
-        raw_b = reading_b_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="not_stated")
+        # A reading with no entry for a fact did not answer it: only the model can say "not stated".
+        raw_a = reading_a_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="cannot_verify")
+        raw_b = reading_b_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="cannot_verify")
 
         norm_a = _normalize_single_extraction(raw_a, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
         norm_b = _normalize_single_extraction(raw_b, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
 
-        if norm_a.status == "not_stated" and norm_b.status == "not_stated":
+        # Two empty claims drop to "not stated" above, yet neither model said that.
+        neither_said_so = _empty_claim(raw_a) and _empty_claim(raw_b)
+        if norm_a.status == "not_stated" and norm_b.status == "not_stated" and not neither_said_so:
             verified.append(
                 Fact(
                     fact=fact_name,
