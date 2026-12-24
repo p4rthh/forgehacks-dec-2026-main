@@ -8,5 +8,5 @@
     "rootDir": "src/lib",
     "outDir": ".service-test"
   },
-  "include": ["src/lib/service-replies.test.ts"]
+  "include": ["src/lib/service-replies.test.ts", "src/lib/brief/brief.test.ts"]
 }

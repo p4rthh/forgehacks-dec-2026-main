@@ -3,6 +3,7 @@ import { leadingTerm } from "../src/components/terms";
 import demo from "../src/lib/api/demo-data.json";
 import type { CheckResult } from "../src/lib/api/types";
 import { restoreComparison, stripResult } from "../src/lib/momen/strip";
+import { briefService, good, STAND_IN } from "./brief-mock";
 import { createMomenMock, SUPPORT, WORKER } from "./momen-mock";
 import sample from "./sample-cases.json";
 import { openRows, waitForResult } from "./steps";
@@ -160,6 +161,7 @@ test("a worker sees their own cases, shares one, stops, and deletes it", async (
 
 test("the support group sees shared cases only, and edits a case's progress", async ({ page }) => {
   await connect(page);
+  await briefService(page, good);
   await logIn(page, SUPPORT);
   const rows = page.getByRole("main").locator('a[href^="/cases/"]');
   await expect(rows).toHaveCount(4);
@@ -174,7 +176,7 @@ test("the support group sees shared cases only, and edits a case's progress", as
   await expect(page.getByText("Invented Gulf Manpower")).toBeVisible();
   await page.getByRole("button", { name: "In progress" }).click();
   await expect(page.getByRole("button", { name: "In progress" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("There is no draft brief for this case.")).toBeVisible();
+  await expect(page.getByText(STAND_IN.en)).toBeVisible();
   // Six terms have a sign, and each of the three signs is explained once.
   await expect(page.locator("[data-sign]")).toHaveCount(6);
   await openRows(page);
