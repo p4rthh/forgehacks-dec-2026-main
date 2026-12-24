@@ -256,7 +256,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
                 content.append(
                     {
                         "type": "image_url",
-                        "image_url": {"url": f"data:image/png;base64,{b64}"},
+                        "image_url": {"url": f"data:{page.mime_type};base64,{b64}"},
                     }
                 )
 
@@ -380,14 +380,15 @@ class GeminiVisionAdapter(ModelAdapter):
             if page.text is not None:
                 parts.append({"text": page.text})
             if page.png_bytes:
-                parts.append(
-                    {
-                        "inline_data": {
-                            "mime_type": "image/png",
-                            "data": base64.b64encode(page.png_bytes).decode("ascii"),
-                        }
+                part: dict[str, Any] = {
+                    "inline_data": {
+                        "mime_type": page.mime_type,
+                        "data": base64.b64encode(page.png_bytes).decode("ascii"),
                     }
-                )
+                }
+                if page.ultra_high:
+                    part["media_resolution"] = {"level": "MEDIA_RESOLUTION_ULTRA_HIGH"}
+                parts.append(part)
 
         generation_config: dict[str, Any] = {
             "temperature": 0,
@@ -476,7 +477,7 @@ class AnthropicVisionAdapter(ModelAdapter):
                         "type": "image",
                         "source": {
                             "type": "base64",
-                            "media_type": "image/png",
+                            "media_type": page.mime_type,
                             "data": base64.b64encode(page.png_bytes).decode("ascii"),
                         },
                     }

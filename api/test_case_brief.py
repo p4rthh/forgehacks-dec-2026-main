@@ -382,7 +382,11 @@ class FailureTests(unittest.TestCase):
             raw["case"]["recruiter"] = {"name": RECRUITER, "licence": ""}
             for payload in (raw, sample(), {"case": RECRUITER}):
                 post(server, payload)
-        self.assertEqual((printed.getvalue(), logged.getvalue()), ("", ""))
+        # A refused request leaves its route, status and code: nothing from the case or the provider.
+        self.assertEqual(
+            (printed.getvalue(), logged.getvalue()),
+            ("", "request failed: route=/api/case-brief status=400 code=invalid_case\n"),
+        )
 
 
 class EnvironmentTests(unittest.TestCase):

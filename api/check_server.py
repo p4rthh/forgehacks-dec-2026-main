@@ -9,10 +9,10 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
-import math
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -27,7 +27,7 @@ from api.case_brief import (
     CASE_BRIEF_PATH, MAX_BRIEF_BYTES, CaseBriefError, CaseBriefs, briefs_from_env, read_request,
 )
 from api.checks import check_readings
-from api.formats import CheckResult, DocumentReading, Documents
+from api.formats import FACT_NAMES, CheckResult, DocumentReading, Documents
 from api.job_market import (
     JOB_MARKET_PATH, MAX_REQUEST_BYTES, JobMarketInputError, job_market_from_env, parse_request,
 )
@@ -35,11 +35,29 @@ from api.limits import Limits, UploadBudget, limits_from_env, visitor_key
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
 from api.reading_service import CheckReaders, ReaderUnavailable, check_deadline, configured_readers
 from api.scam_check import MessageCheckResult, check_message
+from reader.env import get_backend_api_key
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_BODY_BYTES = 2 * MAX_FILE_BYTES + 64 * 1024
-MAX_PDF_PAGES = 4
+MAX_PDF_PAGES = 20
 MAX_PAGE_PIXELS = 20_000_000
+# The largest picture that is taken, about a 50 MP phone camera. Above MAX_PAGE_PIXELS it is made smaller.
+MAX_INPUT_PIXELS = 52_000_000
+# Far more than any offer message, and little enough to be read in the time a check has.
+MAX_TEXT_CHARS = 20_000
+# A job title alone is not a term: a CV or a business card has one too.
+CONTRACT_TERMS = frozenset(FACT_NAMES) - {"job_title"}
+# The verifier marks these "cannot_verify" when both readers are silent about them
+# (every contract has a line for pay and length), so that status alone is no sighting.
+# A reader's own "cannot verify" with no value and no quote looks the same and does not
+# count either; that only matters when no other term was found in the whole file.
+MARKED_WHEN_SILENT = frozenset({"basic_pay", "total_pay", "job_title", "contract_length_months"})
+CONVERT_SECONDS = 20
+# The first bytes of an ISO media file name its kind. These are still pictures in HEIF;
+# the image sequences (msf1, hevc, hevx) are moving pictures and are not taken.
+HEIF_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"mif1", b"heif"}
+# One picture is converted at a time, so large ones cannot add up in memory.
+CONVERT_LOCK = Lock()
 MIN_PHOTO_LONG_SIDE = 900
 UPLOAD_IDLE_SECONDS = 20
 # The idle limit alone lets a trickling upload hold its connection for ever. After the grace
@@ -57,6 +75,7 @@ PATH = "/api/checks"
 MESSAGE_CHECK_PATH = "/api/message-check"
 HEALTH_PATH = "/healthz"
 DEFAULT_ORIGIN = "http://localhost:3000"
+ROUTES = (PATH, MESSAGE_CHECK_PATH, JOB_MARKET_PATH, CASE_BRIEF_PATH)
 FIELDS = {"promise_text", "promise_file", "contract_file"}
 MESSAGE_CHECK_FIELDS = {"message_text", "message_file", "consent"}
 
@@ -112,7 +131,7 @@ def _parse_form(content_type: str, body: bytes, *, fields: set[str] = FIELDS) ->
 def _validate_pdf(contents: bytes) -> None:
     import pymupdf
 
-    from reader.preprocess import DEFAULT_PDF_DPI
+    from reader.preprocess import page_shrink
 
     # The library "repairs" a damaged file and draws whatever was lost as blank pages, which
     # reads as a contract that leaves things out. So a file that needs repair is refused. A file
@@ -124,15 +143,18 @@ def _validate_pdf(contents: bytes) -> None:
         pymupdf.TOOLS.reset_mupdf_warnings()
         # Without the padding some senders add, which alone would make the library repair.
         with pymupdf.open(stream=tail + b"\n", filetype="pdf") as document:
-            if document.needs_pass or document.page_count == 0:
+            if document.needs_pass:
+                raise CheckError("password_protected_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
+            if document.page_count == 0:
                 raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
             if document.page_count > MAX_PDF_PAGES:
                 raise CheckError("too_many_pages", HTTPStatus.UNPROCESSABLE_ENTITY)
             for page in document:
-                scale = DEFAULT_PDF_DPI / 72
-                pixels = math.ceil(page.rect.width * scale) * math.ceil(page.rect.height * scale)
-                if not 0 < pixels <= MAX_PAGE_PIXELS:
-                    raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                # A large page is drawn smaller; only a shape that cannot be is refused.
+                try:
+                    page_shrink(page.rect.width, page.rect.height, document.page_count)
+                except (ValueError, OverflowError):
+                    raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE) from None
                 page.read_contents()  # some damage only shows once the page itself is read
             # A garbled page is not "repaired": the library only warns that it stopped reading it.
             if document.is_repaired or "treating as end of file" in pymupdf.TOOLS.mupdf_warnings():
@@ -159,11 +181,98 @@ def _validate_image(contents: bytes, expected: str) -> tuple[int, int]:
         raise CheckError("invalid_image", HTTPStatus.UNPROCESSABLE_ENTITY) from None
 
 
+def _needs_converting(contents: bytes) -> bool:
+    """True for a picture that is not passed on as it is."""
+    from PIL import Image
+
+    if contents[:4] == b"RIFF" and contents[8:12] == b"WEBP":
+        return True
+    if contents[:6] in (b"GIF87a", b"GIF89a"):
+        return True
+    if contents[4:8] == b"ftyp" and contents[8:12] in HEIF_BRANDS:
+        return True
+    if not contents.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")):
+        return False
+    try:
+        with Image.open(io.BytesIO(contents), formats=["PNG", "JPEG"]) as image:
+            # Many phones add a second small picture to a JPEG (HDR, depth). Only the photo is kept.
+            return image.format == "MPO" or image.width * image.height > MAX_PAGE_PIXELS
+    except Image.DecompressionBombError:
+        raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE) from None
+    except (OSError, ValueError, SyntaxError):
+        return False  # _validate_image names what is wrong
+
+
+def _convert(contents: bytes) -> bytes:
+    """Turn a picture into a JPEG the readers take, in a process that can be stopped."""
+    try:
+        with CONVERT_LOCK:
+            done = subprocess.run(
+                [sys.executable, "-m", "api.convert"], input=contents,
+                capture_output=True, timeout=CONVERT_SECONDS, cwd=REPO_ROOT,
+            )
+    except subprocess.TimeoutExpired:
+        raise CheckError("invalid_image", HTTPStatus.UNPROCESSABLE_ENTITY) from None
+    if done.returncode == 0:
+        return done.stdout
+    refusals = {
+        "image_size_limit": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+        "unsupported_file_type": HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+    }
+    try:
+        code = json.loads(done.stdout)["error"]
+    except (ValueError, KeyError, TypeError):
+        code = "invalid_image"  # the decoder crashed on it
+    raise CheckError(code, refusals.get(code, HTTPStatus.UNPROCESSABLE_ENTITY))
+
+
+# Word, Excel and PowerPoint (old and new), OpenDocument, Pages and rich text: none has pages to draw.
+OFFICE_STARTS = (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"{\\rtf")
+# Names a zip file lists in plain bytes; nothing is unpacked to find them.
+OFFICE_ZIP_NAMES = (
+    b"word/document.xml", b"xl/workbook.xml", b"ppt/presentation.xml",
+    b"application/vnd.oasis.opendocument", b"Index/Document.iwa",
+)
+# How far from either end of a PDF stray bytes are looked past, as other programs do.
+PDF_STRAY_BYTES = 1024
+# Words of a PDF's own structure, as whole words however the file lays out its whitespace.
+PDF_PARTS = re.compile(rb"(?<![A-Za-z])(?:obj|trailer|(?:start)?xref)(?![A-Za-z])")
+
+
+def _is_office_file(contents: bytes) -> bool:
+    if contents.startswith(OFFICE_STARTS):
+        return True
+    return contents.startswith(b"PK\x03\x04") and any(name in contents for name in OFFICE_ZIP_NAMES)
+
+
+def _pdf_without_stray_bytes(contents: bytes) -> bytes | None:
+    """The PDF in this file, without a few bytes a mail program or scanner put around it.
+
+    None when the file is no PDF. A file cut short is left as it is, and refused later.
+    """
+    start = contents.find(b"%PDF-", 0, PDF_STRAY_BYTES + len(b"%PDF-"))
+    if start < 0 or contents.startswith((b"\x89PNG", b"\xff\xd8", b"GIF8", b"RIFF", b"PK")) or contents[4:8] == b"ftyp":
+        return None
+    contents = contents[start:]
+    end = contents.rfind(b"%%EOF")
+    if end >= 0:
+        after = contents[end + 5:]
+        # An update to the file that broke off has PDF parts in it: that is not a stray byte.
+        if len(after) <= PDF_STRAY_BYTES and not PDF_PARTS.search(after):
+            contents = contents[:end + 5]
+    return contents
+
+
 def _upload(contents: bytes, *, allow_pdf: bool, document: str) -> Upload:
     if not contents:
         raise CheckError("empty_file", HTTPStatus.BAD_REQUEST)
-    if contents.startswith(b"%PDF-") and allow_pdf:
-        return Upload(contents, ".pdf", _check_pdf(contents, document))
+    # First, so that a PDF stored inside a Word file is not taken out of it.
+    if _is_office_file(contents):
+        raise CheckError("office_file", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+    if allow_pdf and (pdf := _pdf_without_stray_bytes(contents)) is not None:
+        return Upload(pdf, ".pdf", _check_pdf(pdf, document))
+    if _needs_converting(contents):
+        contents = _convert(contents)
     if contents.startswith(b"\x89PNG\r\n\x1a\n"):
         kind, suffix = "PNG", ".png"
     elif contents.startswith(b"\xff\xd8\xff"):
@@ -254,13 +363,13 @@ def _pdf_page_issues(contents: bytes, *, document: str) -> list[dict[str, object
     import pymupdf
     from PIL import Image
 
-    from reader.preprocess import DEFAULT_PDF_DPI, check_page_quality
+    from reader.preprocess import check_page_quality, draw_page
 
     raw_issues = []
     with pymupdf.open(stream=contents, filetype="pdf") as doc:
         total_pages = doc.page_count
         for idx, page in enumerate(doc, start=1):
-            pix = page.get_pixmap(dpi=DEFAULT_PDF_DPI, alpha=False)
+            pix = draw_page(page, total_pages)
             pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
             pdf_text = (page.get_text("text").strip() or None) if total_pages == 1 else None
             raw_issues.extend(check_page_quality(
@@ -307,6 +416,17 @@ def _raise_if_retake(issues: list[dict[str, object]]) -> None:
         })
 
 
+def _states_any(reading: DocumentReading, names: frozenset[str] | None = None) -> bool:
+    """True when a reader found one of these terms, even one it could not settle."""
+    return any(
+        fact["status"] != "not_stated" and (names is None or fact["fact"] in names) and (
+            fact["fact"] not in MARKED_WHEN_SILENT
+            or any(fact[key] is not None for key in ("source_text", "reading_a", "reading_b"))
+        )
+        for fact in reading["facts"]
+    )
+
+
 def _read_file(upload: Upload, reader: Callable[[Path], DocumentReading]) -> DocumentReading:
     with TemporaryDirectory(prefix="samedeal-") as directory:
         path = Path(directory) / ("upload" + upload.extension)
@@ -346,7 +466,7 @@ def _run_check(
     promise: Upload | None = None
     promise_text: str | None = None
     if "promise_file" in parts:
-        promise = _upload(parts["promise_file"], allow_pdf=False, document="promise")
+        promise = _upload(parts["promise_file"], allow_pdf=True, document="promise")
     else:
         try:
             promise_text = parts["promise_text"].decode("utf-8").replace("\r\n", "\n").replace("\r", "\n").strip()
@@ -354,6 +474,8 @@ def _run_check(
             raise CheckError("invalid_promise_text", HTTPStatus.BAD_REQUEST) from None
         if not promise_text:
             raise CheckError("empty_promise_text", HTTPStatus.BAD_REQUEST)
+        if len(promise_text) > MAX_TEXT_CHARS:
+            raise CheckError("text_too_long", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
 
     retake_issues: list[dict[str, object]] = []
     if promise is not None:
@@ -377,10 +499,15 @@ def _run_check(
             assert promise_text is not None
             promise_reading = read("promise", promise_text.encode(), lambda: readers.promise(text=promise_text))
     _raise_if_retake(_reading_retake_issues("promise", promise_reading))
+    # A table of "missing" rows would look like a finding. With nothing to compare, say so instead.
+    if not _states_any(promise_reading):
+        raise CheckError("no_terms_in_promise", HTTPStatus.UNPROCESSABLE_ENTITY)
 
     with captured() as contract_readings:
         contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract))
     _raise_if_retake(_reading_retake_issues("contract", contract_reading))
+    if not _states_any(contract_reading, CONTRACT_TERMS):
+        raise CheckError("not_a_contract", HTTPStatus.UNPROCESSABLE_ENTITY)
 
     trace, next_steps = [], []
     if readers.agent is not None:
@@ -427,6 +554,8 @@ def _run_message_check(
             raise CheckError("invalid_message_text", HTTPStatus.BAD_REQUEST) from None
         if not text:
             raise CheckError("empty_message_text", HTTPStatus.BAD_REQUEST)
+        if len(text) > MAX_TEXT_CHARS:
+            raise CheckError("text_too_long", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         if before_live is not None and consent == "true" and not fixture_mode:
             before_live()
         return check_message(text, consent=consent == "true", fixture_mode=fixture_mode)
@@ -438,6 +567,8 @@ def _run_message_check(
 
 
 class CheckServer(ThreadingHTTPServer):
+    stopping = False  # set by ask_to_stop
+
     def handle_error(self, request: object, client_address: object) -> None:
         # The default prints the whole traceback, and an error's text can quote a document or a
         # model reply. A caller that hangs up during an error reply is enough to get here.
@@ -467,6 +598,16 @@ class CheckServer(ThreadingHTTPServer):
         self.brief_slots = BoundedSemaphore(limits.concurrent_checks)
         self.pool = ThreadPoolExecutor(max_workers=limits.concurrent_checks, thread_name_prefix="samedeal")
         super().__init__(address, CheckHandler)
+
+    def ask_to_stop(self, *signal_details: object) -> None:
+        # Only noted here: a signal can arrive at any point in the code.
+        self.stopping = True
+
+    def service_actions(self) -> None:
+        # serve_forever calls this twice a second, between requests, where leaving is safe.
+        super().service_actions()
+        if self.stopping:
+            raise SystemExit(0)
 
     def count_live_check(self) -> None:
         if self.limits.daily is not None and not self.limits.daily.take():
@@ -557,8 +698,22 @@ class CheckHandler(BaseHTTPRequestHandler):
                 self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
                 self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
-        if body:
+        if body and self.command != "HEAD":
             self.wfile.write(body)
+
+    def _fail(self, status: HTTPStatus, payload: dict, error: Exception | None = None) -> None:
+        # One line per refused or failed request, so a hosted service leaves a trace. Route, status,
+        # code and exception class only: never text from a request, a reply or an exception.
+        line = f"request failed: route={self.path if self.path in ROUTES else 'other'}"
+        line += f" status={int(status)} code={payload['error']}"
+        if error is not None:
+            line += f" exception={type(error).__name__}"
+        sys.stderr.write(line + "\n")  # one write, so two requests cannot share a line
+        sys.stderr.flush()
+        try:
+            self._reply(status, payload)
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # the caller has gone: the line above already says what happened
 
     def _drain_small_rejected_post(self) -> None:
         # Closing with unread bytes can reset a Windows connection before the
@@ -595,9 +750,9 @@ class CheckHandler(BaseHTTPRequestHandler):
             origins and (len(origins) != 1 or origins[0] not in self.server.allowed_origins)
         ):
             self._drain_small_rejected_post()
-            self._reply(HTTPStatus.FORBIDDEN, {"error": "origin_refused"})
-        elif self.path not in (PATH, MESSAGE_CHECK_PATH, JOB_MARKET_PATH, CASE_BRIEF_PATH):
-            self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+            self._fail(HTTPStatus.FORBIDDEN, {"error": "origin_refused"})
+        elif self.path not in ROUTES:
+            self._fail(HTTPStatus.NOT_FOUND, {"error": "not_found"})
         else:
             return True
         return False
@@ -609,7 +764,7 @@ class CheckHandler(BaseHTTPRequestHandler):
             if method != "POST" or any(
                 header.strip().lower() != "content-type" for header in requested.split(",") if header.strip()
             ):
-                self._reply(HTTPStatus.FORBIDDEN, {"error": "cors_preflight_refused"})
+                self._fail(HTTPStatus.FORBIDDEN, {"error": "cors_preflight_refused"})
                 return
             self._reply(HTTPStatus.NO_CONTENT, preflight=True)
 
@@ -619,6 +774,10 @@ class CheckHandler(BaseHTTPRequestHandler):
             self._reply(HTTPStatus.OK, {"status": "ok"})
         else:
             self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+
+    def do_HEAD(self) -> None:
+        # Uptime monitors often ask with HEAD: GET's answer, and _reply leaves the body out.
+        self.do_GET()
 
     def _visitor_key(self) -> str:
         header = self.server.limits.client_ip_header
@@ -706,24 +865,24 @@ class CheckHandler(BaseHTTPRequestHandler):
             result = self.server.run_message_check(form) if self.path == MESSAGE_CHECK_PATH else self.server.run_check(form)
             self._reply(HTTPStatus.OK, result)
         except CheckError as exc:
-            self._reply(exc.status, {"error": exc.code, **exc.details})
+            self._fail(exc.status, {"error": exc.code, **exc.details})
         except (JobMarketInputError, CaseBriefError) as exc:
-            self._reply(exc.status, {"error": exc.code})
+            self._fail(exc.status, {"error": exc.code})
         except (BrokenPipeError, ConnectionResetError):
             return
-        except ReaderUnavailable:
-            self._reply(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"})
+        except ReaderUnavailable as exc:
+            self._fail(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"}, exc)
         except (TimeoutError, URLError) as exc:
             timeout = isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError)
             status = HTTPStatus.GATEWAY_TIMEOUT if timeout else HTTPStatus.BAD_GATEWAY
-            self._reply(status, {"error": "timeout" if timeout else "reader_failed"})
+            self._fail(status, {"error": "timeout" if timeout else "reader_failed"}, exc)
         except RuntimeError as exc:
             if str(exc).startswith("Missing backend API key for "):
-                self._reply(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"})
+                self._fail(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"}, exc)
             else:
-                self._reply(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"})
-        except Exception:
-            self._reply(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"})
+                self._fail(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"}, exc)
+        except Exception as exc:
+            self._fail(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"}, exc)
         finally:
             self.server.upload_budget.give(key, held)
 
@@ -735,6 +894,7 @@ def _allowed_origins(value: str) -> frozenset[str]:
         if (
             parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None
             or parsed.path or parsed.query or parsed.fragment or any(char.isspace() for char in origin)
+            or "*" in origin  # no browser sends one, so a wildcard would never match
         ):
             raise ValueError("SAMEDEAL_ALLOWED_ORIGINS must contain exact HTTP or HTTPS origins")
         parsed.port
@@ -748,7 +908,44 @@ def _address(environ: Mapping[str, str]) -> tuple[str, int]:
     return host, int(port)
 
 
+def _key_set(name: str) -> str:
+    try:
+        get_backend_api_key(name)
+    except RuntimeError:
+        return "no"
+    return "yes"
+
+
+def _startup_line(
+    address: tuple[str, int], origins: frozenset[str], environ: Mapping[str, str], limits: Limits,
+) -> str:
+    """What this service was started with. Keys are only said to be set or not."""
+    def mode(*switches: str) -> str:
+        return "fixture" if any(environ.get(switch) == "1" for switch in switches) else "live"
+
+    fields = {
+        "checks": mode("SAMEDEAL_FAKE_READERS"),
+        "message_check": mode("SAMEDEAL_FAKE_SCAM_CHECK"),
+        "job_market": mode("SAMEDEAL_FAKE_JOB_MARKET", "SAMEDEAL_FAKE_READERS"),
+        "agent": "on" if agent_config.enabled() else "off",
+        "origins": ",".join(sorted(origins)) or "none",
+        "client_ip_header": limits.client_ip_header or "not set",
+        "visitor_limit": limits.visitors.limit if limits.visitors else "none",
+        "max_checks": limits.concurrent_checks,
+        "upload_mb": limits.upload_bytes // (1024 * 1024),
+        "daily_live_limit": limits.daily.limit if limits.daily else "none",
+        "daily_brief_limit": limits.briefs.limit if limits.briefs else "none",
+        "gemini_key": _key_set("GEMINI_API_KEY"),
+        "adaption_key": _key_set("ADAPTION_API_KEY"),
+    }
+    host, port = address
+    return f"check service on {host}:{port}: " + " ".join(f"{name}={value}" for name, value in fields.items())
+
+
 def main() -> None:
+    from reader.preprocess import model_image_setting
+
+    model_image_setting()  # a mistyped setting stops the start, not every check
     origins = _allowed_origins(os.environ.get("SAMEDEAL_ALLOWED_ORIGINS", DEFAULT_ORIGIN))
     fake = os.environ.get("SAMEDEAL_FAKE_READERS") == "1"
     enable_cache = os.environ.get("SAMEDEAL_CACHE_READINGS") == "1" and not fake
@@ -756,10 +953,14 @@ def main() -> None:
     cache = None
     if readers.model_key is not None:
         cache = ReadingsCache(CACHE_DIRECTORY / "readings.sqlite3", readers.model_key, demo_inputs())
+    limits = limits_from_env(os.environ)
     with CheckServer(
-        _address(os.environ), readers, origins, cache=cache, limits=limits_from_env(os.environ),
+        _address(os.environ), readers, origins, cache=cache, limits=limits,
         briefs=briefs_from_env(os.environ),
     ) as server:
+        # A host stops a container with SIGTERM, which process 1 ignores unless it handles it.
+        signal.signal(signal.SIGTERM, server.ask_to_stop)
+        print(_startup_line(server.server_address[:2], origins, os.environ, limits), flush=True)
         server.serve_forever()
 
 

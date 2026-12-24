@@ -315,6 +315,7 @@ def _live_model_key(
             LIVE_INCLUDE_RECRUITER_FACTS if include_recruiter_facts is None else include_recruiter_facts
         ),
         "model_timeout_seconds": model_timeout_seconds() if timeout_seconds is None else timeout_seconds,
+        "model_image": os.environ.get("SAMEDEAL_MODEL_IMAGE", "").strip().lower() or "png",
     }
     versions.update(json.dumps(config, sort_keys=True).encode("utf-8"))
     versions.update(b"\0")

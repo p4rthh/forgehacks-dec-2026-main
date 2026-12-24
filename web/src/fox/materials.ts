@@ -14,6 +14,8 @@ export type FaceUniforms = {
   uPupil: IUniform<number>;
   /** 0 a level mouth, 1 a knowing half-smile. */
   uSmirk: IUniform<number>;
+  /** 1 pulls the corner of the mouth up into the cheek, on the side of the far eye, where the lens is not. The shape itself, not only the line. */
+  uGrin: IUniform<number>;
   uScan: IUniform<number>;
   uTime: IUniform<number>;
   /** How far the light has climbed through the lines: 0 the tip of the tail, 1 the ears. */
@@ -43,6 +45,7 @@ export const faceUniforms = (): FaceUniforms => ({
   uGaze: { value: new Vector2() },
   uPupil: { value: 0.03 },
   uSmirk: { value: 0.6 },
+  uGrin: { value: 0 },
   uScan: { value: 0 },
   uTime: { value: 0 },
   uCharge: { value: 0 },
@@ -95,7 +98,7 @@ uniform vec3 uPale, uDark, uInner, uGlass, uBounce, uIris, uMetal, uLining, uBan
 uniform vec2 uLids, uBrows, uGaze;
 uniform vec3 uSpillAt, uScanSpill, uScanEye;
 uniform float uSpill, uBare;
-uniform float uPupil, uSmirk, uScan, uTime;
+uniform float uPupil, uSmirk, uGrin, uScan, uTime;
 ${LINE_POWER}
 
 float gGroove = 0.0;
@@ -219,14 +222,15 @@ const PARTS: Record<Part, string> = {
     groove(z + 0.34, 0.0075, 1.0);
 
     /* The line between the lips, seen from the side. On one side it runs up into the cheek. */
-    float run = 1.05 - z + 1.15 * max(ax - 0.2, 0.0), stop_ = vPart.x > 0.0 ? 0.56 : 0.34;
+    float run = 1.05 - z + 1.15 * max(ax - 0.2, 0.0), stop_ = vPart.x > 0.0 ? 0.56 : 0.34 + 0.24 * uGrin;
     float along = clamp(run / 0.56, 0.0, 1.0);
-    float rise = vPart.x > 0.0 ? (0.03 + 0.20 * uSmirk) : 0.03;
+    float rise = 0.03 + 0.20 * (vPart.x > 0.0 ? uSmirk : uGrin);
     float lipY = -0.315 - 0.05 * (max(z, 0.5) - 0.5) + rise * along * along;
     float slope = 2.0 * rise * along / 0.56;
     float lip = length(vec2((y - lipY) / sqrt(1.0 + slope * slope), max(run - stop_, 0.0)));
     /* The corner presses into the cheek. */
-    if (vPart.x > 0.0) lip = min(lip, segment(vec2(run, y), vec2(stop_ - 0.03, -0.315 + rise + 0.035), vec2(stop_ + 0.03, -0.315 + rise - 0.035)));
+    float ends = min(stop_ / 0.56, 1.0), corner = -0.315 + rise * ends * ends;
+    if (vPart.x > 0.0 || uGrin > 0.3) lip = min(lip, segment(vec2(run, y), vec2(stop_ - 0.03, corner + 0.035), vec2(stop_ + 0.03, corner - 0.035)));
     carve(step(0.1, z) * aa(lip, 0.0155));
     /* Under the nose. */
     carve(aa(max(ax - 0.007, y + 0.24), 0.0) * step(1.4, z));
@@ -419,6 +423,32 @@ function bendVertices(shader: { vertexShader: string }, hem = false) {
     );
 }
 
+/** Pulls one corner of the mouth up and out, and pushes the cheek above it into a bulge. The upper lip and the jaw move as one. */
+function grinVertices(shader: { vertexShader: string }) {
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      /* glsl */ `#include <common>
+      uniform float uGrin;
+      vec3 grinned(vec3 p) {
+        float side = smoothstep(0.02, 0.17, -p.x), along = (1.0 - smoothstep(0.86, 1.42, p.z)) * smoothstep(0.3, 0.66, p.z);
+        float lip = (p.y + 0.335) / 0.15, cheek = length(vec3(p.x + 0.36, p.y + 0.12, p.z - 0.72) / vec3(0.2, 0.13, 0.26));
+        float pull = side * along * exp(-lip * lip), bulge = exp(-cheek * cheek * 1.6) * step(p.x, 0.0);
+        return p + uGrin * (pull * vec3(-0.05, 0.125, -0.03) + bulge * vec3(-0.05, 0.03, 0.045));
+      }`,
+    )
+    .replace(
+      "#include <beginnormal_vertex>",
+      /* glsl */ `#include <beginnormal_vertex>
+      if (uGrin > 0.001) {
+        vec3 t = normalize(abs(objectNormal.y) < 0.9 ? cross(objectNormal, vec3(0.0, 1.0, 0.0)) : cross(objectNormal, vec3(1.0, 0.0, 0.0))), b = cross(objectNormal, t);
+        vec3 at = grinned(position);
+        objectNormal = normalize(cross(grinned(position + t * 0.01) - at, grinned(position + b * 0.01) - at));
+      }`,
+    )
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n      transformed = grinned(transformed);");
+}
+
 /** What the bending parts cast their shadow with. */
 export function bentDepth(face: FaceUniforms) {
   const material = new MeshDepthMaterial();
@@ -456,6 +486,7 @@ function shellMaterial(part: Part, face: FaceUniforms, tints: Tints) {
         "#include <begin_vertex>",
         `#include <begin_vertex>\nvPart = position;\nvAo = ao;${tail ? "\nvFlow = plate.x;\nvLit = plate.y;\nvTone = plate.z;" : ""}`,
       );
+    if (part === "head" || part === "jaw") grinVertices(shader);
     if (part === "body" || part === "hips" || part === "coat") bendVertices(shader, part === "coat");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${extra}${COMMON}`)
