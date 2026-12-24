@@ -3,11 +3,13 @@ import { clamp } from "../spring";
 import { aimAt, type Box, type Light, type Story, type StoryHost } from "../stage";
 import { CATCH, CLEAR, COIL, HIT, LIT, ON, RELEASE, SLIDE, THROW } from "./beats";
 import { Blade, PURPLE } from "./blade";
+import { Detective } from "./detective";
 import { mix, smooth, turning } from "./ease";
 import { acting, moodAt, sees } from "./acting";
 import { Film } from "./film";
 import { Flight } from "./flight";
 import { Handset } from "./handset";
+import { Lean } from "./lean";
 import { Stunt } from "./pose";
 import { TAKES_OUT } from "./script";
 import { inkOf, Title } from "./title";
@@ -80,8 +82,11 @@ function findShadow(scene: Scene) {
  */
 export function foxStory(page: StoryPage) {
   return ({ fox, rig, scene, camera, renderer, beam, contact, look }: StoryHost): Story => {
-    const flight = new Flight(), stunt = new Stunt(rig, flight), blade = new Blade(rig), title = new Title(), film = new Film(page.stage, page.next), handset = new Handset(rig, rig.chest), tour = new Tour(page.rest);
-    scene.add(title.shield, blade.loose);
+    const flight = new Flight(), stunt = new Stunt(rig, flight), blade = new Blade(rig), title = new Title(), film = new Film(page.stage, page.next), handset = new Handset(rig, rig.chest);
+    const leaning = new Lean(rig), detective = new Detective(rig, stunt, camera, scene), tour = new Tour(page.rest, leaning, detective);
+    stunt.lean = leaning;
+    scene.add(title.shield, blade.loose, leaning.counter);
+    leaning.counter.visible = false;
 
     // One unit is one pixel on the page's own plane.
     const flat = new PerspectiveCamera(FOV, 1, 50, 9000);
@@ -143,7 +148,7 @@ export function foxStory(page: StoryPage) {
       at.stay = Math.max(1, next.height - nextScreen.height);
       Object.assign(to, { left: nextSpot.left, width: nextSpot.width, bottom: nextSpot.bottom - nextScreen.top + at.next, height: nextSpot.height });
       film.measure();
-      tour.measure(h);
+      tour.measure(w, h);
       page.within.style.setProperty("--home-cut", `${Math.ceil(at.track + track.height)}px`);
       const headline = page.headline()?.getBoundingClientRect();
       if (headline) {
@@ -396,9 +401,25 @@ export function foxStory(page: StoryPage) {
       lights.forEach((l, i) => (l.intensity = powers[i] * (i ? mix(1, 2.5, dark) : mix(1, 0.78, dark))));
     }
 
+    /**
+     * While the fox leans on a paper, the canvas lies on the page like the paper does, instead of on the window. The
+     * browser scrolls the page without asking us, and only so elbow and paper never part by a frame.
+     */
+    let pinned = false;
+    function pin(on: boolean) {
+      const { style } = renderer.domElement;
+      if (on) style.transform = `translateY(${scroll}px)`;
+      if (on === pinned) return;
+      pinned = on;
+      Object.assign(style, on ? { position: "absolute", bottom: "auto", height: "100dvh" } : { position: "", bottom: "", height: "", transform: "" });
+    }
+
     // Everything the stunt adds is written last, on top of the fox's own life.
     fox.after = (dt) => {
+      detective.show(tour.atLast);
       if (t <= 0 && r <= 0 && !stunt.busy) return;
+      if (tour.on) tour.touch(camera, scroll);
+      else leaning.counter.visible = false;
       stunt.apply(frozen ? 0 : dt, live || t <= 0 ? t : CLEAR, r, posture(), fox.tail);
       handset.group.visible = film.t > TAKES_OUT.from + 0.2 && tour.holds > 0.02;
       if (handset.group.visible) {
@@ -410,7 +431,7 @@ export function foxStory(page: StoryPage) {
       blade.set(burns && caught, burns, t, flight, flight.grips[1], flies);
       hot = burns * caught;
       const near = 1 - smooth(0.12, 0.2, r) * (1 - smooth(0.8, 0.94, r));
-      const down = near * (1 - tour.air);
+      const down = tour.behind ? 0 : near * (1 - tour.air);
       contact.visible = down > 0.01;
       shade.value = look.shadow.contact * down;
       if (cast) cast.opacity = look.shadow.cast * down;
@@ -441,12 +462,13 @@ export function foxStory(page: StoryPage) {
           page.hero.toggleAttribute("data-broken", broken);
         }
         film.draw(dt, screenTop(scroll), height, lean);
-        light = tour.on ? tour.light : film.light.power > 0 ? film.light : null;
+        light = !tour.on && film.light.power > 0 ? film.light : null;
         looking = null;
         fox.only = r > 0.9 ? ["dish", "fan", "curl"] : null;
         if (idle) {
+          pin(false);
           // Its own small habits come back.
-          if (acted) acted = fox.busy = fox.quiet = false;
+          if (acted) acted = fox.busy = false;
           return;
         }
         acted = true;
@@ -454,11 +476,10 @@ export function foxStory(page: StoryPage) {
         const busy = r < 0.97 || (tour.on ? tour.busy : !film.resting);
         if (busy || !fox.busy) fox.stopAct();
         fox.busy = busy;
-        fox.quiet = tour.on && tour.reads;
         fox.mood = film.t > 0 ? moodAt(film.t) : "calm";
         if (tour.on) {
-          fox.mood = tour.mood;
-          looking = tour.look(scroll, box);
+          fox.mood = "calm";
+          looking = tour.look(box);
         } else if (r > 0.1) {
           // The big phone, or its own. Never the pointer.
           const row = sees(film.t);
@@ -512,13 +533,15 @@ export function foxStory(page: StoryPage) {
         } else spill.set(...((red ? RED : BLUE).spill as [number, number, number]));
       },
       draw(foxes) {
+        pin(tour.on && tour.planted);
         // Nothing of it is in the window: one empty picture, and no more work.
-        if (tour.on && !tour.light && (box.bottom < -height * 0.1 || box.bottom - box.height * 1.25 > height)) {
+        if (tour.on && (tour.hidden || box.bottom < -height * 0.1 || box.bottom - box.height * 1.25 > height)) {
           if (!empty) renderer.clear();
           empty = true;
           return;
         }
         empty = false;
+        detective.draw(renderer, width, height);
         if (title.mesh.visible) {
           renderer.render(back, flat);
           renderer.autoClear = false;
@@ -536,12 +559,16 @@ export function foxStory(page: StoryPage) {
         if (over) return;
         // Once with everything on it, so nothing has to be fetched in the middle of the show.
         handset.group.visible = title.shield.visible = true;
+        detective.show(true);
         blade.set(1, 1, THROW, flight, 0, 1);
+        leaning.shades.group.visible = true;
         rig.tuft(1);
         rig.stand(true);
         renderer.render(scene, camera);
         handset.group.visible = title.shield.visible = false;
+        detective.show(false);
         blade.set(0, 0, 0, null);
+        leaning.shades.group.visible = false;
         rig.tuft(0);
         rig.stand(false);
         warm();
@@ -553,12 +580,15 @@ export function foxStory(page: StoryPage) {
         hold(false);
         page.within.style.removeProperty("--home-cut");
         fox.after = null;
+        pin(false);
         page.hero.removeAttribute("data-broken");
         page.hero.style.top = page.bar.style.top = "";
         stopDrift();
         film.dispose();
         tour.dispose();
+        leaning.dispose();
         handset.dispose();
+        detective.dispose();
         title.dispose();
         blade.dispose();
       },
