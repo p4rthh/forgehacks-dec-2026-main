@@ -30,17 +30,25 @@ def test_it_is_not_taken_for_saudi_money():
     assert _verified(basic_pay=(130, "SAR/month", "راتبا شهريا وقدره 130 ريالا عمانيا"))["basic_pay"].status == "cannot_verify"
 
 
-@pytest.mark.parametrize("quote", [
-    "راتبا شهريا وقدره (130 ريالا عمانيا فقط)",  # the whole salary, and no total line read
-    "Salary: OMR 130 per month",
-])
-def test_with_only_a_salary_read_nobody_may_claim_there_is_no_total(quote):
-    assert _verified(basic_pay=(130, "OMR/month", quote))["total_pay"].status == "cannot_verify"
+def test_with_only_such_a_salary_read_nobody_may_claim_there_is_no_total():
+    pay = _verified(basic_pay=(130, "OMR/month", "راتبا شهريا وقدره (130 ريالا عمانيا فقط)"))
+    assert (pay["basic_pay"].status, pay["total_pay"].status) == ("read", "cannot_verify")
 
 
-@pytest.mark.parametrize("quote", ["Basic salary: OMR 130 per month", "الأجر الأساسي 130 ريالا عمانيا"])
-def test_beside_a_line_that_calls_itself_basic_a_missing_total_stays_missing(quote):
+@pytest.mark.parametrize("quote", ["Salary: OMR 130 per month", "الأجر الشهري 130 ريال عماني"])
+def test_pay_that_was_read_before_leaves_the_total_as_before(quote):
     assert _verified(basic_pay=(130, "OMR/month", quote))["total_pay"].status == "not_stated"
+
+
+def test_beside_a_read_allowance_the_total_is_left_to_be_added_up():
+    facts = _verified(basic_pay=(130, "OMR/month", "راتبا شهريا وقدره 130 ريالا عمانيا"),
+                      allowances=(20, "OMR/month", "بدل طعام 20 ريال عماني"))
+    assert (facts["allowances"].status, facts["total_pay"].status) == ("read", "not_stated")
+
+
+@pytest.mark.parametrize("quote", ["1 يوم راحة كل اسبوعين", "1 يوم راحة كل أسبوعين", "1 يوم راحة في الاسبوعين"])
+def test_a_fortnight_is_not_a_week(quote):
+    assert _verified(days_off=(1, "days/week", quote))["days_off"].status == "cannot_verify"
 
 
 @pytest.mark.parametrize("name,value,unit,quote", [
@@ -52,3 +60,10 @@ def test_beside_a_line_that_calls_itself_basic_a_missing_total_stays_missing(quo
 def test_the_week_written_without_its_hamza(name, value, unit, quote):
     fact = _verified(**{name: (value, unit, quote)})[name]
     assert (fact.status, fact.value) == ("read", value)
+
+
+@pytest.mark.parametrize("quote", [
+    "أيام العمل لا تقل عن 5 أيام في الاسبوع", "أيام العمل لا تقل عن 5 أيام في الأسبوع",
+])
+def test_a_least_number_of_working_days_gives_no_days_off(quote):
+    assert _verified(days_off=(2, "days/week", quote))["days_off"].status == "cannot_verify"

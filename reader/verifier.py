@@ -128,9 +128,9 @@ _WORKING_DAYS_PER_WEEK_RE = re.compile(
     r"(?:"
     r"(?:working\s+days?|workdays?)\s*(?:per\s+week|/week|weekly)\s*[:\-]?\s*(\d+)"
     r"|(\d+)\s*(?:working\s+days?|workdays?)\s*(?:per\s+week|/week|weekly)"
-    r"|أيام\s+(?:ال)?عمل\s*(?:ال[أا]سبوعية)?\s*[:\-]?\s*(\d+)\s*(?:أيام|يوم)?\s*(?:في\s+ال[أا]سبوع|[أا]سبوعيا)"
-    r"|أيام\s+(?:ال)?عمل(?:\s+[^\d\s.،؛]+){0,3}?\s+(\d+)\s*(?:أيام|يوم)\s+(?:في\s+ال[أا]سبوع|[أا]سبوعيا)"
-    r"|(\d+)\s*(?:أيام|يوم)\s+عمل\s*(?:في\s+ال[أا]سبوع|[أا]سبوعيا)"
+    r"|أيام\s+(?:ال)?عمل\s*(?:ال[أا]سبوعية)?\s*[:\-]?\s*(\d+)\s*(?:أيام|يوم)?\s*(?:في\s+ال[أا]سبوع(?!ين)|[أا]سبوعيا)"
+    r"|أيام\s+(?:ال)?عمل(?:\s+[^\d\s.،؛]+){0,3}?\s+(\d+)\s*(?:أيام|يوم)\s+(?:في\s+ال[أا]سبوع(?!ين)|[أا]سبوعيا)"
+    r"|(\d+)\s*(?:أيام|يوم)\s+عمل\s*(?:في\s+ال[أا]سبوع(?!ين)|[أا]سبوعيا)"
     r")",
     re.IGNORECASE,
 )
@@ -156,6 +156,7 @@ _ONE_REST_DAY_RE = re.compile(
     r"|(?<!\w)(?:راحة|إجازة|اجازة)\s+يوم\s+واحد[ةه]?\s+(?:(?:في|فى|من)\s+(?:كل\s+)?(?:ال)?[أا]سبوع|كل\s+[أا]سبوع|[أا]سبوعي[اةً]{0,2})(?!\w)",
     re.IGNORECASE,
 )
+_FLOOR_WORDS_RE = re.compile(r"تقل|\bless\b|\bminimum\b|\bat\s+least\b", re.IGNORECASE)
 _TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومان|يومي)\s+(?:راحة|إجازة|اجازة)|two\s+(?:days\s+off|rest\s+days))(?!\w)", re.IGNORECASE)
 _NEGATION_WORDS_RE = re.compile(
     r"(?<!\w)(?:[وف]?(?:لا|لن|لم|بدون|دون|ليس|عدم|غير|بلا)|no|not|never|without|cannot)(?!\w)|n['’]t\b|नहीं|\bnahi",
@@ -289,7 +290,7 @@ _DAILY_SCOPE_RE = re.compile(
     re.IGNORECASE,
 )
 _WEEKLY_SCOPE_RE = re.compile(
-    r"\b(?:per\s+week|/week|weekly)\b|[أا]سبوعيا|في\s+ال[أا]سبوع|كل\s+[أا]سبوع|ال[أا]سبوعية|[أا]سبوعية",
+    r"\b(?:per\s+week|/week|weekly)\b|[أا]سبوعيا|في\s+ال[أا]سبوع(?!ين)|كل\s+[أا]سبوع(?!ين)|ال[أا]سبوعية|[أا]سبوعية",
     re.IGNORECASE,
 )
 _NON_WEEKLY_PERIOD_RE = re.compile(
@@ -767,7 +768,8 @@ def _numeric_matches_quote(
             days_off_nums = _matched_numbers(_DAYS_OFF_RE, norm_quote)
             if parsed in days_off_nums and parsed not in working_nums:
                 return True
-            if any(0 <= wd <= 7 and (7 - wd) == parsed for wd in working_nums):
+            # "Working days not less than 5" leaves at most 2 days off, not 2.
+            if not _FLOOR_WORDS_RE.search(norm_quote) and any(0 <= wd <= 7 and (7 - wd) == parsed for wd in working_nums):
                 return True
             if not extract_numbers_in_text(norm_quote) and not _NEGATION_WORDS_RE.search(norm_quote):
                 # Matched before dot leaders are removed: a stray mark may be a misread digit.
@@ -1370,7 +1372,8 @@ def _is_unitless_zero_allowance(allowance: Fact) -> bool:
     )
 
 
-_BASIC_WORD_RE = re.compile(r"\bbasic\b|[أا]ساسي|मूल|बेसिक", re.IGNORECASE)
+# Pay read only since the "-an" ending was accepted: "130 ريالا عمانيا".
+_ACCUSATIVE_MONEY_RE = re.compile(r"ريالا\s+(?:قطري|عماني)|دينارا\s+بحريني")
 
 
 def _refuse_unverified_total(facts: dict[str, Fact]) -> None:
@@ -1392,7 +1395,9 @@ def _refuse_unverified_total(facts: dict[str, Fact]) -> None:
         and not _is_unitless_zero_allowance(allowances)
         and basic.unit != allowances.unit
     )
-    # A pay line that does not call itself basic may be the whole salary, so nobody may claim
-    # there is no total.
-    if parts_unverified or cannot_add or basic.status == "read" and not _BASIC_WORD_RE.search(basic.source_text or ""):
+    # Such a line was "cannot verify" before, and so was the total beside it. With only that line
+    # read it may be the whole salary, so nobody may claim there is no total.
+    newly_read = (basic.status == "read" and allowances.status == "not_stated"
+                  and _ACCUSATIVE_MONEY_RE.search(strip_marks(basic.source_text or "")))
+    if parts_unverified or cannot_add or newly_read:
         total.status = "cannot_verify"
