@@ -7,7 +7,7 @@ import styles from "./what-we-check.module.css";
 
 const CHANGED = EXAMPLE_TERMS.filter((term) => term.changed).length;
 
-/** The same terms in an offer and in a contract, and the fox between them, on top of the headline. It marks each line it has read with `data-lit`. The papers stay in place while the scroll does the reading. */
+/** The same terms in an offer and in a contract, and the fox. On a wide screen it leans on the offer, on an upright one it stands behind both. */
 export function WhatWeCheck() {
   const { t } = useLanguage();
   const { what, checks, film } = t.home;

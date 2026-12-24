@@ -7,6 +7,7 @@ import { CATCH, CLEAR, COIL, GRAB, LIFT, ON, RELEASE, SLIDE, THROW, WIND } from 
 import { mix, smooth, track, turning } from "./ease";
 import { Flight, RADIUS } from "./flight";
 import { HELD } from "./handset";
+import type { Lean } from "./lean";
 import { Reach } from "./limb";
 
 const TURN = Math.PI * 2;
@@ -168,6 +169,8 @@ export class Stunt {
   private gaze = new Vector2();
   /** Where they are when it looks up at the big phone: beside it, or above it on a narrow screen. */
   readonly across = new Vector2(-0.2, -0.03);
+  /** Has a say in where body, arms and feet go while the fox leans on something. */
+  lean: Lean | null = null;
   private near = new Reach();
   private far = new Reach();
   private yaw = new Quaternion();
@@ -243,6 +246,7 @@ export class Stunt {
     this.weight = Math.min(1, Math.max(0, this.weight + (resting ? -dt / 0.35 : dt / 0.16)));
     const w = smooth(0, 1, this.weight);
     if (!w) {
+      this.lean?.dress(this.seen);
       rig.root.rotation.set(0, REST_YAW, 0);
       rig.root.position.y = rig.root.position.z = 0;
       rig.bend(0);
@@ -265,6 +269,7 @@ export class Stunt {
     this.p.set(0, BALL.y, BALL.z).applyQuaternion(rig.root.quaternion);
     this.at.set(0, 0, BALL.z).applyQuaternion(this.yaw);
     rig.root.position.set(sway + this.at.x - this.p.x + v("x") * w, BALL.y - this.p.y + Math.max(0, v("lift")) * w, this.at.z - this.p.z + v("z") * w);
+    this.lean?.tip(rig.root);
     const bend = v("bend") * w;
     rig.bend(bend);
     rig.flare(Math.max(-0.02, v("flare")) * w);
@@ -345,10 +350,12 @@ export class Stunt {
       // Standing, the front legs are arms: their pistons run out to a longer reach.
       leg.shoulder.scale.setScalar(1 + (LONGER - 1) * Math.min(1, hand) * w + (side < 0 ? 0.5 * Math.max(0, v("salute")) * w : 0));
       this.hatArm(side, leg, t);
+      this.lean?.arm(side, leg, this.p, this.pole, this.hold, this.seen);
       reach.solve(leg, this.p, this.pole, this.hold);
       reach.apply(leg, w);
     }
     this.stand(r, Math.min(1, Math.max(0, v("plant"))));
+    this.lean?.dress(this.seen);
     // The ornament was put on the hat before the hat moved.
     rig.drone(0, this.a.set(0, 0, 0), 0, 0);
   }
@@ -361,10 +368,13 @@ export class Stunt {
     toTorso.multiplyMatrices(rig.root.matrix, rig.torso.matrix).invert();
     for (const side of [-1, 1] as const) {
       this.b.set(side * FOLDED.x, FOLDED.y, FOLDED.z);
-      this.p.set(side * FEET.x, ANKLE, side < 0 ? FEET.far : FEET.near).applyQuaternion(this.yaw).applyMatrix4(toTorso);
-      this.p.lerpVectors(this.b, this.p, plant);
       // The feet stay flat, turned out a little.
-      this.hold.setFromAxisAngle(this.a.set(0, 1, 0), side * 0.2).premultiply(this.yaw).premultiply(this.turn.setFromRotationMatrix(toTorso));
+      this.p.set(side * FEET.x, ANKLE, side < 0 ? FEET.far : FEET.near);
+      this.hold.setFromAxisAngle(this.a.set(0, 1, 0), side * 0.2);
+      this.lean?.foot(side, this.p, this.hold, ANKLE);
+      this.p.applyQuaternion(this.yaw).applyMatrix4(toTorso);
+      this.p.lerpVectors(this.b, this.p, plant);
+      this.hold.premultiply(this.yaw).premultiply(this.turn.setFromRotationMatrix(toTorso));
       this.hold.slerp(this.turn.identity(), 1 - plant);
       this.pole.copy(POLE_FRONT);
       this.pole.x *= side;
