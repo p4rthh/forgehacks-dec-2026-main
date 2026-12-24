@@ -100,6 +100,7 @@ const CODES: [number, (typeof SERVICE_CODES)[number], RegExp][] = [
   [415, "office_file", /save it as a PDF, and add the PDF/],
   [422, "invalid_image", /picture could not be opened/],
   [422, "invalid_pdf", /PDF could not be opened/],
+  [422, "pdf_too_slow", /took too long to open/],
   [422, "password_protected_pdf", /locked with a password/],
   [422, "too_many_pages", /20 pages at most/],
   [422, "not_a_contract", /no job terms .* in the contract file/],
