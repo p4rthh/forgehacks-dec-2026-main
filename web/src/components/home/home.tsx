@@ -128,7 +128,7 @@ export function Home() {
           </div>
         </div>
 
-        {/* From here on everything lies behind the fox and its light. */}
+        {/* From here on everything lies behind the fox. */}
         <div ref={rest} className={styles.rest}>
           <WhatWeCheck />
           <SupportGroups />

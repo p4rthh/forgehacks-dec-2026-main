@@ -21,7 +21,7 @@ async function fillForm(page: Page, promise: "text" | "image" = "text") {
   if (promise === "text") {
     await page.getByLabel("Promise text").fill("Basic pay: AED 2,000 per month.");
   } else {
-    await page.getByLabel("Picture of the promise").setInputFiles({
+    await page.getByLabel("Picture or PDF of the promise").setInputFiles({
       name: "promise.png",
       mimeType: "image/png",
       buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
@@ -88,17 +88,23 @@ const CODES: [number, (typeof SERVICE_CODES)[number], RegExp][] = [
   [400, "empty_file", /A file is empty/],
   [400, "empty_promise_text", /promise text is empty/],
   [400, "invalid_promise_text", /could not be read as text/],
+  [413, "text_too_long", /20,000 characters at most/],
   [403, "origin_refused", /does not allow this website/],
   [403, "cors_preflight_refused", /refused this website's request before it was sent/],
   [404, "not_found", /wrong address/],
   [413, "payload_too_large", /files together are too large/],
   [413, "file_too_large", /A file is too large/],
-  [413, "image_size_limit", /over 20 megapixels/],
+  [413, "image_size_limit", /over 50 megapixels/],
   [415, "unsupported_media_type", /did not accept the way the files were sent/],
   [415, "unsupported_file_type", /This type of file is not accepted/],
+  [415, "office_file", /save it as a PDF, and add the PDF/],
   [422, "invalid_image", /picture could not be opened/],
   [422, "invalid_pdf", /PDF could not be opened/],
-  [422, "too_many_pages", /4 pages at most/],
+  [422, "pdf_too_slow", /took too long to open/],
+  [422, "password_protected_pdf", /locked with a password/],
+  [422, "too_many_pages", /20 pages at most/],
+  [422, "not_a_contract", /no job terms .* in the contract file/],
+  [422, "no_terms_in_promise", /no job terms in the promise/],
   [422, "needs_retake", /Take the photo again, closer and in good light/],
   [429, "rate_limited", /Wait a few minutes and try again/],
   [429, "daily_limit_reached", /reached its limit for today/],

@@ -10,9 +10,9 @@ python -m api.check_server
 
 The service binds to loopback on port 8766 unless `HOST` or `PORT` says otherwise (see Hosting below). Set `NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766` in the web app. `SAMEDEAL_CHECK_PORT` or `PORT` changes the port. `SAMEDEAL_ALLOWED_ORIGINS` is a comma-separated list of exact origins and defaults to `http://localhost:3000`. Browser requests from any other origin are refused. Local command-line requests can omit the Origin header.
 
-The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 field or `promise_file` PNG/JPEG, plus `contract_file` PNG/JPEG/PDF. Uploads may be at most 10 MiB each. PDFs may have at most four pages. Images and rendered PDF pages are capped at 20 megapixels. A photo with a longer side below 900 pixels returns HTTP 422 with error and needs_retake fields plus low_resolution details before either reader starts. The service checks the file contents, writes a temporary file only while its reader runs, and deletes it on both success and failure.
+The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 field or a `promise_file` picture or PDF, plus a `contract_file` picture or PDF. A picture is PNG, JPEG, HEIC/HEIF, WebP or GIF; an animated one or an image sequence is refused. Uploads may be at most 10 MiB each. PDFs may have at most 20 pages. A PDF with up to 1,024 stray bytes before or after it (a mail program's note, a byte mark) is read without them; one that is damaged or cut short is refused (`invalid_pdf`), and one locked with a password says so (`password_protected_pdf`). Word and other office files return `office_file`: they have no pages to draw, so the person is asked to save a PDF. A picture over 20 megapixels is made smaller, up to 52 megapixels; a larger one is refused. A PDF page is drawn at 200 dpi, or smaller so that one page stays under 20 megapixels and all pages together under 80. HEIC, HEIF, WebP, GIF and large pictures are turned into JPEG in a separate process one at a time and with a 20-second limit (`api/convert.py`). A photo with a longer side below 900 pixels returns HTTP 422 with error and needs_retake fields plus low_resolution details before either reader starts. The service checks the file contents, writes a temporary file only while its reader runs, and deletes it on both success and failure.
 
-`POST /api/message-check` is separate from a contract check. It accepts multipart `message_text` UTF-8 or a PNG/JPEG `message_file`, and a required `consent` field of `true` or `false`. It returns `MessageCheckResult` (`api/scam_check.py`).
+`POST /api/message-check` is separate from a contract check. It accepts multipart `message_text` UTF-8 or a picture as `message_file` (the same kinds), and a required `consent` field of `true` or `false`. It returns `MessageCheckResult` (`api/scam_check.py`).
 
 - Without consent nothing leaves the machine. Local passport-retention, fee and personal-email rules still run on typed text.
 - With consent, an AI model on Adaption (`qwen3.5-397b`) reads the redacted message for warning signs, using the prompt, labels and quote check of [`warning_model/`](../warning_model/README.md). A sign counts only when plain code finds its quoted words in the message, or in the words read from the picture; the model writes nothing the worker sees. The local rules are the backup.
@@ -56,11 +56,13 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | 400 (job market) | `invalid_json`, `unexpected_field`, `unsupported_country`, `invalid_city`, `invalid_pay`, `invalid_currency`, `invalid_job_title` |
 | 403 | `origin_refused`, `cors_preflight_refused` |
 | 404 | `not_found` |
-| 413 | `payload_too_large`, `file_too_large`, `image_size_limit` |
-| 415 | `unsupported_media_type`, `unsupported_file_type` |
-| 422 | `invalid_image`, `invalid_pdf`, `pdf_too_slow` (took too long to open and draw; not the same as damaged), `too_many_pages`, `needs_retake` |
+| 413 | `payload_too_large`, `file_too_large`, `image_size_limit`, `text_too_long` |
+| 415 | `unsupported_media_type`, `unsupported_file_type`, `office_file` |
+| 422 | `invalid_image`, `invalid_pdf`, `password_protected_pdf`, `pdf_too_slow` (took too long to open and draw; not the same as damaged), `too_many_pages`, `needs_retake`, `not_a_contract`, `no_terms_in_promise` |
 | 429 | `rate_limited`, `daily_limit_reached` |
 | 502 / 503 / 504 | `reader_failed` / `reader_not_connected` or `service_busy` / `timeout` |
+
+A comparison is only returned when both documents hold something to compare. `no_terms_in_promise`: neither reader found any term in the promise. `not_a_contract`: neither found a single term in the contract file apart from a job title, as with a CV, a photo of something else or a blank page. A term a reader saw but could not settle counts as found. Promise and message text can have 20,000 characters at most.
 
 Run the offline checks with `python -m unittest api.test_check_server api.test_live_readers api.test_scam_check api.test_job_market api.test_limits api.test_case_brief case_agent.test_case_agent engine.test_compare -v`.
 
@@ -127,6 +129,12 @@ The response names which photo needs replacement and leaves the comparison uneva
 
 Set `SAMEDEAL_CACHE_READINGS=1` before launching the live server to enable the gitignored local cache in `api/.readings-cache/`. It reuses live readings only for byte-matched invented fixtures in the repository. The cache key includes the input hash, document side, model identities and reader code digest. Ordinary uploads bypass the cache and fixture mode never incurs provider calls.
 
+## Page pictures sent to the models
+
+One setting, `SAMEDEAL_MODEL_IMAGE`, says how a page is given to the models: `png` (the default), `jpeg:<quality>` or `jpeg:<quality>:<longest side in pixels>`, each optionally followed by `+ultra_high`, which asks Gemini to look at each picture with 2,240 tokens instead of its usual 1,120 ([Google's page](https://ai.google.dev/gemini-api/docs/media-resolution)). Under the default, a PDF of more than four pages goes as JPEG at quality 90 and the same size in pixels, so that the request stays within what a provider takes. Do not change the default without a live comparison on the hard set: `python -m testset.compare_images` says what that sends and costs, and sends it only with `--live --out <folder>`. It also times a 10-page and a 20-page contract against the real providers.
+
+With the model calls faked, a grainy 20-page scan took 14 seconds and 0.5 GB on its own, and 24 seconds and 1.4 GB with three at once; the largest request was 15 MB. How long real providers take to read 20 pages has not been measured, and each model call still has 45 seconds.
+
 ## Disagreement agent
 
 Set `SAMEDEAL_AGENT=1` to let the agent in [`agent/`](../agent/README.md) tell the worker what to do next about each fact left as "Cannot verify". It is off by default, and with it off the reply is the same as without the agent. With it on, a response may carry the optional `next_steps` field. **The agent calls no model for a real upload**: no planner and no second look; code writes every step from fixed sentences. Besides the terms of each document, a step is given for a term the comparison could not compare and for a recruiter name or licence number that could not be read (`fact` is then the recruiter fact's name). `agent_trace` and second looks are for documents code knows are invented. In fixture mode no provider is called: the response carries an invented trace and next step, and the contract term they are about is shown as "Cannot verify".
@@ -160,7 +168,9 @@ docker build -t samedeal-check .
 docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FAKE_SCAM_CHECK=1 samedeal-check
 ```
 
-`GET /healthz` returns `{"status":"ok"}`. It reads nothing, calls no model and is not counted by any limit.
+`GET /healthz` returns `{"status":"ok"}`, and `HEAD /healthz` the same without the body. It reads nothing, calls no model and is not counted by any limit.
+
+At start the service prints one line: live or fixture for each part, the allowed origins, the visitor address header, the limits, and whether each key is set (never its value). Each refused or failed POST or preflight then prints `request failed: route=… status=… code=…`, with the exception's class name when there is one, and no text from the request, the reply or the exception. `SIGTERM` stops it cleanly.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

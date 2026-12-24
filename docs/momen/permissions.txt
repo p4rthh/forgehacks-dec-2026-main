@@ -1,4 +1,4 @@
-# What Momen enforces, as dumped with GET_ROLE_DETAIL / GET_TABLE_PERMISSION (momen-mcp 2.9.5).
+# What Momen enforces, as dumped with GET_ROLE_DETAIL / GET_TABLE_PERMISSION (momen-mcp 2.9.6).
 # See docs/momen.md for the same rules in words.
 
 ===== Anonymous User =====
@@ -103,6 +103,7 @@ tables:
         - contract_currency
         - contract_period
         - contract_measure
+        - saved_case_id
         - fee_status
         - fee_change_direction
         - promise_fee_status
@@ -117,7 +118,6 @@ tables:
         - contract_fee_approx
         - contract_fee_currency
         - contract_worked_out
-        - saved_case_id
       hasCustomCondition: true
       condition: Queried data/saved_case/owner_account_id = Logged in user/id
     insert:
@@ -233,6 +233,7 @@ tables:
         - contract_currency
         - contract_period
         - contract_measure
+        - saved_case_id
         - fee_status
         - fee_change_direction
         - promise_fee_status
@@ -247,7 +248,6 @@ tables:
         - contract_fee_approx
         - contract_fee_currency
         - contract_worked_out
-        - saved_case_id
       hasCustomCondition: true
       condition: Queried data/saved_case/share/id is not null
     insert:

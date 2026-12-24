@@ -68,8 +68,12 @@ class Models:
                     sleep(act)
                 self.last_call_meta = {"usage": {"prompt_tokens": 1_000_000, "completion_tokens": 0}}
                 # The unit of an unstated fact is unused, so it can say which model answered.
+                # One term it cannot settle, so that the check finds something to compare.
                 return {
-                    name: RawFactExtraction(fact=name, status="not_stated", unit=model.name)
+                    name: RawFactExtraction(
+                        fact=name, status="cannot_verify" if name == "probation_days" else "not_stated",
+                        unit=model.name,
+                    )
                     for name in ALL_FACT_NAMES
                 }
 

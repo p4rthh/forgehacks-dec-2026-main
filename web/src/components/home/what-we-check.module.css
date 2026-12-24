@@ -5,18 +5,14 @@
   --paper: #ffffff;
   --paper-fold: #c5d3f0;
   --ink: #0b1430;
-  /* A line that has not been read yet, and the small names of the terms. */
+  /* The small names of the terms. */
   --ink-soft: #46506f;
-  /* A term that has not been read yet. */
-  --unread: 0.76;
   --rule: #dfe7f7;
   --marker: #ffc94d;
   --same: #1f4dbf;
 
   /* How far the dark takes to turn blue again. */
   --dawn: 30svh;
-  /* How far one scrolls to read both papers. They stay in place meanwhile. */
-  --reading: 160svh;
   /* The height of one line on the papers. */
   --row: clamp(2.35rem, 5.7svh, 4rem);
   --paper-pad: clamp(1.1rem, 1.9vw, 2.25rem);
@@ -34,15 +30,7 @@
     linear-gradient(in oklab, #060a1c, color-mix(in oklab, #060a1c 45%, var(--ground)) calc(var(--dawn) * 0.55), var(--ground-far) calc(var(--dawn) * 1.15), var(--ground));
 }
 
-.track::after {
-  content: "";
-  display: block;
-  height: var(--reading);
-}
-
 .screen {
-  position: sticky;
-  top: 0;
   min-height: 100svh;
   padding: 3.5rem var(--home-gutter) 3.5rem;
   display: grid;
@@ -92,7 +80,6 @@
   padding: var(--paper-pad);
   color: var(--ink);
   background: var(--paper);
-  /* Not a filter: that would be worked out again for the whole paper with every line that lights up. */
   box-shadow: var(--shadow) rgb(6 10 28 / 0.32);
 }
 
@@ -160,10 +147,9 @@
   font-weight: 600;
   line-height: 1.2;
   text-align: right;
-  transition: opacity 300ms ease;
 }
 
-/* What the light leaves behind: a marker over what changed, an equals sign after what did not. */
+/* A marker over what changed, an equals sign after what did not. */
 .mark {
   position: relative;
   display: inline-block;
@@ -180,8 +166,6 @@
   inset: -0.28em -0.45em;
   border-radius: 0.3em;
   background: var(--marker);
-  transform-origin: left;
-  transition: transform 380ms var(--ease-out);
 }
 
 .paper[data-paper="contract"] .value {
@@ -196,9 +180,6 @@
   width: 0.8em;
   height: 0.42em;
   border-block: 0.13em solid var(--same);
-  transition:
-    transform 260ms var(--ease-out),
-    opacity 160ms ease;
 }
 
 .foot {
@@ -216,29 +197,12 @@
 .tally {
   color: var(--ink);
   font-weight: 600;
-  transition: opacity 240ms ease;
-}
-
-/* Not read yet. Everything can be read already; only the answers are missing. */
-:global([data-unread]) .term:not([data-lit]) .value {
-  opacity: var(--unread);
-}
-
-:global([data-unread]) .term:not([data-lit]) .mark::before {
-  transform: scaleX(0);
-}
-
-:global([data-unread]) .term:not([data-lit]) .value::after {
-  opacity: 0;
-  transform: scaleX(0.5);
-}
-
-:global([data-unread]:not([data-read])) .tally {
-  opacity: 0;
 }
 
 .spot {
+  position: relative;
   grid-area: spot;
+  pointer-events: none;
   align-self: end;
   height: min(100%, 44vw);
   /* Its tail and ears may reach a little over the gaps. */
@@ -255,7 +219,7 @@
   white-space: nowrap;
 }
 
-/* Upright screens: the fox on the headline, in the last of the dark, and the papers under it. */
+/* Upright screens: the words, and beside them the fox, who stands behind the papers with its elbow on the offer. */
 @media (max-width: 64rem) and (orientation: portrait), (max-width: 48rem) {
   .section {
     --gap: clamp(0.5rem, 2vw, 1.25rem);
@@ -266,24 +230,28 @@
     --shadow: 0 0.3rem 0.35rem;
   }
 
-  /* Higher than the window, so they simply scroll by, and are read as they do. */
-  .track::after {
-    display: none;
-  }
-
   .track {
     /* A link to it brings the fox along. */
     scroll-margin-top: calc(var(--dawn) * 0.6);
   }
 
   .screen {
-    position: static;
+    min-height: 0;
     padding: 0 clamp(0.75rem, 3.6vw, 2.5rem) 3rem;
-    grid-template: "spot spot" auto "text text" auto "offer contract" auto / minmax(0, 1fr) minmax(0, 1fr);
+    grid-template: "title title" auto "line spot" auto "offer contract" auto / minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .text {
-    padding-top: 1rem;
+    display: contents;
+    text-align: left;
+  }
+
+  .title {
+    grid-area: title;
+  }
+
+  .line {
+    grid-area: line;
   }
 
   .paper {
@@ -296,8 +264,15 @@
   }
 
   .line {
-    margin: 0.6em auto 1.8em;
+    max-width: 9.5em;
+    /* Its elbow and paw lie on the paper right under the words. */
+    margin: 0.9em 0 clamp(2.5rem, 8vw, 4.5rem);
+    text-wrap: wrap;
     font-size: clamp(1.0625rem, 2.6vw, 1.4rem);
+  }
+
+  .line:lang(hi) {
+    max-width: 8.6em;
   }
 
   .name {
@@ -334,61 +309,55 @@
   }
 
   .spot {
-    height: clamp(12rem, 29svh, 24rem);
-    margin: calc(var(--dawn) * -0.55) 0 0;
+    align-self: stretch;
+    height: auto;
+    min-height: clamp(11.5rem, 50vw, 27rem);
+    margin: 0 calc(var(--gap) * -1) 0 calc(var(--gap) * -2);
   }
 }
 
 /* A window too low for the whole papers. */
 @media (max-height: 40rem) {
-  .track::after {
-    display: none;
-  }
-
   .track {
     scroll-margin-top: calc(var(--dawn) * 0.6);
   }
-
-  .screen {
-    position: static;
-  }
 }
 
-/* Without the fox there is nothing to scroll through, and no hole where it would stand. */
-:global([data-still]) .section {
-  --glow: 0%;
-}
-
-:global([data-still]) .track::after {
-  display: none;
-}
-
+/* Nothing moves, or nothing can be drawn: a picture of the same fox, put on the paper by the same elbow. */
 :global([data-still]) .spot {
-  display: none;
+  container-type: size;
 }
 
-:global([data-still]) .text {
-  grid-row: 1 / -1;
-  align-self: center;
+:global([data-still]) .spot::before {
+  content: "";
+  position: absolute;
+  bottom: -0.4rem;
+  left: calc(var(--gap) * -0.1);
+  height: min(100cqh, 128cqw);
+  aspect-ratio: 918 / 1201;
+  /* This much of it lies over the paper. */
+  translate: -6.8% 0;
+  background: url("./fox-leans-wide.webp") center / 100% 100% no-repeat;
 }
 
 @media (max-width: 64rem) and (orientation: portrait), (max-width: 48rem) {
-  :global([data-still]) .text {
-    grid-row: auto;
+  :global([data-still]) .spot {
+    container-type: normal;
+  }
+
+  :global([data-still]) .spot::before {
+    bottom: 0;
+    left: 0;
+    width: min(106.5%, 31.5rem);
+    height: auto;
+    aspect-ratio: 841 / 861;
+    translate: -31.5% 12.5%;
+    background-image: url("./fox-leans-upright.webp");
   }
 }
 
 @media (forced-colors: active) {
   .term[data-changed] .mark::before {
     border: 2px solid Highlight;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .value,
-  .value::after,
-  .mark::before,
-  .tally {
-    transition: none !important;
   }
 }
