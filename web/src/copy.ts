@@ -204,6 +204,7 @@ const en = {
     empty_promise_text: "The promise text is empty. Write or paste what was promised.",
     invalid_promise_text:
       "The promise text could not be read as text. Paste it again, or add a picture of it instead.",
+    text_too_long: "The text is too long. It can have 20,000 characters at most. Paste only the part about the job.",
     origin_refused: "The checking service does not allow this website. Ask whoever runs it to allow this address.",
     cors_preflight_refused:
       "The checking service refused this website's request before it was sent. Ask whoever runs it to allow this address.",
@@ -222,6 +223,10 @@ const en = {
     invalid_pdf:
       "The contract PDF could not be opened. It may be damaged, empty or locked with a password. Use another PDF, or add a photo of the contract instead.",
     too_many_pages: "The contract PDF has too many pages. It can have 20 pages at most. Save only the pages of the contract as a new PDF.",
+    not_a_contract:
+      "We found no job terms (pay, hours, housing, contract length) in the contract file. Check that it is the job contract or offer letter, not another file, and that the whole page shows.",
+    no_terms_in_promise:
+      "We found no job terms in the promise. Write or add what you were promised, such as the job, the pay, the hours or the housing.",
     needs_retake:
       "A photo is not clear enough to read. Take the photo again, closer and in good light.",
     rate_limited: "Too many checks from this connection. Wait a few minutes and try again.", // REVIEW
@@ -895,6 +900,7 @@ const hi: Copy = {
     empty_promise_text: "वादे का पाठ खाली है। जो वादा किया गया था, उसे लिखें या चिपकाएँ।", // REVIEW
     invalid_promise_text:
       "वादे का पाठ पढ़ा नहीं जा सका। उसे फिर से चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW
+    text_too_long: "पाठ बहुत लंबा है। ज़्यादा से ज़्यादा 20,000 अक्षर हो सकते हैं। सिर्फ़ नौकरी वाला हिस्सा चिपकाएँ।", // REVIEW
     origin_refused: "जाँच सेवा इस वेबसाइट को अनुमति नहीं देती। जो इसे चलाता है, उससे यह पता जोड़ने को कहें।", // REVIEW
     cors_preflight_refused:
       "जाँच सेवा ने इस वेबसाइट का अनुरोध भेजे जाने से पहले ही मना कर दिया। जो इसे चलाता है, उससे यह पता जोड़ने को कहें।", // REVIEW
@@ -913,6 +919,10 @@ const hi: Copy = {
     invalid_pdf:
       "अनुबंध का PDF खुल नहीं सका। वह ख़राब, खाली या पासवर्ड से बंद हो सकता है। दूसरा PDF इस्तेमाल करें, या अनुबंध की फ़ोटो जोड़ें।", // REVIEW
     too_many_pages: "अनुबंध के PDF में बहुत ज़्यादा पेज हैं। ज़्यादा से ज़्यादा 20 पेज हो सकते हैं। सिर्फ़ अनुबंध के पेज एक नई PDF में सहेजें।", // REVIEW
+    not_a_contract:
+      "अनुबंध वाली फ़ाइल में नौकरी की कोई शर्त (वेतन, घंटे, रहने की जगह, अनुबंध की अवधि) नहीं मिली। देखें कि यह नौकरी का अनुबंध या ऑफ़र लेटर ही है, कोई और फ़ाइल नहीं, और पूरा पेज दिख रहा है।", // REVIEW
+    no_terms_in_promise:
+      "वादे में नौकरी की कोई शर्त नहीं मिली। जो वादा किया गया था, वह लिखें या जोड़ें, जैसे काम, वेतन, घंटे या रहने की जगह।", // REVIEW
     needs_retake:
       "फ़ोटो साफ़ नहीं है, इसलिए पढ़ी नहीं जा सकी। फ़ोटो फिर से लें, थोड़ा पास से और अच्छी रोशनी में।", // REVIEW
     rate_limited: "इस कनेक्शन से बहुत ज़्यादा जाँच हुई हैं। कुछ मिनट रुककर फिर कोशिश करें।", // REVIEW

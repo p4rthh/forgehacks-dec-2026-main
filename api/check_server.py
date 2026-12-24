@@ -27,7 +27,7 @@ from api.case_brief import (
     CASE_BRIEF_PATH, MAX_BRIEF_BYTES, CaseBriefError, CaseBriefs, briefs_from_env, read_request,
 )
 from api.checks import check_readings
-from api.formats import CheckResult, DocumentReading, Documents
+from api.formats import FACT_NAMES, CheckResult, DocumentReading, Documents
 from api.job_market import (
     JOB_MARKET_PATH, MAX_REQUEST_BYTES, JobMarketInputError, job_market_from_env, parse_request,
 )
@@ -43,6 +43,10 @@ MAX_PDF_PAGES = 20
 MAX_PAGE_PIXELS = 20_000_000
 # The largest picture that is taken, about a 50 MP phone camera. Above MAX_PAGE_PIXELS it is made smaller.
 MAX_INPUT_PIXELS = 52_000_000
+# Far more than any offer message, and little enough to be read in the time a check has.
+MAX_TEXT_CHARS = 20_000
+# A job title alone is not a term: a CV or a business card has one too.
+CONTRACT_TERMS = frozenset(FACT_NAMES) - {"job_title"}
 CONVERT_SECONDS = 20
 # The first bytes of an ISO media file name its kind. These are still pictures in HEIF;
 # the image sequences (msf1, hevc, hevx) are moving pictures and are not taken.
@@ -365,6 +369,13 @@ def _raise_if_retake(issues: list[dict[str, object]]) -> None:
         })
 
 
+def _states_any(reading: DocumentReading, names: frozenset[str] | None = None) -> bool:
+    """True when a reader found one of these terms, even one it could not settle."""
+    return any(
+        fact["status"] != "not_stated" and (names is None or fact["fact"] in names) for fact in reading["facts"]
+    )
+
+
 def _read_file(upload: Upload, reader: Callable[[Path], DocumentReading]) -> DocumentReading:
     with TemporaryDirectory(prefix="samedeal-") as directory:
         path = Path(directory) / ("upload" + upload.extension)
@@ -412,6 +423,8 @@ def _run_check(
             raise CheckError("invalid_promise_text", HTTPStatus.BAD_REQUEST) from None
         if not promise_text:
             raise CheckError("empty_promise_text", HTTPStatus.BAD_REQUEST)
+        if len(promise_text) > MAX_TEXT_CHARS:
+            raise CheckError("text_too_long", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
 
     retake_issues: list[dict[str, object]] = []
     if promise is not None:
@@ -435,10 +448,15 @@ def _run_check(
             assert promise_text is not None
             promise_reading = read("promise", promise_text.encode(), lambda: readers.promise(text=promise_text))
     _raise_if_retake(_reading_retake_issues("promise", promise_reading))
+    # A table of "missing" rows would look like a finding. With nothing to compare, say so instead.
+    if not _states_any(promise_reading):
+        raise CheckError("no_terms_in_promise", HTTPStatus.UNPROCESSABLE_ENTITY)
 
     with captured() as contract_readings:
         contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract))
     _raise_if_retake(_reading_retake_issues("contract", contract_reading))
+    if not _states_any(contract_reading, CONTRACT_TERMS):
+        raise CheckError("not_a_contract", HTTPStatus.UNPROCESSABLE_ENTITY)
 
     trace, next_steps = [], []
     if readers.agent is not None:
@@ -485,6 +503,8 @@ def _run_message_check(
             raise CheckError("invalid_message_text", HTTPStatus.BAD_REQUEST) from None
         if not text:
             raise CheckError("empty_message_text", HTTPStatus.BAD_REQUEST)
+        if len(text) > MAX_TEXT_CHARS:
+            raise CheckError("text_too_long", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         if before_live is not None and consent == "true" and not fixture_mode:
             before_live()
         return check_message(text, consent=consent == "true", fixture_mode=fixture_mode)

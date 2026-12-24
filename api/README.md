@@ -56,11 +56,13 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | 400 (job market) | `invalid_json`, `unexpected_field`, `unsupported_country`, `invalid_city`, `invalid_pay`, `invalid_currency`, `invalid_job_title` |
 | 403 | `origin_refused`, `cors_preflight_refused` |
 | 404 | `not_found` |
-| 413 | `payload_too_large`, `file_too_large`, `image_size_limit` |
+| 413 | `payload_too_large`, `file_too_large`, `image_size_limit`, `text_too_long` |
 | 415 | `unsupported_media_type`, `unsupported_file_type` |
-| 422 | `invalid_image`, `invalid_pdf`, `too_many_pages`, `needs_retake` |
+| 422 | `invalid_image`, `invalid_pdf`, `too_many_pages`, `needs_retake`, `not_a_contract`, `no_terms_in_promise` |
 | 429 | `rate_limited`, `daily_limit_reached` |
 | 502 / 503 / 504 | `reader_failed` / `reader_not_connected` or `service_busy` / `timeout` |
+
+A comparison is only returned when both documents hold something to compare. `no_terms_in_promise`: neither reader found any term in the promise. `not_a_contract`: neither found a single term in the contract file apart from a job title, as with a CV, a photo of something else or a blank page. A term a reader saw but could not settle counts as found. Promise and message text can have 20,000 characters at most.
 
 Run the offline checks with `python -m unittest api.test_check_server api.test_live_readers api.test_scam_check api.test_job_market api.test_limits api.test_case_brief case_agent.test_case_agent engine.test_compare -v`.
 
