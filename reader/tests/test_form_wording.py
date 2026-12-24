@@ -1,0 +1,72 @@
+"""A form's own printed wording is not this contract's term. Invented lines only."""
+
+from __future__ import annotations
+
+import pytest
+
+from reader.schema import ALL_FACT_NAMES, RawFactExtraction
+from reader.verifier import verify_dual_readings
+
+
+def _verified(*, promise: bool = False, **found: RawFactExtraction | tuple) -> dict:
+    """Two readers that found the same, or a pair of different readings, and nothing else."""
+    maps = []
+    for slot in (0, 1):
+        facts = {name: RawFactExtraction(fact=name, status="not_stated") for name in ALL_FACT_NAMES}
+        facts |= {name: item[slot] if isinstance(item, tuple) else item for name, item in found.items()}
+        maps.append(facts)
+    return {item.fact: item for item in verify_dual_readings(*maps, promise_mode=promise)}
+
+
+def _read(fact: str, value: object, unit: str | None, quote: str) -> RawFactExtraction:
+    return RawFactExtraction(fact, "read", value, unit, quote, 1)
+
+
+def _week(quote: str, hours: int = 48) -> RawFactExtraction:
+    return _read("daily_hours", hours, "hours/week", quote)
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "Working hours shall not exceed 48 hours per week",
+        "The worker works not more than 48 hours a week",
+        "No more than 48 hours per week",
+        "Hours of work: up to 48 per week",
+        "Maximum 48 hours a week",
+        "ولا تزيد ساعات العمل عن (48) ساعة في الأسبوع",
+        "لا يجوز أن تزيد ساعات العمل على 48 ساعة أسبوعياً",
+        "ساعات العمل بحد أقصى ٤٨ ساعة في الأسبوع",
+        "काम के घंटे हफ़्ते में अधिकतम 48 घंटे",
+        "हफ़्ते में 48 घंटे से अधिक नहीं",
+    ],
+)
+def test_a_weekly_ceiling_is_not_the_agreed_hours(quote: str) -> None:
+    hours = _verified(daily_hours=_week(quote))["daily_hours"]
+    assert (hours.status, hours.value) == ("cannot_verify", None)
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "Working hours: 48 hours per week",
+        "The worker shall work 48 hours per week",
+        "ساعات العمل 48 ساعة في الأسبوع",
+        "عدد ساعات العمل الأساسية (48 ساعة أسبوعياً)",
+        "The working week is 48 hours",
+    ],
+)
+def test_weekly_hours_without_a_ceiling_are_read(quote: str) -> None:
+    hours = _verified(daily_hours=_week(quote))["daily_hours"]
+    assert (hours.status, hours.value) == ("read", 48)
+
+
+def test_one_line_without_a_ceiling_keeps_the_answer() -> None:
+    pair = (_week("Weekly working hours: 48 hours a week"), _week("Working hours shall not exceed 48 hours per week"))
+    assert _verified(daily_hours=pair)["daily_hours"].status == "read"
+
+
+def test_a_daily_ceiling_and_a_promise_are_left_alone() -> None:
+    daily = _read("daily_hours", 12, "hours/day", "Working hours are not more than 12 hours per day")
+    assert _verified(daily_hours=daily)["daily_hours"].status == "read"
+    assert _verified(promise=True, daily_hours=_week("Working hours shall not exceed 48 hours per week"))["daily_hours"].status == "read"

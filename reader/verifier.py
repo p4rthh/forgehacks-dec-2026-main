@@ -216,6 +216,14 @@ _LOAN_WORDS_RE = re.compile(
 # means the line was not read, not that the contract omits the term.
 _ALWAYS_ON_CONTRACT_FORMS = ("basic_pay", "job_title", "contract_length_months")
 
+# A ceiling on the week's hours, as the law words it and forms print it. It is not the hours agreed.
+_CEILING_RE = re.compile(
+    r"(?<!\w)و?لا\s+(?:يجوز\s+أن\s+)?(?:تزيد|يزيد|تتجاوز|يتجاوز)(?!\w)|(?:بحد|الحد)\s+(?:ال)?(?:أقصى|اقصى)"
+    r"|\b(?:not|never)\s+(?:to\s+)?(?:exceed|(?:be\s+)?(?:more|longer)\s+than)\b|\bno(?:\s+\w+)?\s+more\s+than\b"
+    r"|\bmaximum\b|\bat\s+most\b|\bup\s+to\b|अधिकतम|से\s+(?:अधिक|ज़्यादा|ज्यादा)\s+(?:नहीं|न\b)",
+    re.IGNORECASE,
+)
+
 
 def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> bool | None:
     """Check a months/days duration against the units written in the quote.
@@ -1259,6 +1267,7 @@ def verify_dual_readings(
             )
         }
         _refuse_silent_form_lines(by_name, silent_in_both)
+        _refuse_weekly_ceiling(by_name, (reading_a_map, reading_b_map))
         _refuse_unverified_total(by_name)
     return verified
 
@@ -1270,6 +1279,23 @@ def _refuse_silent_form_lines(facts: dict[str, Fact], silent_in_both: set[str]) 
         if name == "basic_pay" and facts["total_pay"].status == "read":
             continue
         fact.status = "cannot_verify"
+
+
+def _quotes(name: str, readings: tuple[dict[str, RawFactExtraction], ...]) -> list[str]:
+    return [(raw.source_text or "") if (raw := reading.get(name)) else "" for reading in readings]
+
+
+def _refuse_weekly_ceiling(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+    """"Not more than 48 hours a week" on both readers' lines: a limit, not the hours agreed.
+
+    The result would otherwise set a legal maximum against the promised day and call it better.
+    One reader quoting a line without a ceiling is enough to keep the answer.
+    """
+    hours = facts["daily_hours"]
+    if hours.status != "read" or "week" not in (hours.unit or ""):
+        return
+    if all(_CEILING_RE.search(clean_quote(quote)) for quote in _quotes("daily_hours", readings)):
+        hours.status, hours.value = "cannot_verify", None
 
 
 def _is_unitless_zero_allowance(allowance: Fact) -> bool:
