@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import dataclass
 from email import policy
+from email.message import Message
 from email.parser import BytesParser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -701,6 +702,27 @@ class CheckHandler(BaseHTTPRequestHandler):
         # Do not log request paths, filenames, body text or upstream errors.
         pass
 
+    def version_string(self) -> str:
+        return "samedeal"  # the default names the Python version
+
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        # The library answers some requests itself, with an HTML page: a method we do not serve,
+        # and a request it cannot read. Ours instead. Nothing from the request is repeated.
+        if not hasattr(self, "headers"):
+            self.headers = Message()  # it gave up before reading them
+        self.path = getattr(self, "path", "")
+        if self.request_version in ("", "HTTP/0.9"):
+            self.request_version = "HTTP/1.0"  # or the status line and headers are left out
+        self.close_connection = True
+        status, error = {
+            HTTPStatus.NOT_IMPLEMENTED: (HTTPStatus.NOT_FOUND, "not_found"),
+            HTTPStatus.REQUEST_URI_TOO_LONG: (HTTPStatus.REQUEST_URI_TOO_LONG, "payload_too_large"),
+            HTTPStatus.REQUEST_HEADER_FIELDS_TOO_LARGE: (HTTPStatus.REQUEST_HEADER_FIELDS_TOO_LARGE,
+                                                        "payload_too_large"),
+        }.get(code, (HTTPStatus.BAD_REQUEST, "invalid_request_length"))
+        self._drain_small_rejected_post()
+        self._fail(status, {"error": error})
+
     def _reply(self, status: HTTPStatus, payload: object = None, *, preflight: bool = False) -> None:
         body = b"" if payload is None else json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
         self.send_response(status)
@@ -738,7 +760,7 @@ class CheckHandler(BaseHTTPRequestHandler):
         # client receives the rejection. Discard only a small, bounded body.
         lengths = self.headers.get_all("Content-Length", [])
         if (
-            self.command != "POST" or self.headers.get("Transfer-Encoding")
+            self.command not in ("POST", "PUT", "PATCH", "DELETE") or self.headers.get("Transfer-Encoding")
             or len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,5}", lengths[0])
         ):
             return
