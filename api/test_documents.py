@@ -58,6 +58,8 @@ class PdfTests(unittest.TestCase):
             ("a mail header", b"Content-Type: application/pdf\r\n\r\n" + good),
             ("a note after the end", good + b"<!-- added by a mail gateway -->\n"),
             ("padding after the end", good + b"\0" * 600),
+            ("a note that says object", good + b"<!-- scanned object, objective met -->\n"),
+            ("as much in front as is looked past", b"x" * 1023 + b"\n" + good),
         ):
             with self.subTest(name):
                 upload = as_contract(contents)
@@ -71,6 +73,9 @@ class PdfTests(unittest.TestCase):
             ("cut short", good[: len(good) * 2 // 3]),
             ("cut short, then padding", good[: len(good) * 2 // 3] + b"\n<!-- end -->\n"),
             ("an update that broke off", good + b"\n50 0 obj\n<< /Type /Page"),
+            ("an update laid out over lines", good + b"\n50 0\nobj\n<< /Type /Page >>\nendobj\n"),
+            ("an update with a tab", good + b"\n50 0\tobj\n<<"),
+            ("only the end of an update", good + b"\ntrailer\n<< /Size 60 /Root 1 0 R >>\n"),
             ("a lot after the end", good + b"x" * 5000),
         ):
             with self.subTest(name):
@@ -96,6 +101,12 @@ class OfficeFileTests(unittest.TestCase):
                 with self.subTest(name=name, document=document), self.assertRaises(CheckError) as caught:
                     _upload(contents, allow_pdf=allow_pdf, document=document)
                 self.assertEqual((caught.exception.code, int(caught.exception.status)), ("office_file", 415))
+
+    def test_a_pdf_kept_inside_an_office_file_is_not_taken_out(self) -> None:
+        for start in (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 504, b"{\\rtf1 see "):
+            with self.subTest(start[:5]), self.assertRaises(CheckError) as caught:
+                as_contract(start + pdf())
+            self.assertEqual(caught.exception.code, "office_file")
 
     def test_any_other_zip_is_just_not_accepted(self) -> None:
         with self.assertRaises(CheckError) as caught:

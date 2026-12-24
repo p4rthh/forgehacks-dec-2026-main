@@ -230,6 +230,8 @@ OFFICE_ZIP_NAMES = (
 )
 # How far from either end of a PDF stray bytes are looked past, as other programs do.
 PDF_STRAY_BYTES = 1024
+# Words of a PDF's own structure, as whole words however the file lays out its whitespace.
+PDF_PARTS = re.compile(rb"(?<![A-Za-z])(?:obj|trailer|(?:start)?xref)(?![A-Za-z])")
 
 
 def _is_office_file(contents: bytes) -> bool:
@@ -243,15 +245,15 @@ def _pdf_without_stray_bytes(contents: bytes) -> bytes | None:
 
     None when the file is no PDF. A file cut short is left as it is, and refused later.
     """
-    start = contents.find(b"%PDF-", 0, PDF_STRAY_BYTES)
+    start = contents.find(b"%PDF-", 0, PDF_STRAY_BYTES + len(b"%PDF-"))
     if start < 0 or contents.startswith((b"\x89PNG", b"\xff\xd8", b"GIF8", b"RIFF", b"PK")) or contents[4:8] == b"ftyp":
         return None
     contents = contents[start:]
     end = contents.rfind(b"%%EOF")
     if end >= 0:
         after = contents[end + 5:]
-        # An update to the file that broke off has objects in it: that is not a stray byte.
-        if len(after) <= PDF_STRAY_BYTES and b" obj" not in after and b"xref" not in after:
+        # An update to the file that broke off has PDF parts in it: that is not a stray byte.
+        if len(after) <= PDF_STRAY_BYTES and not PDF_PARTS.search(after):
             contents = contents[:end + 5]
     return contents
 
@@ -259,10 +261,11 @@ def _pdf_without_stray_bytes(contents: bytes) -> bytes | None:
 def _upload(contents: bytes, *, allow_pdf: bool, document: str) -> Upload:
     if not contents:
         raise CheckError("empty_file", HTTPStatus.BAD_REQUEST)
-    if allow_pdf and (pdf := _pdf_without_stray_bytes(contents)) is not None:
-        return Upload(pdf, ".pdf", _check_pdf(pdf, document))
+    # First, so that a PDF stored inside a Word file is not taken out of it.
     if _is_office_file(contents):
         raise CheckError("office_file", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+    if allow_pdf and (pdf := _pdf_without_stray_bytes(contents)) is not None:
+        return Upload(pdf, ".pdf", _check_pdf(pdf, document))
     if _needs_converting(contents):
         contents = _convert(contents)
     if contents.startswith(b"\x89PNG\r\n\x1a\n"):
