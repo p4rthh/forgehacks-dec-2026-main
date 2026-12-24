@@ -734,10 +734,12 @@ def _prepare_model_image(image: Image.Image, encoding: str = "png") -> tuple[byt
     long_side = max(width, height)
     kind, *rest = encoding.split(":")
     side = int(rest[1]) if len(rest) > 1 else None
+    if kind == "jpeg":
+        side = min(side or MAX_SIDE_PIXELS, MAX_SIDE_PIXELS)
 
     # Per issue #9 test findings: enlarging helped 3/15 borderline images; skip sharpening/contrast.
-    if MIN_LONG_SIDE_PX <= long_side < UPSCALE_THRESHOLD_PX and (side is None or side > long_side):
-        scale = 1.5
+    scale = 1.5 if side is None else min(1.5, side / long_side)  # never enlarge only to shrink again
+    if MIN_LONG_SIDE_PX <= long_side < UPSCALE_THRESHOLD_PX and scale > 1:
         rgb = rgb.resize(
             (int(round(width * scale)), int(round(height * scale))),
             Image.Resampling.LANCZOS,

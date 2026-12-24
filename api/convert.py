@@ -41,7 +41,8 @@ def convert(contents: bytes) -> bytes:
                 raise Refused("invalid_image")
             if image.width * image.height > MAX_INPUT_PIXELS:
                 raise Refused("image_size_limit")
-            # A moving picture has no one page. A phone's HEIC or MPO has its main picture first.
+            # A moving picture has no one page. A HEIC or MPO from a phone has a main picture, the
+            # one every viewer shows, and that is the one kept.
             if image.format in ("GIF", "WEBP", "PNG") and getattr(image, "n_frames", 1) != 1:
                 raise Refused("unsupported_file_type")
             scale = min(1.0, math.sqrt(MAX_PAGE_PIXELS / (image.width * image.height)))
@@ -49,11 +50,9 @@ def convert(contents: bytes) -> bytes:
             # A strip so long and thin that it cannot be made smaller and still be a picture.
             if min(size) < 1 or max(size) > MAX_SIDE_PIXELS:
                 raise Refused("image_size_limit")
-            # In place, so there is never a second full-size copy.
-            ImageOps.exif_transpose(image, in_place=True)
-            if (image.width > image.height) != (size[0] > size[1]):
-                size = (size[1], size[0])
+            # Shrunk first and turned afterwards, so turning never copies the full-size picture.
             result = image.resize(size, Image.Resampling.LANCZOS) if scale < 1 else image
+            ImageOps.exif_transpose(result, in_place=True)
             if result.has_transparency_data:
                 # What shows through is white paper, not black.
                 layered = result.convert("RGBA")

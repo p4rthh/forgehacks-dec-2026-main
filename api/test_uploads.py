@@ -21,7 +21,7 @@ from api.check_server import (
     CheckError, MAX_INPUT_PIXELS, MAX_PAGE_PIXELS, MAX_PDF_PAGES, _run_message_check, _upload,
 )
 from reader.adapters import GeminiVisionAdapter, OpenAICompatibleVisionAdapter
-from reader.preprocess import MAX_PDF_PIXELS, load_document_pages, page_shrink
+from reader.preprocess import MAX_PDF_PIXELS, MAX_SIDE_PIXELS, _prepare_model_image, load_document_pages, page_shrink
 
 
 def picture(size=(1200, 900), color="white", mode="RGB") -> Image.Image:
@@ -116,6 +116,15 @@ class PictureFormats(unittest.TestCase):
                 with opened(_upload(contents, allow_pdf=True, document="promise")) as image:
                     self.assertEqual(image.size, (900, 1200))
 
+    def test_a_large_turned_photo_is_shrunk_and_turned(self) -> None:
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        upload = _upload(encoded(picture((5712, 4284)), "JPEG", exif=exif.tobytes()), allow_pdf=True, document="contract")
+        with opened(upload) as image:
+            self.assertGreater(image.height, image.width)
+            self.assertLessEqual(image.width * image.height, MAX_PAGE_PIXELS)
+            self.assertNotEqual(image.getexif().get(0x0112), 6)
+
     def test_see_through_parts_become_white_paper(self) -> None:
         contents = encoded(picture(color=(0, 0, 0, 0), mode="RGBA"), "WEBP", lossless=True)
         with opened(_upload(contents, allow_pdf=True, document="promise")) as image:
@@ -143,8 +152,10 @@ class PictureFormats(unittest.TestCase):
                 self.refused(contents, "image_size_limit")
 
     def test_size_is_checked_before_anything_is_decoded(self) -> None:
+        exif = Image.Exif()
+        exif[0x0112] = 6  # turning it would mean decoding it
         for kind in ("HEIF", "WEBP", "JPEG"):
-            contents = encoded(picture(), kind)
+            contents = encoded(picture(), kind, exif=exif.tobytes())
             with self.subTest(kind=kind), patch.object(convert, "MAX_INPUT_PIXELS", 1000):
                 with patch.object(Image.Image, "load", side_effect=AssertionError("decoded")) as load:
                     with patch("PIL.ImageFile.ImageFile.load", side_effect=AssertionError("decoded")) as load_file:
@@ -300,6 +311,14 @@ class LongContracts(unittest.TestCase):
     def test_a_long_contract_keeps_the_asked_detail(self) -> None:
         page = self.pages(pdf(5), SAMEDEAL_MODEL_IMAGE="png+ultra_high")[0]
         self.assertEqual((page.mime_type, page.ultra_high), ("image/jpeg", True))
+
+    def test_a_small_picture_is_not_enlarged_only_to_be_shrunk_again(self) -> None:
+        for size, setting, expected in (((1000, 700), "jpeg:80:1200", 1200), ((1000, 700), "", 1500)):
+            with self.subTest(setting=setting), patch.dict(os.environ, {"SAMEDEAL_MODEL_IMAGE": setting}):
+                _, width, _ = _prepare_model_image(picture(size), (setting or "png"))
+                self.assertEqual(width, expected)
+        _, width, height = _prepare_model_image(picture((100, 70_000)), "jpeg:80")
+        self.assertLessEqual(height, MAX_SIDE_PIXELS)
 
     def test_a_mistyped_setting_is_refused(self) -> None:
         for value in ("webp", "jpeg", "jpeg:0", "jpeg:101", "jpeg:90:big", "png+high", "+ultra_high"):
