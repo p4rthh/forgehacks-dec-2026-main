@@ -14,13 +14,15 @@ import io
 import json
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageStat
+from PIL import Image, ImageChops, ImageDraw
 import pymupdf
 
 SAMPLES = Path(__file__).resolve().parent
 PAGE_WIDTH, PAGE_HEIGHT = 595, 842  # A4 in points
 CHAT_WIDTH, CHAT_HEIGHT = 390, 780
 LONG_PAGES = 10
+# How many pixels may differ strongly between two drawings of one paper.
+MOST_STRAY_PIXELS = 4
 CHAT_GROUND = (236 / 255, 229 / 255, 221 / 255)  # the wallpaper colour of a phone chat
 # General conditions for the long contract, each used once. They state no term that is compared.
 GENERAL_CONDITIONS = (
@@ -197,20 +199,31 @@ def contents(paper: dict, notice: str) -> bytes:
         return made.tobytes(garbage=4, deflate=True, no_new_id=True)
 
 
-def _shows(name: str, contents: bytes):
-    """What a person sees in a file: the pages and their words, the picture, or the text."""
-    if name.endswith(".pdf"):
-        with pymupdf.open(stream=contents, filetype="pdf") as made:
-            return [(round(page.rect.width), round(page.rect.height), page.get_text()) for page in made]
-    return contents.replace(b"\r\n", b"\n")
+def _shows(name: str, content: bytes) -> tuple[list, list]:
+    """What a reader of the file sees: its words, and its pages or picture as pixels."""
+    if name.endswith(".png"):
+        return [], [Image.open(io.BytesIO(content)).convert("L")]
+    if not name.endswith(".pdf"):
+        return [content.replace(b"\r\n", b"\n")], []
+    words, pictures = [], []
+    with pymupdf.open(stream=content, filetype="pdf") as document:
+        for page in document:
+            words.append(page.get_text())
+            drawn = page.get_pixmap(dpi=100, colorspace=pymupdf.csGRAY)
+            pictures.append(Image.frombytes("L", (drawn.width, drawn.height), drawn.samples))
+    return words, pictures
 
 
 def same_drawing(name: str, first: bytes, second: bytes) -> bool:
-    if not name.endswith(".png"):
-        return _shows(name, first) == _shows(name, second)
-    one, other = (Image.open(io.BytesIO(part)).convert("L") for part in (first, second))
-    # Small differences of drawing between machines are not a change of the paper.
-    return one.size == other.size and ImageStat.Stat(ImageChops.difference(one, other)).mean[0] < 0.5
+    (words, pictures), (other_words, other_pictures) = _shows(name, first), _shows(name, second)
+    if words != other_words or [one.size for one in pictures] != [one.size for one in other_pictures]:
+        return False
+    # Edges may be shaded a little differently on another machine. A changed figure is dark where there
+    # was paper, and even one digit differs that much in dozens of places.
+    return all(
+        sum(ImageChops.difference(one, other).histogram()[65:]) <= MOST_STRAY_PIXELS
+        for one, other in zip(pictures, other_pictures)
+    )
 
 
 def papers(data: dict):

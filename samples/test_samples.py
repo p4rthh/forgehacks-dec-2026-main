@@ -9,11 +9,13 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 from threading import Thread
 import unicodedata
 import unittest
 from urllib.request import Request, urlopen
 
+from PIL import ImageChops
 import pymupdf
 
 from api.check_server import CheckServer, DEFAULT_ORIGIN, MESSAGE_CHECK_PATH, PATH
@@ -116,6 +118,23 @@ class SamplePapersTests(unittest.TestCase):
             with self.subTest(style):
                 self.assertFalse(draw.same_drawing(
                     paper["file"], draw.contents(paper, NOTICE), draw.contents(changed, NOTICE)))
+
+    def test_one_changed_digit_is_seen_without_the_words(self):
+        for style in ("letter", "chat", "long"):
+            paper = next(paper for paper in draw.papers(DATA) if paper["style"] == style)
+            changed = json.loads(json.dumps(paper))
+            line = next(line for line in changed["lines"] if re.search("[0-9]", line.get("s", "")))
+            figure = re.search("[0-9]", line["s"])
+            other = "8" if figure.group() != "8" else "3"
+            line["s"] = line["s"][:figure.start()] + other + line["s"][figure.end():]
+            first, second = draw.contents(paper, NOTICE), draw.contents(changed, NOTICE)
+            with self.subTest(style):
+                self.assertFalse(draw.same_drawing(paper["file"], first, second))
+                # The picture alone must show it: a PNG has no words to compare.
+                pages = zip(draw._shows(paper["file"], first)[1], draw._shows(paper["file"], second)[1])
+                self.assertGreater(
+                    max(sum(ImageChops.difference(one, two).histogram()[65:]) for one, two in pages),
+                    draw.MOST_STRAY_PIXELS)
 
     def test_the_table_is_the_one_drawn_from_this_data(self):
         table = (draw.SAMPLES / "README.md").read_text(encoding="utf-8")
