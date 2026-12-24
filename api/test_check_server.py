@@ -178,7 +178,6 @@ class CheckServerTests(unittest.TestCase):
             ([self.valid[0], ("contract_file", b"plain text")], 415, "unsupported_file_type"),
             ([self.valid[0], ("contract_file", b"\x89PNG\r\n\x1a\n")], 422, "invalid_image"),
             ([self.valid[0], ("contract_file", b"%PDF-bad")], 422, "invalid_pdf"),
-            ([("promise_file", pdf(1)), self.valid[1]], 415, "unsupported_file_type"),
             ([self.valid[0], ("contract_file", pdf(MAX_PDF_PAGES + 1))], 422, "too_many_pages"),
             ([self.valid[0], ("contract_file", b"x" * (MAX_FILE_BYTES + 1))], 413, "file_too_large"),
         ]

@@ -154,7 +154,8 @@ const en = {
     offerPlaceholder: "Paste the message, or type what you were promised",
     promiseTextLabel: "Promise text",
     addImage: "Add a picture",
-    promiseImageLabel: "Picture of the promise",
+    addOfferFile: "Add a picture or PDF",
+    promiseImageLabel: "Picture or PDF of the promise",
     contractTitle: "The contract",
     contractHelp: "A photo or a PDF, up to 20 pages. Arabic is fine.",
     contractLabel: "Photo or PDF of the contract",
@@ -166,9 +167,9 @@ const en = {
       bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`,
     submit: "Compare",
     privacy: "To read your papers we send them to AI services from two companies. We do not keep them.",
-    emptyPromise: "Paste or type what was promised, or add a picture of it.",
+    emptyPromise: "Paste or type what was promised, or add a picture or PDF of it.",
     emptyContract: "Add a photo or PDF of the contract.",
-    wrongOfferFile: "The offer can be a picture (PNG, JPG, HEIC, WebP or GIF). That file is something else.",
+    wrongOfferFile: "The offer can be a picture (PNG, JPG, HEIC, WebP or GIF) or a PDF. That file is something else. Save a Word file as a PDF first.",
     oneFile: "Only one file fits here. If the contract has several pages, put them in one PDF.",
     wrongContractFile: "The contract can be a picture (PNG, JPG, HEIC, WebP or GIF) or a PDF. That file is something else. Save a Word file as a PDF first.",
     notConnectedNotice:
@@ -199,7 +200,7 @@ const en = {
     empty_request: "Nothing was sent. Add the promise and the contract, then try again.",
     missing_contract_file: "The contract is missing. Add a photo or PDF of the contract, then try again.",
     exactly_one_promise_required:
-      "Send one promise only: either paste the text or add one picture, not both.",
+      "Send one promise only: either paste the text or add one picture or PDF, not both.",
     empty_file: "A file is empty. Choose the file again, or take a new photo.",
     empty_promise_text: "The promise text is empty. Write or paste what was promised.",
     invalid_promise_text:
@@ -217,12 +218,16 @@ const en = {
     unsupported_media_type:
       "The service did not accept the way the files were sent. Tell whoever runs it.",
     unsupported_file_type:
-      "This type of file is not accepted. Use a PNG, JPG, HEIC, WebP or GIF picture (not animated) for the promise, and a picture or a PDF for the contract. Save a Word file as a PDF first.",
+      "This type of file is not accepted. Use a PDF, or a PNG, JPG, HEIC, WebP or GIF picture (not animated).",
+    office_file:
+      "This is a Word or other office file, which cannot be read here. Open it, save it as a PDF, and add the PDF.",
     invalid_image:
       "A picture could not be opened. It may be damaged. Take the photo again, or save it again as PNG or JPG.",
     invalid_pdf:
-      "The contract PDF could not be opened. It may be damaged, empty or locked with a password. Use another PDF, or add a photo of the contract instead.",
-    too_many_pages: "The contract PDF has too many pages. It can have 20 pages at most. Save only the pages of the contract as a new PDF.",
+      "The PDF could not be opened. It may be damaged or empty. Open it and save it as a new PDF (Print, then Save as PDF), or add a photo of the pages instead.",
+    password_protected_pdf:
+      "The PDF is locked with a password. Open it with the password, save a copy without one (Print, then Save as PDF), and add that copy. Or add a photo of the pages.",
+    too_many_pages: "The PDF has too many pages. It can have 20 pages at most. Save only the pages of the job terms as a new PDF.",
     not_a_contract:
       "We found no job terms (pay, hours, housing, contract length) in the contract file. Check that it is the job contract or offer letter, not another file, and that the whole page shows.",
     no_terms_in_promise:
@@ -429,6 +434,7 @@ const en = {
       service_not_connected:
         "This copy of SameDeal is not connected to a service that checks messages. Nothing was read or sent.",
       unsupported_file_type: "This type of file is not accepted. Use a PNG, JPG, HEIC, WebP or GIF picture (not animated).",
+      office_file: "This is a Word or other office file. Add a picture of the message, or paste its text.",
       empty_request: "Nothing was sent. Add the message, then try again.",
       empty_message_text: "The message is empty. Paste the message, or add a picture of it.",
       invalid_message_text: "The message could not be read as text. Paste it again, or add a picture of it instead.",
@@ -855,7 +861,8 @@ const hi: Copy = {
     offerPlaceholder: "संदेश चिपकाएँ, या जो वादा किया गया था उसे लिखें", // REVIEW
     promiseTextLabel: "वादे का टेक्स्ट",
     addImage: "तस्वीर जोड़ें",
-    promiseImageLabel: "वादे की तस्वीर",
+    addOfferFile: "तस्वीर या PDF जोड़ें", // REVIEW
+    promiseImageLabel: "वादे की तस्वीर या PDF", // REVIEW
     contractTitle: "अनुबंध",
     contractHelp: "फ़ोटो या PDF, ज़्यादा से ज़्यादा 20 पेज। अरबी में भी चलेगा।", // REVIEW
     contractLabel: "अनुबंध की फ़ोटो या PDF",
@@ -867,9 +874,9 @@ const hi: Copy = {
       bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`,
     submit: "तुलना करें",
     privacy: "आपके कागज़ पढ़ने के लिए हम उन्हें दो कंपनियों की AI सेवाओं को भेजते हैं। हम उन्हें अपने पास नहीं रखते।", // REVIEW
-    emptyPromise: "जो वादा किया गया था, उसे चिपकाएँ या लिखें, या उसकी तस्वीर जोड़ें।", // REVIEW
+    emptyPromise: "जो वादा किया गया था, उसे चिपकाएँ या लिखें, या उसकी तस्वीर या PDF जोड़ें।", // REVIEW
     emptyContract: "अनुबंध की फ़ोटो या PDF जोड़ें।", // REVIEW
-    wrongOfferFile: "ऑफ़र के लिए तस्वीर (PNG, JPG, HEIC, WebP या GIF) चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
+    wrongOfferFile: "ऑफ़र के लिए तस्वीर (PNG, JPG, HEIC, WebP या GIF) या PDF चाहिए। यह फ़ाइल कुछ और है। Word फ़ाइल को पहले PDF में सहेजें।", // REVIEW
     oneFile: "यहाँ एक ही फ़ाइल आ सकती है। अनुबंध के कई पेज हों तो उन्हें एक PDF में रखें।", // REVIEW
     wrongContractFile: "अनुबंध के लिए तस्वीर (PNG, JPG, HEIC, WebP या GIF) या PDF चाहिए। यह फ़ाइल कुछ और है। Word फ़ाइल को पहले PDF में सहेजें।", // REVIEW
     notConnectedNotice:
@@ -894,8 +901,7 @@ const hi: Copy = {
       "दस्तावेज़ ऐसे रूप में भेजे गए जिसे सेवा पढ़ नहीं सकी। कुछ भी पढ़ा नहीं गया। फिर कोशिश करें। बार-बार हो तो सेवा चलाने वाले को बताएँ।", // REVIEW
     empty_request: "कुछ भी भेजा नहीं गया। वादा और अनुबंध जोड़ें, फिर कोशिश करें।", // REVIEW
     missing_contract_file: "अनुबंध नहीं जुड़ा है। अनुबंध की फ़ोटो या PDF जोड़ें, फिर कोशिश करें।", // REVIEW
-    exactly_one_promise_required:
-      "वादा सिर्फ़ एक ही भेजें: या तो लिखा हुआ पाठ चिपकाएँ, या एक तस्वीर जोड़ें, दोनों नहीं।", // REVIEW
+    exactly_one_promise_required: "सिर्फ़ एक वादा भेजें: या तो पाठ चिपकाएँ, या एक तस्वीर या PDF जोड़ें, दोनों नहीं।", // REVIEW
     empty_file: "कोई फ़ाइल खाली है। फ़ाइल फिर से चुनें, या नई फ़ोटो लें।", // REVIEW
     empty_promise_text: "वादे का पाठ खाली है। जो वादा किया गया था, उसे लिखें या चिपकाएँ।", // REVIEW
     invalid_promise_text:
@@ -913,12 +919,16 @@ const hi: Copy = {
     unsupported_media_type:
       "सेवा ने फ़ाइलें जिस तरह भेजी गईं, उसे नहीं माना। जो इसे चलाता है, उसे बताएँ।", // REVIEW
     unsupported_file_type:
-      "इस तरह की फ़ाइल नहीं चलती। वादे के लिए PNG, JPG, HEIC, WebP या GIF तस्वीर (चलती हुई नहीं), और अनुबंध के लिए तस्वीर या PDF इस्तेमाल करें। Word फ़ाइल को पहले PDF में सहेजें।", // REVIEW
+      "इस तरह की फ़ाइल नहीं चलती। PDF, या PNG, JPG, HEIC, WebP या GIF तस्वीर (चलती हुई नहीं) इस्तेमाल करें।", // REVIEW
+    office_file:
+      "यह Word या ऐसी ही कोई ऑफ़िस फ़ाइल है, जो यहाँ पढ़ी नहीं जा सकती। इसे खोलें, PDF में सहेजें, और वह PDF जोड़ें।", // REVIEW
     invalid_image:
       "कोई तस्वीर खुल नहीं सकी। हो सकता है वह ख़राब हो। फ़ोटो फिर से लें, या उसे PNG या JPG में फिर से सहेजें।", // REVIEW
     invalid_pdf:
-      "अनुबंध का PDF खुल नहीं सका। वह ख़राब, खाली या पासवर्ड से बंद हो सकता है। दूसरा PDF इस्तेमाल करें, या अनुबंध की फ़ोटो जोड़ें।", // REVIEW
-    too_many_pages: "अनुबंध के PDF में बहुत ज़्यादा पेज हैं। ज़्यादा से ज़्यादा 20 पेज हो सकते हैं। सिर्फ़ अनुबंध के पेज एक नई PDF में सहेजें।", // REVIEW
+      "PDF खुल नहीं सका। वह ख़राब या खाली हो सकता है। उसे खोलकर नई PDF में सहेजें (प्रिंट करें, फिर PDF के रूप में सहेजें), या पेजों की फ़ोटो जोड़ें।", // REVIEW
+    password_protected_pdf:
+      "PDF पासवर्ड से बंद है। पासवर्ड से उसे खोलें, बिना पासवर्ड वाली कॉपी सहेजें (प्रिंट करें, फिर PDF के रूप में सहेजें), और वह कॉपी जोड़ें। या पेजों की फ़ोटो जोड़ें।", // REVIEW
+    too_many_pages: "PDF में बहुत ज़्यादा पेज हैं। ज़्यादा से ज़्यादा 20 पेज हो सकते हैं। सिर्फ़ नौकरी की शर्तों वाले पेज एक नई PDF में सहेजें।", // REVIEW
     not_a_contract:
       "अनुबंध वाली फ़ाइल में नौकरी की कोई शर्त (वेतन, घंटे, रहने की जगह, अनुबंध की अवधि) नहीं मिली। देखें कि यह नौकरी का अनुबंध या ऑफ़र लेटर ही है, कोई और फ़ाइल नहीं, और पूरा पेज दिख रहा है।", // REVIEW
     no_terms_in_promise:
@@ -1113,6 +1123,7 @@ const hi: Copy = {
       service_not_connected:
         "SameDeal की यह कॉपी संदेश जाँचने वाली सेवा से जुड़ी नहीं है। कुछ भी पढ़ा या भेजा नहीं गया।", // REVIEW
       unsupported_file_type: "इस तरह की फ़ाइल नहीं चलती। PNG, JPG, HEIC, WebP या GIF तस्वीर (चलती हुई नहीं) इस्तेमाल करें।", // REVIEW
+      office_file: "यह Word या ऐसी ही कोई ऑफ़िस फ़ाइल है। संदेश की तस्वीर जोड़ें, या उसका पाठ चिपकाएँ।", // REVIEW
       empty_request: "कुछ भी भेजा नहीं गया। संदेश जोड़ें, फिर कोशिश करें।", // REVIEW
       empty_message_text: "संदेश खाली है। संदेश चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW
       invalid_message_text: "संदेश पढ़ा नहीं जा सका। उसे फिर से चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW
