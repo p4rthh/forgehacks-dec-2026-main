@@ -18,6 +18,12 @@ def says_nothing_is_stated(pages, mode, lang):
     return {name: RawFactExtraction(fact=name, status="not_stated") for name in FACT_NAMES}
 
 
+def states_one_term(pages, mode, lang):
+    """A reader that found something: a contract with no term at all is refused."""
+    silent = says_nothing_is_stated(pages, mode, lang)
+    return silent | {"probation_days": RawFactExtraction(fact="probation_days", status="cannot_verify")}
+
+
 def fails_with(error):
     def read(pages, mode, lang):
         raise error
@@ -50,8 +56,8 @@ class ModelFailureTests(unittest.TestCase):
         promise = configured_readers(fake=True).promise
         body = multipart([("promise_text", b"Invented promise"), ("contract_file", image(size=(1200, 1600)))])
         pipeline = DocumentReaderPipeline(
-            CallableAdapter(says_nothing_is_stated, family="a", model_id="a"),
-            CallableAdapter(says_nothing_is_stated, family="b", model_id="b"),
+            CallableAdapter(states_one_term, family="a", model_id="a"),
+            CallableAdapter(states_one_term, family="b", model_id="b"),
         )
         status, reply = self._post_check(CheckReaders(promise, lambda path: pipeline.read(path).to_dict()), body)
         self.assertEqual(status, 200)

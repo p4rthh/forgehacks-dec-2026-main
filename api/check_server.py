@@ -47,6 +47,11 @@ MAX_INPUT_PIXELS = 52_000_000
 MAX_TEXT_CHARS = 20_000
 # A job title alone is not a term: a CV or a business card has one too.
 CONTRACT_TERMS = frozenset(FACT_NAMES) - {"job_title"}
+# The verifier marks these "cannot_verify" when both readers are silent about them
+# (every contract has a line for pay and length), so that status alone is no sighting.
+# A reader's own "cannot verify" with no value and no quote looks the same and does not
+# count either; that only matters when no other term was found in the whole file.
+MARKED_WHEN_SILENT = frozenset({"basic_pay", "total_pay", "job_title", "contract_length_months"})
 CONVERT_SECONDS = 20
 # The first bytes of an ISO media file name its kind. These are still pictures in HEIF;
 # the image sequences (msf1, hevc, hevx) are moving pictures and are not taken.
@@ -414,7 +419,11 @@ def _raise_if_retake(issues: list[dict[str, object]]) -> None:
 def _states_any(reading: DocumentReading, names: frozenset[str] | None = None) -> bool:
     """True when a reader found one of these terms, even one it could not settle."""
     return any(
-        fact["status"] != "not_stated" and (names is None or fact["fact"] in names) for fact in reading["facts"]
+        fact["status"] != "not_stated" and (names is None or fact["fact"] in names) and (
+            fact["fact"] not in MARKED_WHEN_SILENT
+            or any(fact[key] is not None for key in ("source_text", "reading_a", "reading_b"))
+        )
+        for fact in reading["facts"]
     )
 
 
