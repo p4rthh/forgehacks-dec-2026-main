@@ -1,0 +1,95 @@
+"""A chat screenshot is not a photograph: no glare, shadow or paper edge to refuse it for. Invented chats."""
+
+from __future__ import annotations
+
+import io
+import unittest
+
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+from reader.preprocess import check_page_quality
+
+LIGHT = {"wall": (236, 229, 221), "theirs": (255, 255, 255), "mine": (217, 253, 211), "ink": (17, 27, 33),
+         "bar": (0, 128, 105)}
+DARK = {"wall": (11, 20, 26), "theirs": (32, 44, 51), "mine": (0, 92, 75), "ink": (233, 237, 239),
+        "bar": (32, 44, 51)}
+
+
+def chat(width=1170, height=2340, theme=LIGHT, messages=8, card=False) -> Image.Image:
+    unit = width / 390
+    image = Image.new("RGB", (width, height), theme["wall"])
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(int(15 * unit))
+    draw.rectangle((0, 0, width, int(96 * unit)), fill=theme["bar"])
+    y = int(110 * unit)
+    if card:
+        draw.rounded_rectangle((int(12 * unit), y, int(280 * unit), y + int(190 * unit)), 10 * unit, theme["theirs"])
+        draw.rectangle((int(24 * unit), y + int(20 * unit), int(70 * unit), y + int(80 * unit)), fill=(220, 60, 50))
+        y += int(200 * unit)
+    for number in range(messages):
+        left, right = (90, 378) if number % 3 == 2 else (12, 300)
+        fill = theme["mine"] if number % 3 == 2 else theme["theirs"]
+        draw.rounded_rectangle((int(left * unit), y, int(right * unit), y + int(40 * unit)), 9 * unit, fill)
+        draw.text((int((left + 10) * unit), y + int(10 * unit)), "Salary 1500 SAR per month", theme["ink"], font)
+        y += int(48 * unit)
+    draw.rectangle((0, height - int(70 * unit), width, height), fill=(240, 242, 245) if theme is LIGHT else theme["bar"])
+    return image
+
+
+def recompressed(image: Image.Image, quality: int) -> Image.Image:
+    buffer = io.BytesIO()
+    image.save(buffer, "JPEG", quality=quality)
+    again = Image.open(io.BytesIO(buffer.getvalue()))
+    again.load()
+    return again
+
+
+def reasons(image: Image.Image, *, contract: bool = False) -> set[str]:
+    issues = check_page_quality(image, 1, check_completeness=contract)
+    return {str(issue.details.get("reason", issue.code)) for issue in issues}
+
+
+class ScreenshotTests(unittest.TestCase):
+    def test_chats_are_not_refused(self) -> None:
+        cases = {
+            "light": chat(),
+            "light, narrow": chat(720, 1600),
+            "light, one message": chat(messages=1),
+            "light, cropped with a file card": chat(1080, 1200, messages=1, card=True),
+            "light, long scroll": chat(1080, 5200, messages=30),
+            "dark": chat(theme=DARK),
+            "dark, one message": chat(theme=DARK, messages=1),
+        }
+        for name, image in cases.items():
+            for quality in (None, 80, 55):
+                with self.subTest(name, jpeg=quality):
+                    shown = image if quality is None else recompressed(image, quality)
+                    self.assertEqual(reasons(shown), set())
+                    self.assertEqual(reasons(shown, contract=True), set())
+
+    def test_the_same_picture_with_camera_noise_is_checked_as_a_photo(self) -> None:
+        noise = Image.effect_noise((1170, 2340), 4).convert("RGB")
+        photographed = ImageChops.add(chat(), noise, 1.0, -128)
+        self.assertIn("glare", reasons(photographed))
+
+    def test_a_glare_blob_that_fades_out_is_still_refused(self) -> None:
+        # Phone-shaped with plain top and bottom rows, so only the fading edge tells it from a screen.
+        page = Image.new("RGB", (1080, 2340), (225, 225, 225))
+        draw = ImageDraw.Draw(page)
+        for y in range(200, 2100, 90):
+            draw.text((90, y), "The worker is paid 1500 SAR each month.", (20, 20, 20), ImageFont.load_default(40))
+        blob = Image.new("L", page.size, 0)
+        glow = ImageDraw.Draw(blob)
+        for step in range(64):
+            radius = 420 - step * 4
+            glow.ellipse((540 - radius, 1100 - radius, 540 + radius, 1100 + radius), fill=min(255, step * 4 + 3))
+        page.paste((255, 255, 255), (0, 0), blob)
+        self.assertIn("glare", reasons(page))
+
+    def test_a_dim_flat_picture_without_bright_writing_is_still_too_dark(self) -> None:
+        dim = Image.eval(chat(), lambda value: value * 2 // 5)
+        self.assertIn("too_dark", reasons(dim))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 import io
 import math
@@ -779,6 +780,82 @@ def _detect_page_missing(
     return missing, {"reason": "page_missing", "detected_pages": 1, **stats}
 
 
+# What makes a picture a screenshot, and not a photograph. See _is_screenshot.
+SCREENSHOT_FLAT_SHARE = 0.65  # a camera's noise leaves almost no pixel equal to its neighbours
+SCREENSHOT_SOFT_EDGE_SHARE = 0.5  # glare fades into the page; a drawn white box stops at its edge
+SCREENSHOT_BOXES = 2  # chat bubbles or cards one above another
+PHONE_SCREEN_ASPECT = 1.7
+BRIGHT_WRITING_SHARE = 0.0005  # white writing on a dark theme; a dim photo has next to none
+
+
+def _flat_share(gray: Image.Image) -> float:
+    """Of the pixels that are not blown out, the share exactly equal to the next one right and down."""
+    moved = ImageChops.lighter(
+        ImageChops.difference(gray, ImageChops.offset(gray, 1, 0)),
+        ImageChops.difference(gray, ImageChops.offset(gray, 0, 1)),
+    )
+    hist = moved.histogram(gray.point(lambda v: 255 if v < 250 else 0))
+    return hist[0] / max(1, sum(hist))
+
+
+def _soft_edge_share(gray: Image.Image) -> float:
+    """Of the pixels just outside the blown-out areas, the share nearly as bright as they are."""
+    blown = gray.point(lambda v: 255 if v >= 250 else 0)
+    ring = ImageChops.subtract(blown.filter(ImageFilter.MaxFilter(7)), blown)
+    hist = gray.histogram(ring)
+    return sum(hist[244:250]) / max(1, sum(hist))
+
+
+def _stacked_boxes(gray: Image.Image) -> int:
+    """The most boxes of one flat colour, parted by one other colour, in a column near either side."""
+    width, height = gray.size
+    best = 0
+    for share in (0.035, 0.045, 0.055, 0.945, 0.955, 0.965):
+        x = int(width * share)
+        column = list(gray.crop((x, 0, x + 1, height)).get_flattened_data())
+        runs, start = [], 0
+        for y in range(1, height + 1):
+            if y == height or abs(column[y] - column[start]) > 1:
+                runs.append((column[start], y - start))
+                start = y
+        boxes = Counter(value for value, length in runs if length >= 0.06 * width)
+        grounds = Counter(value for value, length in runs if length >= 0.012 * width)
+        for box, _ in boxes.most_common(3):
+            for ground, _ in grounds.most_common(3):
+                if abs(box - ground) < 8:
+                    continue
+                count, parted = 0, True
+                for value, length in runs:
+                    if abs(value - ground) <= 1 and length >= 0.012 * width:
+                        parted = True
+                    elif abs(value - box) <= 1 and length >= 0.06 * width and parted:
+                        count, parted = count + 1, False
+                best = max(best, count)
+    return best
+
+
+def _one_colour_row(gray: Image.Image, y: int) -> bool:
+    row = gray.crop((0, y, gray.width, y + 1)).histogram()
+    most = max(range(256), key=row.__getitem__)
+    return sum(row[max(0, most - 1) : most + 2]) >= 0.85 * gray.width
+
+
+def _is_screenshot(image: Image.Image) -> bool:
+    """A picture of a phone screen, such as a chat with the offer in it.
+
+    It has no glare, shadow or paper edge to check. All must hold: flat, exact colour; no bright
+    area that fades out as glare does; and either chat bubbles one above another or the shape of
+    a phone screen with a plain top and bottom row.
+    """
+    gray = image.convert("L")
+    if _flat_share(gray) < SCREENSHOT_FLAT_SHARE or _soft_edge_share(gray) > SCREENSHOT_SOFT_EDGE_SHARE:
+        return False
+    tall = gray.height >= PHONE_SCREEN_ASPECT * gray.width
+    if tall and _one_colour_row(gray, 0) and _one_colour_row(gray, gray.height - 1):
+        return True
+    return _stacked_boxes(gray) >= SCREENSHOT_BOXES
+
+
 def check_page_quality(
     image: Image.Image,
     page_number: int,
@@ -815,8 +892,12 @@ def check_page_quality(
     full_hist = thumb.histogram()
     paper_bbox = _find_paper_bbox(thumb)
 
+    screenshot = _is_screenshot(image)
+
     is_dark, dark_stats = _detect_too_dark(thumb, full_hist, paper_bbox)
-    if is_dark:
+    # A dark-theme screen has bright writing. A picture with none is still too dark to read.
+    bright_writing = sum(full_hist[175:]) >= BRIGHT_WRITING_SHARE * sum(full_hist)
+    if is_dark and not (screenshot and bright_writing):
         issues.append(
             QualityIssue(
                 code="unreadable_file",
@@ -830,7 +911,7 @@ def check_page_quality(
         )
 
     has_glare, glare_stats = _detect_glare(thumb, paper_bbox)
-    if has_glare:
+    if has_glare and not screenshot:
         issues.append(
             QualityIssue(
                 code="glare_detected",
@@ -857,7 +938,8 @@ def check_page_quality(
             )
         )
 
-    is_cut_off, cut_stats = _detect_cut_off(thumb, paper_bbox)
+    # A screen has no paper edge for the writing to run off.
+    is_cut_off, cut_stats = (False, {}) if screenshot else _detect_cut_off(thumb, paper_bbox)
     if is_cut_off:
         issues.append(
             QualityIssue(
@@ -871,7 +953,7 @@ def check_page_quality(
             )
         )
 
-    if check_completeness and total_pages == 1 and not is_cut_off:
+    if check_completeness and total_pages == 1 and not is_cut_off and not screenshot:
         missing_page, missing_stats = _detect_page_missing(
             thumb, paper_bbox, pdf_page_text=pdf_page_text
         )
