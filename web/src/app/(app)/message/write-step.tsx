@@ -6,6 +6,7 @@ import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { Screen } from "@/components/screen";
 import { serviceConnected } from "@/lib/api/client";
+import { PICTURES } from "@/lib/pictures";
 import { COPY } from "@/copy";
 import sheetStyles from "../check/check.module.css";
 import { FileSheet } from "../check/file-sheet";
@@ -13,8 +14,6 @@ import { Sheet } from "../check/sheet";
 import type { Message } from "./message-flow";
 import styles from "./message.module.css";
 import { StepTitle } from "./step-title";
-
-const PICTURES = ["image/png", "image/jpeg"];
 
 /** Step 1: one large box for the message or a picture of it. */
 export function WriteStep({

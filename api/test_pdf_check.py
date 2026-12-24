@@ -44,7 +44,7 @@ class SlowPdfTests(unittest.TestCase):
 
     def test_the_separate_process_reports_the_same_refusals(self) -> None:
         with self.assertRaises(check_server.CheckError) as raised:
-            check_server._check_pdf(pdf(5), "contract")
+            check_server._check_pdf(pdf(check_server.MAX_PDF_PAGES + 1), "contract")
         self.assertEqual(raised.exception.code, "too_many_pages")
         with self.assertRaises(check_server.CheckError) as raised:
             check_server._check_pdf(b"%PDF-1.7 not really", "contract")
