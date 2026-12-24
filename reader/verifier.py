@@ -1285,12 +1285,13 @@ def verify_dual_readings(
 
 # Any of these in a contract's text, and a rest day nobody read may still be written there.
 _REST_DAY_TEXT_RE = re.compile(
-    r"\b(?:rest|off|offs|holidays?|week|weekly|weekends?|vacation|fridays?|saturdays?|sundays?)\b"
-    r"|راح[ةه]|[إا]جاز|عطل|[أا]سبوع|الجمع[ةه]|السبت|ال[أا]حد"
-    r"|छुट्टी|अवकाश|आराम|विश्राम|सप्ताह|हफ्त|हफ़्त|रविवार",
-    re.IGNORECASE,
+    r"\b(?:rest(?:s|ed|ing)?|off|offs|week ?offs?|day ?offs?|holidays?|weeks?|weekly|weekends?|fortnight\w*"
+    r"|sabbath|vacations?|seven(?:th)?|7th|(?:mon|tues|wednes|thurs|fri|satur|sun)days?"
+    r"|mon|tue|tues|thu|thur|thurs|fri|sat|sun"
+    r"|(?:work(?:ing)?|duty)[ -]?days?|days? (?:of )?(?:work|duty)|days (?:a|per|each|every|in)"
+    r"|(?:every|each) (?:\d+|six|eight|ten|fourteen) days?)\b"
 )
-_ARABIC_LETTER_RE = re.compile("[\u0600-\u06ff]")
+_ENGLISH_WORD_RE = re.compile(r"\b(?:the|and|of|to|is|be|for|will|shall|per|with|by)\b")
 
 
 def _plain(text: str) -> str:
@@ -1298,23 +1299,34 @@ def _plain(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
-def _trusted_text(page_text: str | None, readings: tuple[dict[str, RawFactExtraction], ...]) -> str | None:
-    """The document's own text, only when the readers' quotes show that it reads right.
+def _is_latin(text: str) -> bool:
+    """No letter of another script and no sign of a font that could not be read."""
+    return all(
+        unicodedata.name(char, "").startswith("LATIN") if char.isalpha()
+        else char.isspace() or unicodedata.category(char) not in {"Cc", "Co", "Cn"} and char != "\ufffd"
+        for char in text
+    )
 
-    A text layer can be reversed or in the wrong letters (our Arabic PDFs are), and a
-    search for a word finds nothing in it. So every line a reader quoted must be in it,
-    and Arabic text counts only when an Arabic quote was among them.
+
+def _trusted_text(page_text: str | None, readings: tuple[dict[str, RawFactExtraction], ...]) -> str | None:
+    """The document's own text, only when it can be searched for a word and believed.
+
+    A text layer can be reversed or in the wrong letters (our Arabic PDFs are, and Hindi
+    loses marks), and a search for a word finds nothing in it. So only English is trusted:
+    Latin letters throughout, a common English word on every page, every line the readers
+    quoted found in it, and one of those lines three words or longer.
     """
     if not page_text:
         return None
-    printed = _plain(page_text)
+    pages = [_plain(page) for page in page_text.split("\f")]
+    printed = " ".join(pages)
     quotes = [
         quote for reading in readings for raw in reading.values()
         if raw.status != "not_stated" and (quote := _plain(raw.source_text or "").strip(" .\"'"))
     ]
-    if not quotes or any(quote not in printed for quote in quotes):
+    if not all(_is_latin(page) and _ENGLISH_WORD_RE.search(page) for page in pages):
         return None
-    if _ARABIC_LETTER_RE.search(printed) and not any(map(_ARABIC_LETTER_RE.search, quotes)):
+    if not any(len(quote.split()) >= 3 for quote in quotes) or any(quote not in printed for quote in quotes):
         return None
     return printed
 
@@ -1372,7 +1384,8 @@ def _refuse_silent_rest_day(
     With no hours line either, the contract may well say nothing about rest, and so it
     may when its own text (`printed`) has no word for one.
     """
-    if printed is not None and not _REST_DAY_TEXT_RE.search(printed):
+    # Also read with words broken over a line put back together.
+    if printed is not None and not any(map(_REST_DAY_TEXT_RE.search, (printed, printed.replace("- ", "")))):
         return
     rest = facts["days_off"]
     found = any(
@@ -1400,12 +1413,13 @@ def _refuse_bracketed_length(
 
     A reader that cannot make out a handwritten blank answers with that usual term,
     so the two can agree on words that are not on the page. When the document's own
-    text (`printed`) holds the quoted words, they are on it.
+    text (`printed`) holds the quoted words with more than the bracket, they are on it.
     """
-    if printed is not None:
+    quotes = _quotes("contract_length_months", readings)
+    if printed is not None and all(len(_BRACKETS_RE.sub(" ", quote).split()) >= 3 for quote in quotes):
         return
     length = facts["contract_length_months"]
-    if length.status == "read" and all(map(_is_bracketed_words, _quotes("contract_length_months", readings))):
+    if length.status == "read" and all(map(_is_bracketed_words, quotes)):
         length.status, length.value = "cannot_verify", None
 
 

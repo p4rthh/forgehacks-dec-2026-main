@@ -1059,14 +1059,26 @@ def draw_page(page: pymupdf.Page, total_pages: int, dpi: int = DEFAULT_PDF_DPI) 
     return page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
 
 
-# A page covered more than this by pictures may say things its own text does not.
+# A page's own text is used only when nothing else on it could say something: pictures that
+# together cover more than a tenth of it or one a quarter as wide, curves as writing or
+# outlined letters leave, a note, stamp or form field.
 MAX_PICTURE_SHARE = 0.1
+MAX_PICTURE_WIDTH = 0.25
+MAX_CURVES = 20
+MAX_CONTENT_BYTES = 200_000
 
 
 def _layer_text(page) -> str | None:
-    """A PDF page's own text, or None when a good part of the page is a picture."""
-    pictures = sum(pymupdf.Rect(picture["bbox"]).get_area() for picture in page.get_image_info())
-    if pictures > MAX_PICTURE_SHARE * page.rect.get_area():
+    """A PDF page's own text, or None when the page may say more than its text does."""
+    if page.first_annot is not None or page.first_widget is not None or len(page.read_contents()) > MAX_CONTENT_BYTES:
+        return None
+    boxes = [pymupdf.Rect(picture["bbox"]) for picture in page.get_image_info()]
+    widest = MAX_PICTURE_WIDTH * min(page.rect.width, page.rect.height)
+    if sum(box.get_area() for box in boxes) > MAX_PICTURE_SHARE * page.rect.get_area() or any(
+        max(box.width, box.height) > widest for box in boxes
+    ):
+        return None
+    if sum(item[0] == "c" for drawing in page.get_cdrawings() for item in drawing["items"]) > MAX_CURVES:
         return None
     return page.get_text("text").strip() or None
 

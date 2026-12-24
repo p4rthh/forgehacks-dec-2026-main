@@ -7,7 +7,9 @@ import pymupdf
 import pytest
 
 from reader.pipeline import DocumentReaderPipeline
+from reader.preprocess import _layer_text
 from reader.schema import ALL_FACT_NAMES, RawFactExtraction
+from reader.verifier import _trusted_text
 
 HOURS = "Working hours: 8 hours per day"
 PAY = "Basic salary: AED 1,800 per month"
@@ -91,3 +93,63 @@ def test_a_length_in_bracketed_words_that_the_page_prints_is_kept(tmp_path):
     assert days_off(tmp_path, [lines], said, "contract_length_months").status == "read"
     assert days_off(tmp_path, [None], said, "contract_length_months").status == "cannot_verify"
     assert days_off(tmp_path, [[PAY, HOURS]], said, "contract_length_months").status == "cannot_verify"
+
+
+@pytest.mark.parametrize("line", [
+    "One day of paid leave is given every seven days.", "The worker rests one day in seven.",
+    "Working days: 26 per month.", "Duty is Sun-Thu.", "Fri. is free.", "Weekoff as per roster.",
+    "A day is given every two weeks.", "You work 6 days each month in turn.",
+])
+def test_other_ways_of_writing_a_rest_day(tmp_path, line):
+    assert days_off(tmp_path, [[*TYPED, line]]).status == "cannot_verify"
+
+
+@pytest.mark.parametrize("text", [
+    "The pay is fixed. \u0938\u093e\u092a\u094d\u0924\u093e\u0939\u093f\u0915",
+    "The pay is fixed. \u064a\u0648\u0645",
+    "Le salaire est fixe. Repos le dimanche.",
+    "The pay is fixed. \ufffd\ufffd",
+    "The pay is fixed.\f\u00b7\u00b7\u00b7 \u00b7\u00b7",
+], ids=["Hindi", "Arabic", "French", "unreadable letters", "an unreadable annex"])
+def test_only_english_text_is_trusted(text):
+    quote = text.split(".")[0]
+    said = {"basic_pay": read("basic_pay", 1800, "AED/month", quote)}
+    assert _trusted_text(text, (said, said)) is None
+    assert _trusted_text("The pay is fixed.", (
+        {"basic_pay": read("basic_pay", 1800, "AED/month", "The pay is fixed")}, {},
+    )) == "the pay is fixed."
+
+
+def test_a_bare_number_does_not_show_that_the_text_reads_right():
+    said = {"daily_hours": read("daily_hours", 8, "hours/day", "8")}
+    assert _trusted_text("The day is 8 hours of work.", (said, said)) is None
+
+
+def _narrow_wide_picture(page):
+    page.insert_image(pymupdf.Rect(72, 400, 532, 460), stream=picture(), keep_proportion=False)
+
+
+def _curves(page):
+    for step in range(12):
+        page.draw_circle((100 + step * 20, 500), 6)
+
+
+def _note(page):
+    page.add_freetext_annot(pymupdf.Rect(72, 500, 300, 540), "see overleaf")
+
+
+@pytest.mark.parametrize("add", [_narrow_wide_picture, _curves, _note], ids=["a picture line", "drawn strokes", "a note"])
+def test_a_page_that_may_say_more_than_its_text_is_not_trusted(add):
+    with pymupdf.open() as document:
+        page = document.new_page()
+        page.insert_text((72, 90), "The pay is fixed.")
+        assert _layer_text(page)
+        add(page)
+        assert _layer_text(page) is None
+
+
+def test_the_bracket_alone_does_not_keep_a_length(tmp_path):
+    quote = "(two years)"
+    said = {**SAID, "contract_length_months": read("contract_length_months", 24, "months", quote)}
+    lines = [PAY, HOURS, "Renewal is for a like term (two years) if both agree."]
+    assert days_off(tmp_path, [lines], said, "contract_length_months").status == "cannot_verify"
