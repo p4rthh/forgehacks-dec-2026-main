@@ -7,7 +7,6 @@ papers' way through the service and the comparison, not how well a model reads t
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import io
 import json
 from threading import Thread
@@ -25,10 +24,6 @@ from samples import draw
 DATA = draw.load()
 NOTICE = DATA["notice"]
 LIMIT_BYTES = 10 * 1024 * 1024
-
-
-def sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def reading(paper: dict, pages: int) -> dict:
@@ -101,20 +96,26 @@ def post(address: str, fields: list[tuple[str, str | None, bytes]]) -> tuple[int
 
 
 class SamplePapersTests(unittest.TestCase):
-    def test_the_files_are_the_ones_drawn_from_this_data(self):
-        manifest = json.loads((draw.SAMPLES / "manifest.json").read_text(encoding="utf-8"))
-        data = (draw.SAMPLES / "data.json").read_bytes().replace(b"\r\n", b"\n")
-        self.assertEqual(sha256(data), manifest["data.json"], "data.json changed: run python -m samples.draw")
+    def test_the_files_show_what_this_data_draws(self):
         expected = {paper["file"] for paper in draw.papers(DATA)} | {message["file"] for message in DATA["messages"]}
-        self.assertEqual(set(manifest["files"]), expected)
-        for name, digest in manifest["files"].items():
-            found = (draw.SAMPLES / name).read_bytes()
-            if name.endswith(".txt"):
-                found = found.replace(b"\r\n", b"\n")
-            self.assertEqual(sha256(found), digest, name)
         on_disk = {path.name for path in draw.SAMPLES.iterdir() if path.suffix in (".pdf", ".png", ".txt")}
-        self.assertEqual(on_disk, expected, "a file nobody draws")
+        self.assertEqual(on_disk, expected, "a file nobody draws, or one not drawn yet")
         self.assertLess(sum((draw.SAMPLES / name).stat().st_size for name in expected), LIMIT_BYTES)
+        drawn = {paper["file"]: draw.contents(paper, NOTICE) for paper in draw.papers(DATA)}
+        drawn.update({message["file"]: (message["text"] + "\n").encode("utf-8") for message in DATA["messages"]})
+        for name, made in drawn.items():
+            with self.subTest(name):
+                self.assertTrue(draw.same_drawing(name, (draw.SAMPLES / name).read_bytes(), made), "run python -m samples.draw")
+
+    def test_a_changed_line_is_seen_in_a_paper_and_in_a_picture(self):
+        for style in ("letter", "chat"):
+            paper = next(paper for paper in draw.papers(DATA) if paper["style"] == style)
+            changed = json.loads(json.dumps(paper))
+            line = next(line for line in changed["lines"] if "s" in line)
+            line["s"] += " And one more thing."
+            with self.subTest(style):
+                self.assertFalse(draw.same_drawing(
+                    paper["file"], draw.contents(paper, NOTICE), draw.contents(changed, NOTICE)))
 
     def test_the_table_is_the_one_drawn_from_this_data(self):
         table = (draw.SAMPLES / "README.md").read_text(encoding="utf-8")
@@ -138,7 +139,7 @@ class SamplePapersTests(unittest.TestCase):
                 self.assertEqual(len(pages), draw.LONG_PAGES if paper["style"] == "long" else 1)
                 for page in pages:
                     self.assertIn("INVENTED SAMPLE", page)
-                if paper.get("language") != "ar":  # Arabic comes back reshaped; the manifest covers it
+                if paper.get("language") != "ar":  # Arabic comes back reshaped; the drawing test covers it
                     everything = " ".join(pages)
                     for line in paper["lines"]:
                         if "s" in line:
