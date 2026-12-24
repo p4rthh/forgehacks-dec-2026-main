@@ -98,7 +98,7 @@ async function returns(actor, what, call, ok) {
 function admin(query) {
   const out = execFileSync(
     "npx",
-    ["-y", "momen-mcp@2.9.5", "runtime", "graphql", "--args", JSON.stringify({ query, variables: {} })],
+    ["-y", "momen-mcp@2.9.6", "runtime", "graphql", "--args", JSON.stringify({ query, variables: {} })],
     { cwd: CLI_DIR, encoding: "utf8", timeout: 90_000, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, MCP_LOG_FILE: "off" } },
   );
   return JSON.parse(out.slice(out.indexOf("{")));
