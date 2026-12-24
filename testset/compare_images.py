@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -53,6 +54,19 @@ def arms(smaller: str) -> list[tuple[str, str, tuple[str, ...]]]:
         # Only Gemini takes the finer detail: the other reader's answers are those of "smaller".
         ("smaller_ultra", smaller + "+ultra_high", ("reading_a",)),
     ]
+
+
+def folder(out: Path, setting: str) -> Path:
+    """Readings are kept by what was sent, so another --smaller never picks up this one's."""
+    return out / re.sub(r"[^a-z0-9]+", "_", setting)
+
+
+def picture_setting(value: str) -> str:
+    """--smaller as given, refused before anything is sent if it is not a picture setting."""
+    value = value.strip().lower()
+    if not re.fullmatch(r"png|jpeg:[1-9]\d(?::[1-9]\d{2,4})?", value):
+        raise argparse.ArgumentTypeError('"png", "jpeg:<quality>" or "jpeg:<quality>:<longest side>", without "+..."')
+    return value
 
 
 def page_loader(setting: str) -> Callable[[Path], list[PageImage]]:
@@ -149,8 +163,8 @@ def plan(smaller: str) -> str:
 def _tokens(record: dict) -> tuple[int, int]:
     usage = record.get("usage") or {}
     return (
-        usage.get("prompt_tokens", usage.get("promptTokenCount", 0)),
-        usage.get("completion_tokens", usage.get("candidatesTokenCount", 0)),
+        usage.get("prompt_tokens") or usage.get("promptTokenCount") or 0,
+        usage.get("completion_tokens") or usage.get("candidatesTokenCount") or 0,
     )
 
 
@@ -159,7 +173,8 @@ def read_arms(out: Path, smaller: str, readers: dict[str, ModelAdapter], pause: 
         for slot in slots:
             model = PRIMARY_READERS[0 if slot == "reading_a" else 1]
             record_hard_slot(
-                slot=slot, model_spec=model.name, reasoning_effort=model.reasoning_effort, out_dir=out / name,
+                slot=slot, model_spec=model.name, reasoning_effort=model.reasoning_effort,
+                out_dir=folder(out, setting),
                 cases=cases, min_interval_s=pause, timeout_s=CALL_LIMIT_SECONDS, max_credits=2.0,
                 adapter=readers[slot], page_loader=page_loader(setting),
             )
@@ -168,8 +183,9 @@ def read_arms(out: Path, smaller: str, readers: dict[str, ModelAdapter], pause: 
 def score(out: Path, smaller: str) -> list[dict]:
     rows = []
     for name, setting, slots in arms(smaller):
+        # A reader that was not sent for this arm answers as it did on the smaller pictures.
         folders = {
-            slot: out / (name if slot in slots else "smaller") / run_slug(
+            slot: folder(out, setting if slot in slots else smaller) / run_slug(
                 PRIMARY_READERS[index].name, slot, PRIMARY_READERS[index].reasoning_effort,
             )
             for index, slot in enumerate(("reading_a", "reading_b"))
@@ -177,7 +193,7 @@ def score(out: Path, smaller: str) -> list[dict]:
         result = evaluate_hard_live_pair(folders["reading_a"], folders["reading_b"], label=name)
         records = [
             json.loads(path.read_text(encoding="utf-8"))
-            for slot in slots for path in sorted(folders[slot].glob("H*.json"))
+            for slot in folders for path in sorted(folders[slot].glob("H*.json"))
         ]
         total = result.total
         rows.append({
@@ -187,7 +203,7 @@ def score(out: Path, smaller: str) -> list[dict]:
             "wrong_without_warning": total.wrong_without_warning,
             # H21-H24 are left out on purpose and are not "missing".
             "not_scored": [case for case in result.missing_cases if case in CASES],
-            "slowest_call_s": max((record.get("elapsed_s", 0) for record in records), default=0),
+            "slowest_call_s": max((record.get("elapsed_s") or 0 for record in records), default=0),
             "tokens_in": sum(_tokens(record)[0] for record in records),
             "tokens_out": sum(_tokens(record)[1] for record in records),
         })
@@ -226,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--live", action="store_true", help="send the calls; without it only the plan is printed")
     parser.add_argument("--out", type=Path, help="folder for the readings and report.json (needed with --live)")
-    parser.add_argument("--smaller", default=DEFAULT_SMALLER, help=f"picture setting to compare (default {DEFAULT_SMALLER})")
+    parser.add_argument("--smaller", type=picture_setting, default=DEFAULT_SMALLER, help=f"picture setting to compare (default {DEFAULT_SMALLER})")
     parser.add_argument("--pause", type=float, default=20.0, help="seconds between calls (default 20)")
     args = parser.parse_args(argv)
 

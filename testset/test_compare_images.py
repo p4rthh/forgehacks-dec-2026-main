@@ -47,6 +47,23 @@ class CompareImagesTests(unittest.TestCase):
         self.assertIn(f"{PRIMARY_READERS[0].name} 63", said)
         self.assertIn(f"{PRIMARY_READERS[1].name} 43", said)
 
+    def test_a_wrong_setting_is_refused_before_anything_is_sent(self) -> None:
+        for value in ("jpg:85:1600", "jpeg:85:1600+ultra_high", "jpeg:5"):
+            with self.subTest(value), patch.object(compare_images, "build_readers") as build, \
+                    patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+                run("--live", "--out", "unused", "--smaller", value)
+            build.assert_not_called()
+
+    def test_another_smaller_setting_does_not_reuse_readings(self) -> None:
+        readers = {slot: FakeReader(model.name) for slot, model in zip(("reading_a", "reading_b"), PRIMARY_READERS)}
+        with tempfile.TemporaryDirectory() as folder, patch.object(compare_images, "CASES", ["H01"]), \
+                patch.object(compare_images, "build_readers", return_value=readers):
+            run("--live", "--out", folder, "--pause", "0")
+            before = len(readers["reading_a"].sent)
+            run("--live", "--out", folder, "--pause", "0", "--smaller", "jpeg:70:1200")
+        # The two arms that use the new setting are sent; today's is not; then the three probes.
+        self.assertEqual(len(readers["reading_a"].sent) - before, 2 + 3)
+
     def test_a_run_sends_each_setting_and_writes_a_report(self) -> None:
         readers = {slot: FakeReader(model.name) for slot, model in zip(("reading_a", "reading_b"), PRIMARY_READERS)}
         with tempfile.TemporaryDirectory() as folder, patch.object(compare_images, "CASES", ["H01", "H02"]), \
@@ -75,7 +92,9 @@ class CompareImagesTests(unittest.TestCase):
         self.assertEqual([row["arm"] for row in report["arms"]], ["today", "smaller", "smaller_ultra"])
         for row in report["arms"]:
             self.assertEqual((row["cases"], row["not_scored"]), (2, []))
-            self.assertEqual(row["correct"] + row["cannot_verify"] + row["wrong"], row["facts"])
+            self.assertEqual(row["facts"], 2 * len(FACT_NAMES))
+            # Both readers' tokens, also where only one was sent again.
+            self.assertEqual((row["tokens_in"], row["tokens_out"]), (400, 40))
         self.assertEqual(report["20_pages"][0]["pages"], 20)
 
 
