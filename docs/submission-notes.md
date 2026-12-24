@@ -32,13 +32,14 @@ Linear was planned for the support group's queue and is not used.
 
 ### Reading a contract
 
-Saved readings of 20 invented hard cases, 220 terms, replayed with the pair the service uses and the checks of PR 39, Gemini Flash-Lite and DeepSeek (`api/README.md`, "How the backup was chosen"; cases in `testset/hard/`):
+Two runs on 20 invented hard cases, with the pair the service uses (Gemini Flash-Lite and DeepSeek), replayed with no model call. **Before → now**: the checks changed on 24 December (`api/README.md`, "How the backup was chosen"; cases and readings in `testset/hard/`).
 
-| Right | "Cannot verify" | Wrong with no warning | Wrong with a warning |
-| --- | --- | --- | --- |
-| 116 | 102 | 1 | 1 |
+| Run | Terms | Right | "Cannot verify" | Wrong with no warning | Wrong with a warning |
+| --- | --- | --- | --- | --- | --- |
+| Saved readings of 21 December | 220 | 116 → 117 | 102 → 103 | 1 → 0 | 1 → 0 |
+| Live readings of 24 December (one case failed to read) | 209 | 104 | 100 → 104 | 4 → 0 | 1 |
 
-So the service often says "Cannot verify", and in 220 terms it gave one wrong value with no warning. These are typed, stamped and photographed invented forms, not real contracts, and the handwriting is a font.
+So the service often says "Cannot verify". **Do not read "0" as a promise.** The new rules were built by looking at these same 20 papers, so the new numbers are not held out: on a new paper the service can still give a wrong value with no warning. The same readers on the same papers gave 1 such error one day and 4 another before the change. These are typed, stamped and photographed invented forms, not real contracts, and the handwriting is a font.
 
 ### The second look at a disagreement
 
