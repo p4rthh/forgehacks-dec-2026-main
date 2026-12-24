@@ -14,7 +14,7 @@ from api.formats import (
     RecruiterFacts,
     RecruiterFeeComparison,
 )
-from engine.compare import FX_DATE, FX_RATES, GULF_REFERENCE_CURRENCIES, _read
+from engine.compare import FX_DATE, FX_RATES, GULF_REFERENCE_CURRENCIES, _read, within_rounding
 from engine.corridor_rules import _parse_fee_amount
 
 
@@ -67,9 +67,9 @@ def _convert_pair(
         return (b_val > a_val) - (b_val < a_val), None
     if a_cur not in FX_RATES or b_cur not in FX_RATES:
         return None, None
-    a_usd = a_val / FX_RATES[a_cur]
-    b_usd = b_val / FX_RATES[b_cur]
-    if a_usd == b_usd:
+    a_rate, b_rate = FX_RATES[a_cur], FX_RATES[b_cur]
+    promised, converted = a_val * b_rate, b_val * a_rate  # over the same divisor, so they compare exactly
+    if promised == converted:
         return 0, None
     currencies = {a_cur, b_cur}
     allowance: Decimal | None = None
@@ -77,15 +77,13 @@ def _convert_pair(
         allowance = Decimal("0.5")
     elif "INR" in currencies:
         allowance = Decimal("2")
-    if a_usd and allowance is not None:
-        change = 100 * (b_usd - a_usd) / a_usd
-        if abs(change) <= allowance:
-            return 0, {
-                "rate_date": FX_DATE,
-                "allowance_percent": float(allowance),
-                "change_percent": float(change),
-            }
-    return (b_usd > a_usd) - (b_usd < a_usd), None
+    if allowance is not None and within_rounding(a_val, a_rate, b_val, b_rate, allowance):
+        return 0, {
+            "rate_date": FX_DATE,
+            "allowance_percent": float(allowance),
+            "change_percent": float(100 * (converted - promised) / promised),
+        }
+    return (converted > promised) - (converted < promised), None
 
 
 def compare_fee_facts(promise_fact: RecruiterFact, contract_fact: RecruiterFact) -> RecruiterFeeComparison:

@@ -160,6 +160,18 @@ def _derive_total(facts: dict[FactName, Fact]) -> None:
     }
 
 
+def within_rounding(
+    promised: Decimal, promised_rate: Decimal, contracted: Decimal, contracted_rate: Decimal,
+    allowance_percent: Decimal,
+) -> bool:
+    """Whether two amounts differ by no more than this share of the promised one, once converted.
+
+    Cross-multiplied, so nothing is divided: a difference of exactly the allowance is inside it.
+    """
+    difference = abs(contracted * promised_rate - promised * contracted_rate)
+    return 100 * difference <= allowance_percent * promised * contracted_rate
+
+
 def _compare_money(promise: Fact, contract: Fact) -> tuple[int | None, CurrencyRounding | None]:
     """Return the contract cash direction and any allowance used for currency conversion."""
     left, right = _money(promise), _money(contract)
@@ -167,15 +179,15 @@ def _compare_money(promise: Fact, contract: Fact) -> tuple[int | None, CurrencyR
         return None, None
     a, left_currency, left_period = left
     b, right_currency, right_period = right
-    a = a / 12 if left_period == "year" else a
-    b = b / 12 if right_period == "year" else b
+    # Both by the year: multiplying keeps a monthly and a yearly figure exact.
+    a = a * 12 if left_period == "month" else a
+    b = b * 12 if right_period == "month" else b
     if left_currency == right_currency:
         return (b > a) - (b < a), None
     if left_currency not in FX_RATES or right_currency not in FX_RATES:
         return None, None
-    a /= FX_RATES[left_currency]
-    b /= FX_RATES[right_currency]
-    if a == b:
+    left_rate, right_rate = FX_RATES[left_currency], FX_RATES[right_currency]
+    if a * right_rate == b * left_rate:
         return 0, None
     currencies = {left_currency, right_currency}
     allowance = None
@@ -183,15 +195,14 @@ def _compare_money(promise: Fact, contract: Fact) -> tuple[int | None, CurrencyR
         allowance = Decimal("0.5")
     elif "INR" in currencies:
         allowance = Decimal("2")
-    if a and allowance is not None:
-        change = 100 * (b - a) / a
-        if abs(change) <= allowance:
-            return 0, {
-                "rate_date": FX_DATE,
-                "allowance_percent": float(allowance),
-                "change_percent": float(change),
-            }
-    return (b > a) - (b < a), None
+    converted, promised = b * left_rate, a * right_rate  # over the same divisor, so they compare exactly
+    if allowance is not None and within_rounding(a, left_rate, b, right_rate, allowance):
+        return 0, {
+            "rate_date": FX_DATE,
+            "allowance_percent": float(allowance),
+            "change_percent": float(100 * (converted - promised) / promised),
+        }
+    return (converted > promised) - (converted < promised), None
 
 
 def _weekly_days_off(fact: Fact) -> Decimal | None:

@@ -8,7 +8,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 2. **A value is shown as read only when two readings from different companies agree on it, each with a quote from the document.** One model's mistake must not reach the worker. Code: [`reader/pipeline.py`](../reader/pipeline.py), [`reader/promise.py`](../reader/promise.py), [`reader/verifier.py`](../reader/verifier.py). Source: [#2], [#28] (open).
 3. **An unclear, disputed, failed or cut-off reading is "Cannot verify" or a failed check, never "not stated" or "no differences".** Otherwise a worker is told a term is absent when nobody read it. Code: `verify_dual_readings` in [`reader/verifier.py`](../reader/verifier.py), `_compare_row` in [`engine/compare.py`](../engine/compare.py). Source: [#2], [#30].
 4. **A photo too poor to read gets a retake request, not a guess.** Code: [`reader/preprocess.py`](../reader/preprocess.py), [`api/check_server.py`](../api/check_server.py). Source: [API].
-5. **When units or values cannot be compared safely, the result is "Cannot verify".** A guessed unit can reverse a result. Code: [`engine/compare.py`](../engine/compare.py). Source: [#2].
+5. **When units or values cannot be compared safely, the result is "Cannot verify".** A guessed unit can reverse a result. Amounts in different currencies count as the same when the converted figures differ by no more than 0.5% (2% when one is in rupees) of the promised amount, a difference of exactly that included, because a converted figure is never exact. Code: [`engine/compare.py`](../engine/compare.py). Source: [#2], [#109].
 6. **Cash swapped for a benefit, or one benefit for another, is never called better or worse.** A benefit has no known cash value. Code: the allowances row and total pay in [`engine/compare.py`](../engine/compare.py). Source: [#26], [#20].
 
 ## What we say
@@ -71,6 +71,7 @@ SameDeal compares the job a migrant worker was promised with the contract they a
 [#34]: https://github.com/p4rthh/forgehacks-dec-2026-main/pull/34
 [#51]: https://github.com/p4rthh/forgehacks-dec-2026-main/issues/51
 [#58]: https://github.com/p4rthh/forgehacks-dec-2026-main/issues/58
+[#109]: https://github.com/p4rthh/forgehacks-dec-2026-main/issues/109
 [API]: ../api/README.md
 [momen]: momen.md
 [limits]: message-check-limits.md
