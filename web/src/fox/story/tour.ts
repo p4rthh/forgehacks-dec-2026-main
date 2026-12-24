@@ -1,11 +1,12 @@
 import type { Mood } from "../fox";
 import type { Box, Light } from "../stage";
 import { clamp, Follow } from "../spring";
+import type { Detective, Goal } from "./detective";
 import type { Act } from "./pose";
 import { mix, smooth, turning } from "./ease";
 
-// After the big phone: the fox leaps down onto the next headline, between two papers, reads both, and is there again at the end to tip its
-// hat. The leap and the greeting play by themselves. The reading does not: it is wherever the scroll has got to.
+// After the big phone: the fox leaps down onto the next headline, between two papers, reads both, and is there again at the end, looking
+// for the last button (detective.ts). The leap and the search play by themselves. The reading does not: it is wherever the scroll has got to.
 
 /** Seconds from the crouch to standing again. */
 const LEAP = 1.05;
@@ -32,8 +33,8 @@ const PAST = 0.35;
 /** How much of the way to the papers it turns its head. The eyes do the rest. */
 const TURNS = 0.33;
 
-/** The greeting: up from under the brim, paw to the hat, the tip itself, and down again. */
-const GREET = { up: 0.1, paw: 0.45, tip: 1.05, back: 1.75, done: 2.9 } as const;
+/** At the end it sets off once this share of its box is in the window, or half of it for this many seconds. */
+const ARRIVES = { most: 0.84, half: 0.5, after: 0.9 } as const;
 
 type Spot = { el: HTMLElement; left: number; width: number; bottom: number; height: number };
 type Row = { el: HTMLElement; y: number; lit: boolean };
@@ -49,12 +50,19 @@ export class Tour {
   private q = 0;
   /** At the end of the page instead. It changes over while neither place can be seen. */
   private last = false;
-  /** How far the reading is, 0 to 1: just behind where the scroll wants it. And how long it has been greeting. */
+  /** How far the reading is, 0 to 1: just behind where the scroll wants it. */
   private follow = new Follow(0, PACE.light, PACE.most);
   private goal = 0;
   /** How far its body is turned to the offer (-1) or the contract (1). */
   private side = new Follow(0, PACE.body);
-  private greet = 0;
+  /** For how long half of the last screen's fox could have been seen. */
+  private near = 0;
+  /** The last button, by its place on the page and in the window. */
+  private button: HTMLElement;
+  /** Where the last screen begins on the page. */
+  private lastTop = 0;
+  private finds: Goal = { left: 0, right: 1, top: 0, bottom: 1 };
+  private findsAt: Goal = { left: 0, right: 1, top: 0, bottom: 1 };
   /** Seen as finished by the page. */
   private told = false;
   private height = 1;
@@ -73,7 +81,7 @@ export class Tour {
   private eye = { x: 0, y: 0 };
   private seen = { x: 0, y: 0 };
 
-  constructor(private page: HTMLElement) {
+  constructor(private page: HTMLElement, private detective: Detective) {
     const spot = (name: string): Spot => ({ el: page.querySelector<HTMLElement>(`[data-fox="${name}"]`)!, left: 0, width: 1, bottom: 0, height: 1 });
     this.spots = { check: spot("check"), end: spot("end") };
     this.papers = [...page.querySelectorAll<HTMLElement>("[data-paper]")].map((el) => ({
@@ -85,6 +93,7 @@ export class Tour {
       top: 0,
       bottom: 0,
     }));
+    this.button = page.querySelector<HTMLElement>("[data-goal]")!;
     this.screen = page.querySelector<HTMLElement>("[data-screen]")!;
     this.track = this.screen.parentElement!;
     // Without the fox the papers are simply finished, so only it may say that they are not.
@@ -106,6 +115,9 @@ export class Tour {
       const box = spot.el.getBoundingClientRect(), from = spot === this.spots.end ? -y : screen.top;
       Object.assign(spot, { left: box.left, width: box.width, bottom: box.bottom - from, height: box.height });
     }
+    this.lastTop = this.button.closest("section")!.getBoundingClientRect().top + y;
+    const { left, right, top, bottom } = this.button.getBoundingClientRect();
+    Object.assign(this.finds, { left, right, top: top + y, bottom: bottom + y });
     for (const paper of this.papers) {
       const { el, rows } = paper, box = el.getBoundingClientRect();
       for (const row of rows) {
@@ -143,12 +155,12 @@ export class Tour {
   private get read() {
     return this.follow.value;
   }
-  /** Between the papers it never counts as resting, or the picture would change its sharpness as the reading starts. */
-  get resting() {
-    return this.last && this.greets;
+  get atLast() {
+    return this.last;
   }
-  private get greets() {
-    return this.greet === 0 || this.greet >= GREET.done;
+  /** On the last screen it is still outside the picture: nothing to draw. */
+  get hidden() {
+    return this.last && this.detective.waits;
   }
   /** 0 when it faces the reader, 1 when it is taken up with the papers. */
   private get intent() {
@@ -206,10 +218,21 @@ export class Tour {
     else this.side.step(this.turned, dt);
     this.shine(s);
 
-    const end = this.spots.end.bottom - s;
-    // Out of the window, or left for the papers: it has greeted.
-    if ((this.last && end < 0) || (this.greet > 0 && (!this.last || end - this.spots.end.height > height))) this.greet = GREET.done;
-    else if (this.last && (this.greet > 0 || end < height * 1.04)) this.greet = Math.min(GREET.done, this.greet + dt);
+    this.search(dt, s);
+  }
+
+  /** The last screen: it comes in once per visit, stands still in time while it is out of the window, and starts afresh after that. */
+  private search(dt: number, s: number) {
+    const { detective, height } = this, { bottom, height: tall } = this.spots.end, top = bottom - tall - s;
+    if (!this.last || this.lastTop - s > height) {
+      if (!detective.waits) detective.reset();
+      this.near = 0;
+      return;
+    }
+    if (bottom - s < 0 || top > height) return;
+    const seen = (height - top) / tall;
+    if (!detective.waits) detective.clock(dt);
+    else if (seen > ARRIVES.most || (this.near = seen > ARRIVES.half ? this.near + dt : 0) > ARRIVES.after) detective.begin();
   }
 
   /** Which paper it turns to: -1 the offer, 1 the contract. Below it lie both. */
@@ -269,7 +292,7 @@ export class Tour {
   }
   /** Taken up with something, so none of its own small habits. */
   get busy() {
-    return this.q < 1 || this.reads || this.read !== this.goal || !this.greets;
+    return this.q < 1 || this.reads || this.read !== this.goal || this.last;
   }
   /** At the papers: from the first turn to them to the last. */
   get reads() {
@@ -279,10 +302,7 @@ export class Tour {
   /** What it looks at, in window pixels: where it will land, the light, or the reader. */
   look(s: number, box: Box) {
     const { eye, seen, q, last, intent } = this, face = { x: box.left + box.width * 0.6, y: box.bottom - box.height * 0.6 };
-    if (last) {
-      if (this.greet >= GREET.done) return null;
-      return Object.assign(seen, face);
-    }
+    if (last) return Object.assign(seen, face);
     if (q < 0.8) return Object.assign(seen, { x: this.spots.check.left + this.spots.check.width / 2, y: this.height });
     // From the reader to the papers and back, without a jump.
     return intent > 0 ? Object.assign(seen, { x: mix(face.x, eye.x, intent * TURNS), y: mix(face.y, eye.y, intent * TURNS) }) : null;
@@ -305,11 +325,14 @@ export class Tour {
     box.width = mix(box.width, wide, k);
     box.height = mix(box.height, tall, k);
     box.bottom = mix(box.bottom, floor, k * k * (1.6 - 0.6 * k)) - 4 * k * (1 - k) * ARC * height;
+    if (!this.last) return;
+    const { left, right, top, bottom } = this.finds;
+    this.detective.place(box, Object.assign(this.findsAt, { left, right, top: top - s, bottom: bottom - s }), height);
   }
 
   /** What it does with its body, on top of how it stands. `phone` is what it was doing in front of the big one. */
   act(phone: Act): Act {
-    const { q, read, greet } = this, out: Act = {};
+    const { q, read } = this, out: Act = {};
     const keep = 1 - smooth(0, 0.22, q);
     if (keep > 0) for (const key in phone) out[key as keyof Act] = (phone[key as keyof Act] ?? 0) * keep;
     const add = (more: Act) => {
@@ -350,26 +373,7 @@ export class Tour {
       });
       return out;
     }
-    // At the end it stands on the other side and faces the words. It waits with its face under the brim.
-    const { up, paw, tip, back, done } = GREET, wait = 1 - smooth(up, up + 0.4, greet);
-    const bow = hump(tip, tip + 0.3, back + 0.25, greet), hand = smooth(paw, tip - 0.08, greet) * (1 - smooth(back - 0.05, back + 0.55, greet));
-    const glad = smooth(paw, tip, greet);
-    add({
-      yaw: 0.8,
-      salute: hand,
-      neck: 0.3 * wait + 0.3 * bow,
-      hat: 0.12 * wait + 0.2 * bow,
-      hatUp: 0.09 * bow,
-      bend: 0.05 * wait + 0.14 * bow,
-      tilt: -0.08 * bow,
-      ears: -0.25 * bow,
-      lids: -0.4 * bow,
-      smile: 0.8 * glad * (1 - 0.5 * smooth(back + 0.5, done, greet)),
-      browR: 0.5 * glad * (1 - smooth(back + 0.5, done, greet)),
-      sway: 0.5 * hump(paw, tip + 0.2, done, greet),
-      fan: 0.35 * hump(tip, tip + 0.4, done, greet),
-      raise: 0.2 * bow,
-    });
+    add(this.detective.act());
     return out;
   }
 

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { EXAMPLE_TERMS } from "../src/components/home/example-terms";
+import { BEATS, searching, Walk } from "../src/fox/story/search";
 
 // The home page below the big phone: the two papers, the case that is handed over, the last screen and the menu.
 // As in story.spec.ts nothing is drawn, only the clock runs.
@@ -36,6 +37,63 @@ test("the two papers show the values of the invented demo case", () => {
     if (addedUp) expect(demo.promise_expected[fact].status, fact).toBe("not_stated");
     else expect(offer, fact).toEqual({ value: demo.promise_expected[fact].value, unit: demo.promise_expected[fact].unit });
   }
+});
+
+test.describe("the fox that looks for the button, as numbers", () => {
+  // From a phone to a wide screen: how far it is from the edge of the window to where it ends, in fox units.
+  for (const reach of [1.9, 2.6, 3.8, 4.5]) {
+    test(`a foot on the ground stays where it is, from ${reach} units away`, () => {
+      const walk = new Walk(reach);
+      for (const side of [-1, 1] as const) {
+        let down: { x: number; z: number } | null = null, before = walk.foot(side, 0), jump = 0, slip = 0;
+        for (let t = 0; t < 7; t += 1 / 120) {
+          const foot = walk.foot(side, t);
+          // Nowhere does it jump, in the air or on the ground.
+          jump = Math.max(jump, Math.hypot(foot.x - before.x, foot.y - before.y, foot.z - before.z));
+          before = foot;
+          if (foot.y > 0) down = null;
+          else {
+            down ??= { x: foot.x, z: foot.z };
+            slip = Math.max(slip, Math.hypot(foot.x - down.x, foot.z - down.z));
+          }
+        }
+        expect(jump).toBeLessThan(0.12);
+        expect(slip).toBeLessThan(1e-9);
+        // It is under the fox in the end.
+        expect(Math.abs(walk.foot(side, 7).x)).toBeLessThan(1);
+      }
+      expect(walk.at(0)).toBeLessThan(-reach - 1);
+      expect(walk.at(7)).toBeCloseTo(0, 6);
+    });
+  }
+
+  test("it points for the first time 4 to 6 seconds after it sets off, and goes on for as long as one stays", () => {
+    const walk = new Walk(3.8), up = (t: number) => searching(walk, t, 0).arm.up;
+    let first = 0;
+    while (first < 10 && up(first) < 0.95) first += 1 / 60;
+    expect(first).toBeGreaterThan(4);
+    expect(first).toBeLessThan(6);
+    // With rests in between that are not all alike.
+    const rests: number[] = [];
+    for (let t = first, since = 0, was = true; t < 60; t += 1 / 60) {
+      const is = up(t) > 0.95;
+      if (was && !is) since = t;
+      if (!was && is) rests.push(t - since);
+      was = is;
+    }
+    expect(rests.length).toBeGreaterThan(7);
+    expect(new Set(rests.map((rest) => rest.toFixed(1))).size).toBeGreaterThan(2);
+  });
+
+  test("every number of it is a number, at any moment and wherever the button is", () => {
+    const walk = new Walk(3.8), wrong: string[] = [];
+    for (const aim of [-0.6, 0, 0.9, Math.PI / 2])
+      for (let t = 0; t < BEATS.point + 40; t += 0.05) {
+        const { act, glass, gaze, eye, arm, swing } = searching(walk, t, aim);
+        for (const [name, value] of Object.entries({ ...act, ...glass, ...gaze, ...arm, eye, swing })) if (!Number.isFinite(value)) wrong.push(`${name} at ${t.toFixed(2)}`);
+      }
+    expect(wrong).toEqual([]);
+  });
 });
 
 test.describe("with motion", () => {
@@ -209,6 +267,8 @@ test.describe("with motion", () => {
     await page.goto("/#what-we-check");
     await ready(page);
     await jump(page, "footer");
+    // The picture is only for where nothing can move.
+    await expect(page.locator("[data-fox=end] img")).toBeHidden();
     await page.getByRole("main").getByRole("link", { name: "Try now" }).last().click();
     await expect(page).toHaveURL("/check");
   });
@@ -222,6 +282,13 @@ test.describe("without motion or 3D", () => {
     await expect(page.getByText("3 changed, 8 the same")).toBeVisible();
     // Finished before anyone has scrolled to it.
     expect(await page.locator("#support-groups ul").last().evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).isIdentity)).toBe(true);
+    // The fox points at the button all the same: a picture, beside it or below it, and never over it.
+    const fox = page.locator("[data-fox=end] img");
+    await fox.scrollIntoViewIfNeeded();
+    await expect(fox).toBeVisible();
+    await expect.poll(() => fox.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth)).toBeGreaterThan(400);
+    const [own, button] = [(await fox.boundingBox())!, (await page.locator("[data-goal]").boundingBox())!];
+    expect(own.x + own.width <= button.x || own.y >= button.y + button.height).toBe(true);
     const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
     expect(content).toBeLessThanOrEqual(screen);
   };

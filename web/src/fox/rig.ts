@@ -57,6 +57,8 @@ export type Rig = {
   collar: Group;
   /** The smart lens slides out along `z`. */
   lens: Group;
+  /** All of it, with the arm and the unit it hangs on. */
+  eyepiece: Group;
   earL: Group;
   earR: Group;
   legL: Leg;
@@ -212,8 +214,9 @@ export async function buildRig(detail: number): Promise<Rig> {
   tuft(0);
 
   // The smart lens: a slim dark-edged glass over the near eye, on an arm from a small unit at the temple.
+  const eyepiece = group(skull);
   const makeLens = () => {
-    const mount = group(skull, EYE.x + 0.035, EYE.y + 0.005, 0.7);
+    const mount = group(eyepiece, EYE.x + 0.035, EYE.y + 0.005, 0.7);
     mount.rotation.set(-0.02, 0.36, 0.2, "YXZ");
     // A cut shard, swept the same way as the eye, with its corners just taken off.
     const corners = [[-1, -0.3], [-0.6, 0.72], [0.72, 1], [1, 0.6], [0.86, -0.62], [-0.42, -1]].map(([x, y]) => new Vector2(x * LENS.a, y * LENS.b));
@@ -246,8 +249,8 @@ export async function buildRig(detail: number): Promise<Rig> {
     const pod = new Vector3(0.84, 0.13, -0.06);
     const reach = new Vector3(LENS.a * 0.98, 0.02, -0.03).applyMatrix4(mount.matrix);
     const arm = new CatmullRomCurve3([pod.clone().add(new Vector3(0.04, 0, 0.1)), new Vector3((pod.x + reach.x) / 2 + 0.07, (pod.y + reach.y) / 2 + 0.01, (pod.z + reach.z) / 2 + 0.03), reach]);
-    mesh(new TubeGeometry(arm, 20, 0.026, 10), materials.metal, skull);
-    const unit = group(skull, pod.x, pod.y, pod.z);
+    mesh(new TubeGeometry(arm, 20, 0.026, 10), materials.metal, eyepiece);
+    const unit = group(eyepiece, pod.x, pod.y, pod.z);
     unit.rotation.set(0, -0.12, 0.08);
     mesh(bevelBox(0.11, 0.15, 0.34, 0.045), materials.module, unit);
     mesh(bevelBox(0.012, 0.02, 0.16, 0.005), materials.light, unit, false).position.set(0.056, 0.0, 0.0);
@@ -405,6 +408,7 @@ export async function buildRig(detail: number): Promise<Rig> {
     nose,
     collar,
     lens,
+    eyepiece,
     earL,
     earR,
     legL: left,

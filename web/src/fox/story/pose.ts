@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { REST_YAW } from "../fox";
-import type { Rig } from "../rig";
+import type { Leg, Rig } from "../rig";
 import { HEAD_SCALE, HIND, WRIST } from "../shapes";
 import { Spring } from "../spring";
 import { CATCH, CLEAR, COIL, GRAB, LIFT, ON, RELEASE, SLIDE, THROW, WIND } from "./beats";
@@ -27,13 +27,11 @@ const PACE = {
   // In front of the big phone.
   grip: [4.4, 0.72], tapL: [11, 0.7], tapR: [9, 0.6], pull: [8, 0.9], browL: [3.6, 0.6], browR: [3.6, 0.6], smile: [2.6, 0.8], lids: [6, 0.9],
   eyes: [5, 1], reads: [5, 1], eyeX: [9, 1], eyeY: [9, 1],
-  // A paw at the brim of its hat.
-  salute: [3, 0.85],
 } as const;
 type Channel = keyof typeof PACE;
 type Targets = Record<Channel, number>;
 /** What only the film asks for. */
-const NOTHING = { grip: 0, tapL: 0, tapR: 0, pull: 0, browL: 0, browR: 0, smile: 0, lids: 0, eyes: 0, reads: 0, eyeX: 0, eyeY: 0, salute: 0 };
+const NOTHING = { grip: 0, tapL: 0, tapR: 0, pull: 0, browL: 0, browR: 0, smile: 0, lids: 0, eyes: 0, reads: 0, eyeX: 0, eyeY: 0 };
 
 /** Standing, the hips swing in under the chest: this far, in radians, and this high off the floor. */
 const UPRIGHT = { pitch: -0.62, bend: 0.46, lift: 1.66 };
@@ -131,6 +129,12 @@ function targets(t: number, r: number): Targets {
 
 /** What a scene adds to how the fox stands. */
 export type Act = Partial<Record<Channel, number>>;
+/** A scene that puts the paws where it wants them itself. All in the world, but for `at`, `pole` and `turn` of an arm: those are in the chest's space. */
+export interface Guide {
+  foot(side: -1 | 1, at: Vector3, turn: Quaternion): void;
+  /** Returns how far the arm runs out, or 0 to leave it as it is. */
+  arm(side: -1 | 1, leg: Leg, at: Vector3, pole: Vector3, turn: Quaternion, toChest: Matrix4): number;
+}
 /** The same, and on top of it what the scene asks for. */
 function aims(t: number, r: number, act: Act | null) {
   const to = targets(t, r);
@@ -153,8 +157,6 @@ const EYES = { x: -0.19, y: -0.135, wide: 0.035, high: 0.025 };
 const ANKLE = 0.255 * HIND.foot;
 const POLE_DOWN = new Vector3(0.35, -0.8, -0.5), POLE_BACK = new Vector3(0.25, -0.1, -1);
 const POLE_FRONT = new Vector3(0.12, 0.2, 1);
-/** Where the wrist goes to take the hat by its brim, from the middle of the hat. */
-const AT_BRIM = [-1.14, -0.3, 0.5] as const;
 
 /** An arm runs out this much further to reach the hat, as its pistons let it, and the paw closes this far inside the brim. */
 const REACH = 1.75, FOLLOWS = 1.65, GRIP = 0.17, CLEAR_OF_HEAD = 1.3;
@@ -165,6 +167,7 @@ export class Stunt {
   private weight = 0;
   private spun = 0;
   private clock = 0;
+  guide: Guide | null = null;
   private gaze = new Vector2();
   /** Where they are when it looks up at the big phone: beside it, or above it on a narrow screen. */
   readonly across = new Vector2(-0.2, -0.03);
@@ -246,6 +249,7 @@ export class Stunt {
       rig.root.rotation.set(0, REST_YAW, 0);
       rig.root.position.y = rig.root.position.z = 0;
       rig.bend(0);
+      rig.chest.rotation.y = 0;
       rig.flare(0);
       if (this.standing) rig.stand((this.standing = false));
       for (const leg of [rig.legL, rig.legR]) leg.shoulder.scale.setScalar(1);
@@ -267,6 +271,8 @@ export class Stunt {
     rig.root.position.set(sway + this.at.x - this.p.x + v("x") * w, BALL.y - this.p.y + Math.max(0, v("lift")) * w, this.at.z - this.p.z + v("z") * w);
     const bend = v("bend") * w;
     rig.bend(bend);
+    // The shoulders against the hips.
+    rig.chest.rotation.y = v("twist") * w;
     rig.flare(Math.max(-0.02, v("flare")) * w);
 
     // The head: its own looking about, and what the stunt asks of it.
@@ -286,7 +292,7 @@ export class Stunt {
       this.look.y += (Math.min(0.3, Math.max(-0.3, down * 0.7)) - this.look.y) * soon;
     } else this.look.multiplyScalar(Math.exp(-dt * 24));
     neck.quaternion.premultiply(this.turn.setFromAxisAngle(this.a.set(1, 0, 0), this.look.y * after * w));
-    neck.quaternion.premultiply(this.turn.setFromAxisAngle(this.a.set(0, 1, 0), (v("neckTurn") + this.look.x * after) * w));
+    neck.quaternion.premultiply(this.turn.setFromAxisAngle(this.a.set(0, 1, 0), (v("neckTurn") - v("twist") + this.look.x * after) * w));
     // Turned away from what it looks at, its eyes stay on it.
     rig.face.uGaze.value.x -= v("neckTurn") * 0.3 * w;
     // On the little screen, and never quite still; or over at the big one. From the side, eyes held straight ahead would
@@ -343,8 +349,10 @@ export class Stunt {
       this.hold.copy(this.flat);
       if (hand > 0) this.gesture(side, hand);
       // Standing, the front legs are arms: their pistons run out to a longer reach.
-      leg.shoulder.scale.setScalar(1 + (LONGER - 1) * Math.min(1, hand) * w + (side < 0 ? 0.5 * Math.max(0, v("salute")) * w : 0));
+      leg.shoulder.scale.setScalar(1 + (LONGER - 1) * Math.min(1, hand) * w);
       this.hatArm(side, leg, t);
+      const run = this.guide?.arm(side, leg, this.p, this.pole, this.hold, this.seen);
+      if (run) leg.shoulder.scale.setScalar(run);
       reach.solve(leg, this.p, this.pole, this.hold);
       reach.apply(leg, w);
     }
@@ -361,10 +369,13 @@ export class Stunt {
     toTorso.multiplyMatrices(rig.root.matrix, rig.torso.matrix).invert();
     for (const side of [-1, 1] as const) {
       this.b.set(side * FOLDED.x, FOLDED.y, FOLDED.z);
-      this.p.set(side * FEET.x, ANKLE, side < 0 ? FEET.far : FEET.near).applyQuaternion(this.yaw).applyMatrix4(toTorso);
-      this.p.lerpVectors(this.b, this.p, plant);
+      this.p.set(side * FEET.x, ANKLE, side < 0 ? FEET.far : FEET.near).applyQuaternion(this.yaw);
       // The feet stay flat, turned out a little.
-      this.hold.setFromAxisAngle(this.a.set(0, 1, 0), side * 0.2).premultiply(this.yaw).premultiply(this.turn.setFromRotationMatrix(toTorso));
+      this.hold.setFromAxisAngle(this.a.set(0, 1, 0), side * 0.2).premultiply(this.yaw);
+      this.guide?.foot(side, this.p, this.hold);
+      this.p.applyMatrix4(toTorso);
+      this.p.lerpVectors(this.b, this.p, plant);
+      this.hold.premultiply(this.turn.setFromRotationMatrix(toTorso));
       this.hold.slerp(this.turn.identity(), 1 - plant);
       this.pole.copy(POLE_FRONT);
       this.pole.x *= side;
@@ -397,16 +408,6 @@ export class Stunt {
       p.lerp(AT_SIDE, hand);
       pole.lerp(this.a.set(0.7, -0.3, -0.8), on);
       this.face(dir.set(-0.1, -0.75, 0.6).normalize(), on);
-    }
-    const salute = side < 0 ? Math.min(1, Math.max(0, this.s.salute.value)) * on : 0;
-    if (salute > 0.001) {
-      // To the brim, wherever the head has taken it, and it comes up in front of the shoulder.
-      this.rig.hat.updateWorldMatrix(true, false);
-      this.rig.hat.localToWorld(this.b.set(...AT_BRIM)).applyMatrix4(this.seen);
-      p.lerp(this.b, salute);
-      p.z += 0.5 * Math.sin(Math.PI * salute);
-      pole.lerp(this.a.set(-1, -0.6, 0.1), salute);
-      this.face(dir.set(0.3, 0.95, 0.1).normalize(), salute);
     }
     const grip = this.s.grip.value * on, tap = (side < 0 ? this.s.tapL : this.s.tapR).value;
     if (Math.abs(grip) < 0.001) return;

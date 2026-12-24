@@ -3,6 +3,7 @@ import { clamp } from "../spring";
 import { aimAt, type Box, type Light, type Story, type StoryHost } from "../stage";
 import { CATCH, CLEAR, COIL, HIT, LIT, ON, RELEASE, SLIDE, THROW } from "./beats";
 import { Blade, PURPLE } from "./blade";
+import { Detective } from "./detective";
 import { mix, smooth, turning } from "./ease";
 import { acting, moodAt, sees } from "./acting";
 import { Film } from "./film";
@@ -80,7 +81,7 @@ function findShadow(scene: Scene) {
  */
 export function foxStory(page: StoryPage) {
   return ({ fox, rig, scene, camera, renderer, beam, contact, look }: StoryHost): Story => {
-    const flight = new Flight(), stunt = new Stunt(rig, flight), blade = new Blade(rig), title = new Title(), film = new Film(page.stage, page.next), handset = new Handset(rig, rig.chest), tour = new Tour(page.rest);
+    const flight = new Flight(), stunt = new Stunt(rig, flight), blade = new Blade(rig), title = new Title(), film = new Film(page.stage, page.next), handset = new Handset(rig, rig.chest), detective = new Detective(rig, stunt, camera, scene), tour = new Tour(page.rest, detective);
     scene.add(title.shield, blade.loose);
 
     // One unit is one pixel on the page's own plane.
@@ -398,6 +399,7 @@ export function foxStory(page: StoryPage) {
 
     // Everything the stunt adds is written last, on top of the fox's own life.
     fox.after = (dt) => {
+      detective.show(tour.atLast);
       if (t <= 0 && r <= 0 && !stunt.busy) return;
       stunt.apply(frozen ? 0 : dt, live || t <= 0 ? t : CLEAR, r, posture(), fox.tail);
       handset.group.visible = film.t > TAKES_OUT.from + 0.2 && tour.holds > 0.02;
@@ -421,7 +423,7 @@ export function foxStory(page: StoryPage) {
         return t <= 0 && r <= 0 && !stunt.busy;
       },
       get resting() {
-        return r >= 1 && (tour.on ? tour.resting : film.resting);
+        return r >= 1 && !tour.on && film.resting;
       },
       measure,
       box,
@@ -513,12 +515,13 @@ export function foxStory(page: StoryPage) {
       },
       draw(foxes) {
         // Nothing of it is in the window: one empty picture, and no more work.
-        if (tour.on && !tour.light && (box.bottom < -height * 0.1 || box.bottom - box.height * 1.25 > height)) {
+        if (tour.on && !tour.light && (tour.hidden || box.bottom < -height * 0.1 || box.bottom - box.height * 1.25 > height)) {
           if (!empty) renderer.clear();
           empty = true;
           return;
         }
         empty = false;
+        detective.draw(renderer, width, height);
         if (title.mesh.visible) {
           renderer.render(back, flat);
           renderer.autoClear = false;
@@ -536,11 +539,13 @@ export function foxStory(page: StoryPage) {
         if (over) return;
         // Once with everything on it, so nothing has to be fetched in the middle of the show.
         handset.group.visible = title.shield.visible = true;
+        detective.show(true);
         blade.set(1, 1, THROW, flight, 0, 1);
         rig.tuft(1);
         rig.stand(true);
         renderer.render(scene, camera);
         handset.group.visible = title.shield.visible = false;
+        detective.show(false);
         blade.set(0, 0, 0, null);
         rig.tuft(0);
         rig.stand(false);
@@ -559,6 +564,7 @@ export function foxStory(page: StoryPage) {
         film.dispose();
         tour.dispose();
         handset.dispose();
+        detective.dispose();
         title.dispose();
         blade.dispose();
       },
