@@ -45,12 +45,13 @@ test.describe("the fox that looks for the button, as numbers", () => {
     test(`a foot on the ground stays where it is, from ${reach} units away`, () => {
       const walk = new Walk(reach);
       for (const side of [-1, 1] as const) {
-        let down: { x: number; z: number } | null = null, before = walk.foot(side, 0), jump = 0, slip = 0;
+        let down: { x: number; z: number } | null = null, before = walk.foot(side, 0), jump = 0, slip = 0, under = 0;
         for (let t = 0; t < 7; t += 1 / 120) {
           const foot = walk.foot(side, t);
           // Nowhere does it jump, in the air or on the ground.
           jump = Math.max(jump, Math.hypot(foot.x - before.x, foot.y - before.y, foot.z - before.z));
           before = foot;
+          under = Math.min(under, foot.y);
           if (foot.y > 0) down = null;
           else {
             down ??= { x: foot.x, z: foot.z };
@@ -59,6 +60,7 @@ test.describe("the fox that looks for the button, as numbers", () => {
         }
         expect(jump).toBeLessThan(0.12);
         expect(slip).toBeLessThan(1e-9);
+        expect(under).toBe(0);
         // It is under the fox in the end.
         expect(Math.abs(walk.foot(side, 7).x)).toBeLessThan(1);
       }
@@ -88,9 +90,9 @@ test.describe("the fox that looks for the button, as numbers", () => {
   test("every number of it is a number, at any moment and wherever the button is", () => {
     const walk = new Walk(3.8), wrong: string[] = [];
     for (const aim of [-0.6, 0, 0.9, Math.PI / 2])
-      for (let t = 0; t < BEATS.point + 40; t += 0.05) {
+      for (let t = 0; t < BEATS.point + 75; t += 0.05) {
         const { act, glass, gaze, eye, arm, swing } = searching(walk, t, aim);
-        for (const [name, value] of Object.entries({ ...act, ...glass, ...gaze, ...arm, eye, swing })) if (!Number.isFinite(value)) wrong.push(`${name} at ${t.toFixed(2)}`);
+        for (const [name, value] of [act, glass, gaze, arm, { eye, swing }].flatMap((part) => Object.entries(part))) if (!Number.isFinite(value)) wrong.push(`${name} at ${t.toFixed(2)}`);
       }
     expect(wrong).toEqual([]);
   });

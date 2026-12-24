@@ -82,6 +82,11 @@ export class Glass {
     middle.project(camera);
     const r = Math.abs(edge.x - middle.x) / 2, x = (middle.x + 1) / 2, y = (1 - middle.y) / 2, power = 1 + (POWER - 1) * this.strength;
     const half = r * width, view = camera.view!;
+    // Seen from its edge there is nothing to look through.
+    if (!(half > 1)) {
+      uniforms.uStrength.value = 0;
+      return;
+    }
     uniforms.uMiddle.value.set(middle.x, middle.y);
     uniforms.uHalf.value.set(2 * r, (2 * half) / height);
     near.position.copy(camera.position);
@@ -129,8 +134,8 @@ const lensMaterial = () =>
           /* Strongest in the middle, as in a thick lens; the colours part a little at the rim. */
           q *= 1.0 - 0.16 * uStrength * (1.0 - dot(q, q));
           vec2 part = q * 0.010 * edge * uStrength;
-          vec4 a = texture2D(uSeen, 0.5 + 0.5 * q);
-          vec3 seen = vec3(texture2D(uSeen, 0.5 + 0.5 * (q - part)).r, a.g, texture2D(uSeen, 0.5 + 0.5 * (q + part)).b) / max(a.a, 0.001);
+          vec4 a = texture2D(uSeen, 0.5 + 0.5 * q), b = texture2D(uSeen, 0.5 + 0.5 * (q - part)), d = texture2D(uSeen, 0.5 + 0.5 * (q + part));
+          vec3 seen = vec3(b.r, a.g, d.b) / max(vec3(b.a, a.a, d.a), 0.001);
           seen = mix(seen, seen * vec3(0.62, 0.76, 1.0), 0.15 + 0.6 * edge * edge);
           float on = a.a * smoothstep(0.0, 0.06, uStrength);
           c = vec4(mix(c.rgb, seen, on), max(c.a, on));

@@ -98,7 +98,7 @@ export function pointing(since: number) {
   let n = 0, t = since;
   for (;;) {
     const round = ROUNDS[n % ROUNDS.length], long = round.down + RESTS[n % RESTS.length];
-    if (t < long) {
+    if (!(t >= long)) {
       // Up from its rest before the first jab. The very first time the arm comes from nowhere, so it is quicker.
       const up = n ? smooth(-0.1, 0.24, t) : 1, down = smooth(round.down, round.down + 0.7, t);
       let pull = 0, push = 0;
