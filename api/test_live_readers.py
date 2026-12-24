@@ -92,6 +92,7 @@ def fake_models(behaviour: dict | None = None, *, timeout: float = 5, backup: bo
         patch("api.reading_service.model_timeout_seconds", lambda: timeout),
         patch.dict(os.environ, {BACKUP_ENV: "1" if backup else ""}),
         patch("api.reading_service.RETRY_PAUSES_SECONDS", (0.01, 0.01)),
+        patch("api.reading_service.LATE_503_PAUSE_SECONDS", 0.01),
     ):
         try:
             yield models
@@ -126,7 +127,8 @@ class BackupTests(unittest.TestCase):
                 with self.subTest(error=repr(error), read=read.__name__), fake_models({GEMINI: error}) as models:
                     reading = read()
                     self.assertEqual((reading["model_a"], reading["model_b"]), (DEEPSEEK, GLM))
-                    attempts = 1 if isinstance(error, TimeoutError) or getattr(error, "code", 0) == 429 else 3
+                    code = getattr(error, "code", 0)
+                    attempts = 1 if isinstance(error, TimeoutError) or code == 429 else 4 if code == 503 else 3
                     self.assertEqual(models.calls.count((GEMINI, "direct_original")), attempts)
                     self.assertTrue(set(BACKUP_CALLS) <= set(models.calls))
 
@@ -254,7 +256,7 @@ class DeadlineWiringTests(unittest.TestCase):
 
 
 class RetryTests(unittest.TestCase):
-    """Up to two more tries after a server fault or a lost connection, and never otherwise."""
+    """More tries after a server fault or a lost connection, a later one after a quick 503, and never otherwise."""
 
     faults = (
         status(500), status(502), status(503), status(504), URLError("invented"),
@@ -281,12 +283,33 @@ class RetryTests(unittest.TestCase):
                     self.assertEqual(models.calls.count((model, mode)), 3)
                     self.assertEqual(len(models.calls), 4)
 
-    def test_a_third_fault_is_the_usual_error_and_there_is_no_fourth_try(self):
+    def test_only_a_503_gets_a_fourth_try(self):
         for model, mode in NORMAL_CALLS:
-            with self.subTest(model=model), fake_models({model: status(503)}, backup=False) as models:
-                with self.assertRaises(HTTPError):
-                    contract_reading()
-                self.assertEqual(models.calls.count((model, mode)), 3)
+            for code, tries in ((500, 3), (502, 3), (504, 3), (503, 4)):
+                with self.subTest(model=model, code=code), fake_models({model: status(code)}, backup=False) as models:
+                    with self.assertRaises(HTTPError):
+                        contract_reading()
+                    self.assertEqual(models.calls.count((model, mode)), tries)
+
+    def test_the_fourth_try_after_503s_is_used_when_it_answers(self):
+        for model, mode in NORMAL_CALLS:
+            faults = [status(503), status(503), status(503)]
+            with self.subTest(model=model), fake_models({model: faults}, backup=False) as models:
+                reading = contract_reading()
+            self.assertEqual((reading["model_a"], reading["model_b"]), (GEMINI, DEEPSEEK))
+            self.assertEqual(models.calls.count((model, mode)), 4)
+
+    def test_the_fourth_try_needs_a_quick_503_and_time_for_it(self):
+        def run(durations, **options):
+            return self._clocked_fault(durations=durations, limit=45.0, **options)
+
+        self.assertEqual(run((3.0, 3.0, 3.0, 3.0)), (4, [1.0, 3.0, 10.0]))
+        # The third 503 took too long to come back.
+        self.assertEqual(run((3.0, 3.0, 10.5)), (3, [1.0, 3.0]))
+        # It was quick, but 10 more seconds do not fit in the call's limit.
+        self.assertEqual(run((15.0, 15.0, 2.0)), (3, [1.0, 3.0]))
+        # Nor in what the check has left.
+        self.assertEqual(run((3.0, 3.0, 3.0), check_remaining=20.0), (3, [1.0, 3.0]))
 
     def test_nothing_else_is_retried(self):
         never = (
@@ -310,14 +333,14 @@ class RetryTests(unittest.TestCase):
                             contract_reading()
                     self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), expected_calls)
 
-    def test_the_backup_reads_only_after_gemini_has_failed_three_times(self):
+    def test_the_backup_reads_only_after_gemini_has_used_its_retries(self):
         with fake_models({GEMINI: [status(503), status(503)]}) as models:
             self.assertEqual(contract_reading()["model_a"], GEMINI)
         self.assertEqual(models.calls.count((GEMINI, "direct_original")), 3)
         self.assertNotIn(BACKUP_CALLS[0], models.calls)
         with fake_models({GEMINI: status(503), GLM: [status(502), status(503)]}) as models:
             self.assertEqual(contract_reading()["model_b"], GLM)
-        self.assertEqual(models.calls.count((GEMINI, "direct_original")), 3)
+        self.assertEqual(models.calls.count((GEMINI, "direct_original")), 4)
         self.assertEqual(models.calls.count((GLM, "via_english")), 3)
 
     def _clocked_fault(self, *, durations, limit=35.0, pauses=(1.0, 3.0), check_remaining=None):
@@ -357,8 +380,8 @@ class RetryTests(unittest.TestCase):
         return adapter.tries, slept
 
     def test_the_retries_share_the_time_of_the_first_try(self):
-        # All three tries fit inside the 35 s call limit.
-        self.assertEqual(self._clocked_fault(durations=(5.0, 5.0, 5.0)), (3, [1.0, 3.0]))
+        # All four tries fit inside the 35 s call limit.
+        self.assertEqual(self._clocked_fault(durations=(5.0, 5.0, 5.0, 5.0)), (4, [1.0, 3.0, 10.0]))
 
         # First pause would not fit in what is left, so the first failure is returned at once.
         self.assertEqual(self._clocked_fault(durations=(34.5,)), (1, []))
@@ -396,6 +419,7 @@ class RetryTests(unittest.TestCase):
 
     def test_it_waits_one_then_three_seconds_before_the_retries(self):
         self.assertEqual(reading_service.RETRY_PAUSES_SECONDS, (1.0, 3.0))
+        self.assertEqual(reading_service.LATE_503_PAUSE_SECONDS, 10.0)
         with fake_models({DEEPSEEK: [status(503), status(503)]}, backup=False) as models:
             paused_after = []
             with (
@@ -410,7 +434,7 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(models.calls.count((DEEPSEEK, "via_english")), 3)
 
     def test_give_up_during_either_pause_stops_it(self):
-        for stop_on_pause in (1, 2):
+        for stop_on_pause in (1, 2, 3):
             with self.subTest(stop_on_pause=stop_on_pause):
                 class AlwaysBusy:
                     tries = 0
@@ -432,6 +456,7 @@ class RetryTests(unittest.TestCase):
 
                 with (
                     patch("api.reading_service.RETRY_PAUSES_SECONDS", (1.0, 3.0)),
+                    patch("api.reading_service.LATE_503_PAUSE_SECONDS", 10.0),
                     patch("api.reading_service.sleep", fake_sleep),
                 ):
                     call = reading_service._ModelCall(PRIMARY_READERS[1], adapter, {})
@@ -441,7 +466,7 @@ class RetryTests(unittest.TestCase):
                     with self.assertRaises(HTTPError):
                         call.result()
                 self.assertEqual(adapter.tries, stop_on_pause)
-                self.assertEqual(pauses, [1.0, 3.0][:stop_on_pause])
+                self.assertEqual(pauses, [1.0, 3.0, 10.0][:stop_on_pause])
 
     def test_a_call_nobody_waits_for_is_not_retried(self):
         # Gemini is turned away at once, while the other call of the pair is still in its pause.
@@ -496,11 +521,11 @@ class RetryTests(unittest.TestCase):
             self.assertLessEqual(adapter.timeout_s, most)
             self.assertGreater(adapter.timeout_s, most - 1)
 
-    def test_the_default_daily_cap_stays_at_125_while_worst_case_fits_83(self):
-        calls_per_check, max_tries = 2, 1 + len(reading_service.RETRY_PAUSES_SECONDS)
+    def test_the_default_daily_cap_stays_at_125_while_worst_case_fits_62(self):
+        # The first try, the two retries and the later one after a quick 503.
+        calls_per_check, max_tries = 2, 2 + len(reading_service.RETRY_PAUSES_SECONDS)
         self.assertEqual(DEFAULT_DAILY_LIVE_CHECKS, 125)
-        self.assertEqual(500 // (calls_per_check * max_tries), 83)
-        self.assertLessEqual(83 * calls_per_check * max_tries, 500)
+        self.assertEqual(500 // (calls_per_check * max_tries), 62)
 
     def test_a_third_try_ending_at_36_seconds_answers_with_backup_off(self):
         now = [100.0]
