@@ -96,6 +96,13 @@ class FinishedPageTests(unittest.TestCase):
         image = photo(page("runs on"), DESKS["grey"], 3).transpose(Image.Transpose.ROTATE_90)
         self.assertTrue(page_missing(image))
 
+    def test_a_finished_page_upside_down_is_told_to_check_the_way_up(self) -> None:
+        # Code cannot tell which way up a page is, so the refusal has to say it might be that.
+        image = photo(page("signature lines"), DESKS["grey"], 0).rotate(180)
+        said = [issue.message for issue in check_page_quality(image, 1) if issue.details.get("reason") == "page_missing"]
+        self.assertEqual(len(said), 1)
+        self.assertIn("upside down", said[0])
+
     def test_small_type_that_stops_part_way_across_is_not_a_signature_line(self) -> None:
         for letter in (14, 17, 20, 24):
             with self.subTest(letter=letter):
