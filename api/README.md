@@ -129,7 +129,7 @@ Set `SAMEDEAL_CACHE_READINGS=1` before launching the live server to enable the g
 
 ## Disagreement agent
 
-Set `SAMEDEAL_AGENT=1` to let the agent in [`agent/`](../agent/README.md) take a second look at facts the two readings left as "Cannot verify". It is off by default. With it on, a response may carry the optional `agent_trace` and `next_steps` fields. A second look sends a document's pages only to the two models that made its two readings. A planner model named in `agent/config.py`, reached through Adaption (`ADAPTION_API_KEY`), is told fact names, page numbers and fixed words, and no document content. In fixture mode no provider is called: the response carries an invented trace and next step, and the contract term they are about is shown as "Cannot verify".
+Set `SAMEDEAL_AGENT=1` to let the agent in [`agent/`](../agent/README.md) tell the worker what to do next about each fact left as "Cannot verify". It is off by default, and with it off the reply is the same as without the agent. With it on, a response may carry the optional `next_steps` field. **The agent calls no model for a real upload**: no planner and no second look; code writes every step from fixed sentences. Besides the terms of each document, a step is given for a term the comparison could not compare and for a recruiter name or licence number that could not be read (`fact` is then the recruiter fact's name). `agent_trace` and second looks are for documents code knows are invented. In fixture mode no provider is called: the response carries an invented trace and next step, and the contract term they are about is shown as "Cannot verify".
 
 A team member authorized to use the live providers can run the following command. It starts the service itself, sends invented pair 1 (text), pair 3 (poster) and pair 5 (screenshot), and prints for each pair that is read the duration, the models called, every fact against the truth (a total pay the code worked out gets its own line, checked as basic pay plus stated cash allowances, and is not counted as a reading) and the credits used, estimated from token counts. It stops before the next pair at 10 credits. It spends credits and is excluded from CI.
 
@@ -139,6 +139,14 @@ python -m api.live_smoke --live --gemini-off --pairs 1
 ```
 
 Pair 3's contract is a glare photo that the service must send back (`needs_retake`), so no model reads that pair. The second command proves the backup pair: it turns the backup on for that run and answers every Gemini call with a 503 without sending it. `--port 8766` uses a service that is already running instead, without the model and credit lines.
+
+## Whole-product test
+
+`python -m api.product_test` fakes a busy model (429, 503), a timeout, a cut-off reply and Kariaa down: nothing is sent and no key is needed.
+Add `--live` to also try every address on the real services with invented data, the agent off and on; it needs both keys and spends credits.
+It stops by itself at 3 Adaption credits (estimated) or 120 outside calls, both set in [`product_test.py`](product_test.py).
+The report starts with any value shown with confidence that is wrong, then PASS, SLOW or FAIL for each step, and holds no document text.
+It ends with the steps to try saved cases by hand. Exit code 1 means a step failed or did not run.
 
 ## Hosting
 

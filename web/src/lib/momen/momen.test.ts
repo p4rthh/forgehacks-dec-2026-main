@@ -113,6 +113,14 @@ function survivesSaving(demo: CheckResult) {
   const fee = demo.recruiter_facts?.recruitment_fee_amount;
   for (const quote of [fee?.promise.source_text, fee?.contract.source_text]) assert.ok(!quote || !text.includes(quote));
   const restored = restoreComparison(stripped.rows);
+  if (fee) {
+    const kept = restored.recruiter_facts!;
+    for (const side of ["promise", "contract"] as const) {
+      const got = kept.recruitment_fee_amount[side];
+      assert.deepEqual([got.status, got.value, got.unit], [fee[side].status, fee[side].value, fee[side].unit]);
+    }
+    assert.equal(kept.fee_comparison?.status, demo.recruiter_facts?.fee_comparison?.status);
+  }
   assert.equal(restored.facts.length, demo.facts.length);
   assert.equal(stripped.changedCount, demo.facts.filter((f) => f.status === "changed").length);
   assert.deepEqual(
@@ -125,6 +133,8 @@ function survivesSaving(demo: CheckResult) {
     assert.equal(item.change_direction, original.change_direction);
     assert.deepEqual(item.currency_rounding, original.currency_rounding);
     if (item.fact === "basic_pay") assert.equal(item.contract.value, original.contract.value);
+    assert.equal(item.contract.worked_out ?? false, original.contract.worked_out ?? false);
+    assert.equal(item.promise.worked_out ?? false, original.promise.worked_out ?? false);
     assert.equal(item.contract.source_text, null);
     assert.equal(item.contract.page, null);
   }
@@ -135,6 +145,105 @@ test("a comparison with every kind of row survives saving and loading, without i
 
 test("so does the example", () =>
   survivesSaving(JSON.parse(readFileSync("src/lib/api/demo-data.json", "utf8")).result));
+
+const noQuote = { source_text: null, page: null, reading_a: null, reading_b: null };
+const amount = (value: FactValue, unit: string | null = "INR") => ({ status: "read" as const, value, unit, ...noQuote });
+
+function withFees(promise: ReturnType<typeof amount>, contract: ReturnType<typeof amount>): CheckResult {
+  const payer = row(fact("recruitment_fees_paid_by", "employer"), fact("recruitment_fees_paid_by", "worker"));
+  return {
+    ...result([payer]),
+    recruiter_facts: {
+      recruitment_fee_amount: { promise, contract },
+      fee_comparison: {
+        status: "changed",
+        change_direction: "worse",
+        currency_rounding: { rate_date: "2026-12-01", allowance_percent: 2, change_percent: 30 },
+      },
+    },
+  };
+}
+
+test("the fee amount survives saving: one number, a range or about, with how the two compare", () => {
+  for (const [value, restored] of [
+    [65000, 65000],
+    [0, 0],
+    ["20000-30000", "20000-30000"],
+    ["20,000 to 30,000", "20000-30000"],
+    ["approx 5000", "approx 5000"],
+  ] as const) {
+    const saved = restoreComparison(stripResult(withFees(amount(value), amount(70000))).rows);
+    assert.equal(saved.recruiter_facts?.recruitment_fee_amount.promise.value, restored);
+    assert.equal(saved.recruiter_facts?.recruitment_fee_amount.promise.unit, "INR");
+    assert.equal(saved.recruiter_facts?.recruitment_fee_amount.contract.value, 70000);
+    assert.deepEqual(saved.recruiter_facts?.fee_comparison, {
+      status: "changed",
+      change_direction: "worse",
+      currency_rounding: { rate_date: "2026-12-01", allowance_percent: 2, change_percent: 30 },
+    });
+    // The rounding belongs to the amounts, not to who pays.
+    assert.equal(saved.facts[0].currency_rounding, undefined);
+  }
+});
+
+test("words are never saved as a fee amount or currency", () => {
+  const stripped = stripResult(withFees(amount("Invented Person P1234567"), amount(1, "QUOTE-FROM-CONTRACT")));
+  assertNoSecrets(stripped);
+  const [saved] = stripped.rows;
+  assert.equal(saved.promise_fee_status, "cannot_verify");
+  assert.equal(saved.promise_fee_number, null);
+  // Nothing to compare once one amount is lost.
+  assert.equal(saved.fee_status, "cannot_verify");
+  assert.equal(saved.fee_change_direction, null);
+  // An unknown currency is dropped, and the amount with it.
+  assert.equal(saved.contract_fee_status, "cannot_verify");
+  assert.equal(saved.contract_fee_number, null);
+  assert.equal(saved.contract_fee_currency, null);
+});
+
+test("an amount that cannot be held or priced is never saved as read", () => {
+  const huge = "9".repeat(400);
+  for (const [value, unit] of [
+    [`${huge}-${huge}`, "INR"],
+    [`1000 to ${huge}`, "INR"],
+    [`approx ${huge}`, "INR"],
+    ["30000-20000", "INR"],
+    [65000, "ZZZ"],
+    ["20000-30000", "rupees"],
+  ] as const) {
+    const [saved] = stripResult(withFees(amount(value, unit), amount(70000))).rows;
+    const what = `${value} ${unit}`.slice(0, 40);
+    assert.equal(saved.promise_fee_status, "cannot_verify", what);
+    assert.equal(saved.promise_fee_number, null, what);
+    assert.equal(saved.promise_fee_number_max, null, what);
+    assert.equal(saved.fee_status, "cannot_verify", what);
+    assert.equal(saved.fee_change_direction, null, what);
+    assert.equal(saved.change_percent, null, what);
+  }
+  // No currency at all is not an unknown one: "no fees" names none.
+  assert.equal(stripResult(withFees(amount(0, null), amount(70000))).rows[0].promise_fee_status, "read");
+});
+
+test("a row without its rounding fields gives no rounding, not NaN", () => {
+  const [full] = stripResult(withFees(amount(1), amount(2))).rows;
+  const bare = { ...full, rate_date: undefined, allowance_percent: undefined, change_percent: undefined };
+  const restored = restoreComparison([bare as unknown as typeof full]);
+  assert.equal(restored.recruiter_facts?.fee_comparison?.status, "changed");
+  assert.equal(restored.recruiter_facts?.fee_comparison?.currency_rounding, undefined);
+});
+
+test("a case saved before fee amounts were kept has none, not an empty one", () => {
+  const [full] = stripResult(withFees(amount(1), amount(2))).rows;
+  const old = { ...full, fee_status: null, promise_fee_status: null, contract_fee_status: null };
+  assert.equal("recruiter_facts" in restoreComparison([old]), false);
+});
+
+test("a total we added up stays marked as ours", () => {
+  const total = fact("total_pay", 1500, "SAR/month", { worked_out: true });
+  const saved = restoreComparison(stripResult(result([row(total, fact("total_pay", 1500, "SAR/month"))])).rows);
+  assert.equal(saved.facts[0].promise.worked_out, true);
+  assert.equal(saved.facts[0].contract.worked_out, undefined);
+});
 
 test("units keep their meaning", () => {
   const cases: [FactName, string, string | null][] = [

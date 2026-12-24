@@ -412,6 +412,11 @@ def _run_check(
     result = check_readings(promise_reading, contract_reading, documents, invented=readers.invented)
     if trace:
         result["agent_trace"] = trace
+    if readers.agent is not None:
+        from agent.next_steps import complete
+
+        # What the comparison leaves open, and the recruiter's name and licence, get a step too.
+        next_steps = complete(next_steps, result)
     if next_steps:
         result["next_steps"] = next_steps
     return result

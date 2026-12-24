@@ -6,7 +6,7 @@ import { Comparison } from "@/components/comparison";
 import { InventedBanner } from "@/components/invented-banner";
 import { useLanguage } from "@/components/language";
 import { Screen } from "@/components/screen";
-import { getBrief } from "@/lib/brief";
+import { useBrief } from "@/lib/brief/use-brief";
 import { HANDLING_STATUSES, momen, MomenError, type HandlingStatus } from "@/lib/momen";
 import { BriefEditor } from "./brief-editor";
 import { ChangeLine } from "./change-line";
@@ -15,7 +15,7 @@ import { showDate } from "./words";
 import styles from "./case.module.css";
 
 /** A shared case for support group staff: what changed on the left, the brief to edit on the right. */
-export function SupportCase({ view }: { view: SharedView }) {
+export function SupportCase({ view, related }: { view: SharedView; related: SharedView[] }) {
   const { lang, t } = useLanguage();
   const copy = t.cases;
 
@@ -48,12 +48,33 @@ export function SupportCase({ view }: { view: SharedView }) {
           </section>
           <section id="brief" className={styles.brief} aria-labelledby="brief-title">
             <h2 id="brief-title">{copy.brief.title}</h2>
-            <BriefEditor brief={getBrief(view.id)} />
+            <CaseBrief view={view} related={related} />
           </section>
         </div>
       </Screen>
     </>
   );
+}
+
+/** The draft, or why there is none yet. A failed request never looks like an empty, finished brief. */
+function CaseBrief({ view, related }: { view: SharedView; related: SharedView[] }) {
+  const { t } = useLanguage();
+  const { request, retry } = useBrief(view, related);
+
+  if (request.state === "loading") return <p role="status">{t.loading}</p>;
+  if (request.state === "failed") {
+    return (
+      <div className={`card ${styles.noBrief}`}>
+        <p className="error" role="alert">
+          {request.offline ? t.cases.errorOffline : t.cases.errorOther}
+        </p>
+        <button type="button" className="button primary" onClick={retry}>
+          {t.cases.tryAgain}
+        </button>
+      </div>
+    );
+  }
+  return <BriefEditor brief={request.brief} />;
 }
 
 /** Where the support group is with this case. The built-in invented cases cannot be changed. */

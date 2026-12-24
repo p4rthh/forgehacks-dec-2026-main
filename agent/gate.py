@@ -1,37 +1,36 @@
-"""The one place the shared guard (agent_guard/, issue 68) plugs into this agent.
+"""The one way from this agent to a model, behind the shared guard (agent_guard/).
 
-Every model call goes through `send`, which asks `may_call`; every piece of
-document text sent as text passes `document_data`, and every reply from a reading
-model passes `reply_ok` before anything is taken from it.
+Every model call goes through `send`, which asks `may_call`, and every reply from
+a reading model passes `reply_ok` before anything is taken from it. No document
+text is sent as text: a read carries pictures of pages or it is refused.
 
-`may_call` refuses by default. Document content goes only to the two models that
-made the two readings of that document. Only code that knows its documents are
-invented (agent/evaluate.py) may add another. A planner call may hold nothing but
-the fixed words and numbers code puts in it. The model clients send only the
-request `send` is passing on at that moment.
+`may_call` refuses by default. **A real upload reaches no model at all**: only
+code that knows its documents are invented (agent/evaluate.py) gets a model. Even
+then document content goes only to the two models that made the two readings, and
+a planner call may hold nothing but the fixed words and numbers code puts in it.
+The model clients send only the request `send` is passing on at that moment.
 
-What is here is only this agent's own checks. Cleaning text, flagging
-instructions written for an AI and the run record with rule numbers belong to the
-shared guard and are not done.
+The checks here and the guard's both apply, so the stricter one wins. The guard
+also flags instructions written for an AI, counts the calls and keeps the run
+record with rule numbers.
 """
 
 from __future__ import annotations
 
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import math
 import re
-from typing import Any, Iterable
+from typing import Any
 
 from agent import config, prompts
+from agent_guard import CHECK_AGENT, Guard
 from reader.schema import ALL_FACT_NAMES
 from reader.verifier import NUMERIC_FACTS
 
 MAX_ANSWER_CHARS = 50_000
 MAX_ARGUMENT_CHARS = 2_000
-# A longer pasted message is not sent at all: a cut one could lose the line that disagrees.
-MAX_DOCUMENT_CHARS = 8_000
 FIELD_LIMITS = {"value": 300, "unit": 40, "source_text": 2_000}
 FIELDS = {"fact", "status", "value", "unit", "source_text", "page", "from_header", "conditional_only"}
 
@@ -86,16 +85,20 @@ MODEL_ID = re.compile(r"(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z
 MAX_PAGES = 100
 
 
+def _guard(pairs: frozenset[Pair] = frozenset()) -> Guard:
+    return Guard(CHECK_AGENT, readers=tuple(sorted(f"{provider}:{model_id}" for provider, model_id in pairs)))
+
+
 @dataclass(frozen=True)
 class Upload:
     """What code knows about one document: who read it, and whether it is invented."""
 
     readers: frozenset[Pair]  # empty when either reader is not known: nothing is sent
-    third: frozenset[Pair] = frozenset()  # further models, for invented documents only
     invented: bool = False
+    guard: Guard = field(default_factory=_guard, compare=False, repr=False)  # one per document
 
 
-def upload_of(reading: dict[str, Any], *, invented: bool = False, third: Iterable[Pair] = ()) -> Upload:
+def upload_of(reading: dict[str, Any], *, invented: bool = False) -> Upload:
     """A document is real unless the calling code passes exactly True.
 
     The reading is only asked who read it, so nothing in it can make it invented.
@@ -107,8 +110,8 @@ def upload_of(reading: dict[str, Any], *, invented: bool = False, third: Iterabl
         if provider not in PROVIDERS or not MODEL_ID.fullmatch(model_id) or config.company_of(model_id) is None:
             return Upload(frozenset())
         pairs.add((provider, model_id))
-    known = invented is True
-    return Upload(frozenset(pairs), frozenset(third) if known else frozenset(), invented=known)
+    readers = frozenset(pairs)
+    return Upload(readers, invented=invented is True, guard=_guard(readers))
 
 
 @dataclass(frozen=True)
@@ -147,29 +150,35 @@ def _only(value: Any, words: frozenset[str], key: str = "") -> bool:
     return isinstance(value, int) and key in ("page", "pages_in_document") and 0 <= value <= MAX_PAGES
 
 
-def _planner_ok(plan: Plan, invented: bool) -> bool:
-    if plan.system != prompts.planner_system(invented):
+def _planner_ok(plan: Plan) -> bool:
+    if plan.system != prompts.PLANNER_SYSTEM:
         return False
     try:
         payload = json.loads(plan.user, **STRICT)
         return (
             isinstance(payload, dict) and _only(payload, prompts.PLANNER_WORDS)
-            and _only(plan.tools, prompts.tool_words(invented))
+            and _only(plan.tools, prompts.tool_words())
         )
     except (TypeError, ValueError, RecursionError):
         return False
 
 
 def may_call(model: Any, request: Any, upload: Upload | None) -> bool:
-    """Whether this model may be sent this request. Anything not listed here is refused."""
-    if not isinstance(upload, Upload) or not upload.readers:
+    """Whether this model may be sent this request. Anything not listed here is refused.
+
+    A yes counts toward the guard's limit on calls, so ask once for each call.
+    """
+    if not isinstance(upload, Upload):
         return False
     pair = (model.provider, model.model_id)
-    if isinstance(request, Read):
-        return pair in upload.readers or (upload.invented is True and pair in upload.third)
-    if isinstance(request, Plan):
-        return pair == config.PLANNER and _planner_ok(request, upload.invented is True)
-    return False
+    listed = bool(upload.readers) and upload.invented is True and (
+        pair in upload.readers and request.text is None if isinstance(request, Read)
+        else isinstance(request, Plan) and pair == config.PLANNER and _planner_ok(request)
+    )
+    if not listed:
+        upload.guard.refuse("model_call", 21)
+        return False
+    return upload.guard.may_call(f"{model.provider}:{model.model_id}")
 
 
 class Refused(Exception):
@@ -221,18 +230,18 @@ def holds(model: Any) -> bool:
     return now is not None and now[:2] == (model.provider, model.model_id)
 
 
-def document_data(text: str) -> str | None:
-    """Document text as a data field, never part of the instructions, or None to send nothing.
-
-    The shared guard cleans the text and flags instructions here (rules 2 and 6).
-    """
-    if len(text) > MAX_DOCUMENT_CHARS:
-        return None
-    return json.dumps({"document_text": text}, ensure_ascii=False)
-
-
-def reply_ok(answer: str) -> bool:
+def reply_ok(answer: str, upload: Upload) -> bool:
     """False when a reading model's reply must be thrown away whole."""
+    if not upload.guard.reply_ok(answer):
+        return False
+    if _fields_ok(answer):
+        return True
+    upload.guard.refuse("reply", 1)
+    return False
+
+
+def _fields_ok(answer: str) -> bool:
+    """This agent's own checks on the facts in a reply."""
     if len(answer) > MAX_ANSWER_CHARS:
         return False
     try:

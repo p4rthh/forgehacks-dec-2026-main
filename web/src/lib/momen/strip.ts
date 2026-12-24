@@ -12,13 +12,14 @@ import type {
   Fact,
   FactName,
   FactValue,
+  FeeAmount,
   Indicator,
   IndicatorSource,
   ReadStatus,
   WarningSign,
 } from "../api/types";
 import { CURRENCIES, FACT_CHOICES, JOB_TITLES, UNIT_MEASURES, UNIT_PERIODS } from "./types";
-import type { Currency, FactChoice, JobTitle, RecruiterDetails, UnitMeasure, UnitPeriod } from "./types";
+import type { Currency, FactChoice, JobTitle, RecruiterDetails, SavedFees, UnitMeasure, UnitPeriod } from "./types";
 
 const COMPARISONS = ["same", "changed", "missing", "cannot_verify"] as const;
 const READS = ["read", "not_stated", "cannot_verify"] as const;
@@ -66,6 +67,18 @@ interface SideValues {
 }
 type Side<P extends string> = { [K in keyof SideValues as `${P}_${K}`]: SideValues[K] };
 
+/** The fee amount of one document, and whether code added up its total. Empty on older rows. */
+interface ExtraValues {
+  fee_status: ReadStatus | null;
+  /** The amount; the lower end of a range. */
+  fee_number: number | null;
+  fee_number_max: number | null;
+  fee_approx: boolean | null;
+  fee_currency: Currency | null;
+  worked_out: boolean | null;
+}
+type Extra<P extends string> = { [K in keyof ExtraValues as `${P}_${K}`]: ExtraValues[K] };
+
 /** One row of the case_fact table, without its link to the case. */
 export type FactRow = {
   fact: FactName;
@@ -75,10 +88,16 @@ export type FactRow = {
   rate_date: string | null;
   allowance_percent: number | null;
   change_percent: number | null;
+  /** How the two fee amounts compare. Only on the row of who pays the fees. */
+  fee_status: ComparisonStatus | null;
+  fee_change_direction: ChangeDirection | null;
 } & Side<"promise"> &
-  Side<"contract">;
+  Side<"contract"> &
+  Extra<"promise"> &
+  Extra<"contract">;
 
 const SIDE_KEYS = ["status", "number", "flag", "choice", "title", "currency", "period", "measure"] as const;
+const EXTRA_KEYS = ["fee_status", "fee_number", "fee_number_max", "fee_approx", "fee_currency", "worked_out"] as const;
 export const FACT_COLUMNS: readonly (keyof FactRow)[] = [
   "fact",
   "status",
@@ -89,6 +108,10 @@ export const FACT_COLUMNS: readonly (keyof FactRow)[] = [
   "change_percent",
   ...SIDE_KEYS.map((key) => `promise_${key}` as const),
   ...SIDE_KEYS.map((key) => `contract_${key}` as const),
+  "fee_status",
+  "fee_change_direction",
+  ...EXTRA_KEYS.map((key) => `promise_${key}` as const),
+  ...EXTRA_KEYS.map((key) => `contract_${key}` as const),
 ];
 
 function oneOf<T extends string>(options: readonly T[], value: unknown): T | null {
@@ -202,6 +225,43 @@ function side<P extends "promise" | "contract">(prefix: P, fact: Fact): Side<P> 
   return Object.fromEntries(SIDE_KEYS.map((key) => [`${prefix}_${key}`, values[key]])) as Side<P>;
 }
 
+// A range and an approximate amount, as the reader writes them (engine/corridor_rules.py).
+const FEE_RANGE = /^([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:-|–|—|to)\s*([0-9][0-9,]*(?:\.[0-9]+)?)$/;
+const FEE_APPROX = /^(?:approx\.?|approximately|~|about|around)\s*([0-9][0-9,]*(?:\.[0-9]+)?)$/;
+
+type FeeColumns = Pick<ExtraValues, "fee_status" | "fee_number" | "fee_number_max" | "fee_approx" | "fee_currency">;
+
+/** One document's fee amount as numbers. Words that are none of these become "cannot_verify". */
+function feeColumns(fee: FeeAmount | undefined): FeeColumns {
+  const none = { fee_status: null, fee_number: null, fee_number_max: null, fee_approx: null, fee_currency: null };
+  if (!fee) return none;
+  const status = oneOf(READS, fee.status) ?? "cannot_verify";
+  const unit = typeof fee.unit === "string" && words(fee.unit) ? words(fee.unit).toUpperCase() : null;
+  const out: FeeColumns = { ...none, fee_status: status, fee_currency: oneOf(CURRENCIES, unit) };
+  if (status !== "read" || fee.value === null) return out;
+  // An amount in a currency that cannot be kept is not an amount that can be compared.
+  if (unit !== null && out.fee_currency === null) return { ...out, fee_status: "cannot_verify" };
+  const text = typeof fee.value === "string" ? words(fee.value) : "";
+  const amount = (digits: string) => Number(digits.replace(/,/g, ""));
+  const range = FEE_RANGE.exec(text);
+  const approx = FEE_APPROX.exec(text);
+  if (finite(fee.value) !== null) return { ...out, fee_number: finite(fee.value), fee_approx: false };
+  if (range) {
+    const [low, high] = [finite(amount(range[1])), finite(amount(range[2]))];
+    if (low !== null && high !== null && high >= low) {
+      return { ...out, fee_number: low, fee_number_max: high, fee_approx: false };
+    }
+  }
+  const about = approx ? finite(amount(approx[1])) : null;
+  if (about !== null) return { ...out, fee_number: about, fee_approx: true };
+  return { ...out, fee_status: "cannot_verify" };
+}
+
+function extra<P extends "promise" | "contract">(prefix: P, fact: Fact, fee: FeeAmount | undefined): Extra<P> {
+  const values: ExtraValues = { ...feeColumns(fee), worked_out: fact.status === "read" && fact.worked_out === true };
+  return Object.fromEntries(EXTRA_KEYS.map((key) => [`${prefix}_${key}`, values[key]])) as Extra<P>;
+}
+
 export interface StrippedResult {
   rows: FactRow[];
   changedCount: number;
@@ -209,13 +269,25 @@ export interface StrippedResult {
 }
 
 /** Everything of a result that is saved. Rows that are not one of the 11 facts are dropped. */
-export function stripResult(result: Pick<CheckResult, "facts" | "warnings">): StrippedResult {
+export function stripResult(result: Pick<CheckResult, "facts" | "warnings" | "recruiter_facts">): StrippedResult {
   const rows = new Map<FactName, FactRow>();
   for (const item of result.facts) {
     const name = oneOf(FACT_NAMES, item.fact);
     const status = oneOf(COMPARISONS, item.status);
     if (!name || !status || item.promise.fact !== name || item.contract.fact !== name || rows.has(name)) continue;
-    const rounding = item.currency_rounding;
+    // The fee amount goes with the row that says who pays it, rounding included.
+    const fees = name === "recruitment_fees_paid_by" ? result.recruiter_facts : undefined;
+    const amounts = fees?.recruitment_fee_amount;
+    const compared = amounts ? fees?.fee_comparison : undefined;
+    const promiseExtra = extra("promise", item.promise, amounts?.promise);
+    const contractExtra = extra("contract", item.contract, amounts?.contract);
+    // An amount that was read but could not be kept leaves nothing to compare.
+    const lost =
+      (amounts?.promise.status === "read" && promiseExtra.promise_fee_status === "cannot_verify") ||
+      (amounts?.contract.status === "read" && contractExtra.contract_fee_status === "cannot_verify");
+    // A lost amount takes the percentage worked out from it along.
+    const feeRounding = lost ? undefined : compared?.currency_rounding;
+    const rounding = name === "recruitment_fees_paid_by" ? feeRounding : item.currency_rounding;
     const warning = result.warnings.find((w) => w.fact === name && oneOf(INDICATORS, w.indicator));
     rows.set(name, {
       fact: name,
@@ -227,6 +299,10 @@ export function stripResult(result: Pick<CheckResult, "facts" | "warnings">): St
       change_percent: finite(rounding?.change_percent),
       ...side("promise", item.promise),
       ...side("contract", item.contract),
+      fee_status: lost ? "cannot_verify" : oneOf(COMPARISONS, compared?.status),
+      fee_change_direction: lost ? null : oneOf(DIRECTIONS, compared?.change_direction),
+      ...promiseExtra,
+      ...contractExtra,
     });
   }
   const list = [...rows.values()];
@@ -264,11 +340,59 @@ function restoreFact(row: FactRow, prefix: "promise" | "contract"): Fact {
     source_text: null,
     reading_a: null,
     reading_b: null,
+    ...(row[`${prefix}_worked_out` as keyof FactRow] === true ? { worked_out: true } : {}),
   };
 }
 
+function roundingOf(row: FactRow) {
+  if (row.rate_date == null || row.allowance_percent == null || row.change_percent == null) return undefined;
+  return {
+    rate_date: row.rate_date,
+    allowance_percent: Number(row.allowance_percent),
+    change_percent: Number(row.change_percent),
+  };
+}
+
+function restoreFee(row: FactRow, prefix: "promise" | "contract"): FeeAmount {
+  const get = <K extends keyof ExtraValues>(key: K) => row[`${prefix}_${key}` as keyof FactRow] as ExtraValues[K];
+  const number = get("fee_number");
+  const max = get("fee_number_max");
+  let value: FactValue = null;
+  if (number != null && max != null) value = `${Number(number)}-${Number(max)}`;
+  else if (number != null) value = get("fee_approx") === true ? `approx ${Number(number)}` : Number(number);
+  return {
+    // Never "not stated" for a side that was not saved: that would claim the document says nothing.
+    status: get("fee_status") ?? "cannot_verify",
+    value,
+    unit: get("fee_currency") ?? null,
+    page: null,
+    source_text: null,
+    reading_a: null,
+    reading_b: null,
+  };
+}
+
+/** Undefined for a row saved without fee amounts. */
+function restoreFees(row: FactRow | undefined): SavedFees | undefined {
+  if (!row || (row.promise_fee_status == null && row.contract_fee_status == null)) return undefined;
+  const fees: SavedFees = {
+    recruitment_fee_amount: { promise: restoreFee(row, "promise"), contract: restoreFee(row, "contract") },
+  };
+  if (row.fee_status != null) {
+    const rounding = roundingOf(row);
+    fees.fee_comparison = {
+      status: row.fee_status,
+      ...(row.fee_change_direction != null ? { change_direction: row.fee_change_direction } : {}),
+      ...(rounding ? { currency_rounding: rounding } : {}),
+    };
+  }
+  return fees;
+}
+
 /** Saved rows back into the shapes the comparison screens use. */
-export function restoreComparison(rows: readonly FactRow[]): { facts: ComparedFact[]; warnings: WarningSign[] } {
+export function restoreComparison(
+  rows: readonly FactRow[],
+): { facts: ComparedFact[]; warnings: WarningSign[]; recruiter_facts?: SavedFees } {
   const ordered = [...rows].sort((a, b) => FACT_NAMES.indexOf(a.fact) - FACT_NAMES.indexOf(b.fact));
   const facts = ordered.map((row) => {
     const entry: ComparedFact = {
@@ -278,13 +402,9 @@ export function restoreComparison(rows: readonly FactRow[]): { facts: ComparedFa
       contract: restoreFact(row, "contract"),
     };
     if (row.change_direction !== null) entry.change_direction = row.change_direction;
-    if (row.rate_date !== null && row.allowance_percent !== null && row.change_percent !== null) {
-      entry.currency_rounding = {
-        rate_date: row.rate_date,
-        allowance_percent: Number(row.allowance_percent),
-        change_percent: Number(row.change_percent),
-      };
-    }
+    // On the fee row the rounding belongs to the two amounts, not to who pays.
+    const rounding = row.fact === "recruitment_fees_paid_by" ? undefined : roundingOf(row);
+    if (rounding) entry.currency_rounding = rounding;
     return entry;
   });
   const warnings: WarningSign[] = ordered.flatMap((row) =>
@@ -292,7 +412,8 @@ export function restoreComparison(rows: readonly FactRow[]): { facts: ComparedFa
       ? []
       : [{ fact: row.fact, indicator: row.indicator, source: INDICATOR_SOURCES[row.indicator] ?? null }],
   );
-  return { facts, warnings };
+  const fees = restoreFees(ordered.find((row) => row.fact === "recruitment_fees_paid_by"));
+  return { facts, warnings, ...(fees ? { recruiter_facts: fees } : {}) };
 }
 
 // One or two letters and then seven or eight digits, as most passports are numbered.
