@@ -441,6 +441,8 @@ def _run_message_check(
 
 
 class CheckServer(ThreadingHTTPServer):
+    stopping = False  # set by ask_to_stop
+
     def handle_error(self, request: object, client_address: object) -> None:
         # The default prints the whole traceback, and an error's text can quote a document or a
         # model reply. A caller that hangs up during an error reply is enough to get here.
@@ -460,7 +462,6 @@ class CheckServer(ThreadingHTTPServer):
         # Without one, code writes every brief: a server never finds a model by itself.
         self.briefs = briefs
         self.limits = limits
-        self.stopping = False
         # One address may hold half of the budget, and always at least one full request.
         self.upload_budget = UploadBudget(limits.upload_bytes, max(MAX_BODY_BYTES, limits.upload_bytes // 2))
         # Parsing a form takes about ten times its size in memory, so one is parsed at a time.
