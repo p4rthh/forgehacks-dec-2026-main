@@ -21,7 +21,7 @@ async function fillForm(page: Page, promise: "text" | "image" = "text") {
   if (promise === "text") {
     await page.getByLabel("Promise text").fill("Basic pay: AED 2,000 per month.");
   } else {
-    await page.getByLabel("Picture of the promise").setInputFiles({
+    await page.getByLabel("Picture or PDF of the promise").setInputFiles({
       name: "promise.png",
       mimeType: "image/png",
       buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]),
