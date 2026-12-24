@@ -7,7 +7,7 @@ import unittest
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
-from reader.preprocess import check_page_quality
+from reader.preprocess import _is_screenshot, check_page_quality
 
 LIGHT = {"wall": (236, 229, 221), "theirs": (255, 255, 255), "mine": (217, 253, 211), "ink": (17, 27, 33),
          "bar": (0, 128, 105)}
@@ -85,6 +85,17 @@ class ScreenshotTests(unittest.TestCase):
             glow.ellipse((540 - radius, 1100 - radius, 540 + radius, 1100 + radius), fill=min(255, step * 4 + 3))
         page.paste((255, 255, 255), (0, 0), blob)
         self.assertIn("glare", reasons(page))
+
+    def test_what_only_looks_a_little_like_a_screen_is_not_one(self) -> None:
+        noise = Image.effect_noise((1080, 810), 8).convert("RGB")
+        pasted = Image.new("RGB", (1080, 2340), (40, 40, 40))  # a camera photo on a tall plain canvas
+        pasted.paste(noise, (0, 700))
+        striped = Image.new("RGB", (1080, 1080), (200, 200, 200))  # one band across a plain picture
+        ImageDraw.Draw(striped).rectangle((0, 500, 1080, 520), fill=(60, 60, 60))
+        for name, image in (("photo on a canvas", pasted), ("one stripe", striped),
+                            ("16:9 flat picture", Image.new("RGB", (1080, 1920), (200, 200, 200)))):
+            with self.subTest(name):
+                self.assertFalse(_is_screenshot(image))
 
     def test_a_dim_flat_picture_without_bright_writing_is_still_too_dark(self) -> None:
         dim = Image.eval(chat(), lambda value: value * 2 // 5)

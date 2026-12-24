@@ -781,21 +781,25 @@ def _detect_page_missing(
 
 
 # What makes a picture a screenshot, and not a photograph. See _is_screenshot.
-SCREENSHOT_FLAT_SHARE = 0.65  # a camera's noise leaves almost no pixel equal to its neighbours
+SCREENSHOT_FLAT_SHARE = 0.85  # camera noise breaks this, so a photo may fill little of the frame
 SCREENSHOT_SOFT_EDGE_SHARE = 0.5  # glare fades into the page; a drawn white box stops at its edge
 SCREENSHOT_BOXES = 2  # chat bubbles or cards one above another
-PHONE_SCREEN_ASPECT = 1.7
+PHONE_SCREEN_ASPECT = 1.95  # taller than a 16:9 camera photo
 BRIGHT_WRITING_SHARE = 0.0005  # white writing on a dark theme; a dim photo has next to none
 
 
 def _flat_share(gray: Image.Image) -> float:
-    """Of the pixels that are not blown out, the share exactly equal to the next one right and down."""
+    """Of the pixels neither blown out nor crushed to black, the share equal to the next right and down.
+
+    0 when too little of the picture is left to judge.
+    """
     moved = ImageChops.lighter(
         ImageChops.difference(gray, ImageChops.offset(gray, 1, 0)),
         ImageChops.difference(gray, ImageChops.offset(gray, 0, 1)),
     )
-    hist = moved.histogram(gray.point(lambda v: 255 if v < 250 else 0))
-    return hist[0] / max(1, sum(hist))
+    hist = moved.histogram(gray.point(lambda v: 255 if 6 <= v < 250 else 0))
+    judged = sum(hist)
+    return hist[0] / judged if judged >= 0.2 * gray.width * gray.height else 0.0
 
 
 def _soft_edge_share(gray: Image.Image) -> float:
@@ -824,12 +828,14 @@ def _stacked_boxes(gray: Image.Image) -> int:
             for ground, _ in grounds.most_common(3):
                 if abs(box - ground) < 8:
                     continue
-                count, parted = 0, True
+                # A box counts only with the ground both above and below it: one stripe
+                # across a plain margin does not make two.
+                count, above, open_box = 0, False, False
                 for value, length in runs:
                     if abs(value - ground) <= 1 and length >= 0.012 * width:
-                        parted = True
-                    elif abs(value - box) <= 1 and length >= 0.06 * width and parted:
-                        count, parted = count + 1, False
+                        count, above, open_box = count + open_box, True, False
+                    elif abs(value - box) <= 1 and length >= 0.06 * width:
+                        open_box, above = above, False
                 best = max(best, count)
     return best
 
