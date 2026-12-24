@@ -214,7 +214,7 @@ const en = {
     payload_too_large:
       "The files together are too large. Each file can be 10 MB at most. Use smaller files.",
     file_too_large:
-      "A file is too large. Each file can be 10 MB at most. For a scanned PDF, scan in black and white or at a lower quality, or save fewer pages.",
+      "A file is too large. Each file can be 10 MB at most. For a scanned PDF, scan all the pages again in black and white or at a lower quality.",
     image_size_limit:
       "A picture is too big in size (over 50 megapixels). Take the photo at a smaller picture size, then try again.",
     unsupported_media_type:
@@ -256,7 +256,7 @@ const en = {
       blurry: "The photo is blurry. Hold the phone still and take it again.",
       cut_off: "Part of the page is outside the photo. Take it again with all four edges inside.",
       page_missing:
-        "A page seems to be missing. Add every page of the contract. If this is the only page, check that the signatures at its end are in the photo and that it is not upside down.",
+        "A page seems to be missing. Put all the pages of the contract in one PDF. If this is the only page, check that the signatures at its end are in the photo and that it is not upside down.",
     } satisfies Record<RetakeReason, string>,
     retakeItem: (documentLabel: string, page: number, reason: string) =>
       `${documentLabel}, Page ${page}: ${reason}`,
@@ -455,6 +455,7 @@ const en = {
       service_not_connected:
         "This copy of SameDeal is not connected to a service that checks messages. Nothing was read or sent.",
       unsupported_file_type: "This type of file is not accepted. Use a PNG, JPG, HEIC, WebP or GIF picture (not animated).",
+      file_too_large: "The picture is too large. It can be 10 MB at most. Use a screenshot of the message instead.",
       office_file: "This is a Word or other office file. Add a picture of the message, or paste its text.",
       empty_request: "Nothing was sent. Add the message, then try again.",
       empty_message_text: "The message is empty. Paste the message, or add a picture of it.",
@@ -935,7 +936,7 @@ const hi: Copy = {
     payload_too_large:
       "सभी फ़ाइलें मिलाकर बहुत बड़ी हैं। हर फ़ाइल ज़्यादा से ज़्यादा 10 MB की हो सकती है। छोटी फ़ाइलें इस्तेमाल करें।", // REVIEW
     file_too_large:
-      "कोई फ़ाइल बहुत बड़ी है। हर फ़ाइल ज़्यादा से ज़्यादा 10 MB की हो सकती है। स्कैन की हुई PDF के लिए, ब्लैक-एंड-व्हाइट में या कम क्वालिटी पर स्कैन करें, या कम पेज सहेजें।", // REVIEW
+      "कोई फ़ाइल बहुत बड़ी है। हर फ़ाइल ज़्यादा से ज़्यादा 10 MB की हो सकती है। स्कैन की हुई PDF हो, तो सभी पेज ब्लैक-एंड-व्हाइट में या कम क्वालिटी पर दोबारा स्कैन करें।", // REVIEW
     image_size_limit:
       "कोई तस्वीर आकार में बहुत बड़ी है (50 मेगापिक्सल से ज़्यादा)। छोटे आकार की फ़ोटो लें और फिर कोशिश करें।", // REVIEW
     unsupported_media_type:
@@ -976,7 +977,7 @@ const hi: Copy = {
       blurry: "फ़ोटो धुंधली है। फ़ोन को स्थिर रखकर फिर से लें।", // REVIEW
       cut_off: "पेज का कुछ हिस्सा फ़ोटो से बाहर है। चारों किनारे अंदर रखकर फिर से लें।", // REVIEW
       page_missing:
-        "लगता है कोई पेज छूट गया है। अनुबंध के सभी पेज जोड़ें। अगर यही अकेला पेज है, तो देखें कि आख़िर के हस्ताक्षर फ़ोटो में हैं और फ़ोटो उलटी नहीं है।", // REVIEW
+        "लगता है कोई पेज छूट गया है। अनुबंध के सभी पेज एक PDF में रखें। अगर यही अकेला पेज है, तो देखें कि आख़िर के हस्ताक्षर फ़ोटो में हैं और फ़ोटो उलटी नहीं है।", // REVIEW
     },
     retakeItem: (documentLabel, page, reason) => `${documentLabel}, पेज ${page}: ${reason}`, // REVIEW
     details: (status, code) =>
@@ -1161,6 +1162,7 @@ const hi: Copy = {
       service_not_connected:
         "SameDeal की यह कॉपी संदेश जाँचने वाली सेवा से जुड़ी नहीं है। कुछ भी पढ़ा या भेजा नहीं गया।", // REVIEW
       unsupported_file_type: "इस तरह की फ़ाइल नहीं चलती। PNG, JPG, HEIC, WebP या GIF तस्वीर (चलती हुई नहीं) इस्तेमाल करें।", // REVIEW
+      file_too_large: "तस्वीर बहुत बड़ी है। वह ज़्यादा से ज़्यादा 10 MB की हो सकती है। उसकी जगह संदेश का स्क्रीनशॉट लगाएँ।", // REVIEW
       office_file: "यह Word या ऐसी ही कोई ऑफ़िस फ़ाइल है। संदेश की तस्वीर जोड़ें, या उसका पाठ चिपकाएँ।", // REVIEW
       empty_request: "कुछ भी भेजा नहीं गया। संदेश जोड़ें, फिर कोशिश करें।", // REVIEW
       empty_message_text: "संदेश खाली है। संदेश चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW

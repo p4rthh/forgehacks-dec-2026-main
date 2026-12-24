@@ -4,12 +4,23 @@
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const sources = read("../../reader/preprocess.py") + read("../../api/check_server.py");
-const sent = new Set([...sources.matchAll(/"reason": "([a-z_]+)"/g)].map((match) => match[1]));
+const reader = read("../../reader/preprocess.py");
+const sources = reader + read("../../api/check_server.py");
+const reasons = /["']reason["'](?::|\]\s*=)\s*["']([a-z0-9_]+)["']/g;
+const sent = new Set([...sources.matchAll(reasons)].map((match) => match[1]));
+
+// An issue with no reason would show English on the Hindi screen. Each one must write its reason
+// there, or pass the figures of a check (`..._stats`), which carry it.
+const issues = reader.split(/QualityIssue\(\r?\n/).slice(1);
+const without = issues.filter((call) => !/^[\s\S]*?details=(\w+_stats\b|\{\s*"reason")/.test(call));
+if (issues.length === 0 || without.length) {
+  console.error(`${without.length} of ${issues.length} quality issues in reader/preprocess.py name no reason.`);
+  process.exit(1);
+}
 
 const block = read("../src/lib/api/types.ts").match(/RETAKE_REASONS = \[([\s\S]*?)\] as const/);
 if (!block) throw new Error("RETAKE_REASONS not found in src/lib/api/types.ts");
-const worded = new Set([...block[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]));
+const worded = new Set([...block[1].matchAll(/"([a-z0-9_]+)"/g)].map((match) => match[1]));
 
 const missing = [...sent].filter((reason) => !worded.has(reason));
 const extra = [...worded].filter((reason) => !sent.has(reason));
