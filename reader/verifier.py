@@ -215,6 +215,7 @@ _LOAN_WORDS_RE = re.compile(
 # Every employment contract form has a line for these, so silence from both readers
 # means the line was not read, not that the contract omits the term.
 _ALWAYS_ON_CONTRACT_FORMS = ("basic_pay", "job_title", "contract_length_months")
+_BRACKETS_RE = re.compile(r"\(([^()]*)\)")
 
 # A ceiling on the week's hours, as the law words it and forms print it. It is not the hours agreed.
 _CEILING_RE = re.compile(
@@ -1269,6 +1270,7 @@ def verify_dual_readings(
         _refuse_silent_form_lines(by_name, silent_in_both)
         _refuse_weekly_ceiling(by_name, (reading_a_map, reading_b_map))
         _refuse_silent_rest_day(by_name, (reading_a_map, reading_b_map))
+        _refuse_bracketed_length(by_name, (reading_a_map, reading_b_map))
         _refuse_unverified_total(by_name)
     return verified
 
@@ -1308,6 +1310,27 @@ def _refuse_silent_rest_day(facts: dict[str, Fact], readings: tuple[dict[str, Ra
     rest = facts["days_off"]
     if rest.status == "not_stated" and any(_quotes("daily_hours", readings)):
         rest.status = "cannot_verify"
+
+
+def _is_bracketed_words(quote: str) -> bool:
+    """A duration in brackets written in words, "(two years)", "(سنتان)", and in no other way."""
+    if duration_mentions(_BRACKETS_RE.sub(" ", quote))[1]:
+        return False  # "24 months (two years)": the line also says it outside the brackets
+    return any(
+        not any(char.isdigit() for char in inner) and duration_mentions(inner)[1]
+        for inner in _BRACKETS_RE.findall(quote)
+    )
+
+
+def _refuse_bracketed_length(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+    """The length both readers give is a word in brackets, as the standard form words its usual term.
+
+    A reader that cannot make out a handwritten blank answers with that usual term,
+    so the two can agree on words that are not on the page.
+    """
+    length = facts["contract_length_months"]
+    if length.status == "read" and all(map(_is_bracketed_words, _quotes("contract_length_months", readings))):
+        length.status, length.value = "cannot_verify", None
 
 
 def _is_unitless_zero_allowance(allowance: Fact) -> bool:

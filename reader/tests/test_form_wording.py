@@ -98,3 +98,45 @@ def test_a_read_rest_day_and_a_promise_are_left_alone() -> None:
     rest = _read("days_off", 1, "days/week", "Weekly rest: 1 day off per week")
     assert _verified(daily_hours=_HOURS, days_off=rest)["days_off"].status == "read"
     assert _verified(promise=True, daily_hours=_HOURS)["days_off"].status == "not_stated"
+
+
+def _length(quote: str, months: int = 24) -> RawFactExtraction:
+    return _read("contract_length_months", months, "months", quote)
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "مدة هذا العقد (سنتان)",
+        "مدة العقد ( ثلاث سنوات ) تبدأ من تاريخ الوصول",
+        "مدة هذا العقد (.... سنتان ....)",
+        "Contract duration: (two years)",
+    ],
+)
+def test_a_length_written_as_bracketed_words_cannot_be_verified(quote: str) -> None:
+    months = 36 if "ثلاث" in quote else 24
+    length = _verified(contract_length_months=_length(quote, months))["contract_length_months"]
+    assert (length.status, length.value) == ("cannot_verify", None)
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "مدة هذا العقد سنتان",
+        "مدة هذا العقد (24) شهراً",
+        "مدة هذا العقد (٢٤) شهراً",
+        "Contract duration: two years",
+        "Contract period (in months): 24 months",
+        "Contract duration: 24 months (two years)",
+    ],
+)
+def test_a_length_with_digits_or_without_brackets_is_read(quote: str) -> None:
+    length = _verified(contract_length_months=_length(quote))["contract_length_months"]
+    assert (length.status, length.value) == ("read", 24)
+
+
+def test_one_line_that_is_not_bracketed_keeps_the_length() -> None:
+    pair = (_length("مدة هذا العقد (سنتان)"), _length("مدة هذا العقد هي سنتان"))
+    assert _verified(contract_length_months=pair)["contract_length_months"].status == "read"
+    assert _verified(promise=True, contract_length_months=_length("Contract (two years)"))[
+        "contract_length_months"].status == "read"
