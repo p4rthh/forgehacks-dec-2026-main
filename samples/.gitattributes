@@ -1,0 +1,6 @@
+# The sample papers are compared byte for byte with what was drawn.
+samples/*.pdf binary
+samples/*.png binary
+samples/*.txt text eol=lf
+samples/README.md text eol=lf
+samples/manifest.json text eol=lf

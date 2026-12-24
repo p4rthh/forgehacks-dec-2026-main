@@ -1,0 +1,27 @@
+{
+  "data.json": "458944f3f8500457613f83626b01eca52933961e61d3d63abe6045bbfabafa78",
+  "files": {
+    "01-same-contract.pdf": "958141f9846c98f841ce912eec2ae3d16487c6c61b569f003f02c954b6545e43",
+    "01-same-offer.pdf": "4c54fd08704515fa6c019183b8a78f23b5271933881faba140434be160f7977b",
+    "02-basic-pay-contract.pdf": "99d977fe99b1d722c3df78684b38fefa77763162a63ed38e182bfce6d2293e67",
+    "02-basic-pay-offer.pdf": "d3d9d1a780a2054232b6e351e16e02d87227d7827d8f00288a0a56d0a5216eef",
+    "03-hours-contract.pdf": "e6ff4d2641ab63c71596e1a0a7bdc59d286e4b1a5ff77485f916daf7a8446a3e",
+    "03-hours-offer.pdf": "bc789da2c8055a35cb9178b038f85a20734ea38c2fed9f68d4a66567aa2a74ad",
+    "04-fee-contract.pdf": "7b7d6da8789654ec80c350c70742bed6582afaa3487c912d5b123dc1b83cc617",
+    "04-fee-offer.pdf": "4d38a72a87ad6a190053acde6a623aa39803b70395552d18359b7679720a57e8",
+    "05-passport-contract.pdf": "a7a51bc37d3832b0d22aa3aa6dc7b4209152746fe529221fea87a3d400042fcd",
+    "05-passport-offer.pdf": "26b250d9ff735e35b1a6e318cd42fbe8d67cda168fcba583830ac654025d3d8f",
+    "06-arabic-contract.pdf": "01fb20db2a5ae60c27de801dfff0bcfe2d5fe457abf49d528808d7737d274d19",
+    "06-arabic-offer.pdf": "c70dbec1326c4bf9de71d5f587807d182896ec2e0182c906379c37b340e35df5",
+    "07-chat-contract.pdf": "7c5337446e364270154de09df6b87df4cb7b22e250dad581f82f7245d421a638",
+    "07-chat-offer.png": "4b8ce9b244685cfc1f637c82991f22ec3f17efdf634c64e4862e9e85fa1e26cd",
+    "08-long-contract.pdf": "4ff03b8fc07b2b14fc24a6694cae74a9b15622441507b074b764077f55ff374a",
+    "08-long-offer.pdf": "ea54184b8e9ba35f11a7900287bf0433e247f07d9613474e8105732239a85f13",
+    "09-photo-contract.png": "b710d4f88676dc38a996788d1b481e5a751fcfe12c7d4f5ef69abf64115aabfc",
+    "09-photo-offer.pdf": "ac6df4917bb1993b3c9dc4ac57369327d6a06618af5de1fd99fb8c25d215edeb",
+    "message-1.txt": "419a47cadca15c75610f246463b4f9faf72e3aeeaefaa19106c84b6eb8b0bcfc",
+    "message-2.txt": "ea12e81cf713a13ba9b47ec689733921d1a47980f23ba1d10de4e6c0312e1068",
+    "message-3.txt": "cd26db95869d8194ee47abf09d70630bf3d09ce4d11337b55a5ed70a61b216d7",
+    "message-4.txt": "6ae0a523a9f45a685e477015b76eb5c9bbce903f2c317afa13356a3ef2019a15"
+  }
+}

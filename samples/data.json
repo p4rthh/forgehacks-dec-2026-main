@@ -1,0 +1,357 @@
+{
+  "notice": "INVENTED SAMPLE. Not a real offer, contract or message.",
+  "pairs": [
+    {
+      "id": "01-same",
+      "name": "An honest deal",
+      "note": "Offer and contract say the same things in different words.",
+      "shows": {},
+      "warnings": [],
+      "offer": {
+        "style": "letter",
+        "file": "01-same-offer.pdf",
+        "title": "Offer of work",
+        "from": "Example Cooling Services (invented company), Dubai",
+        "lines": [
+          {"s": "Dear candidate, we are pleased to offer you the following terms."},
+          {"t": "job_title", "v": "AC Technician", "s": "Position: AC Technician"},
+          {"t": "basic_pay", "v": 1800, "u": "AED/month", "s": "Basic salary: AED 1,800 per month"},
+          {"t": "allowances", "v": 400, "u": "AED/month", "s": "Allowances: AED 400 per month"},
+          {"t": "total_pay", "v": 2200, "u": "AED/month", "s": "Total salary: AED 2,200 per month"},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Working hours: 8 hours per day"},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "Weekly rest: 1 day off each week"},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "Contract period: 24 months"},
+          {"t": "probation_days", "v": 90, "u": "days", "s": "Probation: 90 days"},
+          {"t": "recruitment_fees_paid_by", "v": "employer", "s": "Recruitment fees are paid by the employer."},
+          {"t": "passport_kept_by_employer", "v": false, "s": "You keep your own passport."},
+          {"t": "deductions_permitted", "v": false, "s": "No deductions are made from your salary."}
+        ]
+      },
+      "contract": {
+        "style": "contract",
+        "file": "01-same-contract.pdf",
+        "title": "Employment contract",
+        "from": "Example Cooling Services (invented company), Dubai",
+        "lines": [
+          {"t": "job_title", "v": "A/C Technician", "s": "The Employee is engaged as A/C Technician."},
+          {"t": "basic_pay", "v": 1800, "u": "AED/month", "s": "The basic wage is AED 1,800 per month."},
+          {"t": "allowances", "v": 400, "u": "AED/month", "s": "Allowances of AED 400 per month are paid with the wage."},
+          {"t": "total_pay", "v": 2200, "u": "AED/month", "s": "The total monthly pay is AED 2,200."},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Normal working time is 8 hours per day."},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "The Employee has 1 day off per week."},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "This contract runs for 24 months."},
+          {"t": "probation_days", "v": 90, "u": "days", "s": "The probation period is 90 days."},
+          {"t": "recruitment_fees_paid_by", "v": "employer", "s": "The Employer bears all recruitment fees."},
+          {"t": "passport_kept_by_employer", "v": false, "s": "The Employee keeps his or her passport."},
+          {"t": "deductions_permitted", "v": false, "s": "Deductions from the wage are not permitted."}
+        ]
+      }
+    },
+    {
+      "id": "02-basic-pay",
+      "name": "Lower basic pay, same total",
+      "note": "The total matches the offer. The basic pay, on which other payments are often reckoned, is lower.",
+      "shows": {"basic_pay": "worse", "allowances": "better"},
+      "warnings": ["basic_pay"],
+      "offer": {
+        "style": "letter",
+        "file": "02-basic-pay-offer.pdf",
+        "title": "Offer of work",
+        "from": "Example Cooling Services (invented company), Dubai",
+        "lines": [
+          {"t": "job_title", "v": "Electrician", "s": "Position: Electrician"},
+          {"t": "basic_pay", "v": 1800, "u": "AED/month", "s": "Basic salary: AED 1,800 per month"},
+          {"t": "allowances", "v": 400, "u": "AED/month", "s": "Allowances: AED 400 per month"},
+          {"t": "total_pay", "v": 2200, "u": "AED/month", "s": "Total salary: AED 2,200 per month"},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Working hours: 8 hours per day"},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "Weekly rest: 1 day off each week"},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "Contract period: 24 months"}
+        ]
+      },
+      "contract": {
+        "style": "contract",
+        "file": "02-basic-pay-contract.pdf",
+        "title": "Employment contract",
+        "from": "Example Cooling Services (invented company), Dubai",
+        "lines": [
+          {"t": "job_title", "v": "Electrician", "s": "The Employee is engaged as Electrician."},
+          {"t": "basic_pay", "v": 1400, "u": "AED/month", "s": "The basic wage is AED 1,400 per month."},
+          {"t": "allowances", "v": 800, "u": "AED/month", "s": "Allowances of AED 800 per month are paid with the wage."},
+          {"t": "total_pay", "v": 2200, "u": "AED/month", "s": "The total monthly pay is AED 2,200."},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Normal working time is 8 hours per day."},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "The Employee has 1 day off per week."},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "This contract runs for 24 months."}
+        ]
+      }
+    },
+    {
+      "id": "03-hours",
+      "name": "Longer hours",
+      "note": "Two more hours every working day for the same pay.",
+      "shows": {"daily_hours": "worse"},
+      "warnings": ["daily_hours"],
+      "offer": {
+        "style": "letter",
+        "file": "03-hours-offer.pdf",
+        "title": "Offer of work",
+        "from": "Example Guarding Services (invented company), Riyadh",
+        "lines": [
+          {"t": "job_title", "v": "Security Guard", "s": "Position: Security Guard"},
+          {"t": "basic_pay", "v": 1500, "u": "SAR/month", "s": "Basic salary: SAR 1,500 per month"},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Working hours: 8 hours per day"},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "Weekly rest: 1 day off each week"},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "Contract period: 24 months"}
+        ]
+      },
+      "contract": {
+        "style": "contract",
+        "file": "03-hours-contract.pdf",
+        "title": "Employment contract",
+        "from": "Example Guarding Services (invented company), Riyadh",
+        "lines": [
+          {"t": "job_title", "v": "Security Guard", "s": "The Employee is engaged as Security Guard."},
+          {"t": "basic_pay", "v": 1500, "u": "SAR/month", "s": "The basic wage is SAR 1,500 per month."},
+          {"t": "daily_hours", "v": 10, "u": "hours/day", "s": "Normal working time is 10 hours per day."},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "The Employee has 1 day off per week."},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "This contract runs for 24 months."}
+        ]
+      }
+    },
+    {
+      "id": "04-fee",
+      "name": "Recruitment fee put on the worker",
+      "note": "The offer says the company pays. The contract says the worker does.",
+      "shows": {"recruitment_fees_paid_by": "worse"},
+      "warnings": ["recruitment_fees_paid_by"],
+      "offer": {
+        "style": "letter",
+        "file": "04-fee-offer.pdf",
+        "title": "Offer of work",
+        "from": "Example Cleaning Company (invented company), Doha",
+        "lines": [
+          {"t": "job_title", "v": "Cleaner", "s": "Position: Cleaner"},
+          {"t": "basic_pay", "v": 1400, "u": "QAR/month", "s": "Basic salary: QAR 1,400 per month"},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Working hours: 8 hours per day"},
+          {"t": "recruitment_fees_paid_by", "v": "employer", "s": "There is no recruitment fee for you. The company pays it."}
+        ]
+      },
+      "contract": {
+        "style": "contract",
+        "file": "04-fee-contract.pdf",
+        "title": "Employment contract",
+        "from": "Example Cleaning Company (invented company), Doha",
+        "lines": [
+          {"t": "job_title", "v": "Cleaner", "s": "The Employee is engaged as Cleaner."},
+          {"t": "basic_pay", "v": 1400, "u": "QAR/month", "s": "The basic wage is QAR 1,400 per month."},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Normal working time is 8 hours per day."},
+          {"t": "recruitment_fees_paid_by", "v": "worker", "s": "The Employee shall pay the recruitment fee."}
+        ]
+      }
+    },
+    {
+      "id": "05-passport",
+      "name": "The passport is kept",
+      "note": "The offer says you keep your passport. The contract says the employer keeps it.",
+      "shows": {"passport_kept_by_employer": "worse"},
+      "warnings": ["passport_kept_by_employer"],
+      "offer": {
+        "style": "letter",
+        "file": "05-passport-offer.pdf",
+        "title": "Offer of work",
+        "from": "Example Transport Company (invented company), Muscat",
+        "lines": [
+          {"t": "job_title", "v": "Driver", "s": "Position: Driver"},
+          {"t": "basic_pay", "v": 180, "u": "OMR/month", "s": "Basic salary: OMR 180 per month"},
+          {"t": "daily_hours", "v": 9, "u": "hours/day", "s": "Working hours: 9 hours per day"},
+          {"t": "passport_kept_by_employer", "v": false, "s": "You keep your own passport at all times."}
+        ]
+      },
+      "contract": {
+        "style": "contract",
+        "file": "05-passport-contract.pdf",
+        "title": "Employment contract",
+        "from": "Example Transport Company (invented company), Muscat",
+        "lines": [
+          {"t": "job_title", "v": "Driver", "s": "The Employee is engaged as Driver."},
+          {"t": "basic_pay", "v": 180, "u": "OMR/month", "s": "The basic wage is OMR 180 per month."},
+          {"t": "daily_hours", "v": 9, "u": "hours/day", "s": "Normal working time is 9 hours per day."},
+          {"t": "passport_kept_by_employer", "v": true, "s": "The Employer will keep the Employee's passport."}
+        ]
+      }
+    },
+    {
+      "id": "06-arabic",
+      "name": "An Arabic contract",
+      "note": "The offer is in English, the contract in Arabic: a helper's job at lower pay.",
+      "shows": {"basic_pay": "worse", "job_title": "changed"},
+      "warnings": ["basic_pay", "job_title"],
+      "offer": {
+        "style": "letter",
+        "file": "06-arabic-offer.pdf",
+        "title": "Offer of work",
+        "from": "Example Cooling Services (invented company), Riyadh",
+        "lines": [
+          {"t": "job_title", "v": "AC Technician", "s": "Position: AC Technician"},
+          {"t": "basic_pay", "v": 1800, "u": "SAR/month", "s": "Basic salary: SAR 1,800 per month"},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Working hours: 8 hours per day"},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "Weekly rest: 1 day off each week"},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "Contract period: 24 months"}
+        ]
+      },
+      "contract": {
+        "style": "contract",
+        "language": "ar",
+        "file": "06-arabic-contract.pdf",
+        "title": "عقد عمل",
+        "from": "شركة التبريد المثال (شركة مختلقة)، الرياض",
+        "lines": [
+          {"t": "job_title", "v": "AC Technician Helper", "s": "يعمل الطرف الثاني بوظيفة مساعد فني تكييف."},
+          {"t": "basic_pay", "v": 1500, "u": "SAR/month", "s": "الأجر الأساسي ١٥٠٠ ريال سعودي شهرياً."},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "ساعات العمل ٨ ساعات يومياً."},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "للعامل يوم راحة واحد كل أسبوع."},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "مدة هذا العقد ٢٤ شهراً."}
+        ]
+      }
+    },
+    {
+      "id": "07-chat",
+      "name": "An offer sent as a Hinglish chat",
+      "note": "Longer hours. What the chat says about food and housing is too vague to compare.",
+      "shows": {
+        "daily_hours": "worse",
+        "allowances": "cannot_verify",
+        "total_pay": "cannot_verify",
+        "probation_days": "only_in_contract",
+        "passport_kept_by_employer": "only_in_offer"
+      },
+      "warnings": ["daily_hours"],
+      "offer": {
+        "style": "chat",
+        "file": "07-chat-offer.png",
+        "title": "Agent bhai",
+        "from": "invented chat",
+        "lines": [
+          {"s": "Bhai, Jeddah mein kitchen ka kaam hai."},
+          {"t": "job_title", "v": "Cook", "s": "Kaam: cook ka (रसोइया)"},
+          {"t": "basic_pay", "v": 1500, "u": "SAR/month", "s": "Salary 1500 riyal mahina"},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Duty roz 8 ghante"},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "Hafte mein 1 chutti"},
+          {"t": "allowances", "unclear": true, "s": "Rehne khane ka kuch intezaam ho jayega"},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "Contract 2 saal ka (24 months)"},
+          {"t": "passport_kept_by_employer", "v": false, "s": "Passport aapke paas hi rahega"}
+        ]
+      },
+      "contract": {
+        "style": "contract",
+        "file": "07-chat-contract.pdf",
+        "title": "Employment contract",
+        "from": "Example Catering Company (invented company), Jeddah",
+        "lines": [
+          {"t": "job_title", "v": "Cook", "s": "The Employee is engaged as Cook."},
+          {"t": "basic_pay", "v": 1500, "u": "SAR/month", "s": "The basic wage is SAR 1,500 per month."},
+          {"t": "allowances", "v": "free food", "s": "The Employer provides free food."},
+          {"t": "daily_hours", "v": 9, "u": "hours/day", "s": "Normal working time is 9 hours per day."},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "The Employee has 1 day off per week."},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "This contract runs for 24 months."},
+          {"t": "probation_days", "v": 90, "u": "days", "s": "The probation period is 90 days."}
+        ]
+      }
+    },
+    {
+      "id": "08-long",
+      "name": "Ten pages, the change on the last one",
+      "note": "Nine pages of conditions. The pay schedule on page 10 is lower than the offer.",
+      "shows": {"basic_pay": "worse", "total_pay": "worse"},
+      "warnings": ["basic_pay", "total_pay"],
+      "offer": {
+        "style": "letter",
+        "file": "08-long-offer.pdf",
+        "title": "Offer of work",
+        "from": "Example Building Company (invented company), Abu Dhabi",
+        "lines": [
+          {"t": "job_title", "v": "Mason", "s": "Position: Mason"},
+          {"t": "basic_pay", "v": 2000, "u": "AED/month", "s": "Basic salary: AED 2,000 per month"},
+          {"t": "allowances", "v": 500, "u": "AED/month", "s": "Allowances: AED 500 per month"},
+          {"t": "total_pay", "v": 2500, "u": "AED/month", "s": "Total salary: AED 2,500 per month"},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Working hours: 8 hours per day"},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "Contract period: 24 months"}
+        ]
+      },
+      "contract": {
+        "style": "long",
+        "file": "08-long-contract.pdf",
+        "title": "Employment contract",
+        "from": "Example Building Company (invented company), Abu Dhabi",
+        "lines": [
+          {"t": "job_title", "v": "Mason", "s": "The Employee is engaged as Mason."},
+          {"t": "daily_hours", "v": 8, "u": "hours/day", "s": "Normal working time is 8 hours per day."},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "This contract runs for 24 months."},
+          {"last_page": true},
+          {"h": "Schedule of pay"},
+          {"t": "basic_pay", "v": 1700, "u": "AED/month", "s": "The basic wage is AED 1,700 per month."},
+          {"t": "allowances", "v": 500, "u": "AED/month", "s": "Allowances of AED 500 per month are paid with the wage."},
+          {"t": "total_pay", "v": 2200, "u": "AED/month", "s": "The total monthly pay is AED 2,200."}
+        ]
+      }
+    },
+    {
+      "id": "09-photo",
+      "name": "A photo taken with a phone",
+      "note": "The contract is a photo, a little tilted. Probation is twice as long.",
+      "shows": {"probation_days": "worse"},
+      "warnings": ["probation_days"],
+      "offer": {
+        "style": "letter",
+        "file": "09-photo-offer.pdf",
+        "title": "Offer of work",
+        "from": "Example Household Services (invented company), Kuwait City",
+        "lines": [
+          {"t": "job_title", "v": "Domestic worker", "s": "Position: Domestic worker"},
+          {"t": "basic_pay", "v": 130, "u": "KWD/month", "s": "Basic salary: KWD 130 per month"},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "Weekly rest: 1 day off each week"},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "Contract period: 24 months"},
+          {"t": "probation_days", "v": 90, "u": "days", "s": "Probation: 90 days"}
+        ]
+      },
+      "contract": {
+        "style": "photo",
+        "file": "09-photo-contract.png",
+        "title": "Employment contract",
+        "from": "Example Household Services (invented company), Kuwait City",
+        "lines": [
+          {"t": "job_title", "v": "Domestic worker", "s": "The Employee is engaged as Domestic worker."},
+          {"t": "basic_pay", "v": 130, "u": "KWD/month", "s": "The basic wage is KWD 130 per month."},
+          {"t": "days_off", "v": 1, "u": "days/week", "s": "The Employee has 1 day off per week."},
+          {"t": "contract_length_months", "v": 24, "u": "months", "s": "This contract runs for 24 months."},
+          {"t": "probation_days", "v": 180, "u": "days", "s": "The probation period is 180 days."}
+        ]
+      }
+    }
+  ],
+  "messages": [
+    {
+      "file": "message-1.txt",
+      "name": "Fee and passport, in English",
+      "signs": ["original_passport_demand", "upfront_fee_demand"],
+      "text": "Your visa for Dubai is ready. Pay Rs 45,000 processing fee today to confirm your seat. Send your original passport to our agent by courier."
+    },
+    {
+      "file": "message-2.txt",
+      "name": "Fee and passport, in Hinglish",
+      "signs": ["original_passport_demand", "upfront_fee_demand"],
+      "text": "Bhai Saudi ka visa ready hai. 60,000 rupaye advance bhejo aur original passport office mein jama karo."
+    },
+    {
+      "file": "message-3.txt",
+      "name": "An ordinary interview invitation",
+      "signs": [],
+      "text": "Good morning. Your interview for the electrician post is on Sunday at 10 am at our office. Bring photocopies of your certificates. There is no fee at any stage."
+    },
+    {
+      "file": "message-4.txt",
+      "name": "An ordinary message, in Hinglish",
+      "signs": [],
+      "text": "Sir aapka interview somvaar ko hai. Koi fees nahi lagti. Certificate ki copy lekar aana."
+    }
+  ]
+}
