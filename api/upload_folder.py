@@ -43,6 +43,9 @@ def clear_left_behind(base: str) -> None:
             # A link or a Windows junction leads elsewhere: nothing behind it is ours to empty.
             if folder.resolve() != Path(base).resolve() / folder.name or not lock.is_file():
                 continue
+            # In a shared /tmp another user's folder could be swapped under our feet.
+            if os.name != "nt" and folder.lstat().st_uid != os.geteuid():
+                continue
             with lock.open("r+b") as handle:
                 if not _lock(handle):
                     continue  # its service is running
