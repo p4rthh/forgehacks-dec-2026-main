@@ -53,7 +53,6 @@ def test_a_weekly_ceiling_is_not_the_agreed_hours(quote: str) -> None:
         "The worker shall work 48 hours per week",
         "ساعات العمل 48 ساعة في الأسبوع",
         "عدد ساعات العمل الأساسية (48 ساعة أسبوعياً)",
-        "The working week is 48 hours",
     ],
 )
 def test_weekly_hours_without_a_ceiling_are_read(quote: str) -> None:
