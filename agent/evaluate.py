@@ -5,8 +5,8 @@
 It costs provider credits; the tests run it only with a faked network. The two
 readings of each case are recorded once and reused by later runs.
 
-These are the repository's invented cases, so this run tells the agent so and a
-third model may read them. A real upload never gets that.
+These are the repository's invented cases, so this run tells the agent so and it
+takes a second look at them. A real upload never gets one.
 """
 
 from __future__ import annotations
@@ -177,7 +177,8 @@ def run_case(case: str, out: Path, args: argparse.Namespace) -> dict[str, Any]:
 
     source = AgentDocument("contract", reading, raw, pdf, ".pdf")
     started = monotonic()
-    (after,), trace = Agent(build=build).resolve([source], args.budget, invented=True)
+    records: list[dict[str, Any]] = []
+    (after,), trace = Agent(build=build).resolve([source], args.budget, invented=True, records=records)
     seconds = round(monotonic() - started, 1)
 
     truth = cases[case]["truth"]
@@ -194,7 +195,7 @@ def run_case(case: str, out: Path, args: argparse.Namespace) -> dict[str, Any]:
     result = {
         "case": case, "seconds": seconds, "credits": usage.credits(), "tokens": usage.totals,
         "reading_credits": record["usage"].get("credits"), "reading_seconds": record["usage"].get("seconds"),
-        "facts": rows, "trace": trace,
+        "facts": rows, "trace": trace, "guard": records,
     }
     (directory / f"agent_{args.label}.json").write_text(
         json.dumps({**result, "calls": log}, ensure_ascii=False, indent=1, default=str), encoding="utf-8",
@@ -239,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cases", nargs="+", default=[f"H{n:02}" for n in range(1, 21)])
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--first", default="gemini:gemini-3.5-flash-lite")
-    parser.add_argument("--second", default="adaption:qwen3.5-397b")
+    parser.add_argument("--second", default="adaption:deepseek-v4.1-flash-1017")
     parser.add_argument("--budget", type=float, default=config.TIME_BUDGET_SECONDS)
     parser.add_argument("--label", default="run", help="Name for this agent run's output files.")
     parser.add_argument("--pause", type=float, default=45.0, help="Seconds between cases: Adaption allows 25 requests a minute.")

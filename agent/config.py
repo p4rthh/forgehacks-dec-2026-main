@@ -8,14 +8,6 @@ ENABLE_ENV = "SAMEDEAL_AGENT"
 
 # (provider, model id). "adaption" and "gemini" are the providers with keys.
 PLANNER = ("adaption", "deepseek-v4.1-flash-1017")
-# The first of these from a company that neither reader belongs to is the third model.
-THIRD_MODELS = (
-    ("adaption", "glm-5.3-flash"),
-    ("adaption", "deepseek-v4.1-flash-1017"),
-    ("adaption", "qwen3.5-397b"),
-    ("gemini", "gemini-3.5-flash-lite"),
-)
-
 # Who trained a model, not who serves it: Adaption serves several companies.
 _COMPANY_BY_PREFIX = (
     ("gemini", "google"),

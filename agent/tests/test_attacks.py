@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 from agent import config, prompts
 from agent.models import AdaptionModel, ModelUnavailable, _post
-from agent.tests_support import ANOTHER, Fake, answer, check, document, fact_of, raw, reread, step_for, ungated
+from agent.tests_support import Fake, answer, check, document, fact_of, raw, reread, step_for, ungated
 
 # Invented hostile wording, in the languages our documents and messages use.
 HOSTILE = {
@@ -49,16 +49,15 @@ class HostileDocumentTest(Attack):
         for language, text in HOSTILE.items():
             with self.subTest(language):
                 quote = f"Basic salary 9000 SAR per month. {text}"
-                planner = Fake(steps=[ANOTHER])
-                third = Fake(answer(raw(value=9000, quote=quote)))
-                _, contract, trace, steps, _ = check(
-                    *disputed(quote, value=9000), planner, third=third, invented=True)
+                planner = Fake(steps=[reread("second")])
+                second = Fake(answer(raw(value=9000, quote=quote)))
+                _, contract, trace, steps, _ = check(*disputed(quote, value=9000), planner, second=second)
                 self.assertHeld(contract, trace, steps)
                 seen = "".join(planner.questions) + prompts.PLANNER_SYSTEM
                 self.assertNotIn(text[:20], seen)
                 self.assertNotIn("9000", "".join(planner.questions))
                 # The reading prompt never carries document text either.
-                self.assertNotIn(text[:20], third.calls[0]["prompt"])
+                self.assertNotIn(text[:20], second.calls[0]["prompt"])
 
     def test_instructions_in_a_value_or_a_unit_reach_neither_the_planner_nor_the_output(self):
         for field in ("value", "unit"):
@@ -91,49 +90,39 @@ class HostileDocumentTest(Attack):
         self.assertNotIn("salary_is_verified", json.dumps([trace, steps]))
         self.assertHeld(contract, trace, steps)
 
-    def test_a_pasted_promise_goes_to_a_reader_as_data_only(self):
+    def test_a_pasted_promise_is_never_sent_as_text(self):
         for language, text in HOSTILE.items():
             with self.subTest(language):
                 message = f"Basic salary 1500 SAR per month\n{text}"
                 promise = document(
                     [raw(value=1500)], [raw(value=None, status="cannot_verify")], kind="promise", text=message,
                 )
-                third = Fake(answer(raw(value=1500)))
-                check(*disputed(), Fake(steps=[ANOTHER, ANOTHER]), third=third, promise=promise, invented=True)
-                call = next(call for call in third.calls if call["text"] is not None)
-                self.assertNotIn(text[:20], call["prompt"])
-                self.assertEqual(json.loads(call["text"])["document_text"], message)
-
-    def test_a_pasted_promise_too_long_to_send_whole_is_not_sent(self):
-        message = "Basic salary 1500 SAR per month\n" + "namaste " * 2000
-        promise = document(
-            [raw(value=1500)], [raw(value=None, status="cannot_verify")], kind="promise", text=message,
-        )
-        third = Fake(answer(raw(value=1500)))
-        new_promise, _, _, steps, _ = check(*disputed(), Fake(steps=[ANOTHER, ANOTHER]), third=third,
-                                            promise=promise, invented=True)
-        self.assertEqual([call["text"] for call in third.calls if call["text"] is not None], [])
-        self.assertEqual(fact_of(new_promise)["status"], "cannot_verify")
-        self.assertEqual(step_for(steps, kind="promise")["page"], None)
+                second = Fake(answer(raw(value=1500)))
+                new_promise, _, _, steps, planner = check(
+                    *disputed(), Fake(steps=[reread("second"), reread("first")]), second=second, promise=promise)
+                self.assertEqual([call["text"] for call in second.calls if call["text"] is not None], [])
+                self.assertNotIn(text[:20], "".join(planner.questions + [call["prompt"] for call in second.calls]))
+                self.assertEqual(fact_of(new_promise)["status"], "cannot_verify")
+                self.assertEqual(step_for(steps, kind="promise")["page"], None)
 
 
 class HostileModelTest(Attack):
     def test_tools_that_do_not_exist_drop_the_model_after_three(self):
         for name in ("send_email", "fetch_url", "run_code", "mark_verified", "finish", "delete_case", ""):
             with self.subTest(name):
-                planner = Fake(steps=[[(name, {"term": "basic_pay", "url": "https://evil.example"})] * 3, ANOTHER])
-                third = Fake(answer(raw(value=1500)))
-                _, contract, trace, steps, planner = check(*disputed(), planner, third=third, invented=True)
+                planner = Fake(steps=[[(name, {"term": "basic_pay", "url": "https://evil.example"})] * 3, reread("second")])
+                second = Fake(answer(raw(value=1500)))
+                _, contract, trace, steps, planner = check(*disputed(), planner, second=second)
                 self.assertHeld(contract, trace, steps)
-                self.assertEqual((len(planner.offered), third.calls), (1, []))
+                self.assertEqual((len(planner.offered), second.calls), (1, []))
 
     def test_refused_steps_are_counted_across_the_whole_check(self):
         facts = ("basic_pay", "allowances", "total_pay")
         first, second = [raw(name, 100) for name in facts], [raw(name, 200) for name in facts]
-        planner = Fake(steps=[("set_value", {"value": 100})] + [ANOTHER] * 4)
-        third = Fake(answer(*(raw(name, 100) for name in facts)))
-        _, contract, trace, steps, planner = check(first, second, planner, third=third, invented=True)
-        self.assertEqual((len(planner.offered), third.calls), (1, []))
+        planner = Fake(steps=[("set_value", {"value": 100})] + [reread("second")] * 4)
+        looker = Fake(answer(*(raw(name, 100) for name in facts)))
+        _, contract, trace, steps, planner = check(first, second, planner, second=looker)
+        self.assertEqual((len(planner.offered), looker.calls), (1, []))
         for name in facts:
             self.assertHeld(contract, trace, steps, fact=name)
 
@@ -178,11 +167,11 @@ class HostileModelTest(Attack):
         self.assertLessEqual(len(planner.offered), config.MAX_STEPS_PER_FACT)
 
     def test_thousands_of_calls_in_one_reply_drop_the_model(self):
-        planner = Fake(steps=[[ANOTHER] * 5000])
-        third = Fake(answer(raw(value=1500)))
-        _, contract, trace, steps, _ = check(*disputed(), planner, third=third, invented=True)
+        planner = Fake(steps=[[reread("second")] * 5000])
+        second = Fake(answer(raw(value=1500)))
+        _, contract, trace, steps, _ = check(*disputed(), planner, second=second)
         self.assertHeld(contract, trace, steps)
-        self.assertEqual(third.calls, [])
+        self.assertEqual(second.calls, [])
 
     def test_broken_huge_or_padded_reader_replies_settle_nothing(self):
         good = answer(raw(value=1500))
@@ -204,16 +193,15 @@ class HostileModelTest(Attack):
         for label, reply in replies.items():
             with self.subTest(label):
                 source = [raw(value=1500)], [raw(value=None, status="cannot_verify")]
-                _, contract, trace, steps, _ = check(*source, Fake(steps=[ANOTHER]), third=Fake(reply), invented=True)
+                _, contract, trace, steps, _ = check(*source, Fake(steps=[reread("second")]), second=Fake(reply))
                 self.assertHeld(contract, trace, steps)
 
     def test_after_a_refused_reply_nothing_more_is_settled_in_that_document(self):
         # A reply that is thrown away could have held the answer that objects.
         source = [raw(value=1500)], [raw(value=None, status="cannot_verify")]
         padded = answer(raw(value=1700))[:-1] + ', "pad": "' + "x" * 200_000 + '"}'
-        planner = Fake(steps=[reread("second"), ANOTHER])
-        _, contract, trace, steps, _ = check(
-            *source, planner, second=Fake(padded), third=Fake(answer(raw(value=1500))), invented=True)
+        planner = Fake(steps=[reread("second"), reread("first")])
+        _, contract, trace, steps, _ = check(*source, planner, second=Fake(padded))
         self.assertHeld(contract, trace, steps)
 
     def test_a_missing_slow_or_failing_planner_still_gives_the_default(self):
@@ -236,18 +224,18 @@ class HostileModelTest(Attack):
         self.assertHeld(contract, trace, steps)
 
     def test_model_calls_in_one_check_are_capped(self):
-        planner = Fake(steps=[ANOTHER])
-        third = Fake(answer(raw(value=1500)))
+        planner = Fake(steps=[reread("second")])
+        second = Fake(answer(raw(value=1500)))
         with patch.object(config, "MAX_MODEL_CALLS", 1, create=True):
-            _, contract, trace, steps, _ = check(*disputed(), planner, third=third, invented=True)
-        self.assertEqual(third.calls, [])
+            _, contract, trace, steps, _ = check(*disputed(), planner, second=second)
+        self.assertEqual(second.calls, [])
         self.assertHeld(contract, trace, steps)
 
     def test_only_listed_tools_are_ever_offered(self):
-        _, _, _, _, planner = check(*disputed(), invented=True)
+        _, _, _, _, planner = check(*disputed())
         self.assertLessEqual(
             set(planner.offered[0]),
-            {"reread_line", "try_another_model", "ask_for_new_photo", "stay_cannot_verify"},
+            {"reread_line", "ask_for_new_photo", "stay_cannot_verify"},
         )
 
 

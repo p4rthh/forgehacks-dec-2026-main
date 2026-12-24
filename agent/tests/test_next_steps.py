@@ -144,6 +144,53 @@ class NormalCaseTest(unittest.TestCase):
         self.assertEqual(next_steps.build([source], [source.reading]), [])
 
 
+class ComparisonTest(unittest.TestCase):
+    """What only the finished comparison can tell: it adds steps and changes none."""
+
+    def result(self, status="cannot_verify", **recruiter):
+        return {"facts": [{"fact": name, "status": status if name == "total_pay" else "same"}
+                          for name in FACT_NAMES], **recruiter}
+
+    def test_a_row_code_could_not_compare_gets_a_question(self):
+        (item,) = next_steps.complete([], self.result())
+        self.assertEqual((item["fact"], item["action"], item["page"]), ("total_pay", "ask_question", None))
+        self.assertIn("compare", item["en"])
+        self.assertIn("total pay", item["en"])
+        self.assertIn("कुल वेतन", item["hi"])
+
+    def test_a_row_that_already_has_a_step_gets_no_second_one(self):
+        steps = [next_steps.step("promise", "total_pay", "ask_question", None)]
+        self.assertEqual(next_steps.complete(steps, self.result()), steps)
+
+    def test_a_row_that_was_compared_gets_none(self):
+        for status in ("same", "changed", "missing"):
+            self.assertEqual(next_steps.complete([], self.result(status)), [])
+
+    def test_the_recruiters_name_and_licence_get_a_step_for_each_paper_not_read(self):
+        def pair(promise, contract):
+            return {"promise": {"status": promise, "value": "Invented Agency"},
+                    "contract": {"status": contract, "value": None}}
+
+        steps = next_steps.complete([], self.result("same", recruiter_facts={
+            "recruiting_agent_name": pair("read", "cannot_verify"),
+            "recruiting_agent_license": pair("cannot_verify", "cannot_verify"),
+            "recruitment_fee_amount": pair("cannot_verify", "cannot_verify"),
+        }))
+        self.assertEqual([(s["document"], s["fact"]) for s in steps], [
+            ("contract", "recruiting_agent_name"),
+            ("contract", "recruiting_agent_license"), ("promise", "recruiting_agent_license"),
+        ])
+        for item in steps:
+            self.assertEqual((item["action"], item["page"]), ("ask_question", None))
+            self.assertNotIn("Invented Agency", item["en"] + item["hi"])
+
+    def test_the_new_wording_is_plain_text_with_no_verdict(self):
+        sentences = [*next_steps.NOT_COMPARED, *(s for pair in next_steps.RECRUITER.values() for s in pair)]
+        for sentence in sentences:
+            for word in ("safe", "legal", "scam", "fraud", "<", "http"):
+                self.assertNotIn(word, sentence.lower())
+
+
 class WordingTest(unittest.TestCase):
     def every_sentence(self):
         for fact in FACT_NAMES:

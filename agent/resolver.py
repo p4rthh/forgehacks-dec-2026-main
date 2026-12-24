@@ -18,7 +18,7 @@ from agent.pages import READ_PDF_DPI, ZOOM_PDF_DPI, bands, full_page, render_pag
 from agent.rules import Observation, decide
 from reader.schema import FACT_NAMES, Fact, RawFactExtraction, ReadMode
 
-SLOT_MODES: dict[str, ReadMode] = {"first": "direct_original", "second": "via_english", "third": "direct_original"}
+SLOT_MODES: dict[str, ReadMode] = {"first": "direct_original", "second": "via_english"}
 # Settled first when the document's step limit is shared out.
 PRIORITY = (
     "basic_pay", "total_pay", "allowances", "daily_hours", "days_off",
@@ -158,7 +158,7 @@ class _Document:
         self, source: AgentDocument, disputed: list[str], agent: "Agent", run: _Run, invented: bool,
     ) -> None:
         self.source = source
-        self.upload = gate.upload_of(source.reading, invented=invented, third=agent.third_models)
+        self.upload = gate.upload_of(source.reading, invented=invented)
         self.disputed = disputed
         self.agent = agent
         self.run = run
@@ -169,12 +169,10 @@ class _Document:
         self.page_count = int(source.reading.get("page_count") or 1)
         self.has_images = source.contents is not None
         self.checks = next_steps.checks_for(source)
-        self.data = None if self.has_images else gate.document_data(source.text or "")
         self.steps = 0
         # A reply was thrown away, and it might have held the answer that objects.
         self.tainted = False
         self.looked: set[str] = set()  # slots that have reread
-        self.asked_third = False
         self._images_lock = Lock()
         self._images: dict[int, list[Any]] = {}
 
@@ -182,15 +180,6 @@ class _Document:
         for slot, key in (("first", "model_a"), ("second", "model_b")):
             provider, _, model_id = str(source.reading.get(key) or "").partition(":")
             self.slots[slot] = (config.company_of(model_id), agent.build(provider, model_id))
-        companies = {company for company, _ in self.slots.values()}
-        self.slots["third"] = (None, None)
-        # Only invented documents go to a third reader, which needs the pages or the whole pasted text.
-        if self.upload.invented and None not in companies and (self.has_images or self.data is not None):
-            for provider, model_id in agent.third_models:
-                company = config.company_of(model_id)
-                if company is not None and company not in companies:
-                    self.slots["third"] = (company, agent.build(provider, model_id))
-                    break
 
     def take_step(self) -> bool:
         if self.steps >= config.MAX_STEPS_PER_DOCUMENT:
@@ -205,18 +194,8 @@ class _Document:
                 self._images[dpi] = render_pages(self.source.contents, self.source.extension, dpi=dpi)
             return self._images[dpi]
 
-    def third_reading(self) -> str:
-        """The third model's reading of the whole document."""
-        model = self.slots["third"][1]
-        assert model is not None
-        pages = [full_page(image) for image in self.images(READ_PDF_DPI)] if self.has_images else []
-        prompt = prompts.reading_prompt(SLOT_MODES["third"], self.language, promise=self.promise)
-        if not self.has_images:
-            prompt = f"{prompt}\n\n{prompts.DATA_FIELD}"
-        return self.run.call(model, gate.Read(prompt, tuple(pages), self.data), self.upload)
-
     def accepts(self, answer: str) -> bool:
-        if gate.reply_ok(answer):
+        if gate.reply_ok(answer, self.upload):
             return True
         self.tainted = True
         return False
@@ -351,14 +330,11 @@ class _Rounds:
         usable = [
             slot for slot, (_, model) in document.slots.items()
             if model is not None and slot not in document.looked
-            # A third model is only worth a closer look once it has read the whole document.
-            and (slot != "third" or document.asked_third)
         ] if document.has_images else []
         options = {case.fact: [action for action, _ in case.options()] for case in cases}
         return prompts.tools(
             terms=[case.fact for case in cases],
             rereads=usable,
-            another=document.slots["third"][1] is not None and not document.asked_third,
             retakes=[fact for fact, actions in options.items() if "retake_page" in actions],
             next_steps=[
                 action for action in next_steps.ACTIONS
@@ -376,7 +352,7 @@ class _Rounds:
             cases = self.open()
             if not cases:
                 return
-            if run.dropped():
+            if run.dropped() or document.upload.guard.dropped:
                 self.stop("the planner asked for too many steps that are not available")
                 return
             if document.steps >= config.MAX_STEPS_PER_DOCUMENT:
@@ -390,8 +366,7 @@ class _Rounds:
                 "open_terms": [case.view() for case in cases],
             })
             try:
-                system = prompts.planner_system(document.upload.invented)
-                calls = run.call(planner, gate.Plan(system, question, tools), document.upload)
+                calls = run.call(planner, gate.Plan(prompts.PLANNER_SYSTEM, question, tools), document.upload)
             except _CallLimit:
                 self.stop("the call limit for this check was reached")
                 return
@@ -415,11 +390,17 @@ class _Rounds:
             if case is None or case.fact in seen:
                 # A term that is not open, or a second call for one.
                 document.run.refuse(1)
+                document.upload.guard.refuse(name, 7)
                 continue
             seen.add(case.fact)
             fits = _allowed(name, arguments, tools) and (
                 "next_step" not in arguments or arguments["next_step"] in [action for action, _ in case.options()]
             )
+            if not fits:
+                document.upload.guard.refuse(name, 7)
+            # The guard's own check of the tool and its arguments, and of the same call coming again.
+            elif document.upload.guard.step(name, arguments, tools) is None:
+                fits = False
             if not fits:
                 refused.add(case.fact)
                 document.run.refuse(1)
@@ -429,7 +410,7 @@ class _Rounds:
                 continue
             chosen.append((case, name, arguments))
 
-        if document.run.dropped():
+        if document.run.dropped() or document.upload.guard.dropped:
             # Nothing from this reply is carried out; code finishes.
             for case in self.open():
                 if case.fact in refused:
@@ -487,7 +468,7 @@ class _Rounds:
                     else prompts.NO_TERM_READING.format(who=who)
                 )
             accepted = None if document.tainted else decide(case.observations, document.checks)
-            own = arguments["reader"] if name == "reread_line" else "another" if name == "try_another_model" else None
+            own = arguments["reader"] if name == "reread_line" else None
             if accepted is not None:
                 # Name the look that settled it, which may be one asked for another fact.
                 needed = [
@@ -495,7 +476,7 @@ class _Rounds:
                     if decide([item for item in case.observations if item not in found], document.checks) is None
                 ] or list(added)
                 if own not in needed:
-                    name = "try_another_model" if needed[:1] == ["another"] else "reread_line"
+                    name = "reread_line"
                     reason = "the same look was asked for another term"
                 case.note(
                     name, reason, prompts.SETTLED,
@@ -516,40 +497,24 @@ class _Rounds:
         document = self.document
         wanted: list[str] = []
         for _, name, arguments in chosen:
-            look = arguments["reader"] if name == "reread_line" else "another" if name == "try_another_model" else None
+            look = arguments["reader"] if name == "reread_line" else None
             if look is not None and look not in wanted:
                 wanted.append(look)
         results: dict[str, tuple[dict[str, list[Observation]], str | None]] = {}
 
         def gather(look: str) -> None:
             try:
-                results[look] = self._third() if look == "another" else self._reread(look)
+                results[look] = self._reread(look)
             except Exception:
                 results[look] = ({}, prompts.NO_READING.format(who=prompts.reader_name(look)))
 
-        for look in wanted:
-            if look == "another":
-                document.asked_third = True
-            else:
-                document.looked.add(look)
+        document.looked.update(wanted)
         threads = [Thread(target=gather, args=(look,), daemon=True) for look in wanted]
         for thread in threads:
             thread.start()
         for thread in threads:
             thread.join(timeout=max(0.0, document.run.end - monotonic()))
         return {look: results[look] for look in wanted if look in results}
-
-    def _third(self) -> tuple[dict[str, list[Observation]], str | None]:
-        answer = self.document.third_reading()
-        if not self.document.accepts(answer):
-            return {}, prompts.NO_READING.format(who=prompts.reader_name("another"))
-        company = self.document.slots["third"][0]
-        found = {}
-        for case in self.cases:
-            raw = parse_answer(answer, case.fact)
-            if raw is not None:
-                found[case.fact] = [Observation("third", company, "page", raw)]
-        return found, None
 
     def _reread(self, slot: str) -> tuple[dict[str, list[Observation]], str | None]:
         answers = self.document.reread(slot)
@@ -589,27 +554,27 @@ class Agent:
         *,
         planner: Model | None = None,
         build: Callable[[str, str], Model | None] | None = None,
-        third_models: tuple[tuple[str, str], ...] = config.THIRD_MODELS,
         usage: Usage | None = None,
     ) -> None:
         self.build = build or (lambda provider, model_id: build_model(provider, model_id, usage))
         planner = planner or self.build(*config.PLANNER)
         assert planner is not None
         self.planner = planner
-        self.third_models = third_models
 
     def resolve(
         self, documents: list[AgentDocument], budget: float,
         looked: dict[tuple[str, str], tuple[list[Observation], str | None]] | None = None,
-        *, invented: bool = False,
+        *, invented: bool = False, records: list[dict[str, Any]] | None = None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """Return each document's reading, with accepted facts, and the traces.
 
-        The documents are real, and each is shown only to the two models that
-        read it, unless the calling code passes `invented=True`.
+        The documents are real unless the calling code passes `invented=True`,
+        and a real document gets no second look: no model is called, and the
+        readings come back as they were.
 
         `looked` is filled with what was read of each fact and the next step the
-        planner picked, for agent/next_steps.py.
+        planner picked, for agent/next_steps.py. `records` is filled with the
+        guard's run record for each document a second look was taken at.
 
         Returns within `budget` seconds. Work still running then is dropped and
         its facts stay as they were.
@@ -617,7 +582,7 @@ class Agent:
         run = _Run(budget)
         cases: list[_FactCase] = []
         rounds: list[_Rounds] = []
-        if budget >= config.MIN_CALL_SECONDS:
+        if invented is True and budget >= config.MIN_CALL_SECONDS:
             # The contract first: it holds the terms the worker is about to sign.
             for source in sorted(documents, key=lambda item: item.kind != "contract"):
                 names = eligible(source)
@@ -639,6 +604,9 @@ class Agent:
             thread.start()
         for thread in threads:
             thread.join(timeout=max(0.0, run.end - monotonic()))
+
+        if records is not None:
+            records.extend(one.document.upload.guard.record() for one in rounds)
 
         with run.lock:
             run.closed = True
