@@ -134,6 +134,10 @@ class CapReached(BaseException):
     """Not an Exception, so that the recorder cannot mistake it for one failed case and go on."""
 
 
+class SpendNotSaved(BaseException):
+    """The cap cannot be kept across a restart, so the run ends here."""
+
+
 class Budget:
     """The Adaption credits of one run, kept in its folder so that a second start counts them."""
 
@@ -157,8 +161,17 @@ class Budget:
                 "prompt_tokens": pages * ASSUMED_TOKENS[0], "completion_tokens": ASSUMED_TOKENS[1],
             }) or 0.0
         self.spent += cost
+        try:
+            self.save()
+        except OSError as error:
+            raise SpendNotSaved(f"could not write {self.path}: {error}") from error
+
+    def save(self) -> None:
+        """Whole or not at all: a half-written figure would stop the next start."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps({"credits": self.spent}) + "\n", encoding="utf-8")
+        temporary = self.path.with_name(self.path.name + ".tmp")
+        temporary.write_text(json.dumps({"credits": self.spent}) + "\n", encoding="utf-8")
+        os.replace(temporary, self.path)
 
 
 class Paced:
@@ -177,6 +190,7 @@ class Paced:
             self.budget.check()
         self._started = time.monotonic()
         self.last_call_meta = None
+        self.reader.last_call_meta = None  # never charge or time one call with the last one's figures
         try:
             return self.reader.read_document(pages=pages, mode=mode, language_hint=language_hint)
         finally:
@@ -261,8 +275,8 @@ def score(out: Path, smaller: str) -> list[dict]:
             )
             for index, slot in enumerate(("reading_a", "reading_b"))
         }
-        if not all(path.is_dir() for path in folders.values()):
-            continue  # the run stopped before this arm was begun
+        if not all(any(path.glob("H*.json")) or (path / "failures.jsonl").exists() for path in folders.values()):
+            continue  # the run stopped before this arm was tried
         result = evaluate_hard_live_pair(folders["reading_a"], folders["reading_b"], label=name)
         records = [
             json.loads(path.read_text(encoding="utf-8"))
@@ -322,6 +336,7 @@ def run_reader(
         pass
     except BaseException as error:  # reported by main once both are done
         failures.append(error)
+        reader.budget.stop.set()  # something is wrong: the other reader must not go on spending
 
 
 def main(argv: list[str] | None = None) -> int:

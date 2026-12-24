@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import os
@@ -57,14 +58,16 @@ class CompareImagesTests(unittest.TestCase):
             # Three calls reach the cap, in the second arm: not three for each arm.
             code, said = run("--live", "--out", folder, "--pause", "0", "--max-credits", str(2.5 * each))
             report = json.loads((Path(folder) / "report.json").read_text(encoding="utf-8"))
-            sent = len(readers["reading_b"].sent)
+            sent, gemini_sent = len(readers["reading_b"].sent), len(readers["reading_a"].sent)
             again, _ = run("--live", "--out", folder, "--pause", "0", "--max-credits", str(2.5 * each))
-            sent_again = len(readers["reading_b"].sent)
+            sent_again, gemini_again = len(readers["reading_b"].sent), len(readers["reading_a"].sent)
             # A higher cap finishes: the one case left, then the three probes.
             finished, _ = run("--live", "--out", folder, "--pause", "0")
         self.assertEqual((code, again, finished), (2, 2, 0), said)
         self.assertIn("STOPPED at the credit cap", said)
         self.assertEqual((sent, sent_again, len(readers["reading_b"].sent)), (3, 3, 4 + 3))
+        # Gemini costs no credits and still sends nothing once the cap is reached, not even its probes.
+        self.assertEqual(gemini_again, gemini_sent)
         self.assertTrue(report["stopped_at_cap"])
         self.assertAlmostEqual(report["adaption_credits"], 3 * each, places=6)
 
@@ -107,9 +110,31 @@ class CompareImagesTests(unittest.TestCase):
                 patch.object(compare_images, "build_readers", return_value=readers):
             code, said = run("--live", "--out", folder, "--pause", "0.3")
         self.assertEqual(code, 0, said)
+        self.assertFalse(meet.broken, "the providers were called one after the other")
         self.assertEqual(sorted(map(len, starts.values())), [5, 6])
         for times in starts.values():
             self.assertGreaterEqual(min(later - earlier for earlier, later in zip(times, times[1:])), 0.29)
+
+    def test_a_crash_or_an_unsaved_figure_ends_the_run_for_both_readers(self) -> None:
+        class Crash(BaseException):
+            pass
+
+        class Crashing(FakeReader):
+            def read_document(self, pages, mode, language_hint="ar"):
+                self.sent.append(pages)
+                raise Crash
+
+        unsaved = patch.object(compare_images.Budget, "save", side_effect=OSError("disk full"))
+        for expected, other, spend in ((Crash, Crashing, None), (compare_images.SpendNotSaved, FakeReader, unsaved)):
+            readers = {"reading_a": FakeReader(PRIMARY_READERS[0].name), "reading_b": other(PRIMARY_READERS[1].name)}
+            with self.subTest(expected.__name__), tempfile.TemporaryDirectory() as folder, \
+                    patch.object(compare_images, "CASES", ["H01", "H02"]), \
+                    patch.object(compare_images, "build_readers", return_value=readers), \
+                    (spend or contextlib.nullcontext()):
+                with self.assertRaises(expected):
+                    run("--live", "--out", folder, "--pause", "2")
+                self.assertEqual(len(readers["reading_b"].sent), 1)
+                self.assertLessEqual(len(readers["reading_a"].sent), 2)
 
     def test_a_wrong_setting_is_refused_before_anything_is_sent(self) -> None:
         for value in ("jpg:85:1600", "jpeg:85:1600+ultra_high", "jpeg:5"):
