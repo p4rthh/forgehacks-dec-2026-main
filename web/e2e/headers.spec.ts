@@ -127,10 +127,12 @@ test("only a live Vercel build insists on both https addresses", async ({}, test
 
   expect(load({}).status).toBe(0);
   expect(load({ VERCEL_ENV: "preview" }).status).toBe(0);
+  expect(load({ NEXT_PUBLIC_SAMEDEAL_API_URL: "https://half typed" }).status).toBe(0); // no crash outside a live build
   expect(load({ VERCEL_ENV: "production", ...hosted }).status).toBe(0);
   for (const [name, value] of [
     ["NEXT_PUBLIC_SAMEDEAL_API_URL", ""],
     ["NEXT_PUBLIC_SAMEDEAL_API_URL", "check.invented.example"],
+    ["NEXT_PUBLIC_SAMEDEAL_API_URL", "https://half typed"],
     ["NEXT_PUBLIC_MOMEN_GRAPHQL_URL", ""],
     ["NEXT_PUBLIC_MOMEN_GRAPHQL_URL", "http://momen.invented.example/graphql"],
   ]) {
