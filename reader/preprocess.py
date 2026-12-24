@@ -883,7 +883,8 @@ def check_page_quality(
                     message=(
                         "Page 2 appears to be missing from this contract photo. "
                         "Please retake the photo showing all pages of the contract, because missing pages hide terms. "
-                        "If the whole page is already in the photo, check that it is not upside down."
+                        "If this one page is the whole contract, check that the signatures at its end are in the photo "
+                        "and that the photo is not upside down."
                     ),
                     details=missing_stats,
                 )
