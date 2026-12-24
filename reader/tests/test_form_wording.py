@@ -43,6 +43,10 @@ def _week(quote: str, hours: int = 48) -> RawFactExtraction:
         "ساعات العمل 48 ساعة أسبوعياً كحد أقصى",
         "Working hours not exceeding 48 hours per week",
         "Working hours: 48 hours per week maximum",
+        "Working hours shall not exceed 8 hours per day or 48 hours per week",
+        "48 hours per week maximum, 8 hours per day maximum",
+        "8 ساعات يومياً وبحد أقصى 48 ساعة أسبوعياً",
+        "وألا تزيد ساعات العمل عن 48 ساعة أسبوعياً",
     ],
 )
 def test_a_weekly_ceiling_is_not_the_agreed_hours(quote: str) -> None:
@@ -135,6 +139,7 @@ def test_a_length_written_as_bracketed_words_cannot_be_verified(quote: str) -> N
         "Contract period (in months): 24 months",
         "Contract duration: 24 months (two years)",
         "Contract duration: (24) months (two years)",
+        "Contract duration: two years (renewable for one year)",
         "مدة هذا العقد (24) شهراً (سنتان)",
     ],
 )

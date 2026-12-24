@@ -219,8 +219,8 @@ _BRACKETS_RE = re.compile(r"\(([^()]*)\)")
 
 # A ceiling on the week's hours, as the law words it and forms print it. It is not the hours agreed.
 _CEILING_RE = re.compile(
-    r"(?<!\w)[وأا]?لا\s+(?:يجوز\s+[أا]ن\s+)?(?:تزيد|يزيد|تتجاوز|يتجاوز|تتعدى|يتعدى)(?!\w)"
-    r"|(?<!\w)(?:[بك]?حد|الحد)\s+(?:ال)?(?:أقصى|اقصى)"
+    r"(?<!\w)و?[أا]?لا\s+(?:يجوز\s+[أا]ن\s+)?(?:تزيد|يزيد|تتجاوز|يتجاوز|تتعدى|يتعدى)(?!\w)"
+    r"|(?<!\w)و?[بكل]?(?:ال)?حد\s+(?:ال)?(?:أقصى|اقصى)"
     r"|\b(?:(?:not|never)\s+(?:to\s+)?|cannot\s+)(?:exceed(?:ing)?|(?:be\s+)?(?:more|longer)\s+than)\b"
     r"|\bno(?:\s+\w+)?\s+(?:more|longer)\s+than\b|\bmax(?:imum)?\b|\bat\s+most\b|\bup\s+to\b(?=\W*\d)"
     r"|अधिकतम|अधिक\s+से\s+अधिक|(?:ज\u093c?|\u095b)्यादा\s+से\s+(?:ज\u093c?|\u095b)्यादा"
@@ -1292,11 +1292,19 @@ def _quotes(name: str, readings: tuple[dict[str, RawFactExtraction], ...]) -> li
 
 
 def _is_ceiling_on(quote: str, value: FactValue) -> bool:
-    """Whether a ceiling in this line is about this number: the one after it, else the one before."""
+    """Whether a ceiling in this line is about this number.
+
+    "Not more than 8 a day or 48 a week" caps 48. "48 a week (not more than 8 a day)" does not:
+    a number before a ceiling counts only with no punctuation or other number between them.
+    A line that writes its numbers in words is taken as capped.
+    """
     text = clean_quote(quote)
+    if not re.search(r"\d", text):
+        return bool(_CEILING_RE.search(text))
     for found in _CEILING_RE.finditer(text):
-        numbers = re.findall(r"\d+", text[found.end():])[:1] or re.findall(r"\d+", text[:found.start()])[-1:]
-        if numbers and int(numbers[0]) == value:
+        before = re.search(r"(\d+(?:\.\d+)?)[^\d(),;.،؛]{0,30}$", text[:found.start()])
+        near = re.findall(r"\d+(?:\.\d+)?", text[found.end():]) + ([before[1]] if before else [])
+        if any(float(number) == value for number in near):
             return True
     return False
 
@@ -1334,6 +1342,8 @@ def _is_bracketed_words(quote: str) -> bool:
     text, mentions = duration_mentions(quote)
     if any(char.isdigit() for start, end, _, _ in mentions for char in text[start:end]):
         return False  # "(24) months (two years)": the line gives the number too
+    if duration_mentions(_BRACKETS_RE.sub(" ", clean_quote(quote)))[1]:
+        return False  # "two years (renewable for one year)": stated outside the brackets
     return any(duration_mentions(inner)[1] for inner in _BRACKETS_RE.findall(clean_quote(quote)))
 
 
