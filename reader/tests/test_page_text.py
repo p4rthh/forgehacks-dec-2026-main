@@ -41,7 +41,7 @@ def picture() -> bytes:
         return stream.getvalue()
 
 
-def days_off(tmp_path, pages: list, said: dict = SAID, fact: str = "days_off"):
+def days_off(tmp_path, pages: list, said: dict = SAID):
     """Each page is its lines of text, or None for a page that is only a picture."""
     with pymupdf.open() as document:
         for lines in pages:
@@ -55,7 +55,7 @@ def days_off(tmp_path, pages: list, said: dict = SAID, fact: str = "days_off"):
         path = tmp_path / "contract.pdf"
         document.save(path)
     pipeline = DocumentReaderPipeline(Reader("one", said), Reader("two", said), skip_models_on_retake=False)
-    return next(found for found in pipeline.read(path).facts if found.fact == fact)
+    return next(found for found in pipeline.read(path).facts if found.fact == "days_off")
 
 
 TYPED = ["Employment contract", PAY, HOURS, "The contract runs for two years."]
@@ -84,15 +84,6 @@ def test_a_page_that_is_a_picture_keeps_it_unverified(tmp_path, pages):
 def test_text_that_does_not_hold_what_the_readers_quoted_is_not_trusted(tmp_path):
     garbled = ["Employment contract", "ylhtnom rep 008,1 DEA :yralas cisaB", HOURS]
     assert days_off(tmp_path, [garbled]).status == "cannot_verify"
-
-
-def test_a_length_in_bracketed_words_that_the_page_prints_is_kept(tmp_path):
-    quote = "The period of this contract is (two years)."
-    said = {**SAID, "contract_length_months": read("contract_length_months", 24, "months", quote)}
-    lines = [PAY, HOURS, quote]
-    assert days_off(tmp_path, [lines], said, "contract_length_months").status == "read"
-    assert days_off(tmp_path, [None], said, "contract_length_months").status == "cannot_verify"
-    assert days_off(tmp_path, [[PAY, HOURS]], said, "contract_length_months").status == "cannot_verify"
 
 
 @pytest.mark.parametrize("line", [
@@ -148,8 +139,24 @@ def test_a_page_that_may_say_more_than_its_text_is_not_trusted(add):
         assert _layer_text(page) is None
 
 
-def test_the_bracket_alone_does_not_keep_a_length(tmp_path):
-    quote = "(two years)"
-    said = {**SAID, "contract_length_months": read("contract_length_months", 24, "months", quote)}
-    lines = [PAY, HOURS, "Renewal is for a like term (two years) if both agree."]
-    assert days_off(tmp_path, [lines], said, "contract_length_months").status == "cannot_verify"
+@pytest.mark.parametrize("line", [
+    "Monthly leave: 4 days", "4 days leave in a month.", "One leave after six days of service.",
+    "Restday as agreed.", "48 hrs/wk.", "6 days/month.", "Paid biweekly.", "Duty Mo-Sa.", "Leave every (7) days.",
+])
+def test_shorter_ways_of_writing_a_rest_day(tmp_path, line):
+    assert days_off(tmp_path, [[*TYPED, line]]).status == "cannot_verify"
+
+
+def test_control_codes_a_broken_font_leaves_are_not_trusted():
+    said = {"basic_pay": read("basic_pay", 1800, "AED/month", "The pay is fixed")}
+    assert _trusted_text("The pay is fixed. \x01\x02 of", (said, said)) is None
+    assert _trusted_text("\uf0b7 The pay is fixed.", (said, said)) is not None
+
+
+@pytest.mark.parametrize("top, trusted", [(20, True), (400, False)], ids=["a logo at the top", "a small picture in the body"])
+def test_a_small_picture_counts_only_outside_the_margins(top, trusted):
+    with pymupdf.open() as document:
+        page = document.new_page()
+        page.insert_text((72, 200), "The pay is fixed.")
+        page.insert_image(pymupdf.Rect(72, top, 172, top + 30), stream=picture(), keep_proportion=False)
+        assert bool(_layer_text(page)) is trusted

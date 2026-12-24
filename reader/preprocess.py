@@ -1060,11 +1060,13 @@ def draw_page(page: pymupdf.Page, total_pages: int, dpi: int = DEFAULT_PDF_DPI) 
 
 
 # A page's own text is used only when nothing else on it could say something: pictures that
-# together cover more than a tenth of it or one a quarter as wide, curves as writing or
-# outlined letters leave, a note, stamp or form field.
+# together cover more than a tenth of it, one a quarter as wide or one outside the top and
+# bottom margins (where a logo sits), curves as writing or outlined letters leave, a note,
+# stamp or form field.
 MAX_PICTURE_SHARE = 0.1
 MAX_PICTURE_WIDTH = 0.25
 MAX_CURVES = 20
+PICTURE_MARGIN = 0.15
 MAX_CONTENT_BYTES = 200_000
 
 
@@ -1075,7 +1077,9 @@ def _layer_text(page) -> str | None:
     boxes = [pymupdf.Rect(picture["bbox"]) for picture in page.get_image_info()]
     widest = MAX_PICTURE_WIDTH * min(page.rect.width, page.rect.height)
     if sum(box.get_area() for box in boxes) > MAX_PICTURE_SHARE * page.rect.get_area() or any(
-        max(box.width, box.height) > widest for box in boxes
+        max(box.width, box.height) > widest
+        or PICTURE_MARGIN * page.rect.height < box.y1 and box.y0 < (1 - PICTURE_MARGIN) * page.rect.height
+        for box in boxes
     ):
         return None
     if sum(item[0] == "c" for drawing in page.get_cdrawings() for item in drawing["items"]) > MAX_CURVES:
