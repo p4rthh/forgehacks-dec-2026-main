@@ -784,6 +784,15 @@ def _detect_page_missing(
 SCREENSHOT_FLAT_SHARE = 0.85  # camera noise breaks this, so a photo may fill little of the frame
 SCREENSHOT_SOFT_EDGE_SHARE = 0.5  # glare fades into the page; a drawn white box stops at its edge
 SCREENSHOT_BOXES = 2  # chat bubbles or cards one above another
+# A dense chat saved as JPEG is less flat. It is let through only with all of it: phone shape,
+# plain top and bottom rows, and this many boxes that stay on their own side, as bubbles do and
+# the stripes of a table do not.
+DENSE_CHAT_FLAT_SHARE = 0.75
+DENSE_CHAT_BOXES = 3
+# A short crop may hold one card only. It is let through only when nearly all of it is exact
+# colour and an app's bars run above and below it.
+ONE_CARD_FLAT_SHARE = 0.9
+BAR_HEIGHT_SHARE = 0.04
 PHONE_SCREEN_ASPECT = 1.95  # taller than a 16:9 camera photo
 BRIGHT_WRITING_SHARE = 0.0005  # white writing on a dark theme; a dim photo has next to none
 
@@ -810,13 +819,17 @@ def _soft_edge_share(gray: Image.Image) -> float:
     return sum(hist[244:250]) / max(1, sum(hist))
 
 
-def _stacked_boxes(gray: Image.Image) -> int:
-    """The most boxes of one flat colour, parted by one other colour, in a column near either side."""
+def _stacked_boxes(gray: Image.Image, *, one_sided: bool = False) -> int:
+    """The most boxes of one flat colour, parted by one other colour, in a column near either side.
+
+    With `one_sided`, a box is not counted when its colour fills half of the same height on the far side.
+    """
     width, height = gray.size
     best = 0
     for share in (0.035, 0.045, 0.055, 0.945, 0.955, 0.965):
         x = int(width * share)
         column = list(gray.crop((x, 0, x + 1, height)).get_flattened_data())
+        far = list(gray.crop((width - 1 - x, 0, width - x, height)).get_flattened_data()) if one_sided else []
         runs, start = [], 0
         for y in range(1, height + 1):
             if y == height or abs(column[y] - column[start]) > 1:
@@ -830,12 +843,14 @@ def _stacked_boxes(gray: Image.Image) -> int:
                     continue
                 # A box counts only with the ground both above and below it: one stripe
                 # across a plain margin does not make two.
-                count, above, open_box = 0, False, False
+                count, above, open_box, y, across = 0, False, False, 0, False
                 for value, length in runs:
+                    top, y = y, y + length
                     if abs(value - ground) <= 1 and length >= 0.012 * width:
-                        count, above, open_box = count + open_box, True, False
+                        count, above, open_box = count + (open_box and not across), True, False
                     elif abs(value - box) <= 1 and length >= 0.06 * width:
                         open_box, above = above, False
+                        across = one_sided and sum(abs(other - value) <= 2 for other in far[top:y]) >= 0.5 * length
                 best = max(best, count)
     return best
 
@@ -846,20 +861,40 @@ def _one_colour_row(gray: Image.Image, y: int) -> bool:
     return sum(row[max(0, most - 1) : most + 2]) >= 0.85 * gray.width
 
 
+def _app_bars(gray: Image.Image) -> bool:
+    """A bar of one colour along the top and along the bottom, both unlike the ground between them."""
+    width, height = gray.size
+    column = list(gray.crop((1, 0, 2, height)).get_flattened_data())
+    ground = Counter(column).most_common(1)[0][0]
+    for ys in (range(height), range(height - 1, -1, -1)):
+        length = next((n for n, y in enumerate(ys) if abs(column[y] - column[ys[0]]) > 1), height)
+        if length < BAR_HEIGHT_SHARE * height or abs(column[ys[0]] - ground) < 8:
+            return False
+        if not _one_colour_row(gray, ys[length - 1]):
+            return False
+    return True
+
+
 def _is_screenshot(image: Image.Image) -> bool:
     """A picture of a phone screen, such as a chat with the offer in it.
 
-    It has no glare, shadow or paper edge to check. All must hold: flat, exact colour; no bright
-    area that fades out as glare does; and either chat bubbles one above another or the shape of
-    a phone screen with a plain top and bottom row.
+    It has no glare, shadow or paper edge to check. It must be flat, exact colour with no bright
+    area that fades out as glare does, and have either chat bubbles one above another or the
+    shape of a phone screen with a plain top and bottom row. A less flat picture needs the shape,
+    the rows and more bubbles; a single card needs flatter colour and an app's bars.
     """
     gray = image.convert("L")
-    if _flat_share(gray) < SCREENSHOT_FLAT_SHARE or _soft_edge_share(gray) > SCREENSHOT_SOFT_EDGE_SHARE:
+    flat = _flat_share(gray)
+    if flat < DENSE_CHAT_FLAT_SHARE or _soft_edge_share(gray) > SCREENSHOT_SOFT_EDGE_SHARE:
         return False
-    tall = gray.height >= PHONE_SCREEN_ASPECT * gray.width
-    if tall and _one_colour_row(gray, 0) and _one_colour_row(gray, gray.height - 1):
+    phone = (gray.height >= PHONE_SCREEN_ASPECT * gray.width
+             and _one_colour_row(gray, 0) and _one_colour_row(gray, gray.height - 1))
+    if flat < SCREENSHOT_FLAT_SHARE:
+        return phone and _stacked_boxes(gray, one_sided=True) >= DENSE_CHAT_BOXES
+    if phone:
         return True
-    return _stacked_boxes(gray) >= SCREENSHOT_BOXES
+    boxes = _stacked_boxes(gray)
+    return boxes >= SCREENSHOT_BOXES or boxes >= 1 and flat >= ONE_CARD_FLAT_SHARE and _app_bars(gray)
 
 
 def check_page_quality(
