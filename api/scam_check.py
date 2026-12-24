@@ -742,9 +742,11 @@ def _rule(pattern: str) -> re.Pattern[str]:
 
 
 _SENTENCE_RE = _rule(r"(?<=[.!?;।؟])\s+|(?<=[।؟])|\bbut\b|\bhowever\b|\blekin\b|लेकिन|لكن")
-_CAUTION_RE = _rule(
+# Written directly, and without the marks _plain would drop.
+_CAUTION_RE = re.compile(
     r"\b(?:beware|avoid|fraud\w*|fake|scams?|cheat\w*|careful|caution|savdhan|saavdhan|dhokh?a)\b"
-    r"|\b(?:do\s+not|don['’]?t|never)\s+(?:trust|believe|accept)\b|सावधान|धोख|फर्जी|احذر|احتيال|وهمي|لا تثق"
+    r"|\b(?:do\s+not|don['’]?t|never)\s+(?:trust|believe|accept)\b|सावधान|धोख|फर्जी|احذر|احتيال|وهمي|لا تثق",
+    re.IGNORECASE,
 )
 _DAY_RE = _rule(
     r"\b(?:today|tomorrow|tonight|aaj|kal|parso|abhi|(?:mon|tues|wednes|thurs|fri|satur|sun)day|somvar|shukravar)\b"
