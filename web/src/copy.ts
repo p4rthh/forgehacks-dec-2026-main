@@ -156,7 +156,7 @@ const en = {
     addImage: "Add a picture",
     promiseImageLabel: "Picture of the promise",
     contractTitle: "The contract",
-    contractHelp: "A photo or a PDF, up to 4 pages. Arabic is fine.",
+    contractHelp: "A photo or a PDF, up to 20 pages. Arabic is fine.",
     contractLabel: "Photo or PDF of the contract",
     takePhoto: "Take a photo",
     chooseFile: "Choose a file",
@@ -168,9 +168,9 @@ const en = {
     privacy: "To read your papers we send them to AI services from two companies. We do not keep them.",
     emptyPromise: "Paste or type what was promised, or add a picture of it.",
     emptyContract: "Add a photo or PDF of the contract.",
-    wrongOfferFile: "The offer can be a PNG or JPG picture. That file is something else.",
+    wrongOfferFile: "The offer can be a picture (PNG, JPG, HEIC, WebP or GIF). That file is something else.",
     oneFile: "Only one file fits here. If the contract has several pages, put them in one PDF.",
-    wrongContractFile: "The contract can be a PNG or JPG picture, or a PDF. That file is something else.",
+    wrongContractFile: "The contract can be a picture (PNG, JPG, HEIC, WebP or GIF) or a PDF. That file is something else. Save a Word file as a PDF first.",
     notConnectedNotice:
       "This copy of SameDeal is not connected to a service that reads documents. Only the invented example works.",
     notConnected:
@@ -212,16 +212,16 @@ const en = {
       "The files together are too large. Each file can be 10 MB at most. Use smaller files.",
     file_too_large: "A file is too large. Each file can be 10 MB at most.",
     image_size_limit:
-      "A picture or PDF page is too big in size (over 20 megapixels). Take the photo at a smaller picture size, then try again.",
+      "A picture is too big in size (over 50 megapixels). Take the photo at a smaller picture size, then try again.",
     unsupported_media_type:
       "The service did not accept the way the files were sent. Tell whoever runs it.",
     unsupported_file_type:
-      "This type of file is not accepted. Use a PNG or JPG picture (not animated) for the promise, and a PNG, JPG or PDF for the contract.",
+      "This type of file is not accepted. Use a PNG, JPG, HEIC, WebP or GIF picture (not animated) for the promise, and a picture or a PDF for the contract. Save a Word file as a PDF first.",
     invalid_image:
       "A picture could not be opened. It may be damaged. Take the photo again, or save it again as PNG or JPG.",
     invalid_pdf:
       "The contract PDF could not be opened. It may be damaged, empty or locked with a password. Use another PDF, or add a photo of the contract instead.",
-    too_many_pages: "The contract PDF has too many pages. It can have 4 pages at most.",
+    too_many_pages: "The contract PDF has too many pages. It can have 20 pages at most. Save only the pages of the contract as a new PDF.",
     needs_retake:
       "A photo is not clear enough to read. Take the photo again, closer and in good light.",
     rate_limited: "Too many checks from this connection. Wait a few minutes and try again.", // REVIEW
@@ -346,7 +346,7 @@ const en = {
       "Urgent hiring! Drivers for Dubai, salary 2500 AED a month.\nFree visa, food and room.\nPay a registration fee of Rs 5000 today to hold your seat.\nGive your original passport to our agent.\nSend your CV to invented.recruiter@gmail.com",
     change: "Change the message",
     empty: "Paste the message, or add a picture of it.",
-    wrongFile: "The message can be a PNG or JPG picture. That file is something else.",
+    wrongFile: "The message can be a picture (PNG, JPG, HEIC, WebP or GIF). That file is something else.",
     oneFile: "Only one picture fits here.",
 
     consent: {
@@ -423,13 +423,13 @@ const en = {
     problems: {
       service_not_connected:
         "This copy of SameDeal is not connected to a service that checks messages. Nothing was read or sent.",
-      unsupported_file_type: "This type of file is not accepted. Use a PNG or JPG picture (not animated).",
+      unsupported_file_type: "This type of file is not accepted. Use a PNG, JPG, HEIC, WebP or GIF picture (not animated).",
       empty_request: "Nothing was sent. Add the message, then try again.",
       empty_message_text: "The message is empty. Paste the message, or add a picture of it.",
       invalid_message_text: "The message could not be read as text. Paste it again, or add a picture of it instead.",
       invalid_multipart: "The message was sent in a form the service could not read. Nothing was read. Try again.",
       payload_too_large: "The message or picture is too large. A picture can be 10 MB at most.",
-      image_size_limit: "The picture is too big in size (over 20 megapixels). Use a smaller picture, then try again.",
+      image_size_limit: "The picture is too big in size (over 50 megapixels). Use a smaller picture, then try again.",
     } as Record<string, string>,
   },
 
@@ -852,7 +852,7 @@ const hi: Copy = {
     addImage: "तस्वीर जोड़ें",
     promiseImageLabel: "वादे की तस्वीर",
     contractTitle: "अनुबंध",
-    contractHelp: "फ़ोटो या PDF, ज़्यादा से ज़्यादा 4 पेज। अरबी में भी चलेगा।", // REVIEW
+    contractHelp: "फ़ोटो या PDF, ज़्यादा से ज़्यादा 20 पेज। अरबी में भी चलेगा।", // REVIEW
     contractLabel: "अनुबंध की फ़ोटो या PDF",
     takePhoto: "फ़ोटो लें", // REVIEW
     chooseFile: "फ़ाइल चुनें", // REVIEW
@@ -864,9 +864,9 @@ const hi: Copy = {
     privacy: "आपके कागज़ पढ़ने के लिए हम उन्हें दो कंपनियों की AI सेवाओं को भेजते हैं। हम उन्हें अपने पास नहीं रखते।", // REVIEW
     emptyPromise: "जो वादा किया गया था, उसे चिपकाएँ या लिखें, या उसकी तस्वीर जोड़ें।", // REVIEW
     emptyContract: "अनुबंध की फ़ोटो या PDF जोड़ें।", // REVIEW
-    wrongOfferFile: "ऑफ़र के लिए PNG या JPG तस्वीर चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
+    wrongOfferFile: "ऑफ़र के लिए तस्वीर (PNG, JPG, HEIC, WebP या GIF) चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
     oneFile: "यहाँ एक ही फ़ाइल आ सकती है। अनुबंध के कई पेज हों तो उन्हें एक PDF में रखें।", // REVIEW
-    wrongContractFile: "अनुबंध के लिए PNG या JPG तस्वीर, या PDF चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
+    wrongContractFile: "अनुबंध के लिए तस्वीर (PNG, JPG, HEIC, WebP या GIF) या PDF चाहिए। यह फ़ाइल कुछ और है। Word फ़ाइल को पहले PDF में सहेजें।", // REVIEW
     notConnectedNotice:
       "SameDeal की यह कॉपी दस्तावेज़ पढ़ने वाली सेवा से जुड़ी नहीं है। सिर्फ़ काल्पनिक उदाहरण चलता है।", // REVIEW
     notConnected:
@@ -903,16 +903,16 @@ const hi: Copy = {
       "सभी फ़ाइलें मिलाकर बहुत बड़ी हैं। हर फ़ाइल ज़्यादा से ज़्यादा 10 MB की हो सकती है। छोटी फ़ाइलें इस्तेमाल करें।", // REVIEW
     file_too_large: "कोई फ़ाइल बहुत बड़ी है। हर फ़ाइल ज़्यादा से ज़्यादा 10 MB की हो सकती है।", // REVIEW
     image_size_limit:
-      "कोई तस्वीर या PDF का पेज आकार में बहुत बड़ा है (20 मेगापिक्सल से ज़्यादा)। छोटे आकार की फ़ोटो लें और फिर कोशिश करें।", // REVIEW
+      "कोई तस्वीर आकार में बहुत बड़ी है (50 मेगापिक्सल से ज़्यादा)। छोटे आकार की फ़ोटो लें और फिर कोशिश करें।", // REVIEW
     unsupported_media_type:
       "सेवा ने फ़ाइलें जिस तरह भेजी गईं, उसे नहीं माना। जो इसे चलाता है, उसे बताएँ।", // REVIEW
     unsupported_file_type:
-      "इस तरह की फ़ाइल नहीं चलती। वादे के लिए PNG या JPG तस्वीर (चलती हुई नहीं), और अनुबंध के लिए PNG, JPG या PDF इस्तेमाल करें।", // REVIEW
+      "इस तरह की फ़ाइल नहीं चलती। वादे के लिए PNG, JPG, HEIC, WebP या GIF तस्वीर (चलती हुई नहीं), और अनुबंध के लिए तस्वीर या PDF इस्तेमाल करें। Word फ़ाइल को पहले PDF में सहेजें।", // REVIEW
     invalid_image:
       "कोई तस्वीर खुल नहीं सकी। हो सकता है वह ख़राब हो। फ़ोटो फिर से लें, या उसे PNG या JPG में फिर से सहेजें।", // REVIEW
     invalid_pdf:
       "अनुबंध का PDF खुल नहीं सका। वह ख़राब, खाली या पासवर्ड से बंद हो सकता है। दूसरा PDF इस्तेमाल करें, या अनुबंध की फ़ोटो जोड़ें।", // REVIEW
-    too_many_pages: "अनुबंध के PDF में बहुत ज़्यादा पेज हैं। ज़्यादा से ज़्यादा 4 पेज हो सकते हैं।", // REVIEW
+    too_many_pages: "अनुबंध के PDF में बहुत ज़्यादा पेज हैं। ज़्यादा से ज़्यादा 20 पेज हो सकते हैं। सिर्फ़ अनुबंध के पेज एक नई PDF में सहेजें।", // REVIEW
     needs_retake:
       "फ़ोटो साफ़ नहीं है, इसलिए पढ़ी नहीं जा सकी। फ़ोटो फिर से लें, थोड़ा पास से और अच्छी रोशनी में।", // REVIEW
     rate_limited: "इस कनेक्शन से बहुत ज़्यादा जाँच हुई हैं। कुछ मिनट रुककर फिर कोशिश करें।", // REVIEW
@@ -1026,7 +1026,7 @@ const hi: Copy = {
     example: en.message.example,
     change: "संदेश बदलें", // REVIEW
     empty: "संदेश चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW
-    wrongFile: "संदेश के लिए PNG या JPG तस्वीर चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
+    wrongFile: "संदेश के लिए तस्वीर (PNG, JPG, HEIC, WebP या GIF) चाहिए। यह फ़ाइल कुछ और है।", // REVIEW
     oneFile: "यहाँ एक ही तस्वीर आ सकती है।", // REVIEW
 
     consent: {
@@ -1102,13 +1102,13 @@ const hi: Copy = {
     problems: {
       service_not_connected:
         "SameDeal की यह कॉपी संदेश जाँचने वाली सेवा से जुड़ी नहीं है। कुछ भी पढ़ा या भेजा नहीं गया।", // REVIEW
-      unsupported_file_type: "इस तरह की फ़ाइल नहीं चलती। PNG या JPG तस्वीर (चलती हुई नहीं) इस्तेमाल करें।", // REVIEW
+      unsupported_file_type: "इस तरह की फ़ाइल नहीं चलती। PNG, JPG, HEIC, WebP या GIF तस्वीर (चलती हुई नहीं) इस्तेमाल करें।", // REVIEW
       empty_request: "कुछ भी भेजा नहीं गया। संदेश जोड़ें, फिर कोशिश करें।", // REVIEW
       empty_message_text: "संदेश खाली है। संदेश चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW
       invalid_message_text: "संदेश पढ़ा नहीं जा सका। उसे फिर से चिपकाएँ, या उसकी तस्वीर जोड़ें।", // REVIEW
       invalid_multipart: "संदेश ऐसे रूप में भेजा गया जिसे सेवा पढ़ नहीं सकी। कुछ भी पढ़ा नहीं गया। फिर कोशिश करें।", // REVIEW
       payload_too_large: "संदेश या तस्वीर बहुत बड़ी है। तस्वीर ज़्यादा से ज़्यादा 10 MB की हो सकती है।", // REVIEW
-      image_size_limit: "तस्वीर आकार में बहुत बड़ी है (20 मेगापिक्सल से ज़्यादा)। छोटी तस्वीर इस्तेमाल करें, फिर कोशिश करें।", // REVIEW
+      image_size_limit: "तस्वीर आकार में बहुत बड़ी है (50 मेगापिक्सल से ज़्यादा)। छोटी तस्वीर इस्तेमाल करें, फिर कोशिश करें।", // REVIEW
     },
   },
 

@@ -11,6 +11,7 @@ import unittest
 from PIL import Image
 import pymupdf
 
+from api.check_server import MAX_PDF_PAGES
 from reader.adapters import ModelAdapter
 from reader.preprocess import DEFAULT_PDF_DPI, PageImage
 from reader.schema import FACT_NAMES, RawFactExtraction
@@ -122,7 +123,7 @@ class HardScoreUnitTests(unittest.TestCase):
             for cid, size, pages in (
                 ("H01", (1000, 1400), 4),
                 ("H02", (1000, 1400), 2),
-                ("H05", (1000, 1400), 5),
+                ("H05", (1000, 1400), MAX_PDF_PAGES + 1),
                 ("H21", (463, 640), 2),
             ):
                 cdir = root / "cases" / cid
@@ -133,7 +134,7 @@ class HardScoreUnitTests(unittest.TestCase):
             truth = {
                 "H01": {"case_id": "H01", "case_type": "printed", "template": "tpl_a", "num_pages": 4, "truth": _all_not_stated()},
                 "H02": {"case_id": "H02", "case_type": "typed_fill", "template": "tpl_b", "num_pages": 2, "truth": _all_not_stated()},
-                "H05": {"case_id": "H05", "case_type": "printed", "template": "tpl_a", "num_pages": 5, "truth": _all_not_stated()},
+                "H05": {"case_id": "H05", "case_type": "printed", "template": "tpl_a", "num_pages": MAX_PDF_PAGES + 1, "truth": _all_not_stated()},
                 "H21": {"case_id": "H21", "case_type": "phone_photo_640", "template": "tpl_c", "num_pages": 2, "truth": _all_not_stated()},
             }
             (root / "truth.json").write_text(json.dumps(truth), encoding="utf-8")

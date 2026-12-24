@@ -10,13 +10,13 @@ import { Screen } from "@/components/screen";
 import { api, ReaderNotConnectedError, ServiceError, serviceConnected } from "@/lib/api/client";
 import type { CheckInput, DocumentInfo, Example } from "@/lib/api/types";
 import { keepDraft, readDraft } from "@/lib/check-draft";
+import { PICTURES } from "@/lib/pictures";
 import styles from "./check.module.css";
 import { FileSheet } from "./file-sheet";
 import { Sheet } from "./sheet";
 
 type Problem = "notConnected" | "emptyPromise" | "emptyContract" | "wrongOfferFile" | "wrongContractFile" | "oneFile" | "failed" | ServiceError;
 
-const PICTURES = ["image/png", "image/jpeg"];
 const CONTRACTS = [...PICTURES, "application/pdf"];
 
 export default function NewCheckPage() {

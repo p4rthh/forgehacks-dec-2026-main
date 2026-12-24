@@ -10,9 +10,9 @@ python -m api.check_server
 
 The service binds to loopback on port 8766 unless `HOST` or `PORT` says otherwise (see Hosting below). Set `NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766` in the web app. `SAMEDEAL_CHECK_PORT` or `PORT` changes the port. `SAMEDEAL_ALLOWED_ORIGINS` is a comma-separated list of exact origins and defaults to `http://localhost:3000`. Browser requests from any other origin are refused. Local command-line requests can omit the Origin header.
 
-The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 field or `promise_file` PNG/JPEG, plus `contract_file` PNG/JPEG/PDF. Uploads may be at most 10 MiB each. PDFs may have at most four pages. Images and rendered PDF pages are capped at 20 megapixels. A photo with a longer side below 900 pixels returns HTTP 422 with error and needs_retake fields plus low_resolution details before either reader starts. The service checks the file contents, writes a temporary file only while its reader runs, and deletes it on both success and failure.
+The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 field or a `promise_file` picture, plus a `contract_file` picture or PDF. A picture is PNG, JPEG, HEIC/HEIF, WebP or GIF; an animated one or an image sequence is refused. Uploads may be at most 10 MiB each. PDFs may have at most 20 pages. A picture over 20 megapixels is made smaller, up to 52 megapixels; a larger one is refused. A PDF page is drawn at 200 dpi, or smaller so that one page stays under 20 megapixels and all pages together under 80. HEIC, HEIF, WebP, GIF and large pictures are turned into JPEG in a separate process one at a time and with a 20-second limit (`api/convert.py`). A photo with a longer side below 900 pixels returns HTTP 422 with error and needs_retake fields plus low_resolution details before either reader starts. The service checks the file contents, writes a temporary file only while its reader runs, and deletes it on both success and failure.
 
-`POST /api/message-check` is separate from a contract check. It accepts multipart `message_text` UTF-8 or a PNG/JPEG `message_file`, and a required `consent` field of `true` or `false`. It returns `MessageCheckResult` (`api/scam_check.py`).
+`POST /api/message-check` is separate from a contract check. It accepts multipart `message_text` UTF-8 or a picture as `message_file` (the same kinds), and a required `consent` field of `true` or `false`. It returns `MessageCheckResult` (`api/scam_check.py`).
 
 - Without consent nothing leaves the machine. Local passport-retention, fee and personal-email rules still run on typed text.
 - With consent, an AI model on Adaption (`qwen3.5-397b`) reads the redacted message for warning signs, using the prompt, labels and quote check of [`warning_model/`](../warning_model/README.md). A sign counts only when plain code finds its quoted words in the message, or in the words read from the picture; the model writes nothing the worker sees. The local rules are the backup.
@@ -126,6 +126,12 @@ A low-resolution retake response is:
 The response names which photo needs replacement and leaves the comparison unevaluated. The same HTTP 422 `needs_retake` shape is also returned when the offline quality check or either document reader sets `quality.needs_retake` (for `blurry`, `too_dark`, `glare`, `cut_off`, `page_missing`, or `too_small` in `details.reason`), before invoking the engine or making further reader calls.
 
 Set `SAMEDEAL_CACHE_READINGS=1` before launching the live server to enable the gitignored local cache in `api/.readings-cache/`. It reuses live readings only for byte-matched invented fixtures in the repository. The cache key includes the input hash, document side, model identities and reader code digest. Ordinary uploads bypass the cache and fixture mode never incurs provider calls.
+
+## Page pictures sent to the models
+
+One setting, `SAMEDEAL_MODEL_IMAGE`, says how a page is given to the models: `png` (the default), `jpeg:<quality>` or `jpeg:<quality>:<longest side in pixels>`, each optionally followed by `+ultra_high`, which asks Gemini to look at each picture with 2,240 tokens instead of its usual 1,120 ([Google's page](https://ai.google.dev/gemini-api/docs/media-resolution)). Under the default, a PDF of more than four pages goes as JPEG at quality 90 and the same size in pixels, so that the request stays within what a provider takes. Do not change the default without a live comparison on the hard set.
+
+With the model calls faked, a grainy 20-page scan took 14 seconds and 0.5 GB on its own, and 24 seconds and 1.4 GB with three at once; the largest request was 15 MB. How long real providers take to read 20 pages has not been measured, and each model call still has 45 seconds.
 
 ## Disagreement agent
 

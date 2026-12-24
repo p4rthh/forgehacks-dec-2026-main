@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from api.cases import SQLiteCaseStore
 from api.check_server import (
-    CheckServer, MAX_BODY_BYTES, MAX_FILE_BYTES, DEFAULT_ORIGIN, _allowed_origins,
+    CheckServer, MAX_BODY_BYTES, MAX_FILE_BYTES, MAX_PDF_PAGES, DEFAULT_ORIGIN, _allowed_origins,
 )
 from api.checks import create_case
 from api.readings_cache import ReadingsCache, demo_inputs
@@ -179,7 +179,7 @@ class CheckServerTests(unittest.TestCase):
             ([self.valid[0], ("contract_file", b"\x89PNG\r\n\x1a\n")], 422, "invalid_image"),
             ([self.valid[0], ("contract_file", b"%PDF-bad")], 422, "invalid_pdf"),
             ([("promise_file", pdf(1)), self.valid[1]], 415, "unsupported_file_type"),
-            ([self.valid[0], ("contract_file", pdf(5))], 422, "too_many_pages"),
+            ([self.valid[0], ("contract_file", pdf(MAX_PDF_PAGES + 1))], 422, "too_many_pages"),
             ([self.valid[0], ("contract_file", b"x" * (MAX_FILE_BYTES + 1))], 413, "file_too_large"),
         ]
         with running(CheckReaders(unexpected, unexpected)) as server:

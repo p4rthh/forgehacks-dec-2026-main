@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import io
 import math
+import os
 from pathlib import Path
 import re
 from typing import Iterable
@@ -17,7 +18,22 @@ from reader.schema import QualityIssue, QualityReport
 MIN_LONG_SIDE_PX = 900
 UPSCALE_THRESHOLD_PX = 1400
 DEFAULT_PDF_DPI = 200
+# The most one drawn page, and all drawn pages of a PDF together, may hold.
+MAX_PAGE_PIXELS = 20_000_000
+MAX_PDF_PIXELS = 4 * MAX_PAGE_PIXELS
+# The longest side a JPEG can hold, and the shortest one a shrunk page may end with.
+MAX_SIDE_PIXELS = 65_000
+MIN_SHRUNK_SIDE_PIXELS = 100
 SUPPORTED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif"}
+
+# How a page is given to the model, in this one setting: "png" (lossless, the default),
+# or "jpeg:<quality>" or "jpeg:<quality>:<longest side in pixels>". Adding "+ultra_high" asks
+# Gemini to look at each picture with twice its usual detail (2,240 tokens, not 1,120).
+MODEL_IMAGE_ENV = "SAMEDEAL_MODEL_IMAGE"
+# A grainy scanned page is about 2.6 MB as PNG and 0.7 MB as JPEG. Above this many pages, PNG
+# pages would pass what one model request may hold, so the default sends them as JPEG.
+MAX_PNG_PAGES = 4
+LONG_DOCUMENT_IMAGE = "jpeg:90"
 
 _LAPLACIAN_KERNEL = ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=1, offset=128)
 _SIGNATURE_RE = re.compile(r"توقيع|signature|signed\s+by|الطرف\s+الأول.*الطرف\s+الثاني", re.IGNORECASE | re.DOTALL)
@@ -38,6 +54,10 @@ class PageImage:
     original_width: int = 0
     original_height: int = 0
     text: str | None = None
+    # What png_bytes holds: a PNG unless the model image setting says JPEG.
+    mime_type: str = "image/png"
+    # Set when the model image setting asks for more detail than the provider's default.
+    ultra_high: bool = False
 
 
 def _hist_quantile(hist: list[int], q: float, *, lo: int = 0, hi: int = 256) -> float:
@@ -696,23 +716,73 @@ def check_page_quality(
     return issues
 
 
-def _prepare_model_image(image: Image.Image) -> tuple[bytes, int, int]:
-    """Encode image to PNG, optionally upscaling moderately if borderline (no sharpening/contrast)."""
+def model_image_setting() -> str:
+    """The model image setting in force, refused if it is not one of the forms above."""
+    value = os.environ.get(MODEL_IMAGE_ENV, "").strip().lower() or "png"
+    if not re.fullmatch(r"(?:png|jpeg:[1-9]\d(?::[1-9]\d{2,4})?)(?:\+ultra_high)?", value):
+        raise ValueError(
+            f'{MODEL_IMAGE_ENV} must be "png", "jpeg:<quality>" or "jpeg:<quality>:<longest side>", '
+            'each optionally followed by "+ultra_high"'
+        )
+    return value
+
+
+def _prepare_model_image(image: Image.Image, encoding: str = "png") -> tuple[bytes, int, int]:
+    """Encode image for the model, optionally upscaling moderately if borderline (no sharpening/contrast)."""
     rgb = image.convert("RGB")
     width, height = rgb.size
     long_side = max(width, height)
+    kind, *rest = encoding.split(":")
+    side = int(rest[1]) if len(rest) > 1 else None
+    if kind == "jpeg":
+        side = min(side or MAX_SIDE_PIXELS, MAX_SIDE_PIXELS)
 
     # Per issue #9 test findings: enlarging helped 3/15 borderline images; skip sharpening/contrast.
-    if MIN_LONG_SIDE_PX <= long_side < UPSCALE_THRESHOLD_PX:
-        scale = 1.5
+    scale = 1.5 if side is None else min(1.5, side / long_side)  # never enlarge only to shrink again
+    if MIN_LONG_SIDE_PX <= long_side < UPSCALE_THRESHOLD_PX and scale > 1:
         rgb = rgb.resize(
             (int(round(width * scale)), int(round(height * scale))),
             Image.Resampling.LANCZOS,
         )
 
     buf = io.BytesIO()
-    rgb.save(buf, format="PNG")
+    if side is not None and max(rgb.size) > side:
+        rgb.thumbnail((side, side), Image.Resampling.LANCZOS)
+    if kind == "png":
+        rgb.save(buf, format="PNG")
+    else:
+        rgb.save(buf, format="JPEG", quality=int(rest[0]))
     return buf.getvalue(), rgb.width, rgb.height
+
+
+def page_shrink(page_width: float, page_height: float, total_pages: int, dpi: int = DEFAULT_PDF_DPI) -> float:
+    """How much smaller than dpi a page of this size in points is drawn: 1 for an ordinary page.
+
+    Some phone apps make a PDF page as large as the photo, which at full dpi is far over 20
+    megapixels. ValueError for a shape that cannot be drawn within the caps and still be read.
+    """
+    width, height = page_width * dpi / 72, page_height * dpi / 72
+    if not (0 < width < 1e7 and 0 < height < 1e7):  # also refuses infinity and "not a number"
+        raise ValueError("page size")
+    budget = min(MAX_PAGE_PIXELS, MAX_PDF_PIXELS // total_pages)
+    shrink = min(1.0, math.sqrt(budget / (math.ceil(width) * math.ceil(height))))
+    # Each side is rounded up when drawn, which on a very narrow page adds a lot.
+    while math.ceil(width * shrink) * math.ceil(height * shrink) > budget:
+        shrink *= 0.999
+    if max(width, height) * shrink > MAX_SIDE_PIXELS or (
+        shrink < 1 and min(width, height) * shrink < MIN_SHRUNK_SIDE_PIXELS
+    ):
+        raise ValueError("page shape")
+    return shrink
+
+
+def draw_page(page: pymupdf.Page, total_pages: int, dpi: int = DEFAULT_PDF_DPI) -> pymupdf.Pixmap:
+    """Draw one page at dpi, or smaller when it is so large that it would pass its share of the caps."""
+    shrink = page_shrink(page.rect.width, page.rect.height, total_pages, dpi)
+    if shrink == 1:
+        return page.get_pixmap(dpi=dpi, alpha=False)
+    scale = dpi / 72 * shrink
+    return page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
 
 
 def load_document_pages(
@@ -729,12 +799,16 @@ def load_document_pages(
     suffix = doc_path.suffix.lower()
     pages: list[PageImage] = []
     issues: list[QualityIssue] = []
+    encoding, _, detail = model_image_setting().partition("+")
 
     if suffix == ".pdf":
         with pymupdf.open(doc_path) as pdf:
             total_pages = len(pdf)
+            if encoding == "png" and total_pages > MAX_PNG_PAGES:
+                encoding = LONG_DOCUMENT_IMAGE
+            mime_type = "image/png" if encoding == "png" else "image/jpeg"
             for idx, page in enumerate(pdf, start=1):
-                pix = page.get_pixmap(dpi=pdf_dpi, alpha=False)
+                pix = draw_page(page, total_pages, pdf_dpi)
                 pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
                 pdf_text = (page.get_text("text").strip() or None) if total_pages == 1 else None
                 issues.extend(
@@ -746,11 +820,13 @@ def load_document_pages(
                         pdf_page_text=pdf_text,
                     )
                 )
-                png_bytes, out_w, out_h = _prepare_model_image(pil_img)
+                png_bytes, out_w, out_h = _prepare_model_image(pil_img, encoding)
                 pages.append(
                     PageImage(
                         page_number=idx,
                         png_bytes=png_bytes,
+                        mime_type=mime_type,
+                        ultra_high=detail == "ultra_high",
                         width=out_w,
                         height=out_h,
                         original_width=pil_img.width,
@@ -768,11 +844,13 @@ def load_document_pages(
                     check_completeness=check_completeness,
                 )
             )
-            png_bytes, out_w, out_h = _prepare_model_image(pil_img)
+            png_bytes, out_w, out_h = _prepare_model_image(pil_img, encoding)
             pages.append(
                 PageImage(
                     page_number=1,
                     png_bytes=png_bytes,
+                    mime_type="image/png" if encoding == "png" else "image/jpeg",
+                    ultra_high=detail == "ultra_high",
                     width=out_w,
                     height=out_h,
                     original_width=pil_img.width,

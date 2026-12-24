@@ -9,7 +9,6 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -40,8 +39,16 @@ from reader.env import get_backend_api_key
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_BODY_BYTES = 2 * MAX_FILE_BYTES + 64 * 1024
-MAX_PDF_PAGES = 4
+MAX_PDF_PAGES = 20
 MAX_PAGE_PIXELS = 20_000_000
+# The largest picture that is taken, about a 50 MP phone camera. Above MAX_PAGE_PIXELS it is made smaller.
+MAX_INPUT_PIXELS = 52_000_000
+CONVERT_SECONDS = 20
+# The first bytes of an ISO media file name its kind. These are still pictures in HEIF;
+# the image sequences (msf1, hevc, hevx) are moving pictures and are not taken.
+HEIF_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"mif1", b"heif"}
+# One picture is converted at a time, so large ones cannot add up in memory.
+CONVERT_LOCK = Lock()
 MIN_PHOTO_LONG_SIDE = 900
 UPLOAD_IDLE_SECONDS = 20
 # The idle limit alone lets a trickling upload hold its connection for ever. After the grace
@@ -115,7 +122,7 @@ def _parse_form(content_type: str, body: bytes, *, fields: set[str] = FIELDS) ->
 def _validate_pdf(contents: bytes) -> None:
     import pymupdf
 
-    from reader.preprocess import DEFAULT_PDF_DPI
+    from reader.preprocess import page_shrink
 
     # The library "repairs" a damaged file and draws whatever was lost as blank pages, which
     # reads as a contract that leaves things out. So a file that needs repair is refused. A file
@@ -132,10 +139,11 @@ def _validate_pdf(contents: bytes) -> None:
             if document.page_count > MAX_PDF_PAGES:
                 raise CheckError("too_many_pages", HTTPStatus.UNPROCESSABLE_ENTITY)
             for page in document:
-                scale = DEFAULT_PDF_DPI / 72
-                pixels = math.ceil(page.rect.width * scale) * math.ceil(page.rect.height * scale)
-                if not 0 < pixels <= MAX_PAGE_PIXELS:
-                    raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                # A large page is drawn smaller; only a shape that cannot be is refused.
+                try:
+                    page_shrink(page.rect.width, page.rect.height, document.page_count)
+                except (ValueError, OverflowError):
+                    raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE) from None
                 page.read_contents()  # some damage only shows once the page itself is read
             # A garbled page is not "repaired": the library only warns that it stopped reading it.
             if document.is_repaired or "treating as end of file" in pymupdf.TOOLS.mupdf_warnings():
@@ -162,11 +170,58 @@ def _validate_image(contents: bytes, expected: str) -> tuple[int, int]:
         raise CheckError("invalid_image", HTTPStatus.UNPROCESSABLE_ENTITY) from None
 
 
+def _needs_converting(contents: bytes) -> bool:
+    """True for a picture that is not passed on as it is."""
+    from PIL import Image
+
+    if contents[:4] == b"RIFF" and contents[8:12] == b"WEBP":
+        return True
+    if contents[:6] in (b"GIF87a", b"GIF89a"):
+        return True
+    if contents[4:8] == b"ftyp" and contents[8:12] in HEIF_BRANDS:
+        return True
+    if not contents.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")):
+        return False
+    try:
+        with Image.open(io.BytesIO(contents), formats=["PNG", "JPEG"]) as image:
+            # Many phones add a second small picture to a JPEG (HDR, depth). Only the photo is kept.
+            return image.format == "MPO" or image.width * image.height > MAX_PAGE_PIXELS
+    except Image.DecompressionBombError:
+        raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE) from None
+    except (OSError, ValueError, SyntaxError):
+        return False  # _validate_image names what is wrong
+
+
+def _convert(contents: bytes) -> bytes:
+    """Turn a picture into a JPEG the readers take, in a process that can be stopped."""
+    try:
+        with CONVERT_LOCK:
+            done = subprocess.run(
+                [sys.executable, "-m", "api.convert"], input=contents,
+                capture_output=True, timeout=CONVERT_SECONDS, cwd=REPO_ROOT,
+            )
+    except subprocess.TimeoutExpired:
+        raise CheckError("invalid_image", HTTPStatus.UNPROCESSABLE_ENTITY) from None
+    if done.returncode == 0:
+        return done.stdout
+    refusals = {
+        "image_size_limit": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+        "unsupported_file_type": HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+    }
+    try:
+        code = json.loads(done.stdout)["error"]
+    except (ValueError, KeyError, TypeError):
+        code = "invalid_image"  # the decoder crashed on it
+    raise CheckError(code, refusals.get(code, HTTPStatus.UNPROCESSABLE_ENTITY))
+
+
 def _upload(contents: bytes, *, allow_pdf: bool, document: str) -> Upload:
     if not contents:
         raise CheckError("empty_file", HTTPStatus.BAD_REQUEST)
     if contents.startswith(b"%PDF-") and allow_pdf:
         return Upload(contents, ".pdf", _check_pdf(contents, document))
+    if _needs_converting(contents):
+        contents = _convert(contents)
     if contents.startswith(b"\x89PNG\r\n\x1a\n"):
         kind, suffix = "PNG", ".png"
     elif contents.startswith(b"\xff\xd8\xff"):
@@ -257,13 +312,13 @@ def _pdf_page_issues(contents: bytes, *, document: str) -> list[dict[str, object
     import pymupdf
     from PIL import Image
 
-    from reader.preprocess import DEFAULT_PDF_DPI, check_page_quality
+    from reader.preprocess import check_page_quality, draw_page
 
     raw_issues = []
     with pymupdf.open(stream=contents, filetype="pdf") as doc:
         total_pages = doc.page_count
         for idx, page in enumerate(doc, start=1):
-            pix = page.get_pixmap(dpi=DEFAULT_PDF_DPI, alpha=False)
+            pix = draw_page(page, total_pages)
             pil_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
             pdf_text = (page.get_text("text").strip() or None) if total_pages == 1 else None
             raw_issues.extend(check_page_quality(
@@ -817,6 +872,9 @@ def _startup_line(
 
 
 def main() -> None:
+    from reader.preprocess import model_image_setting
+
+    model_image_setting()  # a mistyped setting stops the start, not every check
     origins = _allowed_origins(os.environ.get("SAMEDEAL_ALLOWED_ORIGINS", DEFAULT_ORIGIN))
     fake = os.environ.get("SAMEDEAL_FAKE_READERS") == "1"
     enable_cache = os.environ.get("SAMEDEAL_CACHE_READINGS") == "1" and not fake
