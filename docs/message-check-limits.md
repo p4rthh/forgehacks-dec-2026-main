@@ -148,31 +148,36 @@ Arabic. They never read the translation, so in any other language only Kariaa lo
 signs it is listed once, as SameDeal's. A wrong mark on an honest message was judged worse than a missed sign, so
 each rule is narrow:
 
-- **Urgency** needs a hurry phrase, places running out, "or you lose it", or money wanted by a stated time. "Urgent
-  requirement", "reply today" and "send your CV today" are not marked: honest job notices say them.
-- **Chat only** needs "only", or "no calls", beside the app, and no email address, other link or office to visit
-  anywhere in the message. A message that simply gives one WhatsApp number is not marked.
-- **No interview** needs it said outright, or "without an interview" with nothing denying it.
+- **Urgency** needs a hurry phrase ("hurry up", "only 3 seats left"), "or you lose it", or a sentence in which the
+  fee rule sees money being asked of the worker and a time is set for it. "Urgent requirement", "reply today",
+  "send your CV today" and "seats are limited" are not marked: honest notices say them.
+- **Chat only** needs "only", or "no calls", beside the app, in a sentence about getting in touch, with no phone
+  number to call, link, email address, website or office anywhere in the message. A message that simply gives one
+  WhatsApp number is not marked.
+- **No interview** needs it said outright, or "without an interview" said of a job with nothing denying it. A
+  sentence that names a day, or is about a renewal, a medical test or a second interview, is passed over.
 
-All three stay quiet in a sentence that asks a question or warns against such offers.
+All three stay quiet in a sentence that asks a question, or that warns against such offers in words the rules know.
 
-**Missed:** other wording ("Sirf aaj ka offer", "remit 9500 INR today"), spelling outside the patterns, and a sign
-spread over two sentences. A demand beside a "no" or "not" in the same sentence is usually passed over.
+**A first version was much looser.** A fresh reading wrote honest messages aimed at its weak spots and got many of
+them marked; the rules were narrowed, and those messages are now tests. They are word patterns all the same:
+**expect that some honest wording is still marked**, and that a warning written in other words does not quiet them.
 
-**Can be wrongly marked:** an awareness post whose warning is on a different line from its examples, an honest
-"offer ends today", or "seats are limited" said of a real class.
+**Missed:** wording and spelling outside the patterns, a sign spread over two sentences, "limited seats", and most
+signs beside a "no", "not" or a day in the same sentence.
 
 Measured on the saved invented texts (before, none of the three was marked by any rule of ours):
 
 | Set | Texts | Marked | Ordinary texts marked |
 | --- | --- | --- | --- |
-| `warning_model/testset`, messages | 192 | 3 | 0 |
+| `warning_model/testset`, messages | 192 | 4 | 0 |
 | `warning_model/testset`, contracts | 144 | 0 | 0 |
 | `api/message_cases.py` | 80 | 5 | 0 |
 | `samples/message-*.txt` | 4 | 1 | 0 |
 | `testset/recruiter`, typed offers | 9 | 0 | 0 |
 
-These sets carry no labels for the three signs; the marked texts were judged by reading them. The 20 messages of
+These sets carry no labels for the three signs; the marked texts were judged by reading them. The rules were
+changed after these sets had been looked at, so the figures are not held out. The 20 messages of
 the live run (`docs/message-check-live-validation.md`) were not saved, so they were not measured again. The rules'
 own invented messages are in `api/test_scam_check.py`; their author wrote the rules too, so they show what the
 rules are meant to do, not how often they are right.

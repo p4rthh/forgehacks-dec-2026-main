@@ -1436,16 +1436,14 @@ _MARKED = {
         "Confirm today or you will lose the job.",
         "Pay the registration fee today to keep your place.",
         "Transfer INR 9,000 for the ticket within 2 hours.",
-        "Offer valid today only, book your visa.",
         "Jaldi karo, visa khatam hone wala hai.",
         "Sirf 2 seat bachi hai bhai.",
         "Aaj hi 5000 rupaye jama karo.",
         "Fees bhejo nahi to seat kisi aur ko chali jayegi.",
-        "जल्दी करें, सीटें सीमित हैं।",
+        "जल्दी करें, वीज़ा बहुत कम बचे हैं।",
         "आज ही रजिस्ट्रेशन फीस भेजें।",
         "तुरंत 2000 रुपये जमा करें।",
         "वरना यह नौकरी हाथ से निकल जाएगी।",
-        "المقاعد محدودة.",
         "ادفع الرسوم اليوم.",
         "أرسل المبلغ فوراً وإلا ستفقد الوظيفة.",
         "هذه آخر فرصة للسفر.",
@@ -1504,6 +1502,43 @@ _UNMARKED = [
     "تواصل معنا عبر الواتساب أو الهاتف.",
 ]
 
+# Honest messages that the first version of these rules marked, found by a fresh reading of it.
+_HONEST_FOUND_IN_REVIEW = [
+    "المرشحون الذين يريدون المقابلة يأتون الأحد.", "المديرون سيعقدون المقابلة غداً.",
+    "أولاً المقابلة، ثانياً الفحص الطبي.", "لم يبق إلا المقابلة.",
+    "Phone: +971 4 123 4567. Send CV on WhatsApp only.", "Call us on 98765 43210. Send your CV by WhatsApp only.",
+    "Our website has the form. Send it on WhatsApp only.", "احضر إلى مكتبنا أو تواصل واتساب فقط.",
+    "हमारे दफ्तर आएं या सिर्फ व्हाट्सएप पर संपर्क करें।",
+    "Vacancies are limited, only shortlisted candidates will be called.",
+    "Seats are limited in the company bus, please register.",
+    "Visas are limited by the government quota, so processing may take longer.",
+    "सेफ्टी ट्रेनिंग के लिए सीमित सीट हैं।", "Training ke liye seats limited hain.", "المقاعد محدودة في دورة السلامة.",
+    "Interview ki koi tension nahi, simple sawal honge.", "Interview ki tension nahi lena, hum ready karwayenge.",
+    "Abhi apna CV bhejo 9876543210 par.", "आज ही ऑफीस में अपने दस्तावेज़ जमा करें।",
+    "Please send your documents to the officer in charge today.", "Please deposit your passport photos at the desk today.",
+    "Please send the fee receipt today.", "Aaj hi apna advance leave form jama karo.",
+    "أرسلوا المستندات اليوم إلى القسم المالي.", "Send your CV today, free of charge.", "Send your CV today without any fee.",
+    "We'll send your ticket money today.", "HR will send your salary advance today.",
+    "कंपनी आपको आज ही टिकट के पैसे भेजेंगे।", "سأدفع لك المبلغ اليوم.",
+    "आज कोई इंटरव्यू नहीं है।", "Aaj koi interview nahi hai.", "لا توجد مقابلة اليوم.",
+    "No interview is required to renew your contract.",
+    "No interview is needed for the medical test; just bring your passport.",
+    "Returning employees can rejoin without an interview.", "No interview | Saturday", "No interview - no selection.",
+    "आपको दोबारा इंटरव्यू नहीं देना है।",
+    "We dont hire anyone without an interview.", "We cant offer a job without interview.",
+    "ولا توظيف بدون مقابلة.", "لم نوظف أحداً بدون مقابلة.", "Bina interview ke job na milegi.",
+    "None of our staff joined without an interview.",
+    "Scammers often ask you to pay a fee today.", "ठग सिर्फ व्हाट्सएप पर संपर्क करते हैं।",
+    "Jo bole bina interview job, woh jhootha hai.", "المحتالون يتواصلون عبر الواتساب فقط.",
+    "If someone says only 2 seats left, do not pay them.", "If an agent says no interview needed, report him.",
+    "Reply today or tomorrow, you will not lose the offer.", "अन्यथा न लें, आपकी नौकरी कहीं नहीं जाएगी।",
+    "Collect your salary slip today, else it will be given to your supervisor.", "Warna job site pe late ho jayega.",
+    "हम आपका वीज़ा जल्दी करेंगे।", "If you are in a hurry, call the office.", "Sorry for the hurry, the bus time changed.",
+    "This is your last chance to submit the medical report before the visa file closes.", "The canteen offer ends today.",
+    "Leave requests: WhatsApp only.", "Payslips on WhatsApp only.", "No calls after 9 pm, WhatsApp us.",
+    "No calls on WhatsApp please, dial the office number.",
+]
+
 
 class OwnSignRuleTests(unittest.TestCase):
     CODES = frozenset(_MARKED)
@@ -1520,7 +1555,7 @@ class OwnSignRuleTests(unittest.TestCase):
                                      [("SameDeal", message, "original_message")])
 
     def test_ordinary_messages_stay_unmarked(self):
-        for message in _UNMARKED:
+        for message in _UNMARKED + _HONEST_FOUND_IN_REVIEW:
             with self.subTest(message=message):
                 self.assertEqual(self._signs(message), [])
 
@@ -1547,6 +1582,13 @@ class OwnSignRuleTests(unittest.TestCase):
         )
         self.assertEqual([(w["origin"], w["code"]) for w in result["warnings"]],
                          [("SameDeal", "hiring_without_interview"), ("Kariaa", "urgency_pressure")])
+
+    def test_a_long_run_of_numbers_or_dots_is_not_slow(self):
+        start = monotonic()
+        for message in (("1,000," * 5_000)[:20_000], "pay today " + ("1,000," * 5_000)[:20_000],
+                        "WhatsApp only.\n" + "a." * 10_000):
+            local_warnings(message, message)
+        self.assertLess(monotonic() - start, 10)
 
     def test_the_rules_stay_quick_on_long_crafted_input(self):
         pieces = ("hurry ", "whatsapp only ", "no interview ", "without interview ", "pay fee today ", "today or ",
