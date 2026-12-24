@@ -332,7 +332,7 @@
     {
       "file": "message-1.txt",
       "name": "Fee and passport, in English",
-      "signs": ["original_passport_demand", "upfront_fee_demand"],
+      "signs": ["original_passport_demand", "upfront_fee_demand", "urgency_pressure"],
       "text": "Your visa for Dubai is ready. Pay Rs 45,000 processing fee today to confirm your seat. Send your original passport to our agent by courier."
     },
     {
