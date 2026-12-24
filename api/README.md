@@ -85,17 +85,25 @@ A message check with consent retries the same failures only once, after 1 second
 
 ### How the backup was chosen
 
-Replay of the saved readings of `testset/hard` (cases H01 to H20, 220 facts) with the fixed checks of [PR 39](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/39). "Silent" is wrong with no warning.
+Replay of saved readings of `testset/hard` (cases H01 to H20, 220 facts), with no model call. "Silent" is wrong with no warning. Each cell is **before → now**: "before" is the checks of [PR 39](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/39), "now" is the checks of 24 December after [PR 122](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/122). One number with no arrow did not change. The times are from the readings of 21 December.
 
 | Reading A + reading B | Right | Cannot verify | Silent | Wrong with warning | Slowest call A / B |
 | --- | --- | --- | --- | --- | --- |
-| Primary, for comparison: Gemini Flash-Lite + DeepSeek | 116 | 102 | 1 | 1 | 11.9 s / 24.3 s |
-| **Backup: DeepSeek + GLM** | **62** | **151** | **5** | **2** | 16.6 s / 24.5 s |
-| GLM + DeepSeek | 62 | 149 | 8 | 1 | 28.6 s / 24.3 s |
+| Primary, for comparison: Gemini Flash-Lite + DeepSeek | 116 → 117 | 102 → 103 | 1 → 0 | 1 → 0 | 11.9 s / 24.3 s |
+| **Backup: DeepSeek + GLM** | **62 → 63** | **151 → 152** | **5** | **2 → 0** | 16.6 s / 24.5 s |
+| GLM + DeepSeek | 62 → 63 | 149 → 150 | 8 → 6 | 1 | 28.6 s / 24.3 s |
 | DeepSeek + Qwen | 79 | 131 | 8 | 2 | 16.6 s / 78.4 s |
-| GLM + Qwen | 54 | 154 | 12 | 0 | 28.6 s / 78.4 s |
+| GLM + Qwen | 54 → 53 | 154 → 157 | 12 → 10 | 0 | 28.6 s / 78.4 s |
 
-**The backup is much weaker than the primary, and no pair without Gemini meets the 2% bar for silent errors on these cases.** DeepSeek + GLM is closest at 5 of 220 (2.3%); on the even-numbered cases alone it has 1 of 110. Four of its five silent errors are both models answering "not stated" for a term that is there. DeepSeek + Qwen reads more, but is wrong more often and once passed the 35-second limit.
+The primary pair was read a second time, live, on 24 December (19 of the 20 cases, 209 facts; one call failed; the service's default page pictures; `testset/hard/live_readings_2026-12-24/`). "Before" here is the checks as they stood that evening, before the rules against silent errors ([PR 119](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/119)):
+
+| Readings of 24 December | Right | Cannot verify | Silent | Wrong with warning |
+| --- | --- | --- | --- | --- |
+| Gemini Flash-Lite + DeepSeek | 104 | 100 → 104 | 4 → 0 | 1 |
+
+**The new numbers are not held out.** The rules of 24 December were built by looking at these same 20 papers and these readings, so they say how the checks do on papers they were fitted to, not how they will do on a new one. The two runs also show how much the readers vary: with the same prompt, and the checks as they stood just before PR 119, the readings of 21 December gave 1 silent error in 220 facts and those of 24 December 4 in 209 (the same papers, less the one that failed).
+
+**The backup is much weaker than the primary, and no pair without Gemini meets the 2% bar for silent errors on these cases.** DeepSeek + GLM is closest at 5 of 220 (2.3%); on the even-numbered cases alone it has 1 of 110. All five of its silent errors are both models answering "not stated" for a term that is there. DeepSeek + Qwen reads more, but is wrong more often and once passed the 35-second limit.
 
 ### Time limits
 
