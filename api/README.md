@@ -10,7 +10,7 @@ python -m api.check_server
 
 The service binds to loopback on port 8766 unless `HOST` or `PORT` says otherwise (see Hosting below). Set `NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766` in the web app. `SAMEDEAL_CHECK_PORT` or `PORT` changes the port. `SAMEDEAL_ALLOWED_ORIGINS` is a comma-separated list of exact origins and defaults to `http://localhost:3000`. Browser requests from any other origin are refused. Local command-line requests can omit the Origin header.
 
-The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 field or a `promise_file` picture, plus a `contract_file` picture or PDF. A picture is PNG, JPEG, HEIC/HEIF, WebP or GIF; an animated one or an image sequence is refused. Uploads may be at most 10 MiB each. PDFs may have at most 20 pages. A picture over 20 megapixels is made smaller, up to 52 megapixels; a larger one is refused. A PDF page is drawn at 200 dpi, or smaller so that one page stays under 20 megapixels and all pages together under 80. HEIC, HEIF, WebP, GIF and large pictures are turned into JPEG in a separate process one at a time and with a 20-second limit (`api/convert.py`). A photo with a longer side below 900 pixels returns HTTP 422 with error and needs_retake fields plus low_resolution details before either reader starts. The service checks the file contents, writes a temporary file only while its reader runs, and deletes it on both success and failure.
+The endpoint accepts multipart `POST /api/checks` with one `promise_text` UTF-8 field or a `promise_file` picture or PDF, plus a `contract_file` picture or PDF. A picture is PNG, JPEG, HEIC/HEIF, WebP or GIF; an animated one or an image sequence is refused. Uploads may be at most 10 MiB each. PDFs may have at most 20 pages. A PDF with up to 1,024 stray bytes before or after it (a mail program's note, a byte mark) is read without them; one that is damaged or cut short is refused (`invalid_pdf`), and one locked with a password says so (`password_protected_pdf`). Word and other office files return `office_file`: they have no pages to draw, so the person is asked to save a PDF. A picture over 20 megapixels is made smaller, up to 52 megapixels; a larger one is refused. A PDF page is drawn at 200 dpi, or smaller so that one page stays under 20 megapixels and all pages together under 80. HEIC, HEIF, WebP, GIF and large pictures are turned into JPEG in a separate process one at a time and with a 20-second limit (`api/convert.py`). A photo with a longer side below 900 pixels returns HTTP 422 with error and needs_retake fields plus low_resolution details before either reader starts. The service checks the file contents, writes a temporary file only while its reader runs, and deletes it on both success and failure.
 
 `POST /api/message-check` is separate from a contract check. It accepts multipart `message_text` UTF-8 or a picture as `message_file` (the same kinds), and a required `consent` field of `true` or `false`. It returns `MessageCheckResult` (`api/scam_check.py`).
 
@@ -57,8 +57,8 @@ Fixture mode always returns an explicitly invented result from the stored test s
 | 403 | `origin_refused`, `cors_preflight_refused` |
 | 404 | `not_found` |
 | 413 | `payload_too_large`, `file_too_large`, `image_size_limit`, `text_too_long` |
-| 415 | `unsupported_media_type`, `unsupported_file_type` |
-| 422 | `invalid_image`, `invalid_pdf`, `too_many_pages`, `needs_retake`, `not_a_contract`, `no_terms_in_promise` |
+| 415 | `unsupported_media_type`, `unsupported_file_type`, `office_file` |
+| 422 | `invalid_image`, `invalid_pdf`, `password_protected_pdf`, `too_many_pages`, `needs_retake`, `not_a_contract`, `no_terms_in_promise` |
 | 429 | `rate_limited`, `daily_limit_reached` |
 | 502 / 503 / 504 | `reader_failed` / `reader_not_connected` or `service_busy` / `timeout` |
 

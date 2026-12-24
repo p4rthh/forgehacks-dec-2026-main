@@ -143,7 +143,9 @@ def _validate_pdf(contents: bytes) -> None:
         pymupdf.TOOLS.reset_mupdf_warnings()
         # Without the padding some senders add, which alone would make the library repair.
         with pymupdf.open(stream=tail + b"\n", filetype="pdf") as document:
-            if document.needs_pass or document.page_count == 0:
+            if document.needs_pass:
+                raise CheckError("password_protected_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
+            if document.page_count == 0:
                 raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
             if document.page_count > MAX_PDF_PAGES:
                 raise CheckError("too_many_pages", HTTPStatus.UNPROCESSABLE_ENTITY)
@@ -224,11 +226,51 @@ def _convert(contents: bytes) -> bytes:
     raise CheckError(code, refusals.get(code, HTTPStatus.UNPROCESSABLE_ENTITY))
 
 
+# Word, Excel and PowerPoint (old and new), OpenDocument, Pages and rich text: none has pages to draw.
+OFFICE_STARTS = (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"{\\rtf")
+# Names a zip file lists in plain bytes; nothing is unpacked to find them.
+OFFICE_ZIP_NAMES = (
+    b"word/document.xml", b"xl/workbook.xml", b"ppt/presentation.xml",
+    b"application/vnd.oasis.opendocument", b"Index/Document.iwa",
+)
+# How far from either end of a PDF stray bytes are looked past, as other programs do.
+PDF_STRAY_BYTES = 1024
+# Words of a PDF's own structure, as whole words however the file lays out its whitespace.
+PDF_PARTS = re.compile(rb"(?<![A-Za-z])(?:obj|trailer|(?:start)?xref)(?![A-Za-z])")
+
+
+def _is_office_file(contents: bytes) -> bool:
+    if contents.startswith(OFFICE_STARTS):
+        return True
+    return contents.startswith(b"PK\x03\x04") and any(name in contents for name in OFFICE_ZIP_NAMES)
+
+
+def _pdf_without_stray_bytes(contents: bytes) -> bytes | None:
+    """The PDF in this file, without a few bytes a mail program or scanner put around it.
+
+    None when the file is no PDF. A file cut short is left as it is, and refused later.
+    """
+    start = contents.find(b"%PDF-", 0, PDF_STRAY_BYTES + len(b"%PDF-"))
+    if start < 0 or contents.startswith((b"\x89PNG", b"\xff\xd8", b"GIF8", b"RIFF", b"PK")) or contents[4:8] == b"ftyp":
+        return None
+    contents = contents[start:]
+    end = contents.rfind(b"%%EOF")
+    if end >= 0:
+        after = contents[end + 5:]
+        # An update to the file that broke off has PDF parts in it: that is not a stray byte.
+        if len(after) <= PDF_STRAY_BYTES and not PDF_PARTS.search(after):
+            contents = contents[:end + 5]
+    return contents
+
+
 def _upload(contents: bytes, *, allow_pdf: bool, document: str) -> Upload:
     if not contents:
         raise CheckError("empty_file", HTTPStatus.BAD_REQUEST)
-    if contents.startswith(b"%PDF-") and allow_pdf:
-        return Upload(contents, ".pdf", _check_pdf(contents, document))
+    # First, so that a PDF stored inside a Word file is not taken out of it.
+    if _is_office_file(contents):
+        raise CheckError("office_file", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+    if allow_pdf and (pdf := _pdf_without_stray_bytes(contents)) is not None:
+        return Upload(pdf, ".pdf", _check_pdf(pdf, document))
     if _needs_converting(contents):
         contents = _convert(contents)
     if contents.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -424,7 +466,7 @@ def _run_check(
     promise: Upload | None = None
     promise_text: str | None = None
     if "promise_file" in parts:
-        promise = _upload(parts["promise_file"], allow_pdf=False, document="promise")
+        promise = _upload(parts["promise_file"], allow_pdf=True, document="promise")
     else:
         try:
             promise_text = parts["promise_text"].decode("utf-8").replace("\r\n", "\n").replace("\r", "\n").strip()

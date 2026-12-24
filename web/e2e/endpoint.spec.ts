@@ -24,7 +24,7 @@ async function fillForm(page: Page, contract: Upload, promise: "text" | "image" 
   if (promise === "text") {
     await page.getByLabel("Promise text").fill("Basic pay: SAR 1,800 per month. Free housing. One day off a week.");
   } else {
-    await page.getByLabel("Picture of the promise").setInputFiles({ name: "promise.png", mimeType: "image/png", buffer: PNG_900 });
+    await page.getByLabel("Picture or PDF of the promise").setInputFiles({ name: "promise.png", mimeType: "image/png", buffer: PNG_900 });
   }
   await page.getByLabel("Photo or PDF of the contract").setInputFiles(contract);
 }

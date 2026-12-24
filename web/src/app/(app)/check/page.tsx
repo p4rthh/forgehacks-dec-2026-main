@@ -139,7 +139,7 @@ export default function NewCheckPage() {
       <h1 className={styles.title}>{t.upload.title}</h1>
       <form onSubmit={submit} noValidate>
         <div className={styles.sheets}>
-          <Sheet title={t.upload.offerTitle} onFile={(file, count) => take(file, count, PICTURES, "wrongOfferFile", setOfferPicture)}>
+          <Sheet title={t.upload.offerTitle} onFile={(file, count) => take(file, count, CONTRACTS, "wrongOfferFile", setOfferPicture)}>
             {offerPicture ? (
               <FileSheet file={offerPicture} onRemove={() => setOfferPicture(null)} />
             ) : (
@@ -158,12 +158,12 @@ export default function NewCheckPage() {
                 <div className={styles.pick}>
                   <label className={`button ${styles.pickButton}`}>
                     <CameraIcon />
-                    {t.upload.addImage}
+                    {t.upload.addOfferFile}
                     <input
                       type="file"
                       className="visually-hidden"
                       aria-label={t.upload.promiseImageLabel}
-                      accept={PICTURES.join(",")}
+                      accept={CONTRACTS.join(",")}
                       onChange={(event) => choose(event.target.files, setOfferPicture)}
                     />
                   </label>
