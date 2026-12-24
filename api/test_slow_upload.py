@@ -126,11 +126,12 @@ class LeftBehindTests(unittest.TestCase):
             left = Path(base) / (PREFIX + "left")
             left.mkdir()
             (left / upload_folder.LOCK_NAME).write_bytes(b"")
+            (left / "samedeal-x").mkdir()
             taken_meanwhile = []
             remove = shutil.rmtree
 
             def while_removing(folder, **options):
-                with (Path(folder) / upload_folder.LOCK_NAME).open("r+b") as other:
+                with (left / upload_folder.LOCK_NAME).open("r+b") as other:
                     taken_meanwhile.append(upload_folder._lock(other))
                 remove(folder, **options)
 

@@ -45,12 +45,25 @@ def clear_left_behind(base: str) -> None:
             with lock.open("r+b") as handle:
                 if not _lock(handle):
                     continue  # its service is running
-                # Removed while the lock is held, so a folder being made this moment cannot
-                # be taken by its owner and then deleted. Windows cannot delete an open file.
+                _empty(folder)
                 if os.name != "nt":
-                    shutil.rmtree(folder, ignore_errors=True)
+                    lock.unlink()  # while held, so its owner to be sees it is gone
+            # Windows cannot delete an open file. Should a service have taken the folder
+            # by now, its open lock stops both of these and it loses nothing.
             if os.name == "nt":
-                shutil.rmtree(folder, ignore_errors=True)
+                lock.unlink()
+            folder.rmdir()
+
+
+def _empty(folder: Path) -> None:
+    """Delete everything but the lock. A failure leaves the lock, so a later start tries again."""
+    for entry in folder.iterdir():
+        if entry.name == LOCK_NAME:
+            continue
+        if entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
 
 
 class UploadFolder:
