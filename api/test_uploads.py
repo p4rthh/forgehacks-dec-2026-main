@@ -2,6 +2,7 @@
 
 import io
 import json
+import math
 import os
 from pathlib import Path
 import struct
@@ -20,7 +21,7 @@ from api.check_server import (
     CheckError, MAX_INPUT_PIXELS, MAX_PAGE_PIXELS, MAX_PDF_PAGES, _run_message_check, _upload,
 )
 from reader.adapters import GeminiVisionAdapter, OpenAICompatibleVisionAdapter
-from reader.preprocess import MAX_PDF_PIXELS, load_document_pages
+from reader.preprocess import MAX_PDF_PIXELS, load_document_pages, page_shrink
 
 
 def picture(size=(1200, 900), color="white", mode="RGB") -> Image.Image:
@@ -141,10 +142,37 @@ class PictureFormats(unittest.TestCase):
             with self.subTest(name=name):
                 self.refused(contents, "image_size_limit")
 
-    def test_heif_size_is_checked_before_decoding(self) -> None:
-        contents = encoded(picture(), "HEIF")
-        with patch.object(convert, "MAX_INPUT_PIXELS", 1000), self.assertRaisesRegex(convert.Refused, "image_size_limit"):
-            convert.convert(contents)
+    def test_size_is_checked_before_anything_is_decoded(self) -> None:
+        for kind in ("HEIF", "WEBP", "JPEG"):
+            contents = encoded(picture(), kind)
+            with self.subTest(kind=kind), patch.object(convert, "MAX_INPUT_PIXELS", 1000):
+                with patch.object(Image.Image, "load", side_effect=AssertionError("decoded")) as load:
+                    with patch("PIL.ImageFile.ImageFile.load", side_effect=AssertionError("decoded")) as load_file:
+                        with self.assertRaisesRegex(convert.Refused, "image_size_limit"):
+                            convert.convert(contents)
+                load.assert_not_called()
+                load_file.assert_not_called()
+
+    def test_strips_that_cannot_be_made_smaller_are_refused(self) -> None:
+        for name, contents in (
+            ("one pixel wide", png_header(1, 50_000_000)),
+            ("very long", png_header(300, 80_000)),
+        ):
+            with self.subTest(name=name):
+                self.refused(contents, "image_size_limit")
+
+    def test_moving_heif_brands_are_not_taken(self) -> None:
+        for brand in (b"msf1", b"hevc", b"hevx"):
+            with self.subTest(brand=brand):
+                self.refused(b"\0\0\0\x18ftyp" + brand + b"\0" * 64, "unsupported_file_type")
+
+    def test_the_second_picture_of_a_phone_jpeg_is_not_passed_on(self) -> None:
+        second = picture((300, 225), "gray")
+        contents = encoded(picture(), "MPO", save_all=True, append_images=[second])
+        with patch.object(check_server, "check_message", return_value={"state": "could_not_check"}) as check:
+            _run_message_check({"message_file": contents, "consent": b"false"})
+        sent = check.call_args.kwargs["image"]
+        self.assertEqual(sent.count(b"\xff\xd8\xff"), 1)
 
     def test_moving_pictures_are_refused(self) -> None:
         frames = [picture(color="white"), picture(color="black")]
@@ -209,6 +237,31 @@ class LongContracts(unittest.TestCase):
                 self.assertLessEqual(max(sizes), MAX_PAGE_PIXELS)
                 self.assertLessEqual(sum(sizes), MAX_PDF_PIXELS)
                 self.assertGreater(min(sizes), min(MAX_PAGE_PIXELS, MAX_PDF_PIXELS // count) * 0.98)
+
+    def test_a_page_shape_cannot_pass_the_caps(self) -> None:
+        # Rounding a very narrow side up to one pixel must not let the other side grow without bound.
+        for count, width, height in ((1, 0.001, 1e9), (20, 3, 1e7), (1, 3, 1e7), (5, 50, 100_000), (5, 1, 30_000)):
+            with self.subTest(count=count, width=width, height=height), self.assertRaises(ValueError):
+                page_shrink(width, height, count)
+        for width, height in ((float("inf"), float("inf")), (1e155, 1e155), (float("nan"), 10), (0, 10)):
+            with self.subTest(width=width), self.assertRaises(ValueError):
+                page_shrink(width, height, 1)
+        for count in (1, 5, 20):
+            for width, height in ((595, 842), (3, 800), (40, 4000), (14400, 14400), (400, 9000)):
+                with self.subTest(count=count, width=width, height=height):
+                    scale = 200 / 72 * page_shrink(width, height, count)
+                    drawn = math.ceil(width * scale) * math.ceil(height * scale)
+                    self.assertLessEqual(drawn, min(MAX_PAGE_PIXELS, MAX_PDF_PIXELS // count))
+
+    def test_such_a_pdf_is_refused(self) -> None:
+        # A page box far longer than anything printable, which the library takes as written.
+        with pymupdf.open() as document:
+            document.new_page().insert_text((1, 10), "x")
+            document.xref_set_key(document[0].xref, "MediaBox", "[0 0 3 10000000]")
+            contents = document.tobytes()
+        with self.assertRaises(CheckError) as caught:
+            _upload(contents, allow_pdf=True, document="contract")
+        self.assertEqual(caught.exception.code, "image_size_limit")
 
     def test_an_ordinary_page_is_drawn_at_the_same_size_as_before(self) -> None:
         page = self.pages(pdf(MAX_PDF_PAGES))[0]

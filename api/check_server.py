@@ -44,8 +44,11 @@ MAX_PAGE_PIXELS = 20_000_000
 # The largest picture that is taken, about a 50 MP phone camera. Above MAX_PAGE_PIXELS it is made smaller.
 MAX_INPUT_PIXELS = 52_000_000
 CONVERT_SECONDS = 20
-# The first four bytes of an ISO media file name its kind; these are the still-picture HEIF ones.
-HEIF_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1", b"heif"}
+# The first bytes of an ISO media file name its kind. These are still pictures in HEIF;
+# the image sequences (msf1, hevc, hevx) are moving pictures and are not taken.
+HEIF_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"mif1", b"heif"}
+# One picture is converted at a time, so large ones cannot add up in memory.
+CONVERT_LOCK = Lock()
 MIN_PHOTO_LONG_SIDE = 900
 UPLOAD_IDLE_SECONDS = 20
 # The idle limit alone lets a trickling upload hold its connection for ever. After the grace
@@ -119,6 +122,8 @@ def _parse_form(content_type: str, body: bytes, *, fields: set[str] = FIELDS) ->
 def _validate_pdf(contents: bytes) -> None:
     import pymupdf
 
+    from reader.preprocess import page_shrink
+
     # The library "repairs" a damaged file and draws whatever was lost as blank pages, which
     # reads as a contract that leaves things out. So a file that needs repair is refused. A file
     # that stopped partway can still open without one, so it must also end with this marker.
@@ -134,9 +139,11 @@ def _validate_pdf(contents: bytes) -> None:
             if document.page_count > MAX_PDF_PAGES:
                 raise CheckError("too_many_pages", HTTPStatus.UNPROCESSABLE_ENTITY)
             for page in document:
-                # A large page is drawn smaller (draw_page), so only a page with no size is refused.
-                if not (page.rect.width > 0 and page.rect.height > 0):
-                    raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY)
+                # A large page is drawn smaller; only a shape that cannot be is refused.
+                try:
+                    page_shrink(page.rect.width, page.rect.height, document.page_count)
+                except (ValueError, OverflowError):
+                    raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE) from None
                 page.read_contents()  # some damage only shows once the page itself is read
             # A garbled page is not "repaired": the library only warns that it stopped reading it.
             if document.is_repaired or "treating as end of file" in pymupdf.TOOLS.mupdf_warnings():
@@ -153,8 +160,7 @@ def _validate_image(contents: bytes, expected: str) -> tuple[int, int]:
         with Image.open(io.BytesIO(contents), formats=[expected]) as image:
             if image.width * image.height > MAX_PAGE_PIXELS:
                 raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-            # Many phones add a second small picture to a JPEG (HDR, depth). The first is the photo.
-            if image.format != "MPO" and getattr(image, "n_frames", 1) != 1:
+            if getattr(image, "n_frames", 1) != 1:
                 raise CheckError("unsupported_file_type", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
             image.load()
             return image.size
@@ -165,7 +171,7 @@ def _validate_image(contents: bytes, expected: str) -> tuple[int, int]:
 
 
 def _needs_converting(contents: bytes) -> bool:
-    """True for a picture the readers cannot take as it is."""
+    """True for a picture that is not passed on as it is."""
     from PIL import Image
 
     if contents[:4] == b"RIFF" and contents[8:12] == b"WEBP":
@@ -178,7 +184,8 @@ def _needs_converting(contents: bytes) -> bool:
         return False
     try:
         with Image.open(io.BytesIO(contents), formats=["PNG", "JPEG"]) as image:
-            return image.width * image.height > MAX_PAGE_PIXELS
+            # Many phones add a second small picture to a JPEG (HDR, depth). Only the photo is kept.
+            return image.format == "MPO" or image.width * image.height > MAX_PAGE_PIXELS
     except Image.DecompressionBombError:
         raise CheckError("image_size_limit", HTTPStatus.REQUEST_ENTITY_TOO_LARGE) from None
     except (OSError, ValueError, SyntaxError):
@@ -188,10 +195,11 @@ def _needs_converting(contents: bytes) -> bool:
 def _convert(contents: bytes) -> bytes:
     """Turn a picture into a JPEG the readers take, in a process that can be stopped."""
     try:
-        done = subprocess.run(
-            [sys.executable, "-m", "api.convert"], input=contents,
-            capture_output=True, timeout=CONVERT_SECONDS, cwd=REPO_ROOT,
-        )
+        with CONVERT_LOCK:
+            done = subprocess.run(
+                [sys.executable, "-m", "api.convert"], input=contents,
+                capture_output=True, timeout=CONVERT_SECONDS, cwd=REPO_ROOT,
+            )
     except subprocess.TimeoutExpired:
         raise CheckError("invalid_image", HTTPStatus.UNPROCESSABLE_ENTITY) from None
     if done.returncode == 0:

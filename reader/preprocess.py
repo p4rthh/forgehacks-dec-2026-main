@@ -21,6 +21,9 @@ DEFAULT_PDF_DPI = 200
 # The most one drawn page, and all drawn pages of a PDF together, may hold.
 MAX_PAGE_PIXELS = 20_000_000
 MAX_PDF_PIXELS = 4 * MAX_PAGE_PIXELS
+# The longest side a JPEG can hold, and the shortest one a shrunk page may end with.
+MAX_SIDE_PIXELS = 65_000
+MIN_SHRUNK_SIDE_PIXELS = 100
 SUPPORTED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff", ".tif"}
 
 # How a page is given to the model, in this one setting: "png" (lossless, the default),
@@ -729,9 +732,11 @@ def _prepare_model_image(image: Image.Image, encoding: str = "png") -> tuple[byt
     rgb = image.convert("RGB")
     width, height = rgb.size
     long_side = max(width, height)
+    kind, *rest = encoding.split(":")
+    side = int(rest[1]) if len(rest) > 1 else None
 
     # Per issue #9 test findings: enlarging helped 3/15 borderline images; skip sharpening/contrast.
-    if MIN_LONG_SIDE_PX <= long_side < UPSCALE_THRESHOLD_PX:
+    if MIN_LONG_SIDE_PX <= long_side < UPSCALE_THRESHOLD_PX and (side is None or side > long_side):
         scale = 1.5
         rgb = rgb.resize(
             (int(round(width * scale)), int(round(height * scale))),
@@ -739,26 +744,42 @@ def _prepare_model_image(image: Image.Image, encoding: str = "png") -> tuple[byt
         )
 
     buf = io.BytesIO()
-    if encoding == "png":
+    if side is not None and max(rgb.size) > side:
+        rgb.thumbnail((side, side), Image.Resampling.LANCZOS)
+    if kind == "png":
         rgb.save(buf, format="PNG")
     else:
-        _, quality, *side = encoding.split(":")
-        if side and max(rgb.size) > int(side[0]):
-            rgb.thumbnail((int(side[0]), int(side[0])), Image.Resampling.LANCZOS)
-        rgb.save(buf, format="JPEG", quality=int(quality))
+        rgb.save(buf, format="JPEG", quality=int(rest[0]))
     return buf.getvalue(), rgb.width, rgb.height
 
 
-def draw_page(page: pymupdf.Page, total_pages: int, dpi: int = DEFAULT_PDF_DPI) -> pymupdf.Pixmap:
-    """Draw one page at dpi, or smaller when the page is so large that it would pass its share of the caps.
+def page_shrink(page_width: float, page_height: float, total_pages: int, dpi: int = DEFAULT_PDF_DPI) -> float:
+    """How much smaller than dpi a page of this size in points is drawn: 1 for an ordinary page.
 
-    Some phone apps make a PDF page as large as the photo, which at full dpi is far over 20 megapixels.
+    Some phone apps make a PDF page as large as the photo, which at full dpi is far over 20
+    megapixels. ValueError for a shape that cannot be drawn within the caps and still be read.
     """
+    width, height = page_width * dpi / 72, page_height * dpi / 72
+    if not (0 < width < 1e7 and 0 < height < 1e7):  # also refuses infinity and "not a number"
+        raise ValueError("page size")
     budget = min(MAX_PAGE_PIXELS, MAX_PDF_PIXELS // total_pages)
-    pixels = math.ceil(page.rect.width * dpi / 72) * math.ceil(page.rect.height * dpi / 72)
-    if pixels <= budget:
+    shrink = min(1.0, math.sqrt(budget / (math.ceil(width) * math.ceil(height))))
+    # Each side is rounded up when drawn, which on a very narrow page adds a lot.
+    while math.ceil(width * shrink) * math.ceil(height * shrink) > budget:
+        shrink *= 0.999
+    if max(width, height) * shrink > MAX_SIDE_PIXELS or (
+        shrink < 1 and min(width, height) * shrink < MIN_SHRUNK_SIDE_PIXELS
+    ):
+        raise ValueError("page shape")
+    return shrink
+
+
+def draw_page(page: pymupdf.Page, total_pages: int, dpi: int = DEFAULT_PDF_DPI) -> pymupdf.Pixmap:
+    """Draw one page at dpi, or smaller when it is so large that it would pass its share of the caps."""
+    shrink = page_shrink(page.rect.width, page.rect.height, total_pages, dpi)
+    if shrink == 1:
         return page.get_pixmap(dpi=dpi, alpha=False)
-    scale = dpi / 72 * math.sqrt(budget / pixels) * 0.999  # the margin covers rounding up
+    scale = dpi / 72 * shrink
     return page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
 
 
