@@ -32,8 +32,9 @@ The 11 terms are basic pay, allowances, total pay, daily hours, days off, job ti
 | Comparing | None | Decides what is same, changed or missing, and what is worse |
 | Warning signs on a contract, published rules | None | All of it, with the source shown |
 | Checking a recruiter's message | Looks for warning signs and translates | Removes numbers and emails from typed text first; keeps a sign only if its words are really there |
-| Second look at a disagreement (off unless switched on) | Picks the next step from a list | Decides what may be picked and writes every sentence |
-| Draft brief for a support group | Picks what goes in | Writes every sentence and checks it against the saved case |
+| Next step when the two readings disagree (off unless switched on) | None on a real upload; on invented test documents it picks a second look from a list | Works out what is allowed and writes every sentence |
+| Draft brief for a support group | None for a real case; on the invented sample cases it picks what goes in | Writes every sentence and checks it against the saved case |
+| The guard in front of both agents | None | Decides whether each model call and tool call may happen ([`agent_guard`](agent_guard/README.md)) |
 
 No AI writes the comparison, and no AI decides what changed.
 
@@ -41,7 +42,7 @@ No AI writes the comparison, and no AI decides what changed.
 
 | Tool | What it does here |
 | --- | --- |
-| **Adaption** | Runs AI models: the second reading of each document, the message check and its translation, and the two optional agents. We also tried fine-tuning a small warning-sign model there; it did not clearly help, so the app does not use it |
+| **Adaption** | Runs AI models: the second reading of each document, the message check and its translation, and, for invented test cases only, the steps the two agents pick. We also tried fine-tuning a small warning-sign model there; it did not clearly help, so the app does not use it |
 | **Momen** | Sign-in, saved cases and the list a support group sees. Only choices and numbers are saved, never a document; a recruiter's name and licence only if the worker agrees to share them |
 | **Kariaa** | A second check of an English recruiter message, with numbers removed, and a search for similar jobs online, both only after consent |
 
@@ -60,6 +61,14 @@ The demo case: one worker, two documents, one changed deal. It prints each term 
 ```
 python -m testset.demo.run
 ```
+
+The whole product, with a busy model, a timeout, a cut-off reply and a missing service faked. It sends nothing:
+
+```
+python -m api.product_test
+```
+
+Invented offers and contracts to upload yourself are in [`samples/`](samples/). A deployed service and site can be checked from outside with `python -m api.deploy_check` (see [`api/README.md`](api/README.md)).
 
 The check service, answering with stored invented results. It listens on `http://127.0.0.1:8766`.
 

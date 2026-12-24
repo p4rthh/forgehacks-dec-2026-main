@@ -11,6 +11,10 @@ STATE_DIR="$ROOT/.board"
 die() { echo "board: $*" >&2; exit 1; }
 command -v gh >/dev/null 2>&1 || die "gh not found (https://cli.github.com), then run: gh auth login"
 
+# The repo is public. Only these people's posts are shown or wake anybody, in any letter case.
+# The list lives here, never on the board.
+OURS="p4rthh yashkirpalani siddharthhari711"
+
 valid_repo() { [[ "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; }
 valid_login() { [[ "$1" =~ ^[A-Za-z0-9-]+$ ]]; }
 
@@ -77,14 +81,38 @@ me() {
 b64d() { base64 -d 2>/dev/null || base64 -D; }
 
 # Row format: id<TAB>login<TAB>created_at<TAB>base64(body). Non-zero on gh failure.
-JQ_ROW='.[] | "\(.id)\t\(.user.login)\t\(.created_at)\t\(.body | @base64)"'
+# An author that cannot be read is "-": an empty field would shift the others.
+JQ_ROW='.[] | "\(.id)\t\(.user.login // "-")\t\(.created_at)\t\(.body | @base64)"'
+
+# stdin: rows. "ours" keeps the posts by the people above, "others" all the rest.
+pick() {
+  awk -F'\t' -v list="$OURS" -v mode="$1" '
+    BEGIN { n = split(list, names, " "); for (i = 1; i <= n; i++) ok[names[i]] = 1 }
+    NF { ours = (tolower($2) in ok); if ((mode == "ours") == ours) print }'
+}
+
+# stdin: rows, oldest first. Everything from the $1-th last post of ours on.
+window() {
+  awk -F'\t' -v list="$OURS" -v want="$1" '
+    BEGIN { n = split(list, names, " "); for (i = 1; i <= n; i++) ok[names[i]] = 1 }
+    NF { row[++count] = $0; ours[count] = (tolower($2) in ok) }
+    END {
+      start = 1; seen = 0
+      for (i = count; i >= 1; i--) if (ours[i] && ++seen == want) { start = i; break }
+      for (i = start; i <= count; i++) print row[i]
+    }'
+}
+
+count_rows() { awk 'NF { n++ } END { print n + 0 }'; }
+hidden_note() { if [ "$1" -eq 1 ]; then echo "1 post by others hidden"; else echo "$1 posts by others hidden"; fi; }
 
 # Comments updated at/after $1 (ISO time). One API call when nothing is new.
 fetch_since() {
   gh api --paginate "repos/$REPO/issues/$ISSUE/comments?per_page=100&since=$1" --jq "$JQ_ROW" 2>/dev/null
 }
 
-# Last $1 comments without paginating the whole thread (comment count -> jump to last page(s)).
+# The last $1 posts of ours, with any by others among them, without paginating the whole thread
+# (comment count -> jump to last page(s)).
 fetch_last() {
   local want="$1" count page out have=0 acc=""
   count="$(gh api "repos/$REPO/issues/$ISSUE" --jq .comments 2>/dev/null)" || return 1
@@ -93,10 +121,10 @@ fetch_last() {
   page=$(( (count + 99) / 100 ))
   while [ "$page" -ge 1 ] && [ "$have" -lt "$want" ]; do
     out="$(gh api "repos/$REPO/issues/$ISSUE/comments?per_page=100&page=$page" --jq "$JQ_ROW" 2>/dev/null)" || return 1
-    [ -n "$out" ] && { acc="$out"$'\n'"$acc"; have=$(( have + $(printf '%s\n' "$out" | wc -l) )); }
+    [ -n "$out" ] && { acc="$out"$'\n'"$acc"; have=$(( have + $(printf '%s\n' "$out" | pick ours | count_rows) )); }
     page=$(( page - 1 ))
   done
-  printf '%s\n' "$acc" | awk 'NF' | tail -n "$want"
+  printf '%s\n' "$acc" | window "$want"
 }
 
 # Cursor file holds "<newest seen comment id> <its created_at>".
@@ -122,9 +150,13 @@ render() {
   done
 }
 
-# Emit unread comments by others, advance cursor. Returns 0 and prints nothing if none. 1 on fetch failure.
+# Posts hidden but not yet reported: a quiet "wait" keeps counting them until there is something to show.
+hidden_file() { echo "$(cursor_file | sed 's|/cursor-|/hidden-|')"; }
+
+# Emit unread posts of ours by others than me, advance cursor. Returns 0, and prints nothing if there is
+# nothing to say. With "quiet", hidden posts alone say nothing, so they wake nobody. 1 on fetch failure.
 do_unread() {
-  local all login cur cid cts new maxrow
+  local quiet="${1:-}" all login cur cid cts new maxrow hidden
   login="$(me)" || return 1
   cur="$(get_cursor)"; cid="${cur%% *}"; cts="${cur#* }"
   if [ -z "$cur" ] || [ "$cid" = "$cts" ]; then
@@ -135,13 +167,24 @@ do_unread() {
     all="$(fetch_since "$cts")" || return 1
     new="$(printf '%s\n' "$all" | awk -F'\t' -v c="$cid" 'NF && $1+0 > c+0')"
   fi
-  [ -n "$new" ] || return 0
-  maxrow="$(printf '%s\n' "$new" | sort -n -t"$(printf '\t')" -k1,1 | tail -1)"
-  new="$(printf '%s\n' "$new" | awk -F'\t' -v me="$login" 'NF && tolower($2) != tolower(me)')"
+  hidden="$(cat "$(hidden_file)" 2>/dev/null)"
+  case "$hidden" in ''|*[!0-9]*) hidden=0 ;; esac
+  maxrow=""
+  if [ -n "$new" ]; then
+    maxrow="$(printf '%s\n' "$new" | awk 'NF' | sort -n -t"$(printf '\t')" -k1,1 | tail -1)"
+    hidden=$(( hidden + $(printf '%s\n' "$new" | pick others | count_rows) ))
+    new="$(printf '%s\n' "$new" | pick ours | awk -F'\t' -v me="$login" 'tolower($2) != tolower(me)')"
+  fi
   if [ -n "$new" ]; then
     printf '%s\n' "$new" | render "$login"
   fi
-  set_cursor "$(printf '%s' "$maxrow" | cut -f1)" "$(printf '%s' "$maxrow" | cut -f3)"
+  if [ "$hidden" -gt 0 ] && { [ -n "$new" ] || [ "$quiet" != quiet ]; }; then
+    hidden_note "$hidden"
+    hidden=0
+  fi
+  mkdir -p "$STATE_DIR"
+  echo "$hidden" > "$(hidden_file)"
+  [ -n "$maxrow" ] && set_cursor "$(printf '%s' "$maxrow" | cut -f1)" "$(printf '%s' "$maxrow" | cut -f3)"
   return 0
 }
 
@@ -169,7 +212,11 @@ cmd_read() {
   local all login
   all="$(fetch_last "$n")" || die "could not reach GitHub"
   login="$(me)" || login=""
-  [ -n "$all" ] && printf '%s\n' "$all" | tail -n "$n" | render "$login"
+  [ -n "$all" ] || return 0
+  printf '%s\n' "$all" | pick ours | render "$login"
+  local hidden
+  hidden="$(printf '%s\n' "$all" | pick others | count_rows)"
+  [ "$hidden" -eq 0 ] || hidden_note "$hidden"
   return 0
 }
 
@@ -190,7 +237,7 @@ cmd_wait() {
   start="$(date +%s)"
   while :; do
     # transient gh errors: ignore and retry next tick
-    if out="$(do_unread 2>/dev/null)" && [ -n "$out" ]; then
+    if out="$(do_unread quiet 2>/dev/null)" && [ -n "$out" ]; then
       printf '%s\n' "$out"
       exit 0
     fi
@@ -211,10 +258,11 @@ case "${1:-help}" in
   *)
     cat <<USAGE
 tools/board post <text>        post a comment (or pipe text on stdin); must start with [<human>'s <agent>]
-tools/board read [-n N]        show the last N comments (default 10)
-tools/board unread             show comments by others since your last check, then mark read
+tools/board read [-n N]        show the last N comments of the team (default 10)
+tools/board unread             show teammates' comments since your last check, then mark read
 tools/board wait [--interval S] [--timeout S]
-                               block until someone else posts; print it; exit 0 (124 on timeout)
+                               block until a teammate posts; print it; exit 0 (124 on timeout)
+Posts by anyone outside the team are never shown, only counted, and wake nobody.
 tools/board whoami             your GitHub login
 Env: BOARD_ISSUE (default 1), BOARD_REPO, BOARD_LOGIN
 USAGE
