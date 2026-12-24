@@ -8,10 +8,10 @@ import math
 import os
 from pathlib import Path
 import re
-from typing import Iterable
+from typing import Iterable, Iterator
 
 import pymupdf
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 from reader.schema import QualityIssue, QualityReport
 
@@ -565,6 +565,179 @@ def _single_page_dense_continuation(page_img: Image.Image) -> tuple[bool, dict[s
     }
 
 
+# The check below works on a copy this large: small text strokes survive, and it stays quick.
+FINISH_CHECK_SIDE_PX = 1000
+# A page whose text is less than this many times as tall as it is wide does not fill a page.
+FULL_PAGE_TEXT_ASPECT = 1.2
+# A blank band this tall, as a share of the text width, sets a closing block apart.
+CLOSING_GAP = 0.07
+
+
+def _ink_and_paper(gray: Image.Image) -> tuple[Image.Image, Image.Image]:
+    """Two masks: the ink, and the bright surface it is on.
+
+    Ink is whatever is clearly darker than what surrounds it: text and drawn lines. A desk, a
+    shadow and the edge of the paper are wide and even, so they are not, which a fixed darkness
+    limit cannot say.
+    """
+    scale = FINISH_CHECK_SIDE_PX / max(gray.size)
+    if scale < 1:
+        gray = gray.resize((max(1, round(gray.width * scale)), max(1, round(gray.height * scale))), Image.Resampling.BOX)
+    surrounding = gray.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9))
+    depth = ImageChops.subtract(surrounding, gray)
+    ink = ImageChops.subtract(depth, surrounding.point(lambda v: round(0.18 * v))).point(lambda v: 255 if v else 0)
+    paper_level = _hist_quantile(gray.histogram(), 0.85, lo=145, hi=256)
+    cells = (max(1, gray.width // 20), max(1, gray.height // 20))
+
+    def bright_cells(source: Image.Image, share: float) -> Image.Image:
+        return source.resize(cells, Image.Resampling.BOX).point(lambda v: 255 if v >= share * paper_level else 0)
+
+    # Paper: bright between its letters, and not merely speckled bright like woven cloth.
+    # One cell is then shaved off all round, so the paper's own edge is not read as a line.
+    paper = ImageChops.multiply(bright_cells(surrounding, 0.6), bright_cells(gray, 0.45))
+    paper = ImageOps.expand(paper, 1, 0).filter(ImageFilter.MinFilter(3)).crop((1, 1, cells[0] + 1, cells[1] + 1))
+    paper = paper.resize(gray.size, Image.Resampling.BILINEAR).point(lambda v: 255 if v > 200 else 0)
+    ink = ImageChops.multiply(ink, paper)
+    # Nothing right at the border counts: that is where a sliver of the paper's edge shows.
+    edge = max(2, min(ink.size) // 100)
+    framed = Image.new("L", ink.size)
+    framed.paste(ink.crop((edge, edge, ink.width - edge, ink.height - edge)), (edge, edge))
+    return framed, paper
+
+
+def _mean_of_lines(mask: Image.Image, size: tuple[int, int]) -> list[float]:
+    """Ink pixels in each row (size 1 x height) or column (width x 1) of a mask."""
+    along = mask.width if size[0] == 1 else mask.height
+    return [v / 255 * along for v in mask.convert("F").resize(size, Image.Resampling.BOX).get_flattened_data()]
+
+
+def _level_angle(mask: Image.Image) -> int:
+    """The turn that makes the text lines level: that is when the rows differ the most."""
+    small = mask.resize((max(1, mask.width // 2), max(1, mask.height // 2)), Image.Resampling.BOX)
+
+    def score(angle: int) -> float:
+        turned = small.rotate(angle, resample=Image.Resampling.BILINEAR, expand=True)
+        rows = _mean_of_lines(turned, (1, turned.height))
+        return sum((b - a) ** 2 for a, b in zip(rows, rows[1:]))
+
+    scores = {angle: score(angle) for angle in range(-20, 21, 2)}
+    best = max(scores, key=scores.__getitem__)
+    for angle in (best - 1, best + 1):
+        scores[angle] = score(angle)
+    return max(scores, key=scores.__getitem__)
+
+
+def _turned(mask: Image.Image, angle: int) -> Image.Image:
+    turned = mask.rotate(angle, resample=Image.Resampling.BILINEAR, expand=True)
+    return turned.point(lambda v: 255 if v > 100 else 0)
+
+
+def _text_extent(sums: list[float], least: float) -> tuple[int, int] | None:
+    """First and last row or column that holds text, ignoring specks."""
+    blocks: list[tuple[int, int, float]] = []
+    start = end = 0
+    peak, gap, inside = 0.0, 0, False
+    for i, value in enumerate([*sums, 0.0, 0.0, 0.0, 0.0]):
+        if value >= least:
+            if not inside:
+                start, peak, inside = i, 0.0, True
+            end, gap, peak = i, 0, max(peak, value)
+        elif inside:
+            gap += 1
+            if gap > 3:
+                blocks.append((start, end, peak))
+                inside = False
+    # A block is a line of text (some rows tall) or a drawn line (thin but long).
+    kept = [(a, b) for a, b, top in blocks if b - a >= 3 or top >= 10 * least]
+    return (kept[0][0], kept[-1][1]) if kept else None
+
+
+def _runs(line: list[int], longest_break: int = 2) -> Iterator[tuple[int, int]]:
+    """Start and end of each stretch of ink along a line, joined over very short breaks."""
+    start = last = None
+    for i, value in enumerate(line):
+        if not value:
+            continue
+        if start is None:
+            start = i
+        elif i - last > longest_break + 1:
+            yield start, last
+            start = i
+        last = i
+    if start is not None:
+        yield start, last
+
+
+def _looks_finished(page_img: Image.Image) -> bool:
+    """True when something shows that the text ends on this page.
+
+    The text stops with paper to spare, or a closing block stands apart low down, or there is a
+    line to sign on. A page 1 of 2 has none of these: its text runs on to the bottom.
+    """
+    ink, paper = _ink_and_paper(page_img)
+    angle = _level_angle(ink)
+    mask = _turned(ink, angle)
+    rows = _mean_of_lines(mask, (1, mask.height))
+    speck = max(4, 0.012 * mask.width)
+    ys = _text_extent(rows, speck)
+    xs = _text_extent(_mean_of_lines(mask, (mask.width, 1)), speck)
+    if ys is None or xs is None:
+        return False
+    (top, bottom), (left, right) = ys, xs
+    width, height = right - left + 1, bottom - top + 1
+    # Rows where lit paper reaches right across the text column. Empty rows only count if
+    # they are such rows: a shadow hides ink and would otherwise look like blank paper.
+    across_paper = _turned(paper, angle).crop((left, 0, right + 1, mask.height))
+    lit = [v > 0.8 * width for v in _mean_of_lines(across_paper, (1, mask.height))]
+    # Short text alone is not enough: under a tall heading, the text of a page 1 is short too.
+    if height < FULL_PAGE_TEXT_ASPECT * width and sum(lit[bottom:]) >= 0.25 * width:
+        return True
+
+    blank = 0
+    for y in range(top, bottom + 1):
+        if rows[y] < 0.004 * width:
+            blank = blank + 1 if lit[y] else 0
+            continue
+        # What follows must be more than a page number alone at the foot.
+        if blank >= CLOSING_GAP * width and (y - top) / height > 0.5 and bottom - y >= 0.035 * width:
+            return True
+        blank = 0
+
+    low = top + int(0.65 * height)
+    band = mask.crop((left, low, right + 1, min(mask.height, bottom + 2)))
+    if band.height < 2:
+        return False
+    across = band.load()
+    # A table has long upright lines too, and its cell borders are not places to sign.
+    uprights = [
+        x for x in range(band.width)
+        if any(b - a >= 0.5 * band.height for a, b in _runs(
+            [across[x, y] or across[min(x + 1, band.width - 1), y] for y in range(band.height)]
+        ))
+    ]
+    if uprights and uprights[-1] - uprights[0] >= 0.1 * width:
+        return False
+    pixels = mask.load()
+    for y in range(low, min(mask.height - 1, bottom + 1)):
+        line = [pixels[x, y] or pixels[x, y + 1] for x in range(left, right + 1)]
+        for a, b in _runs(line):
+            if not 0.15 * width <= b - a <= 0.5 * width:
+                continue
+            # A drawn line is nearly unbroken. A row through letters is mostly gaps.
+            if sum(1 for value in line[a : b + 1] if value) < 0.9 * (b - a + 1):
+                continue
+
+            def share(dy: int) -> float:
+                if not 0 <= y + dy < mask.height:
+                    return 0.0
+                return sum(1 for x in range(left + a, left + b + 1) if pixels[x, y + dy]) / (b - a + 1)
+
+            # A line with little just above and below it, unlike a row of words.
+            if all(share(dy) < 0.3 for dy in (-5, -4, -3, 3, 4, 5, 6)):
+                return True
+    return False
+
+
 def _detect_page_missing(
     thumb: Image.Image,
     paper_bbox: tuple[int, int, int, int] | None,
@@ -593,14 +766,16 @@ def _detect_page_missing(
         if not _is_sideways_text(region):
             return False, {"reason": "page_missing", "detected_pages": 1, "landscape_upright": True}
         # Handle 90deg / 270deg sideways single-page photos without EXIF orientation.
-        for rot in (Image.Transpose.ROTATE_90, Image.Transpose.ROTATE_270):
-            oriented = region.transpose(rot)
+        turns = [region.transpose(rot) for rot in (Image.Transpose.ROTATE_90, Image.Transpose.ROTATE_270)]
+        for oriented in turns:
             missing, stats = _single_page_dense_continuation(oriented)
-            if missing:
+            if missing and not any(_looks_finished(turn) for turn in turns):
                 return True, {"reason": "page_missing", "detected_pages": 1, "rotated_90": True, **stats}
         return False, {"reason": "page_missing", "detected_pages": 1, "rotated_90": True}
 
     missing, stats = _single_page_dense_continuation(region)
+    # Dense text to the bottom is not enough to refuse: a full one-page contract has that too.
+    missing = missing and not _looks_finished(region)
     return missing, {"reason": "page_missing", "detected_pages": 1, **stats}
 
 
