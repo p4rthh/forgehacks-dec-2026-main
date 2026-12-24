@@ -98,6 +98,19 @@ class ScreenshotTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertFalse(_is_screenshot(image))
 
+    def test_a_cut_off_page_on_a_plain_desk_is_not_an_app_with_one_card(self) -> None:
+        for desk, paper in ((20, 232), (3, 230), (25, 215), (120, 232)):
+            page = Image.new("RGB", (1200, 1600), (desk,) * 3)
+            draw = ImageDraw.Draw(page)
+            draw.rectangle((0, 160, 1200, 1440), fill=(paper,) * 3)
+            draw.rectangle((40, 700, 560, 900), fill=(min(255, paper + 20),) * 3)
+            for y in range(260, 1400, 220):
+                draw.text((0, y), "The worker is paid 1500 SAR each month and gets one day off a week.",
+                          (25, 25, 25), ImageFont.load_default(36))
+            for quality in (None, 70):
+                with self.subTest(desk=desk, paper=paper, jpeg=quality):
+                    self.assertFalse(_is_screenshot(page if quality is None else recompressed(page, quality)))
+
     def test_a_striped_table_saved_small_is_not_a_dense_chat(self) -> None:
         # Phone shaped with plain top and bottom rows, and as flat as a dense chat: only the
         # stripes reaching both sides tell it apart. A light spot fades over them.

@@ -793,6 +793,8 @@ DENSE_CHAT_BOXES = 3
 # colour and an app's bars run above and below it.
 ONE_CARD_FLAT_SHARE = 0.9
 BAR_HEIGHT_SHARE = 0.04
+BARS_UNLIKE = 30  # a light app's header and message box differ; a desk above and below a page does not
+DARK_GROUND = 60  # a dark theme, where the two bars may match
 PHONE_SCREEN_ASPECT = 1.95  # taller than a 16:9 camera photo
 BRIGHT_WRITING_SHARE = 0.0005  # white writing on a dark theme; a dim photo has next to none
 
@@ -862,7 +864,11 @@ def _one_colour_row(gray: Image.Image, y: int) -> bool:
 
 
 def _app_bars(gray: Image.Image) -> bool:
-    """A bar of one colour along the top and along the bottom, both unlike the ground between them."""
+    """A bar of one colour along the top and along the bottom, both unlike the ground between them.
+
+    The two bars must also differ from each other, unless the ground is dark: a page photographed
+    on a plain desk has the same colour above and below it.
+    """
     width, height = gray.size
     column = list(gray.crop((1, 0, 2, height)).get_flattened_data())
     ground = Counter(column).most_common(1)[0][0]
@@ -872,7 +878,7 @@ def _app_bars(gray: Image.Image) -> bool:
             return False
         if not _one_colour_row(gray, ys[length - 1]):
             return False
-    return True
+    return ground < DARK_GROUND or abs(column[0] - column[-1]) >= BARS_UNLIKE
 
 
 def _is_screenshot(image: Image.Image) -> bool:
@@ -894,7 +900,8 @@ def _is_screenshot(image: Image.Image) -> bool:
     if phone:
         return True
     boxes = _stacked_boxes(gray)
-    return boxes >= SCREENSHOT_BOXES or boxes >= 1 and flat >= ONE_CARD_FLAT_SHARE and _app_bars(gray)
+    return boxes >= SCREENSHOT_BOXES or (
+        flat >= ONE_CARD_FLAT_SHARE and _stacked_boxes(gray, one_sided=True) >= 1 and _app_bars(gray))
 
 
 def check_page_quality(
