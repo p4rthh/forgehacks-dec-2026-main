@@ -74,7 +74,7 @@ def _unanswered(fact_name: str) -> RawFactExtraction:
 
 
 def _raw_fact(fact_name: str, entry: dict[str, Any]) -> RawFactExtraction:
-    if getattr(entry, "conflicting", None):
+    if _conflicted(entry):
         return _unanswered(fact_name)
     from_header = _strict_flag(entry.get("from_header"))
     conditional_only = _strict_flag(entry.get("conditional_only"))
