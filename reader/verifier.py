@@ -215,6 +215,18 @@ _LOAN_WORDS_RE = re.compile(
 # Every employment contract form has a line for these, so silence from both readers
 # means the line was not read, not that the contract omits the term.
 _ALWAYS_ON_CONTRACT_FORMS = ("basic_pay", "job_title", "contract_length_months")
+_BRACKETS_RE = re.compile(r"\(([^()]*)\)")
+
+# A ceiling on the week's hours, as the law words it and forms print it. It is not the hours agreed.
+_CEILING_RE = re.compile(
+    r"(?<!\w)و?[أا]?لا\s+(?:يجوز\s+[أا]ن\s+)?(?:تزيد|يزيد|تتجاوز|يتجاوز|تتعدى|يتعدى)(?!\w)"
+    r"|(?<!\w)و?[بكل]?(?:ال)?حد\s+(?:ال)?(?:أقصى|اقصى)"
+    r"|\b(?:(?:not|never)\s+(?:to\s+)?|cannot\s+)(?:exceed(?:ing)?|(?:be\s+)?(?:more|longer)\s+than)\b"
+    r"|\bno(?:\s+\w+)?\s+(?:more|longer)\s+than\b|\bmax(?:imum)?\b|\bat\s+most\b|\bup\s+to\b(?=\W*\d)"
+    r"|अधिकतम|अधिक\s+से\s+अधिक|(?:ज\u093c?|\u095b)्यादा\s+से\s+(?:ज\u093c?|\u095b)्यादा"
+    r"|से\s+(?:अधिक|(?:ज\u093c?|\u095b)्यादा)\s+(?:नहीं|न(?![\u0900-\u097f]))",
+    re.IGNORECASE,
+)
 
 
 def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> bool | None:
@@ -1259,6 +1271,9 @@ def verify_dual_readings(
             )
         }
         _refuse_silent_form_lines(by_name, silent_in_both)
+        _refuse_weekly_ceiling(by_name, (reading_a_map, reading_b_map))
+        _refuse_silent_rest_day(by_name, (reading_a_map, reading_b_map))
+        _refuse_bracketed_length(by_name, (reading_a_map, reading_b_map))
         _refuse_unverified_total(by_name)
     return verified
 
@@ -1270,6 +1285,77 @@ def _refuse_silent_form_lines(facts: dict[str, Fact], silent_in_both: set[str]) 
         if name == "basic_pay" and facts["total_pay"].status == "read":
             continue
         fact.status = "cannot_verify"
+
+
+def _quotes(name: str, readings: tuple[dict[str, RawFactExtraction], ...]) -> list[str]:
+    return [(raw.source_text or "").strip() if (raw := reading.get(name)) else "" for reading in readings]
+
+
+def _is_ceiling_on(quote: str, value: FactValue) -> bool:
+    """Whether a ceiling in this line is about this number.
+
+    "Not more than 8 a day or 48 a week" caps 48. "48 a week (not more than 8 a day)" does not:
+    a number before a ceiling counts only with no punctuation or other number between them.
+    A line that writes its numbers in words is taken as capped.
+    """
+    text = clean_quote(quote)
+    if not re.search(r"\d", text):
+        return bool(_CEILING_RE.search(text))
+    for found in _CEILING_RE.finditer(text):
+        before = re.search(r"(\d+(?:\.\d+)?)[^\d(),;.،؛]{0,30}$", text[:found.start()])
+        near = re.findall(r"\d+(?:\.\d+)?", text[found.end():]) + ([before[1]] if before else [])
+        if any(float(number) == value for number in near):
+            return True
+    return False
+
+
+def _refuse_weekly_ceiling(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+    """"Not more than 48 hours a week" on both readers' lines: a limit, not the hours agreed.
+
+    The result would otherwise set a legal maximum against the promised day and call it better.
+    One reader quoting a line without a ceiling is enough to keep the answer.
+    """
+    hours = facts["daily_hours"]
+    if hours.status != "read" or "week" not in (hours.unit or ""):
+        return
+    if all(_is_ceiling_on(quote, hours.value) for quote in _quotes("daily_hours", readings)):
+        hours.status, hours.value = "cannot_verify", None
+
+
+def _refuse_silent_rest_day(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+    """No rest day from either reader, though one of them found the working-hours line.
+
+    Forms write the weekly rest with the working hours, so the line was likely missed.
+    With no hours line either, the contract may well say nothing about rest.
+    """
+    rest = facts["days_off"]
+    found = any(
+        (raw := reading.get("daily_hours")) and raw.status != "not_stated" and (raw.source_text or "").strip()
+        for reading in readings
+    )
+    if rest.status == "not_stated" and found:
+        rest.status = "cannot_verify"
+
+
+def _is_bracketed_words(quote: str) -> bool:
+    """A duration in brackets written in words, "(two years)", "(سنتان)", with no digits for it."""
+    text, mentions = duration_mentions(quote)
+    if any(char.isdigit() for start, end, _, _ in mentions for char in text[start:end]):
+        return False  # "(24) months (two years)": the line gives the number too
+    if duration_mentions(_BRACKETS_RE.sub(" ", clean_quote(quote)))[1]:
+        return False  # "two years (renewable for one year)": stated outside the brackets
+    return any(duration_mentions(inner)[1] for inner in _BRACKETS_RE.findall(clean_quote(quote)))
+
+
+def _refuse_bracketed_length(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+    """The length both readers give is a word in brackets, as the standard form words its usual term.
+
+    A reader that cannot make out a handwritten blank answers with that usual term,
+    so the two can agree on words that are not on the page.
+    """
+    length = facts["contract_length_months"]
+    if length.status == "read" and all(map(_is_bracketed_words, _quotes("contract_length_months", readings))):
+        length.status, length.value = "cannot_verify", None
 
 
 def _is_unitless_zero_allowance(allowance: Fact) -> bool:

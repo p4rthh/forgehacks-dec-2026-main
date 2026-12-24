@@ -1,0 +1,137 @@
+{
+  "case_id": "H05",
+  "model": "adaption:deepseek-v4.1-flash-1017",
+  "slot": "reading_b",
+  "mode": "via_english",
+  "reasoning_effort": "none",
+  "page_count": 3,
+  "elapsed_s": 5.81,
+  "wall_s": 17.958,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 4259,
+    "completion_tokens": 994,
+    "total_tokens": 5253,
+    "prompt_tokens_details": {
+      "cached_tokens": 1152
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.0024705,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 800,
+      "unit": "SAR/month",
+      "source_text": "يدفع الطرف الأول للطرف الثاني أجرًا أساسيًا وقدره (٨٠٠) فقط ................ ريال سعودي",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month",
+      "source_text": "بدل سكن ويقدر بـ: 400 ريال شهرياً",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 48,
+      "unit": "hours/week",
+      "source_text": "ولا تزيد ساعات العمل عن (٤٨) ساعة في الأسبوع",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "يخضع الطرف الثاني لفترة تجربة مدتها (٩٠) يومًا",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "يتحمل الطرف الأول رسوم (استقدام الطرف الثاني)/(نقل خدماته إليه)، و رسوم الإقامة، و رخصة العمل، و تجديدهما",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "الموافقة على استقطاع الطرف الأول للنسبة المقررة عليه من الأجر الشهري للاشتراك في المؤسسة العامة للتأمينات الاجتماعية.",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-24T16:51:00.773198+00:00"
+}
