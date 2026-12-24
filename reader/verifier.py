@@ -219,9 +219,12 @@ _BRACKETS_RE = re.compile(r"\(([^()]*)\)")
 
 # A ceiling on the week's hours, as the law words it and forms print it. It is not the hours agreed.
 _CEILING_RE = re.compile(
-    r"(?<!\w)و?لا\s+(?:يجوز\s+أن\s+)?(?:تزيد|يزيد|تتجاوز|يتجاوز)(?!\w)|(?:بحد|الحد)\s+(?:ال)?(?:أقصى|اقصى)"
-    r"|\b(?:not|never)\s+(?:to\s+)?(?:exceed|(?:be\s+)?(?:more|longer)\s+than)\b|\bno(?:\s+\w+)?\s+more\s+than\b"
-    r"|\bmaximum\b|\bat\s+most\b|\bup\s+to\b|अधिकतम|से\s+(?:अधिक|ज़्यादा|ज्यादा)\s+(?:नहीं|न\b)",
+    r"(?<!\w)[وأا]?لا\s+(?:يجوز\s+[أا]ن\s+)?(?:تزيد|يزيد|تتجاوز|يتجاوز|تتعدى|يتعدى)(?!\w)"
+    r"|(?<!\w)(?:[بك]?حد|الحد)\s+(?:ال)?(?:أقصى|اقصى)"
+    r"|\b(?:(?:not|never)\s+(?:to\s+)?|cannot\s+)(?:exceed(?:ing)?|(?:be\s+)?(?:more|longer)\s+than)\b"
+    r"|\bno(?:\s+\w+)?\s+(?:more|longer)\s+than\b|\bmax(?:imum)?\b|\bat\s+most\b|\bup\s+to\b(?=\W*\d)"
+    r"|अधिकतम|अधिक\s+से\s+अधिक|(?:ज\u093c?|\u095b)्यादा\s+से\s+(?:ज\u093c?|\u095b)्यादा"
+    r"|से\s+(?:अधिक|(?:ज\u093c?|\u095b)्यादा)\s+(?:नहीं|न(?![\u0900-\u097f]))",
     re.IGNORECASE,
 )
 
@@ -1285,7 +1288,17 @@ def _refuse_silent_form_lines(facts: dict[str, Fact], silent_in_both: set[str]) 
 
 
 def _quotes(name: str, readings: tuple[dict[str, RawFactExtraction], ...]) -> list[str]:
-    return [(raw.source_text or "") if (raw := reading.get(name)) else "" for reading in readings]
+    return [(raw.source_text or "").strip() if (raw := reading.get(name)) else "" for reading in readings]
+
+
+def _is_ceiling_on(quote: str, value: FactValue) -> bool:
+    """Whether a ceiling in this line is about this number: the one after it, else the one before."""
+    text = clean_quote(quote)
+    for found in _CEILING_RE.finditer(text):
+        numbers = re.findall(r"\d+", text[found.end():])[:1] or re.findall(r"\d+", text[:found.start()])[-1:]
+        if numbers and int(numbers[0]) == value:
+            return True
+    return False
 
 
 def _refuse_weekly_ceiling(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
@@ -1297,7 +1310,7 @@ def _refuse_weekly_ceiling(facts: dict[str, Fact], readings: tuple[dict[str, Raw
     hours = facts["daily_hours"]
     if hours.status != "read" or "week" not in (hours.unit or ""):
         return
-    if all(_CEILING_RE.search(clean_quote(quote)) for quote in _quotes("daily_hours", readings)):
+    if all(_is_ceiling_on(quote, hours.value) for quote in _quotes("daily_hours", readings)):
         hours.status, hours.value = "cannot_verify", None
 
 
@@ -1308,18 +1321,20 @@ def _refuse_silent_rest_day(facts: dict[str, Fact], readings: tuple[dict[str, Ra
     With no hours line either, the contract may well say nothing about rest.
     """
     rest = facts["days_off"]
-    if rest.status == "not_stated" and any(_quotes("daily_hours", readings)):
+    found = any(
+        (raw := reading.get("daily_hours")) and raw.status != "not_stated" and (raw.source_text or "").strip()
+        for reading in readings
+    )
+    if rest.status == "not_stated" and found:
         rest.status = "cannot_verify"
 
 
 def _is_bracketed_words(quote: str) -> bool:
-    """A duration in brackets written in words, "(two years)", "(سنتان)", and in no other way."""
-    if duration_mentions(_BRACKETS_RE.sub(" ", quote))[1]:
-        return False  # "24 months (two years)": the line also says it outside the brackets
-    return any(
-        not any(char.isdigit() for char in inner) and duration_mentions(inner)[1]
-        for inner in _BRACKETS_RE.findall(quote)
-    )
+    """A duration in brackets written in words, "(two years)", "(سنتان)", with no digits for it."""
+    text, mentions = duration_mentions(quote)
+    if any(char.isdigit() for start, end, _, _ in mentions for char in text[start:end]):
+        return False  # "(24) months (two years)": the line gives the number too
+    return any(duration_mentions(inner)[1] for inner in _BRACKETS_RE.findall(clean_quote(quote)))
 
 
 def _refuse_bracketed_length(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:

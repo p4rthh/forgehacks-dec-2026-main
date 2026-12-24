@@ -39,6 +39,10 @@ def _week(quote: str, hours: int = 48) -> RawFactExtraction:
         "ساعات العمل بحد أقصى ٤٨ ساعة في الأسبوع",
         "काम के घंटे हफ़्ते में अधिकतम 48 घंटे",
         "हफ़्ते में 48 घंटे से अधिक नहीं",
+        "على ألا تزيد ساعات العمل عن 48 ساعة أسبوعياً",
+        "ساعات العمل 48 ساعة أسبوعياً كحد أقصى",
+        "Working hours not exceeding 48 hours per week",
+        "Working hours: 48 hours per week maximum",
     ],
 )
 def test_a_weekly_ceiling_is_not_the_agreed_hours(quote: str) -> None:
@@ -53,6 +57,8 @@ def test_a_weekly_ceiling_is_not_the_agreed_hours(quote: str) -> None:
         "The worker shall work 48 hours per week",
         "ساعات العمل 48 ساعة في الأسبوع",
         "عدد ساعات العمل الأساسية (48 ساعة أسبوعياً)",
+        "Working hours: 48 hours per week (not more than 8 hours per day)",
+        "Working hours: 48 hours per week, overtime up to 2 hours a day",
     ],
 )
 def test_weekly_hours_without_a_ceiling_are_read(quote: str) -> None:
@@ -128,6 +134,8 @@ def test_a_length_written_as_bracketed_words_cannot_be_verified(quote: str) -> N
         "Contract duration: two years",
         "Contract period (in months): 24 months",
         "Contract duration: 24 months (two years)",
+        "Contract duration: (24) months (two years)",
+        "مدة هذا العقد (24) شهراً (سنتان)",
     ],
 )
 def test_a_length_with_digits_or_without_brackets_is_read(quote: str) -> None:
@@ -140,3 +148,9 @@ def test_one_line_that_is_not_bracketed_keeps_the_length() -> None:
     assert _verified(contract_length_months=pair)["contract_length_months"].status == "read"
     assert _verified(promise=True, contract_length_months=_length("Contract (two years)"))[
         "contract_length_months"].status == "read"
+
+
+def test_a_note_on_a_not_stated_answer_is_not_an_hours_line() -> None:
+    for quote in ("not mentioned", "   "):
+        silent = RawFactExtraction("daily_hours", "not_stated", source_text=quote)
+        assert _verified(daily_hours=silent)["days_off"].status == "not_stated"
