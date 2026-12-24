@@ -16,7 +16,7 @@ interface Stored {
 export const WORKER = { username: "invented-worker", password: "invented", id: 7 };
 export const SUPPORT = { username: "invented-helper", password: "invented", id: 9 };
 
-type SampleCase = Pick<CheckResult, "facts" | "warnings"> & {
+export type SampleCase = Pick<CheckResult, "facts" | "warnings"> & {
   id: number;
   openedOn: string;
   country: string;
@@ -27,12 +27,12 @@ type SampleCase = Pick<CheckResult, "facts" | "warnings"> & {
 
 const failure = (classification: string) => ({ errors: [{ message: "refused", extensions: { classification } }] });
 
-export function createMomenMock() {
+export function createMomenMock(invented = sample.cases as unknown as SampleCase[]) {
   const accounts = [
     { ...WORKER, roles: ["Logged-in User"] },
     { ...SUPPORT, roles: ["Logged-in User", "support_group"] },
   ];
-  const all = (sample.cases as unknown as SampleCase[])
+  const all = invented
     // Case 106 tries to give orders to a machine. It tests the brief tool, not these screens.
     .filter((c) => c.id !== 106)
     .map((c): Stored => {
