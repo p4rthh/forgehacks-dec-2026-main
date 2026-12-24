@@ -10,6 +10,7 @@ import type {
   FactName,
   Indicator,
   RetakeDocument,
+  RetakeReason,
   ServiceProblem,
 } from "@/lib/api/types";
 import type { PayComparisonStatus, PayReason } from "@/lib/job-market";
@@ -212,7 +213,8 @@ const en = {
     not_found: "This app is looking for the checking service at the wrong address. Tell whoever runs it.",
     payload_too_large:
       "The files together are too large. Each file can be 10 MB at most. Use smaller files.",
-    file_too_large: "A file is too large. Each file can be 10 MB at most.",
+    file_too_large:
+      "A file is too large. Each file can be 10 MB at most. For a scanned PDF, scan in black and white or at a lower quality, or save fewer pages.",
     image_size_limit:
       "A picture is too big in size (over 50 megapixels). Take the photo at a smaller picture size, then try again.",
     unsupported_media_type:
@@ -246,12 +248,23 @@ const en = {
       promise: "Promise",
       contract: "Contract",
     } satisfies Record<RetakeDocument, string>,
+    /** Our own sentence for each reason a photo is sent back. An unknown reason shows the service's English. */
+    retakeReason: {
+      too_small: "The picture is too small to read. Take the photo closer, so that the page fills it.",
+      too_dark: "The photo is too dark to read. Take it again in brighter light.",
+      glare: "Light on the page hides words. Take it again without the flash, away from lamps.",
+      blurry: "The photo is blurry. Hold the phone still and take it again.",
+      cut_off: "Part of the page is outside the photo. Take it again with all four edges inside.",
+      page_missing:
+        "A page seems to be missing. Add every page of the contract. If this is the only page, check that the signatures at its end are in the photo and that it is not upside down.",
+    } satisfies Record<RetakeReason, string>,
     retakeItem: (documentLabel: string, page: number, reason: string) =>
       `${documentLabel}, Page ${page}: ${reason}`,
     details: (status: number | null, code: string | null) =>
       `For whoever runs the service: ${[status === null ? null : `HTTP ${status}`, code].filter(Boolean).join(", ")}`,
   } satisfies Record<ServiceProblem, string> & {
     retakeDocument: Record<RetakeDocument, string>;
+    retakeReason: Record<RetakeReason, string>;
     retakeItem: unknown;
     details: unknown;
   },
@@ -921,7 +934,8 @@ const hi: Copy = {
     not_found: "यह ऐप जाँच सेवा को ग़लत पते पर ढूँढ रहा है। जो इसे चलाता है, उसे बताएँ।", // REVIEW
     payload_too_large:
       "सभी फ़ाइलें मिलाकर बहुत बड़ी हैं। हर फ़ाइल ज़्यादा से ज़्यादा 10 MB की हो सकती है। छोटी फ़ाइलें इस्तेमाल करें।", // REVIEW
-    file_too_large: "कोई फ़ाइल बहुत बड़ी है। हर फ़ाइल ज़्यादा से ज़्यादा 10 MB की हो सकती है।", // REVIEW
+    file_too_large:
+      "कोई फ़ाइल बहुत बड़ी है। हर फ़ाइल ज़्यादा से ज़्यादा 10 MB की हो सकती है। स्कैन की हुई PDF के लिए, ब्लैक-एंड-व्हाइट में या कम क्वालिटी पर स्कैन करें, या कम पेज सहेजें।", // REVIEW
     image_size_limit:
       "कोई तस्वीर आकार में बहुत बड़ी है (50 मेगापिक्सल से ज़्यादा)। छोटे आकार की फ़ोटो लें और फिर कोशिश करें।", // REVIEW
     unsupported_media_type:
@@ -954,6 +968,15 @@ const hi: Copy = {
     retakeDocument: {
       promise: "वादा",
       contract: "अनुबंध",
+    },
+    retakeReason: {
+      too_small: "तस्वीर पढ़ने के लिए बहुत छोटी है। पास से फ़ोटो लें, ताकि पेज पूरी तस्वीर भर दे।", // REVIEW
+      too_dark: "फ़ोटो में इतना अंधेरा है कि पढ़ा नहीं जा सकता। ज़्यादा रोशनी में फिर से लें।", // REVIEW
+      glare: "पेज पर पड़ी चमक ने शब्द छिपा दिए हैं। बिना फ़्लैश के, लैंप से दूर, फिर से फ़ोटो लें।", // REVIEW
+      blurry: "फ़ोटो धुंधली है। फ़ोन को स्थिर रखकर फिर से लें।", // REVIEW
+      cut_off: "पेज का कुछ हिस्सा फ़ोटो से बाहर है। चारों किनारे अंदर रखकर फिर से लें।", // REVIEW
+      page_missing:
+        "लगता है कोई पेज छूट गया है। अनुबंध के सभी पेज जोड़ें। अगर यही अकेला पेज है, तो देखें कि आख़िर के हस्ताक्षर फ़ोटो में हैं और फ़ोटो उलटी नहीं है।", // REVIEW
     },
     retakeItem: (documentLabel, page, reason) => `${documentLabel}, पेज ${page}: ${reason}`, // REVIEW
     details: (status, code) =>

@@ -262,10 +262,14 @@ def _is_office_file(contents: bytes) -> bool:
 def _pdf_without_stray_bytes(contents: bytes) -> bytes | None:
     """The PDF in this file, without a few bytes a mail program or scanner put around it.
 
-    None when the file is no PDF. A file cut short is left as it is, and refused later.
+    None when the file is no PDF, such as a note that only mentions "%PDF-" further in. A file cut
+    short is left as it is, and refused later.
     """
     start = contents.find(b"%PDF-", 0, PDF_STRAY_BYTES + len(b"%PDF-"))
     if start < 0 or contents.startswith((b"\x89PNG", b"\xff\xd8", b"GIF8", b"RIFF", b"PK")) or contents[4:8] == b"ftyp":
+        return None
+    # Words before the mark and nothing a PDF is made of after it: a text file, not a damaged PDF.
+    if start and not PDF_PARTS.search(contents, start) and b"%%EOF" not in contents:
         return None
     contents = contents[start:]
     end = contents.rfind(b"%%EOF")
@@ -300,7 +304,7 @@ def _upload(contents: bytes, *, allow_pdf: bool, document: str) -> Upload:
             "issues": [{
                 "code": "low_resolution", "document": document, "page": 1,
                 "message": "Retake the photo with at least 900 pixels on its longer side.",
-                "details": {"width": width, "height": height, "min_long_side": MIN_PHOTO_LONG_SIDE},
+                "details": {"reason": "too_small", "width": width, "height": height, "min_long_side": MIN_PHOTO_LONG_SIDE},
             }],
         })
     return Upload(contents, suffix)
