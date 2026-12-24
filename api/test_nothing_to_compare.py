@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import unittest
+from dataclasses import asdict
 from unittest.mock import patch
 
 from PIL import Image
@@ -12,6 +13,8 @@ from api import check_server
 from api.check_server import MAX_TEXT_CHARS, CheckError, _run_check, _run_message_check
 from api.formats import FACT_NAMES, RECRUITER_FACT_NAMES
 from api.reading_service import CheckReaders
+from reader.adapters import ALL_FACT_NAMES, RawFactExtraction
+from reader.verifier import verify_dual_readings
 
 
 def reading(**found: str) -> dict:
@@ -21,10 +24,25 @@ def reading(**found: str) -> dict:
         "quality": {"needs_retake": False, "page_count": 1, "issues": []}, "notes": [],
         "facts": [
             {"fact": name, "status": found.get(name, "not_stated"), "value": None, "unit": None,
-             "source_text": None, "page": None, "reading_a": None, "reading_b": None}
+             "source_text": "seen" if name in found else None, "page": None, "reading_a": None, "reading_b": None}
             for name in (*FACT_NAMES, *RECRUITER_FACT_NAMES)
         ],
     }
+
+
+def verified(*both: RawFactExtraction, one: RawFactExtraction | None = None) -> dict:
+    """What the real verifier makes of two readers that found only these.
+
+    It marks some silent terms "cannot_verify" by itself, so a hand-built reading
+    is not enough to show what a file with nothing in it comes to.
+    """
+    silent = {name: RawFactExtraction(fact=name, status="not_stated") for name in ALL_FACT_NAMES}
+    first = silent | {item.fact: item for item in both}
+    second = dict(first)
+    if one is not None:
+        first[one.fact] = one
+    facts = verify_dual_readings(first, second, include_recruiter_facts=True)
+    return reading() | {"facts": [asdict(fact) for fact in facts]}
 
 
 def picture() -> bytes:
@@ -63,6 +81,24 @@ class NothingToCompareTests(unittest.TestCase):
                                ("a recruiter's card", reading(job_title="read", recruiting_agent_name="read"))):
             with self.subTest(name):
                 self.refused("not_a_contract", reading(basic_pay="read"), contract)
+
+    def test_two_silent_readers_are_refused_after_the_real_verifier(self) -> None:
+        title = RawFactExtraction("job_title", "read", "technician", None, "Position: technician", 1)
+        for name, contract in (("a blank page", verified()), ("a CV", verified(title))):
+            with self.subTest(name):
+                # The verifier does this by itself; it must not pass as a term found.
+                self.assertIn("cannot_verify", {fact["status"] for fact in contract["facts"]})
+                self.refused("not_a_contract", reading(basic_pay="read"), contract)
+
+    def test_a_term_that_one_reader_saw_is_compared_after_the_real_verifier(self) -> None:
+        pay = RawFactExtraction("basic_pay", "read", 1200, "AED/month", "Basic salary: AED 1200", 1)
+        length = RawFactExtraction("contract_length_months", "cannot_verify", None, None, "for two ??? years", 1)
+        total = RawFactExtraction("total_pay", "read", 1500, "AED/month", "Total: AED 1500 per month", 1)
+        hours = RawFactExtraction("daily_hours", "cannot_verify")
+        for name, contract in (("pay, one reader", verified(one=pay)), ("smudged length", verified(length)),
+                               ("a total only", verified(total)), ("hours unreadable", verified(hours))):
+            with self.subTest(name):
+                self.check(reading(basic_pay="read"), contract)
 
     def test_one_term_is_enough_even_one_the_readers_disagree_on(self) -> None:
         for status in ("read", "cannot_verify"):
