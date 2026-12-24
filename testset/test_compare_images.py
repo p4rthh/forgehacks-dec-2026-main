@@ -71,6 +71,15 @@ class CompareImagesTests(unittest.TestCase):
         self.assertTrue(report["stopped_at_cap"])
         self.assertAlmostEqual(report["adaption_credits"], 3 * each, places=6)
 
+    def test_a_cap_already_spent_lets_neither_reader_send_anything(self) -> None:
+        readers = {slot: FakeReader(model.name) for slot, model in zip(("reading_a", "reading_b"), PRIMARY_READERS)}
+        with tempfile.TemporaryDirectory() as folder, patch.object(compare_images, "CASES", ["H01"]), \
+                patch.object(compare_images, "build_readers", return_value=readers):
+            (Path(folder) / compare_images.SPENT_FILE).write_text('{"credits": 1.0}', encoding="utf-8")
+            code, said = run("--live", "--out", folder, "--pause", "0")
+        self.assertEqual(code, 2, said)
+        self.assertEqual([len(reader.sent) for reader in readers.values()], [0, 0])
+
     def test_probes_count_towards_the_cap_and_so_does_a_call_that_failed(self) -> None:
         class Failing(FakeReader):
             def read_document(self, pages, mode, language_hint="ar"):
