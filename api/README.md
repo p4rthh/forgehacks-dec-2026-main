@@ -122,7 +122,8 @@ The 5 seconds left cover checking and drawing the pages; a four-page contract to
 ### Provider limits
 
 - **Gemini free tier, 500 requests a day on Flash-Lite:** one check makes two (promise and contract), and each can be retried up to twice, or three times after a quick 503, so up to eight. In the very worst case 500 requests a day guarantees **62 full checks a day** (250 if nothing is ever retried). The default `SAMEDEAL_DAILY_LIVE_LIMIT` stays at **125**, which is no longer a guarantee if every call needs all its retries (up to 1,000 requests). The count restarts with the service, and anything else using the same key spends the same 500.
-- **Adaption, 25 requests a minute on the account:** a normal contract check makes 2, about 12 checks a minute, or up to 8 if both need all their retries. A message check makes 1 (typed English) or 2 (anything translated, and every picture), or up to twice that if calls are retried. With the backup on, a check that falls back makes up to 6, or 24 with all the retries. Past the limit a check returns `reader_failed`.
+- **Gemini free tier, 15 requests a minute on Flash-Lite:** about **7 checks a minute**, fewer when calls are retried. The service counts them itself (`SAMEDEAL_GEMINI_PER_MINUTE`): a check holds its 2 before anything is read, waits up to 20 s for them, and is otherwise answered `service_busy`. So the worker waits or is told to try again, and no check is turned away half way through. It cannot see other use of the same key, or a second instance.
+- **Adaption, 25 requests a minute on the account:** a normal contract check makes 2, about 12 checks a minute, or up to 8 if both need all their retries. A message check makes 1 (typed English) or 2 (anything translated, and every picture), or up to twice that if calls are retried. With the backup on, a check that falls back makes up to 6, or 24 with all the retries. Past the limit a check returns `reader_failed`. The Gemini count above keeps checks to about 15 of these a minute, which leaves about 10 for message checks and case briefs; nothing counts Adaption's own.
 
 
 ## Live timing, retakes and repeated demos
@@ -191,6 +192,7 @@ At start the service prints one line: live or fixture for each part, the allowed
 | `SAMEDEAL_MAX_CHECKS` | `4` | Checks running at once; job-market lookups and model-written case briefs each have the same number of places of their own |
 | `SAMEDEAL_MAX_UPLOAD_MB` | `80` | Upload data held at once, over all four POST endpoints, in MiB (at least 21). One address may hold half of it, or a quarter when `SAMEDEAL_CLIENT_IP_HEADER` is set, and always one full request. An upload over the budget is read, thrown away and answered `service_busy`. Forms are also parsed one at a time, because parsing one takes about ten times its size in memory |
 | `SAMEDEAL_DAILY_LIVE_LIMIT` | `125` | Live checks in one UTC day, all visitors together; `0` turns live checks off (`daily_limit_reached`) |
+| `SAMEDEAL_GEMINI_PER_MINUTE` | `15` | Gemini requests in any 60 seconds, all checks together: the free tier's limit. A check holds 2 before anything is read, waits up to 20 s for them, and is otherwise answered `service_busy` with nothing read or counted. A retry is made only while the minute has room. A `429` is never waited for or tried again. Raise it on a paid key |
 | `SAMEDEAL_DAILY_BRIEF_LIMIT` | `25` | Model-written case briefs in one UTC day; `0` leaves every brief to code |
 | `SAMEDEAL_BACKUP_READERS` | not set | `1` lets the backup pair read a document when Gemini is down (see Live readers) |
 | `SAMEDEAL_SOURCES_DATASET_ID` | not set | Adaption dataset of the official passages, for the case brief's hosted search |
@@ -214,3 +216,11 @@ It only gets the two addresses and prints one line per check, `PASS`, `FAIL` or 
 - **By default it spends nothing:** every upload it sends is refused before a model reads it, so the model keys are not tried. `--one-check` adds one real contract check on the invented papers.
 - **It uses up your allowance.** The limit is tried by reaching it, so that address is refused for up to 10 minutes. If the service counts the proxy's address instead of the visitor's, everyone is. `--no-limit-probe` leaves it out; `--visitor-limit` says what `SAMEDEAL_VISITOR_LIMIT` was set to, if not 60.
 - **One thing it cannot see:** from one machine, the proxy's address and yours look alike. While yours is refused, try one check from another network. The service's start-up line also says which `client_ip_header` it was given.
+
+### Many visitors at once
+
+```powershell
+python -m api.load_check
+```
+
+It starts the service itself with stand-in readers that answer after 4 to 12 s, sometimes 30 s and sometimes with an error, sends 1, 3, 10 and 30 checks at once with a small PDF, a 20 page scan, a 50 megapixel photo, a HEIC photo and all of them mixed, and then 200 checks one after another. It prints the waiting times, the answers, the most memory held and what was left behind. No model is called. It takes about 20 minutes; `--quick` takes a few. The results are in [docs/service-safety.md](../docs/service-safety.md#many-visitors-at-once-111).

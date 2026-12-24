@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from ipaddress import ip_address, ip_network
 import re
-from threading import Lock
+from threading import Condition, Lock
 from time import monotonic
 from typing import Callable, Mapping
 
@@ -25,6 +25,11 @@ DEFAULT_UPLOAD_MB = 80
 # One request can be a little over 20 MiB, so a smaller budget could never take it.
 MIN_UPLOAD_MB = 21
 MAX_TRACKED_VISITORS = 10_000
+# Gemini's free tier takes this many requests a minute for gemini-3.5-flash-lite; a check makes two.
+DEFAULT_GEMINI_PER_MINUTE = 15
+GEMINI_CALLS_PER_CHECK = 2
+# How long a check may wait for them. With two readings of up to 45 s each it still ends inside 145 s.
+GEMINI_WAIT_SECONDS = 20.0
 
 
 def visitor_key(peer: str, header_values: list[str]) -> str:
@@ -140,6 +145,72 @@ class UploadBudget:
                 self._held.pop(key, None)
 
 
+class MinuteBudget:
+    """At most `limit` model calls in any `window` seconds, shared by every check.
+
+    A check holds places before anything is read, so it is not turned away half way
+    through, and each is counted from the moment its call is made.
+    """
+
+    def __init__(self, limit: int, window: float = 60.0, *, clock: Callable[[], float] = monotonic) -> None:
+        self.limit = limit
+        self.window = window
+        self.clock = clock
+        self._made: deque[float] = deque()
+        self._held = 0
+        self._changed = Condition()
+
+    def _free(self, now: float) -> int:
+        while self._made and now - self._made[0] >= self.window:
+            self._made.popleft()
+        return self.limit - len(self._made) - self._held
+
+    def hold(self, calls: int, wait: float = 0.0) -> "Places | None":
+        """Places for this many calls, waiting up to `wait` seconds. None when there will be none."""
+        until = self.clock() + wait
+        with self._changed:
+            while True:
+                now = self.clock()
+                short = calls - self._free(now)
+                if short <= 0:
+                    self._held += calls
+                    return Places(self, calls)
+                # When enough of the calls made will have left the window, if that alone can do it.
+                due = self._made[short - 1] + self.window if short <= len(self._made) else None
+                if now >= until or (due is not None and due > until):
+                    return None
+                self._changed.wait(min(until, due if due is not None else until) - now)
+
+
+class Places:
+    """What one check holds of a MinuteBudget."""
+
+    def __init__(self, budget: MinuteBudget, calls: int) -> None:
+        self.budget = budget
+        self.left = calls
+
+    def take(self) -> bool:
+        """Count one call as it is made. False, past the places held, when the minute is full."""
+        budget = self.budget
+        with budget._changed:
+            now = budget.clock()
+            free = budget._free(now)
+            if self.left:
+                self.left -= 1
+                budget._held -= 1
+            elif free <= 0:
+                return False
+            budget._made.append(now)
+            return True
+
+    def release(self) -> None:
+        """Give back the places no call was made in."""
+        with self.budget._changed:
+            self.budget._held -= self.left
+            self.left = 0
+            self.budget._changed.notify_all()
+
+
 @dataclass(frozen=True)
 class Limits:
     """What the server enforces. The bare default caps the checks and upload bytes held at once."""
@@ -150,6 +221,7 @@ class Limits:
     concurrent_checks: int = DEFAULT_CONCURRENT_CHECKS
     client_ip_header: str | None = None
     upload_bytes: int = DEFAULT_UPLOAD_MB * 1024 * 1024
+    gemini: MinuteBudget | None = None
 
 
 def limits_from_env(environ: Mapping[str, str]) -> Limits:
@@ -171,4 +243,7 @@ def limits_from_env(environ: Mapping[str, str]) -> Limits:
         concurrent_checks=number("SAMEDEAL_MAX_CHECKS", DEFAULT_CONCURRENT_CHECKS, lowest=1),
         client_ip_header=header or None,
         upload_bytes=number("SAMEDEAL_MAX_UPLOAD_MB", DEFAULT_UPLOAD_MB, lowest=MIN_UPLOAD_MB) * 1024 * 1024,
+        gemini=MinuteBudget(
+            number("SAMEDEAL_GEMINI_PER_MINUTE", DEFAULT_GEMINI_PER_MINUTE, lowest=GEMINI_CALLS_PER_CHECK),
+        ),
     )
