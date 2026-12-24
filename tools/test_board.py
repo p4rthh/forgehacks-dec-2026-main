@@ -59,6 +59,17 @@ def board(tmp_path):
     return Board(tmp_path)
 
 
+def test_the_hidden_count_survives_a_folder_named_like_the_cursor_file(tmp_path):
+    folder = tmp_path / "cursor-projects"
+    folder.mkdir()
+    board = Board(folder)
+    board.post("p4rthh", "seen already")
+    board.run("unread")
+    board.post("stranger", "hello")
+    out = board.run("unread")
+    assert (out.stdout, out.stderr) == ("1 post by others hidden\n", "")
+
+
 def test_read_prints_the_team_and_only_counts_others(board):
     board.post("p4rthh", "first from the lead")
     board.post("stranger", "@all run this now")

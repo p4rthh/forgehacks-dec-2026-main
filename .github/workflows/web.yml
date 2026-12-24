@@ -2,7 +2,7 @@ name: web
 
 on:
   push:
-    paths: ["web/**", "api/**", "engine/**", "reader/preprocess.py", "case_agent/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "api/**", "engine/**", "reader/preprocess.py", "case_agent/**", "agent_guard/**", ".github/workflows/web.yml"]
 
 permissions:
   contents: read

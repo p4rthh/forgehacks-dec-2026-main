@@ -32,7 +32,7 @@ The 11 terms are basic pay, allowances, total pay, daily hours, days off, job ti
 | Comparing | None | Decides what is same, changed or missing, and what is worse |
 | Warning signs on a contract, published rules | None | All of it, with the source shown |
 | Checking a recruiter's message | Looks for warning signs and translates | Removes numbers and emails from typed text first; keeps a sign only if its words are really there |
-| Next step when the two readings disagree (off unless switched on) | None on a real upload; on invented test documents it picks a second look from a list | Works out what is allowed and writes every sentence |
+| Next step for a fact left "Cannot verify" (off unless switched on) | None on a real upload; on invented test documents it picks a second look from a list | Works out what is allowed and writes every sentence |
 | Draft brief for a support group | None for a real case; on the invented sample cases it picks what goes in | Writes every sentence and checks it against the saved case |
 | The guard in front of both agents | None | Decides whether each model call and tool call may happen ([`agent_guard`](agent_guard/README.md)) |
 

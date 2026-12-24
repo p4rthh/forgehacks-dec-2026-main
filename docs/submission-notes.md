@@ -13,7 +13,7 @@ Plain facts for the Devpost page, to be reworded. Every number names the file it
 | Warning signs and published rules | Plain code, each with its source | `engine/warnings.py`, `engine/corridor_rules.py` |
 | Message check | Looks for warning signs in a recruiter's message, typed or a picture | `api/scam_check.py`, `warning_model/` |
 | Similar jobs | Searches jobs found online for the same title and country, after consent | `api/job_market.py` |
-| Second look (off unless switched on) | On a disagreement, gives the worker the next step. No model on a real upload; on invented test documents one picks from a list code allows | `agent/` |
+| Second look (off unless switched on) | For a fact left unclear, gives the worker the next step. No model on a real upload; on invented test documents one picks from a list code allows | `agent/` |
 | Saved cases | Sign-in, private cases, sharing with a support group | `web/src/lib/momen/`, `docs/momen.md` |
 | Draft brief | For a support group helper, on a shared case. Code writes every sentence; a model picks what goes in only for the invented sample cases | `case_agent/` |
 | Guard | Code decides whether each agent's model call, tool call and search may happen | `agent_guard/` |

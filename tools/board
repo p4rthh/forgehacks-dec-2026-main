@@ -151,7 +151,7 @@ render() {
 }
 
 # Posts hidden but not yet reported: a quiet "wait" keeps counting them until there is something to show.
-hidden_file() { echo "$(cursor_file | sed 's|/cursor-|/hidden-|')"; }
+hidden_file() { echo "$STATE_DIR/hidden-$(echo "$REPO" | tr '/' '_')-$ISSUE"; }
 
 # Emit unread posts of ours by others than me, advance cursor. Returns 0, and prints nothing if there is
 # nothing to say. With "quiet", hidden posts alone say nothing, so they wake nobody. 1 on fetch failure.
