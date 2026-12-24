@@ -101,7 +101,7 @@ The primary pair was read a second time, live, on 24 December (19 of the 20 case
 | --- | --- | --- | --- | --- |
 | Gemini Flash-Lite + DeepSeek | 104 | 100 → 104 | 4 → 0 | 1 |
 
-**The new numbers are not held out.** The rules of 24 December were built by looking at these same 20 papers and these readings, so they say how the checks do on papers they were fitted to, not how they will do on a new one. The two runs also show how much the readers vary: the same prompt on the same papers gave 1 silent error one day and 4 another.
+**The new numbers are not held out.** The rules of 24 December were built by looking at these same 20 papers and these readings, so they say how the checks do on papers they were fitted to, not how they will do on a new one. The two runs also show how much the readers vary: with the same prompt, and the checks as they stood just before PR 119, the readings of 21 December gave 1 silent error in 220 facts and those of 24 December 4 in 209 (the same papers, less the one that failed).
 
 **The backup is much weaker than the primary, and no pair without Gemini meets the 2% bar for silent errors on these cases.** DeepSeek + GLM is closest at 5 of 220 (2.3%); on the even-numbered cases alone it has 1 of 110. All five of its silent errors are both models answering "not stated" for a term that is there. DeepSeek + Qwen reads more, but is wrong more often and once passed the 35-second limit.
 
