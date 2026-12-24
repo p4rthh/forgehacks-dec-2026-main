@@ -7,7 +7,8 @@ A picture is read and translated in one call, so the model and the rules run on
 the words as they were written.
 
 A result says "no signs found" only for typed English that was checked as typed.
-Anything translated, and every picture, can lose words on the way.
+Anything translated, and every picture, can lose words on the way. A message that
+speaks to an AI never gets either answer: it could have steered what a model said.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from agent_guard.text import looks_like_instruction
 from engine.warnings import INDICATOR_SOURCES
 from warning_model.check import apply_check, build_prompt, find_quote
 
@@ -1187,6 +1189,8 @@ def check_message(
         return _result(warnings, consent, "not_sent", model_status, failed=True)
     # For a picture, the model, the local rules and the quotes use the words that were read from it.
     written, english_text = english if isinstance(english, PictureText) else (original_text, english)
+    # Words for an AI may have steered the translation or the model's reading, so a quiet result proves nothing.
+    steering = looks_like_instruction(written) or looks_like_instruction(english_text)
     found, model_status = _model_warnings(written, ask)
     warnings = _combined(local_warnings(written, english_text), found)
     lines = _lines(english_text)
@@ -1201,4 +1205,4 @@ def check_message(
     if any(signal.code == "upfront_fee" for signal in signals):
         warnings = [warning for warning in warnings if warning["code"] != "fee_line_to_check"]
     warnings.extend(_kariaa_warning(signal, lines, sent_lines, quote_source) for signal in signals)
-    return _result(warnings, consent, "checked", model_status, as_typed=as_typed)
+    return _result(warnings, consent, "checked", model_status, as_typed=as_typed, failed=steering)

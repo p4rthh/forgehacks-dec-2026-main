@@ -124,7 +124,8 @@ def _worth_retrying(error: BaseException | None) -> bool:
 class _ModelCall:
     """One model call on its own thread, with model_timeout_seconds() from start to finish.
 
-    Retries, at most two, share that time.
+    Retries, at most two, share that time. No call outlives the check that asked for it:
+    it gets only the time the check has left, and none starts once that is gone.
 
     The adapters' own timeout limits each wait on the socket, not the whole call.
     """
@@ -135,9 +136,19 @@ class _ModelCall:
         self._result: Any = None
         self._error: BaseException | None = None
         self._deadline = monotonic() + model_timeout_seconds()
-        # No retry starts once this call's time is up, or the whole check's.
         check_ends = check_deadline.get()
-        self._retry_before = self._deadline if check_ends is None else min(self._deadline, check_ends)
+        if check_ends is not None:
+            left = check_ends - monotonic()
+            if left <= 0:
+                self._retry_before, self._error = 0.0, TimeoutError()
+                self._done.set()
+                return
+            self._deadline = min(self._deadline, check_ends)
+            # The adapter's own limit ends the request itself, not only our wait for it.
+            if isinstance(getattr(adapter, "timeout_s", None), (int, float)):
+                adapter.timeout_s = min(adapter.timeout_s, left)
+        # No retry starts once this call's time is up.
+        self._retry_before = self._deadline
         Thread(target=self._run, args=(adapter, request), name=MODEL_CALL_THREAD, daemon=True).start()
 
     def give_up(self) -> None:

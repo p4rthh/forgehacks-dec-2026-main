@@ -34,6 +34,7 @@ from api.job_market import (
 from api.limits import Limits, UploadBudget, limits_from_env, visitor_key
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
 from api.reading_service import CheckReaders, ReaderUnavailable, check_deadline, configured_readers
+from api.upload_folder import UploadFolder
 from api.scam_check import MessageCheckResult, check_message
 from reader.env import get_backend_api_key
 
@@ -68,6 +69,10 @@ UPLOAD_IDLE_SECONDS = 20
 UPLOAD_GRACE_SECONDS = 30
 UPLOAD_MIN_BYTES_PER_SECOND = 8 * 1024
 UPLOAD_MAX_SECONDS = 300
+# An average alone lets a caller send most of an upload fast, then hold its share with a byte now
+# and then. So after the grace period each window of this length must bring this much too.
+UPLOAD_STALL_WINDOW_SECONDS = 30
+UPLOAD_STALL_BYTES_PER_SECOND = 2 * 1024
 CHECK_TIMEOUT_SECONDS = 145
 # A normal four-page contract opens and draws in about a second.
 PDF_CHECK_SECONDS = 20
@@ -353,8 +358,10 @@ def _check_pdf(contents: bytes, document: str) -> tuple[dict, ...]:
             capture_output=True, timeout=PDF_CHECK_SECONDS, cwd=REPO_ROOT,
         )
         result = json.loads(done.stdout)
-    except (subprocess.TimeoutExpired, ValueError):
-        # Too slow to draw, or the PDF library crashed on it.
+    except subprocess.TimeoutExpired:
+        # Too slow to draw, which is not the same as damaged.
+        raise CheckError("pdf_too_slow", HTTPStatus.UNPROCESSABLE_ENTITY) from None
+    except ValueError:  # the PDF library crashed on it
         raise CheckError("invalid_pdf", HTTPStatus.UNPROCESSABLE_ENTITY) from None
     if "error" in result:
         raise CheckError(result["error"], HTTPStatus(result["status"]))
@@ -430,8 +437,10 @@ def _states_any(reading: DocumentReading, names: frozenset[str] | None = None) -
     )
 
 
-def _read_file(upload: Upload, reader: Callable[[Path], DocumentReading]) -> DocumentReading:
-    with TemporaryDirectory(prefix="samedeal-") as directory:
+def _read_file(
+    upload: Upload, reader: Callable[[Path], DocumentReading], folder: UploadFolder | None = None,
+) -> DocumentReading:
+    with TemporaryDirectory(prefix="samedeal-", dir=None if folder is None else folder.path) as directory:
         path = Path(directory) / ("upload" + upload.extension)
         path.write_bytes(upload.contents)
         return reader(path)
@@ -440,6 +449,7 @@ def _read_file(upload: Upload, reader: Callable[[Path], DocumentReading]) -> Doc
 def _run_check(
     parts: dict[str, bytes], readers: CheckReaders, cache: ReadingsCache | None = None,
     *, deadline: float | None = None, before_live: Callable[[], None] | None = None,
+    folder: UploadFolder | None = None,
 ) -> CheckResult:
     if "contract_file" not in parts:
         raise CheckError("missing_contract_file", HTTPStatus.BAD_REQUEST)
@@ -497,7 +507,7 @@ def _run_check(
     with captured() as promise_readings:
         if promise is not None:
             promise_reading = read("promise", promise.contents,
-                                   lambda: _read_file(promise, lambda path: readers.promise(path=path)))
+                                   lambda: _read_file(promise, lambda path: readers.promise(path=path), folder))
         else:
             assert promise_text is not None
             promise_reading = read("promise", promise_text.encode(), lambda: readers.promise(text=promise_text))
@@ -507,7 +517,7 @@ def _run_check(
         raise CheckError("no_terms_in_promise", HTTPStatus.UNPROCESSABLE_ENTITY)
 
     with captured() as contract_readings:
-        contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract))
+        contract_reading = read("contract", contract.contents, lambda: _read_file(contract, readers.contract, folder))
     _raise_if_retake(_reading_retake_issues("contract", contract_reading))
     if not _states_any(contract_reading, CONTRACT_TERMS):
         raise CheckError("not_a_contract", HTTPStatus.UNPROCESSABLE_ENTITY)
@@ -591,8 +601,10 @@ class CheckServer(ThreadingHTTPServer):
         # Without one, code writes every brief: a server never finds a model by itself.
         self.briefs = briefs
         self.limits = limits
-        # One address may hold half of the budget, and always at least one full request.
-        self.upload_budget = UploadBudget(limits.upload_bytes, max(MAX_BODY_BYTES, limits.upload_bytes // 2))
+        # One address may hold a share of the budget, and always at least one full request. The share
+        # is smaller when a proxy header tells visitors apart: without it they may all share one.
+        share = limits.upload_bytes // (4 if limits.client_ip_header else 2)
+        self.upload_budget = UploadBudget(limits.upload_bytes, max(MAX_BODY_BYTES, share))
         # Parsing a form takes about ten times its size in memory, so one is parsed at a time.
         self.parse_lock = Lock()
         self.check_slots = BoundedSemaphore(limits.concurrent_checks)
@@ -600,6 +612,8 @@ class CheckServer(ThreadingHTTPServer):
         self.market_slots = BoundedSemaphore(limits.concurrent_checks)
         self.brief_slots = BoundedSemaphore(limits.concurrent_checks)
         self.pool = ThreadPoolExecutor(max_workers=limits.concurrent_checks, thread_name_prefix="samedeal")
+        # Also clears what a killed service left behind.
+        self.uploads = UploadFolder()
         super().__init__(address, CheckHandler)
 
     def ask_to_stop(self, *signal_details: object) -> None:
@@ -622,7 +636,7 @@ class CheckServer(ThreadingHTTPServer):
         try:
             pending = self.pool.submit(
                 _run_check, parts, self.readers, self.cache, deadline=monotonic() + self.check_timeout,
-                before_live=None if self.readers.invented else self.count_live_check,
+                before_live=None if self.readers.invented else self.count_live_check, folder=self.uploads,
             )
         except RuntimeError:
             self.check_slots.release()
@@ -673,6 +687,7 @@ class CheckServer(ThreadingHTTPServer):
         super().server_close()
         self.pool.shutdown(wait=False, cancel_futures=True)
         self.job_market.close()
+        self.uploads.close()
 
 
 class CheckHandler(BaseHTTPRequestHandler):
@@ -803,6 +818,7 @@ class CheckHandler(BaseHTTPRequestHandler):
         body = bytearray()
         received = 0
         kept = False
+        window_started, window_received = started, 0
         try:
             while received < size:
                 allowed = min(UPLOAD_MAX_SECONDS, UPLOAD_GRACE_SECONDS + received / UPLOAD_MIN_BYTES_PER_SECOND)
@@ -814,6 +830,12 @@ class CheckHandler(BaseHTTPRequestHandler):
                 if not chunk:
                     break
                 received += len(chunk)
+                now = monotonic()
+                if now - window_started >= UPLOAD_STALL_WINDOW_SECONDS and received < size:
+                    needed = UPLOAD_STALL_BYTES_PER_SECOND * (now - window_started)
+                    if now - started > UPLOAD_GRACE_SECONDS and received - window_received < needed:
+                        raise TimeoutError
+                    window_started, window_received = now, received
                 if refusal is None:
                     if budget.take(key, len(chunk)):
                         body += chunk
