@@ -55,6 +55,8 @@ class PageImage:
     original_width: int = 0
     original_height: int = 0
     text: str | None = None
+    # A PDF page's own text, for plain code only; unlike `text` it is never sent to a model.
+    layer_text: str | None = None
     # What png_bytes holds: a PNG unless the model image setting says JPEG.
     mime_type: str = "image/png"
     # Set when the model image setting asks for more detail than the provider's default.
@@ -1057,6 +1059,18 @@ def draw_page(page: pymupdf.Page, total_pages: int, dpi: int = DEFAULT_PDF_DPI) 
     return page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
 
 
+# A page covered more than this by pictures may say things its own text does not.
+MAX_PICTURE_SHARE = 0.1
+
+
+def _layer_text(page) -> str | None:
+    """A PDF page's own text, or None when a good part of the page is a picture."""
+    pictures = sum(pymupdf.Rect(picture["bbox"]).get_area() for picture in page.get_image_info())
+    if pictures > MAX_PICTURE_SHARE * page.rect.get_area():
+        return None
+    return page.get_text("text").strip() or None
+
+
 def load_document_pages(
     path: str | Path,
     pdf_dpi: int = DEFAULT_PDF_DPI,
@@ -1097,6 +1111,7 @@ def load_document_pages(
                     PageImage(
                         page_number=idx,
                         png_bytes=png_bytes,
+                        layer_text=_layer_text(page),
                         mime_type=mime_type,
                         ultra_high=detail == "ultra_high",
                         width=out_w,

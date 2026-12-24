@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 import logging
 import re
+import unicodedata
 
 from reader.arabic import (
     clean_quote,
@@ -1184,6 +1185,7 @@ def verify_dual_readings(
     promise_mode: bool = False,
     source_text_corpus: str | None = None,
     include_recruiter_facts: bool = False,
+    page_text: str | None = None,
 ) -> list[Fact]:
     """Compare direct-original and via-English readings across the 11 core facts (and optionally the 3 recruiter facts)."""
     verified: list[Fact] = []
@@ -1274,10 +1276,47 @@ def verify_dual_readings(
         }
         _refuse_silent_form_lines(by_name, silent_in_both)
         _refuse_weekly_ceiling(by_name, (reading_a_map, reading_b_map))
-        _refuse_silent_rest_day(by_name, (reading_a_map, reading_b_map))
-        _refuse_bracketed_length(by_name, (reading_a_map, reading_b_map))
+        printed = _trusted_text(page_text, (reading_a_map, reading_b_map))
+        _refuse_silent_rest_day(by_name, (reading_a_map, reading_b_map), printed)
+        _refuse_bracketed_length(by_name, (reading_a_map, reading_b_map), printed)
         _refuse_unverified_total(by_name)
     return verified
+
+
+# Any of these in a contract's text, and a rest day nobody read may still be written there.
+_REST_DAY_TEXT_RE = re.compile(
+    r"\b(?:rest|off|offs|holidays?|week|weekly|weekends?|vacation|fridays?|saturdays?|sundays?)\b"
+    r"|راح[ةه]|[إا]جاز|عطل|[أا]سبوع|الجمع[ةه]|السبت|ال[أا]حد"
+    r"|छुट्टी|अवकाश|आराम|विश्राम|सप्ताह|हफ्त|हफ़्त|रविवार",
+    re.IGNORECASE,
+)
+_ARABIC_LETTER_RE = re.compile("[\u0600-\u06ff]")
+
+
+def _plain(text: str) -> str:
+    text = strip_marks(remove_invisible(unicodedata.normalize("NFKC", text)))
+    return " ".join(text.split()).casefold()
+
+
+def _trusted_text(page_text: str | None, readings: tuple[dict[str, RawFactExtraction], ...]) -> str | None:
+    """The document's own text, only when the readers' quotes show that it reads right.
+
+    A text layer can be reversed or in the wrong letters (our Arabic PDFs are), and a
+    search for a word finds nothing in it. So every line a reader quoted must be in it,
+    and Arabic text counts only when an Arabic quote was among them.
+    """
+    if not page_text:
+        return None
+    printed = _plain(page_text)
+    quotes = [
+        quote for reading in readings for raw in reading.values()
+        if raw.status != "not_stated" and (quote := _plain(raw.source_text or "").strip(" .\"'"))
+    ]
+    if not quotes or any(quote not in printed for quote in quotes):
+        return None
+    if _ARABIC_LETTER_RE.search(printed) and not any(map(_ARABIC_LETTER_RE.search, quotes)):
+        return None
+    return printed
 
 
 def _refuse_silent_form_lines(facts: dict[str, Fact], silent_in_both: set[str]) -> None:
@@ -1324,12 +1363,17 @@ def _refuse_weekly_ceiling(facts: dict[str, Fact], readings: tuple[dict[str, Raw
         hours.status, hours.value = "cannot_verify", None
 
 
-def _refuse_silent_rest_day(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+def _refuse_silent_rest_day(
+    facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...], printed: str | None = None,
+) -> None:
     """No rest day from either reader, though one of them found the working-hours line.
 
     Forms write the weekly rest with the working hours, so the line was likely missed.
-    With no hours line either, the contract may well say nothing about rest.
+    With no hours line either, the contract may well say nothing about rest, and so it
+    may when its own text (`printed`) has no word for one.
     """
+    if printed is not None and not _REST_DAY_TEXT_RE.search(printed):
+        return
     rest = facts["days_off"]
     found = any(
         (raw := reading.get("daily_hours")) and raw.status != "not_stated" and (raw.source_text or "").strip()
@@ -1349,12 +1393,17 @@ def _is_bracketed_words(quote: str) -> bool:
     return any(duration_mentions(inner)[1] for inner in _BRACKETS_RE.findall(clean_quote(quote)))
 
 
-def _refuse_bracketed_length(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+def _refuse_bracketed_length(
+    facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...], printed: str | None = None,
+) -> None:
     """The length both readers give is a word in brackets, as the standard form words its usual term.
 
     A reader that cannot make out a handwritten blank answers with that usual term,
-    so the two can agree on words that are not on the page.
+    so the two can agree on words that are not on the page. When the document's own
+    text (`printed`) holds the quoted words, they are on it.
     """
+    if printed is not None:
+        return
     length = facts["contract_length_months"]
     if length.status == "read" and all(map(_is_bracketed_words, _quotes("contract_length_months", readings))):
         length.status, length.value = "cannot_verify", None
