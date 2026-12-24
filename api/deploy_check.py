@@ -143,14 +143,65 @@ def form(fields: list[tuple[str, bytes]]) -> tuple[str, bytes]:
     return f"multipart/form-data; boundary={boundary}", b"".join(body)
 
 
+def _place(address: str) -> tuple[str, str, int | None]:
+    parts = urlsplit(address)
+    scheme = parts.scheme.lower()
+    return scheme, (parts.hostname or "").lower(), parts.port or {"http": 80, "https": 443}.get(scheme)
+
+
+def _source_allows(source: str, service: str, page: str) -> bool:
+    """One entry of a security policy's source list."""
+    source = source.lower()
+    scheme, host, port = _place(service)
+    if source == "'self'":
+        return _place(page) == (scheme, host, port)
+    if source == "*":
+        return scheme in ("http", "https")
+    if source.endswith(":") and "/" not in source:
+        return source[:-1] == scheme
+    try:
+        parts = urlsplit(source if "://" in source else f"//{source}")
+        wanted, named = parts.port, parts.hostname or ""
+    except ValueError:
+        return False
+    if parts.path not in ("", "/"):
+        return False  # a path narrows it; the site is not built with one, so it is worth a look
+    if parts.scheme and parts.scheme != scheme and (parts.scheme, scheme) != ("http", "https"):
+        return False
+    if port != (wanted or {"http": 80, "https": 443}.get(scheme)):
+        return False
+    return host.endswith(named[1:]) if named.startswith("*.") else host == named
+
+
+def browser_allows(policies: list[str], service: str, page: str) -> bool:
+    """Whether a page sent with these security policies may connect to the service.
+
+    Every policy applies, each one falls back from connect-src to default-src, and a repeated
+    directive counts only once, as browsers do it.
+    """
+    for header in policies:
+        for policy in header.split(","):  # send() joins repeated headers with a comma
+            directives: dict[str, list[str]] = {}
+            for part in policy.split(";"):
+                if words := part.split():
+                    directives.setdefault(words[0].lower(), words[1:])
+            sources = directives.get("connect-src", directives.get("default-src"))
+            if sources is not None and not any(_source_allows(source, service, page) for source in sources):
+                return False
+    return True
+
+
 class _Scripts(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.found: list[str] = []
+        self.policies: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
-        if tag == "script" and values.get("src"):
+        if tag == "meta" and (values.get("http-equiv") or "").lower() == "content-security-policy":
+            self.policies.append(values.get("content") or "")
+        elif tag == "script" and values.get("src"):
             self.found.append(values["src"] or "")
         elif tag == "link" and "script" in (values.get("as") or "") and values.get("href"):
             self.found.append(values["href"] or "")
@@ -468,17 +519,16 @@ class DeployCheck:
         scripts: dict[str, str] = {}
         pages: dict[str, list[str]] = {}
         broken = []
-        root_headers: dict[str, str] = {}
+        policies: dict[str, list[str]] = {}  # per page: the header and any <meta> policy
         for page in SITE_PAGES:
             try:
                 url, reply = self.fetch_page(self.site + page)
                 if reply.status != 200 or "text/html" not in reply.headers.get("content-type", ""):
                     broken.append(f"{page} {reply.status}")
                     continue
-                if page == "/":
-                    root_headers = reply.headers
                 parser = _Scripts()
                 parser.feed(reply.body.decode("utf-8", "replace"))
+                policies[page] = [reply.headers.get("content-security-policy", ""), *parser.policies]
                 pages[page] = []
                 for source in parser.found:
                     address = urljoin(url, source)
@@ -512,16 +562,21 @@ class DeployCheck:
         else:
             self.add(PASS, points, f"{', '.join(CALLING_PAGES)} name it")
 
-        rules = root_headers.get("content-security-policy", "")
-        connect = next((part.split()[1:] for part in rules.split(";") if part.split()[:1] == ["connect-src"]), None)
-        if not root_headers:
-            self.add(NOT_CHECKED, policy, "the front page did not load")
-        elif connect is None:
-            self.add(PASS, policy, "the site sends no rule about where pages may connect")
-        elif origin_of(self.service) in (entry.lower().rstrip("/") for entry in connect):
-            self.add(PASS, policy, "connect-src lists it")
+        # Every page: moving on from the front page keeps the policy the front page was sent with.
+        blocked = [
+            page for page, rules in policies.items()
+            if not browser_allows(rules, self.service, self.site + page)
+        ]
+        if blocked:
+            self.add(
+                FAIL, policy,
+                f"{', '.join(blocked)}: the security policy does not allow {origin_of(self.service)}, "
+                "so the browser blocks uploads",
+            )
+        elif not policies:
+            self.add(NOT_CHECKED, policy, "no page loaded")
         else:
-            self.add(FAIL, policy, f"connect-src does not list {origin_of(self.service)}: the browser blocks uploads")
+            self.add(PASS, policy, f"allowed on {', '.join(policies)}")
 
     def run(self) -> list[Line]:
         self.check_address()

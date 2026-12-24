@@ -234,6 +234,52 @@ class BadSetupTests(unittest.TestCase):
         self.assertEqual(found["the site uses https"][0], PASS)
 
 
+class SecurityPolicyTests(unittest.TestCase):
+    SERVICE = "https://api.example.com"
+    PAGE = "https://site.example.com/check"
+
+    def allows(self, *policies: str) -> bool:
+        return deploy_check.browser_allows(list(policies), self.SERVICE, self.PAGE)
+
+    def test_what_a_browser_would_let_through(self):
+        for policy in (
+            "", "frame-ancestors 'none'", "connect-src 'self' https://api.example.com",
+            "Connect-Src https://API.example.com/", "default-src 'self'; connect-src https://api.example.com:443",
+            "default-src https://api.example.com", "connect-src https://*.example.com", "connect-src https:",
+            "connect-src *", "connect-src api.example.com",
+            "connect-src https://api.example.com; connect-src 'none'",  # only the first one counts
+        ):
+            with self.subTest(policy=policy):
+                self.assertTrue(self.allows(policy))
+
+    def test_what_a_browser_would_block(self):
+        for policies in (
+            ("default-src 'self'",),
+            ("CONNECT-SRC 'self'",),
+            ("connect-src 'none'",),
+            ("connect-src http://other.example.com",),
+            ("connect-src https://api.example.com:8443",),
+            ("connect-src https://example.com",),
+            ("connect-src https://api.example.com/elsewhere",),
+            ("frame-ancestors 'none', connect-src 'self'",),  # two headers, joined
+            ("connect-src https://api.example.com", "default-src 'self'"),  # a header and a <meta>
+        ):
+            with self.subTest(policies=policies):
+                self.assertFalse(self.allows(*policies))
+
+    def test_the_site_line_fails_for_a_policy_on_any_page(self):
+        with serving(service()) as address:
+            pages = site_pages(f'fetch("{address}/api/checks")')
+            pages[("GET", "/message")] = html('<script src="/app.js"></script>', **{
+                "Content-Security-Policy": "default-src 'self'",
+            })
+            with serving(stand(pages)) as site_address:
+                found = checked(address, site_address, limit_probe=False, look_at_site=True)
+        status, detail = found["the site's security policy lets the browser call the service"]
+        self.assertEqual(status, FAIL)
+        self.assertTrue(detail.startswith("/message:"), detail)
+
+
 class CommandTests(unittest.TestCase):
     def run_command(self, *arguments: str) -> tuple[int, str]:
         out = io.StringIO()
