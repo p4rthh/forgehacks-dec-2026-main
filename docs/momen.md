@@ -90,15 +90,15 @@ Only a project admin can. The person signs up first, then either:
 - with the CLI logged in as the admin:
 
 ```sh
-npx -y momen-mcp@2.9.5 runtime graphql --args '{"query":"{ account { id username } fz_permission_role { id name } }","variables":{}}'
-npx -y momen-mcp@2.9.5 runtime graphql --args '{"query":"mutation { insert_fz_account_has_permission_role_one(object: { account_id: ACCOUNT_ID, role_id: ROLE_ID }) { id } }","variables":{}}'
+npx -y momen-mcp@2.9.6 runtime graphql --args '{"query":"{ account { id username } fz_permission_role { id name } }","variables":{}}'
+npx -y momen-mcp@2.9.6 runtime graphql --args '{"query":"mutation { insert_fz_account_has_permission_role_one(object: { account_id: ACCOUNT_ID, role_id: ROLE_ID }) { id } }","variables":{}}'
 ```
 
 To take it away, use `delete_fz_account_has_permission_role(where: { account_id: { _eq: ACCOUNT_ID } })`. It takes effect without a sync. The person signs in again for the app to notice.
 
 ## Recreate the backend
 
-In a new, empty project, with `momen-mcp@2.9.5` (`project set-current`, `schema load`, then `schema tool-call`):
+In a new, empty project, with `momen-mcp@2.9.6` (`project set-current`, `schema load`, then `schema tool-call`):
 
 1. Add the enums in `momen/data-model.json` (`types`).
 2. Add `saved_case`, `case_fact` and `case_share` with the columns above, the relations `saved_case.facts` (one to many) and `saved_case.share` (one to one), and the unique constraint on `case_fact` (`saved_case_id`, `fact`).
