@@ -151,7 +151,9 @@ _DAYS_OFF_RE = re.compile(
 _ONE_REST_DAY_RE = re.compile(
     r"(?:^\s*|(?<!\w)(?:على|يستحق)\s+)يوم\s+(?:راحة|إجازة|اجازة)(?!\w)"
     r"|(?<!\w)يوم\s+(?:راحة|إجازة|اجازة)\s+واحد[ةه]?(?!\w)"
-    r"|\bone\s+(?:day\s+off|rest\s+day)\b",
+    r"|\bone\s+(?:day\s+off|rest\s+day)\b"
+    # "rest of one day in the week": only with the week written after it.
+    r"|(?<!\w)(?:راحة|إجازة|اجازة)\s+يوم\s+واحد[ةه]?\s+(?:(?:في|فى|من)\s+(?:كل\s+)?(?:ال)?[أا]سبوع|كل\s+[أا]سبوع|[أا]سبوعي[اةً]{0,2})(?!\w)",
     re.IGNORECASE,
 )
 _TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومان|يومي)\s+(?:راحة|إجازة|اجازة)|two\s+(?:days\s+off|rest\s+days))(?!\w)", re.IGNORECASE)
