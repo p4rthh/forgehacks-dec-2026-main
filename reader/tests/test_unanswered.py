@@ -95,6 +95,25 @@ def test_an_entry_that_gives_a_name_twice_differently_has_no_answer() -> None:
     assert parse_model_json_response(text)["daily_hours"].status == "cannot_verify"
 
 
+@pytest.mark.parametrize(
+    "second",
+    ['{"status": "not_stated"}', '{"status": "read", "value": 1}'],
+)
+def test_a_repeat_that_only_looks_the_same_has_no_answer(second: str) -> None:
+    # A conflict inside the first entry, and True against 1: == sees neither.
+    first = ('{"status": "read", "status": "not_stated"}' if "not_stated" in second
+             else '{"status": "read", "value": true}')
+    body = _reply(daily_hours=None)[:-2]
+    text = f'{body}, "daily_hours": {first}, "daily_hours": {second}}}}}'
+    assert parse_model_json_response(text)["daily_hours"].status == "cannot_verify"
+
+
+def test_an_entry_that_names_two_facts_is_refused() -> None:
+    text = '{"facts": [{"fact": "daily_hours", "fact": "days_off", "status": "not_stated"}]}'
+    with pytest.raises(ValueError):
+        parse_model_json_response(text)
+
+
 def test_the_same_answer_twice_is_that_answer() -> None:
     entry = {"fact": "daily_hours", **_answer()}
     others = [{"fact": name, **NOT_STATED} for name in FACT_NAMES if name != "daily_hours"]

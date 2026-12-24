@@ -42,11 +42,18 @@ class _JsonObject(dict):
     conflicting: frozenset[str] = frozenset()
 
 
+def _same_answer(first: Any, second: Any) -> bool:
+    """Whether a repeat says the same again. To == alone, True is 1 and a conflict is invisible."""
+    if getattr(first, "conflicting", None) or getattr(second, "conflicting", None):
+        return False
+    return json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+
+
 def _json_object(pairs: list[tuple[str, Any]]) -> _JsonObject:
     found = _JsonObject()
     conflicting = set()
     for key, value in pairs:
-        if key in found and found[key] != value:
+        if key in found and not _same_answer(found[key], value):
             conflicting.add(key)
         found[key] = value
     found.conflicting = frozenset(conflicting)
@@ -122,8 +129,10 @@ def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]
         for item in raw_container:
             if not isinstance(item, dict) or not isinstance(item.get("fact"), str):
                 continue
+            if "fact" in getattr(item, "conflicting", ()):
+                raise ValueError("Model response named two facts in one entry")
             name = item["fact"]
-            if name in raw_facts and raw_facts[name] != item:
+            if name in raw_facts and not _same_answer(raw_facts[name], item):
                 twice.add(name)
             raw_facts[name] = item
     elif isinstance(raw_container, dict):
