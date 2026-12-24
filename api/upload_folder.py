@@ -40,7 +40,8 @@ def clear_left_behind(base: str) -> None:
     for folder in Path(base).glob(PREFIX + "*"):
         lock = folder / LOCK_NAME
         with suppress(OSError):  # another user's, or already gone
-            if folder.is_symlink() or not lock.is_file():
+            # A link or a Windows junction leads elsewhere: nothing behind it is ours to empty.
+            if folder.resolve() != Path(base).resolve() / folder.name or not lock.is_file():
                 continue
             with lock.open("r+b") as handle:
                 if not _lock(handle):

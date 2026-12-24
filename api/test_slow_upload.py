@@ -119,6 +119,18 @@ class LeftBehindTests(unittest.TestCase):
                 running_one.close()
             self.assertFalse(running_one.path.exists())
 
+    def test_a_link_with_the_folder_name_is_not_followed(self) -> None:
+        with tempfile.TemporaryDirectory() as base, tempfile.TemporaryDirectory() as elsewhere:
+            (Path(elsewhere) / upload_folder.LOCK_NAME).write_bytes(b"")
+            (Path(elsewhere) / "keep.txt").write_text("keep")
+            try:
+                (Path(base) / (PREFIX + "link")).symlink_to(elsewhere, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f"links cannot be made here: {error}")
+            upload_folder.clear_left_behind(base)
+            self.assertTrue((Path(elsewhere) / "keep.txt").is_file())
+            self.assertTrue((Path(elsewhere) / upload_folder.LOCK_NAME).is_file())
+
     @unittest.skipIf(os.name == "nt", "Windows cannot delete an open lock file")
     def test_a_folder_is_removed_only_while_its_lock_is_held(self) -> None:
         # A service starting at the same moment must not take a folder that is about to go.
