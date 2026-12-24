@@ -20,9 +20,6 @@ from api.limits import Limits, VisitorLimit
 from api.reading_service import configured_readers
 
 SITE = "http://localhost:3999"
-# The service today names its Python version and answers PUT with the library's own page.
-# Both are true findings, so the tests of a good setup leave them out.
-KNOWN = {"PUT on an upload address gets our code", "no reply names a software version"}
 
 
 @contextlib.contextmanager
@@ -112,7 +109,7 @@ class GoodSetupTests(unittest.TestCase):
                 f'fetch("{address}/api/checks")', policy=f"default-src 'self'; connect-src 'self' {address}",
             )
             found = checked(address, app_address, look_at_site=True)
-        self.assertEqual(failed(found), KNOWN, found)
+        self.assertEqual(failed(found), set(), found)
         for name in ("the health address answers", "the site's origin is allowed",
                      "two files just under 10 MiB arrive", "a file over 10 MiB is refused by us",
                      "too many requests from one address are refused",
@@ -148,7 +145,7 @@ class BadSetupTests(unittest.TestCase):
         self.assertEqual(found["the site's origin is allowed"][0], FAIL)
         self.assertIn("SAMEDEAL_ALLOWED_ORIGINS", found["the site's origin is allowed"][1])
         # One wrong setting fails one line about the service, not every line after it.
-        self.assertEqual(failed(found) - KNOWN, {"the site's origin is allowed"}, found)
+        self.assertEqual(failed(found), {"the site's origin is allowed"}, found)
 
     def test_no_visitor_limit(self):
         with serving(service(limits=Limits())) as address:
@@ -290,12 +287,15 @@ class CommandTests(unittest.TestCase):
     def test_exit_code_and_what_it_says_about_spending(self):
         with serving(service()) as address:
             code, text = self.run_command("--service", address, "--no-limit-probe")
-        self.assertEqual(code, 1)  # the two known findings
+        self.assertEqual(code, 0, text)
         self.assertIn("No model call was made and nothing was spent.", text)
         self.assertIn("NOT CHECKED", text)
-        for line in text.splitlines():
-            if line.startswith(FAIL):
-                self.assertTrue(any(name in line for name in KNOWN), line)
+
+    def test_a_fail_exits_one(self):
+        with mock.patch.object(DeployCheck, "run", lambda self: [deploy_check.Line(FAIL, "a", "b")]):
+            code, text = self.run_command("--service", "https://service.invalid")
+        self.assertEqual(code, 1)
+        self.assertIn("0 PASS, 1 FAIL", text)
 
     def test_no_fail_exits_zero(self):
         with mock.patch.object(DeployCheck, "run", lambda self: [deploy_check.Line(PASS, "a", "b")]):
