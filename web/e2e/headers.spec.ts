@@ -72,7 +72,7 @@ test.describe("under the policy", () => {
     const reply = { ...everyRow, id: "0123456789abcdef", invented: false };
     await page.route(`${SERVICE}/api/checks`, (route) => route.fulfill({ status: 201, headers: CORS, json: reply }));
     await page.goto("/check");
-    await page.getByLabel("Picture of the promise").setInputFiles(upload);
+    await page.getByLabel("Picture or PDF of the promise").setInputFiles(upload);
     await page.getByLabel("Photo or PDF of the contract").setInputFiles(upload);
     await expect(page.locator("main img[src^='blob:']")).toHaveCount(2);
     for (const picture of await page.locator("main img[src^='blob:']").all()) await drawn(page, picture);
