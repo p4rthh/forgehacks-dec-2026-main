@@ -160,7 +160,9 @@ docker build -t samedeal-check .
 docker run --rm -p 127.0.0.1:8766:8766 -e SAMEDEAL_FAKE_READERS=1 -e SAMEDEAL_FAKE_SCAM_CHECK=1 samedeal-check
 ```
 
-`GET /healthz` returns `{"status":"ok"}`. It reads nothing, calls no model and is not counted by any limit.
+`GET /healthz` returns `{"status":"ok"}`, and `HEAD /healthz` the same without the body. It reads nothing, calls no model and is not counted by any limit.
+
+At start the service prints one line: live or fixture for each part, the allowed origins, the visitor address header, the limits, and whether each key is set (never its value). Each refused or failed POST or preflight then prints `request failed: route=… status=… code=…`, with the exception's class name when there is one, and no text from the request, the reply or the exception. `SIGTERM` stops it cleanly.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

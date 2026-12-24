@@ -13,6 +13,7 @@ import math
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -35,6 +36,7 @@ from api.limits import Limits, UploadBudget, limits_from_env, visitor_key
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
 from api.reading_service import CheckReaders, ReaderUnavailable, check_deadline, configured_readers
 from api.scam_check import MessageCheckResult, check_message
+from reader.env import get_backend_api_key
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_BODY_BYTES = 2 * MAX_FILE_BYTES + 64 * 1024
@@ -57,6 +59,7 @@ PATH = "/api/checks"
 MESSAGE_CHECK_PATH = "/api/message-check"
 HEALTH_PATH = "/healthz"
 DEFAULT_ORIGIN = "http://localhost:3000"
+ROUTES = (PATH, MESSAGE_CHECK_PATH, JOB_MARKET_PATH, CASE_BRIEF_PATH)
 FIELDS = {"promise_text", "promise_file", "contract_file"}
 MESSAGE_CHECK_FIELDS = {"message_text", "message_file", "consent"}
 
@@ -557,8 +560,18 @@ class CheckHandler(BaseHTTPRequestHandler):
                 self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
                 self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
-        if body:
+        if body and self.command != "HEAD":
             self.wfile.write(body)
+
+    def _fail(self, status: HTTPStatus, payload: dict, error: Exception | None = None) -> None:
+        # One line per refused or failed request, so a hosted service leaves a trace. Route, status,
+        # code and exception class only: never text from a request, a reply or an exception.
+        line = f"request failed: route={self.path if self.path in ROUTES else 'other'}"
+        line += f" status={int(status)} code={payload['error']}"
+        if error is not None:
+            line += f" exception={type(error).__name__}"
+        print(line, file=sys.stderr, flush=True)
+        self._reply(status, payload)
 
     def _drain_small_rejected_post(self) -> None:
         # Closing with unread bytes can reset a Windows connection before the
@@ -595,9 +608,9 @@ class CheckHandler(BaseHTTPRequestHandler):
             origins and (len(origins) != 1 or origins[0] not in self.server.allowed_origins)
         ):
             self._drain_small_rejected_post()
-            self._reply(HTTPStatus.FORBIDDEN, {"error": "origin_refused"})
-        elif self.path not in (PATH, MESSAGE_CHECK_PATH, JOB_MARKET_PATH, CASE_BRIEF_PATH):
-            self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+            self._fail(HTTPStatus.FORBIDDEN, {"error": "origin_refused"})
+        elif self.path not in ROUTES:
+            self._fail(HTTPStatus.NOT_FOUND, {"error": "not_found"})
         else:
             return True
         return False
@@ -609,7 +622,7 @@ class CheckHandler(BaseHTTPRequestHandler):
             if method != "POST" or any(
                 header.strip().lower() != "content-type" for header in requested.split(",") if header.strip()
             ):
-                self._reply(HTTPStatus.FORBIDDEN, {"error": "cors_preflight_refused"})
+                self._fail(HTTPStatus.FORBIDDEN, {"error": "cors_preflight_refused"})
                 return
             self._reply(HTTPStatus.NO_CONTENT, preflight=True)
 
@@ -619,6 +632,10 @@ class CheckHandler(BaseHTTPRequestHandler):
             self._reply(HTTPStatus.OK, {"status": "ok"})
         else:
             self._reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+
+    def do_HEAD(self) -> None:
+        # Uptime monitors often ask with HEAD: GET's answer, and _reply leaves the body out.
+        self.do_GET()
 
     def _visitor_key(self) -> str:
         header = self.server.limits.client_ip_header
@@ -706,24 +723,24 @@ class CheckHandler(BaseHTTPRequestHandler):
             result = self.server.run_message_check(form) if self.path == MESSAGE_CHECK_PATH else self.server.run_check(form)
             self._reply(HTTPStatus.OK, result)
         except CheckError as exc:
-            self._reply(exc.status, {"error": exc.code, **exc.details})
+            self._fail(exc.status, {"error": exc.code, **exc.details})
         except (JobMarketInputError, CaseBriefError) as exc:
-            self._reply(exc.status, {"error": exc.code})
+            self._fail(exc.status, {"error": exc.code})
         except (BrokenPipeError, ConnectionResetError):
             return
-        except ReaderUnavailable:
-            self._reply(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"})
+        except ReaderUnavailable as exc:
+            self._fail(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"}, exc)
         except (TimeoutError, URLError) as exc:
             timeout = isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError)
             status = HTTPStatus.GATEWAY_TIMEOUT if timeout else HTTPStatus.BAD_GATEWAY
-            self._reply(status, {"error": "timeout" if timeout else "reader_failed"})
+            self._fail(status, {"error": "timeout" if timeout else "reader_failed"}, exc)
         except RuntimeError as exc:
             if str(exc).startswith("Missing backend API key for "):
-                self._reply(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"})
+                self._fail(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "reader_not_connected"}, exc)
             else:
-                self._reply(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"})
-        except Exception:
-            self._reply(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"})
+                self._fail(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"}, exc)
+        except Exception as exc:
+            self._fail(HTTPStatus.BAD_GATEWAY, {"error": "reader_failed"}, exc)
         finally:
             self.server.upload_budget.give(key, held)
 
@@ -735,6 +752,7 @@ def _allowed_origins(value: str) -> frozenset[str]:
         if (
             parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None
             or parsed.path or parsed.query or parsed.fragment or any(char.isspace() for char in origin)
+            or "*" in origin  # no browser sends one, so a wildcard would never match
         ):
             raise ValueError("SAMEDEAL_ALLOWED_ORIGINS must contain exact HTTP or HTTPS origins")
         parsed.port
@@ -748,6 +766,44 @@ def _address(environ: Mapping[str, str]) -> tuple[str, int]:
     return host, int(port)
 
 
+def _key_set(name: str) -> str:
+    try:
+        get_backend_api_key(name)
+    except RuntimeError:
+        return "no"
+    return "yes"
+
+
+def _startup_line(
+    address: tuple[str, int], origins: frozenset[str], environ: Mapping[str, str], limits: Limits,
+) -> str:
+    """What this service was started with. Keys are only said to be set or not."""
+    def mode(*switches: str) -> str:
+        return "fixture" if any(environ.get(switch) == "1" for switch in switches) else "live"
+
+    fields = {
+        "checks": mode("SAMEDEAL_FAKE_READERS"),
+        "message_check": mode("SAMEDEAL_FAKE_SCAM_CHECK"),
+        "job_market": mode("SAMEDEAL_FAKE_JOB_MARKET", "SAMEDEAL_FAKE_READERS"),
+        "agent": "on" if agent_config.enabled() else "off",
+        "origins": ",".join(sorted(origins)) or "none",
+        "client_ip_header": limits.client_ip_header or "not set",
+        "visitor_limit": limits.visitors.limit if limits.visitors else "none",
+        "max_checks": limits.concurrent_checks,
+        "upload_mb": limits.upload_bytes // (1024 * 1024),
+        "daily_live_limit": limits.daily.limit if limits.daily else "none",
+        "daily_brief_limit": limits.briefs.limit if limits.briefs else "none",
+        "gemini_key": _key_set("GEMINI_API_KEY"),
+        "adaption_key": _key_set("ADAPTION_API_KEY"),
+    }
+    host, port = address
+    return f"check service on {host}:{port}: " + " ".join(f"{name}={value}" for name, value in fields.items())
+
+
+def _stop(signum: int, frame: object) -> None:
+    raise SystemExit(0)
+
+
 def main() -> None:
     origins = _allowed_origins(os.environ.get("SAMEDEAL_ALLOWED_ORIGINS", DEFAULT_ORIGIN))
     fake = os.environ.get("SAMEDEAL_FAKE_READERS") == "1"
@@ -756,10 +812,14 @@ def main() -> None:
     cache = None
     if readers.model_key is not None:
         cache = ReadingsCache(CACHE_DIRECTORY / "readings.sqlite3", readers.model_key, demo_inputs())
+    limits = limits_from_env(os.environ)
+    # A host stops a container with SIGTERM, which process 1 ignores unless it handles it.
+    signal.signal(signal.SIGTERM, _stop)
     with CheckServer(
-        _address(os.environ), readers, origins, cache=cache, limits=limits_from_env(os.environ),
+        _address(os.environ), readers, origins, cache=cache, limits=limits,
         briefs=briefs_from_env(os.environ),
     ) as server:
+        print(_startup_line(server.server_address[:2], origins, os.environ, limits), flush=True)
         server.serve_forever()
 
 

@@ -156,7 +156,11 @@ class CheckServerTests(unittest.TestCase):
         self.assertEqual((status, body), (502, {"error": "reader_failed"}))
         self.assertEqual(len(paths), 1)
         self.assertFalse(paths[0].exists())
-        self.assertEqual(capture.getvalue(), "")
+        # The one line a failure leaves names its kind only, never what it said.
+        self.assertEqual(
+            capture.getvalue(),
+            "request failed: route=/api/checks status=502 code=reader_failed exception=RuntimeError\n",
+        )
 
     def test_upload_validation_fails_before_invoke_readers(self):
         def unexpected(*args, **kwargs):
