@@ -69,3 +69,32 @@ def test_a_daily_ceiling_and_a_promise_are_left_alone() -> None:
     daily = _read("daily_hours", 12, "hours/day", "Working hours are not more than 12 hours per day")
     assert _verified(daily_hours=daily)["daily_hours"].status == "read"
     assert _verified(promise=True, daily_hours=_week("Working hours shall not exceed 48 hours per week"))["daily_hours"].status == "read"
+
+
+_HOURS = _read("daily_hours", 8, "hours/day", "Working hours: 8 hours per day")
+_SILENT = RawFactExtraction("daily_hours", "not_stated")
+
+
+@pytest.mark.parametrize(
+    "hours",
+    [
+        _HOURS,
+        (_HOURS, _SILENT),
+        (_SILENT, _HOURS),
+        RawFactExtraction("daily_hours", "cannot_verify", source_text="Hours as the employer decides"),
+    ],
+)
+def test_hours_without_a_rest_day_cannot_verify_the_rest_day(hours: object) -> None:
+    assert _verified(daily_hours=hours)["days_off"].status == "cannot_verify"
+
+
+def test_a_contract_with_neither_still_says_not_stated() -> None:
+    assert _verified()["days_off"].status == "not_stated"
+    unanswered = RawFactExtraction("daily_hours", "cannot_verify")
+    assert _verified(daily_hours=unanswered)["days_off"].status == "not_stated"
+
+
+def test_a_read_rest_day_and_a_promise_are_left_alone() -> None:
+    rest = _read("days_off", 1, "days/week", "Weekly rest: 1 day off per week")
+    assert _verified(daily_hours=_HOURS, days_off=rest)["days_off"].status == "read"
+    assert _verified(promise=True, daily_hours=_HOURS)["days_off"].status == "not_stated"

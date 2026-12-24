@@ -1268,6 +1268,7 @@ def verify_dual_readings(
         }
         _refuse_silent_form_lines(by_name, silent_in_both)
         _refuse_weekly_ceiling(by_name, (reading_a_map, reading_b_map))
+        _refuse_silent_rest_day(by_name, (reading_a_map, reading_b_map))
         _refuse_unverified_total(by_name)
     return verified
 
@@ -1296,6 +1297,17 @@ def _refuse_weekly_ceiling(facts: dict[str, Fact], readings: tuple[dict[str, Raw
         return
     if all(_CEILING_RE.search(clean_quote(quote)) for quote in _quotes("daily_hours", readings)):
         hours.status, hours.value = "cannot_verify", None
+
+
+def _refuse_silent_rest_day(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+    """No rest day from either reader, though one of them found the working-hours line.
+
+    Forms write the weekly rest with the working hours, so the line was likely missed.
+    With no hours line either, the contract may well say nothing about rest.
+    """
+    rest = facts["days_off"]
+    if rest.status == "not_stated" and any(_quotes("daily_hours", readings)):
+        rest.status = "cannot_verify"
 
 
 def _is_unitless_zero_allowance(allowance: Fact) -> bool:
