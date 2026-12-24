@@ -5,9 +5,10 @@ answers 429 above its limit, as the free tier does above 15 requests a minute.
 """
 
 from contextlib import redirect_stderr
+from dataclasses import replace
 import io
 import socket
-from threading import Event, Lock
+from threading import Event, Lock, Timer
 from time import monotonic, sleep
 import unittest
 from unittest.mock import patch
@@ -49,9 +50,24 @@ class MinuteBudgetTests(unittest.TestCase):
         places = self.budget.hold(15)
         for _ in range(15):
             self.assertTrue(places.take())
-        self.assertFalse(places.take())
+        self.assertFalse(places.take(retry=True))
         self.now[0] = 60.0
+        self.assertTrue(places.take(retry=True))
+
+    def test_a_retry_never_uses_the_place_held_for_the_next_call(self):
+        budget = MinuteBudget(2, clock=lambda: 0.0)
+        places = budget.hold(2)
+        places.take()
+        self.assertFalse(places.take(retry=True))
         self.assertTrue(places.take())
+        self.assertEqual((places.left, len(budget._made)), (0, 2))
+
+    def test_a_check_waits_while_places_held_may_still_be_given_back(self):
+        budget = MinuteBudget(2)
+        held = budget.hold(2)
+        held.take()
+        Timer(0.2, held.release).start()
+        self.assertIsNotNone(budget.hold(1, wait=5))
 
     def test_it_waits_for_a_place_that_is_due_and_not_for_one_that_is_not(self):
         budget = MinuteBudget(2, window=0.3)
@@ -145,7 +161,13 @@ class ServiceUnderTheLimitTests(unittest.TestCase):
         for server, tier in self.serve(MinuteBudget(2), behaviour={GEMINI: status(500)}):
             with redirect_stderr(io.StringIO()):
                 request(server, parts=self.parts)
-            # The promise's call and one retry; the contract is never read after a failed promise.
+            # One place is the contract's, so the promise's call has none to be retried in.
+            self.assertEqual(len(tier.asked), 1)
+
+    def test_with_room_in_the_minute_the_call_is_retried(self):
+        for server, tier in self.serve(MinuteBudget(3), behaviour={GEMINI: status(500)}):
+            with redirect_stderr(io.StringIO()):
+                request(server, parts=self.parts)
             self.assertEqual(len(tier.asked), 2)
 
 
@@ -201,6 +223,25 @@ class WalkAwayTests(unittest.TestCase):
             self.assertTrue(self.places_free(server))
             self.assertEqual(self.contracts_read, 0)
         self.assertEqual(errors.getvalue(), "")
+
+    def test_a_visitor_who_leaves_while_waiting_for_the_minute_is_not_read_for(self):
+        budget = MinuteBudget(2, window=2.0)
+        live = replace(self.readers, invented=False)  # only live readers are counted
+        earlier = budget.hold(2)
+        earlier.take()
+        earlier.take()
+        with redirect_stderr(io.StringIO()), \
+                running(live, limits=Limits(concurrent_checks=1, gemini=budget)) as server:
+            body = multipart(self.parts)
+            visitor = socket.create_connection(("127.0.0.1", server.server_port), timeout=10)
+            visitor.sendall(
+                f"POST /api/checks HTTP/1.1\r\nHost: test\r\nContent-Type: multipart/form-data; "
+                f"boundary={BOUNDARY}\r\nContent-Length: {len(body)}\r\n\r\n".encode() + body)
+            sleep(0.3)  # the check is waiting for the minute
+            visitor.close()
+            self.assertTrue(self.places_free(server))
+            self.assertFalse(self.reading_promise.is_set())
+        self.assertEqual(budget._held, 0)
 
     def test_a_visitor_who_waits_gets_the_answer(self):
         with running(self.readers, limits=Limits(concurrent_checks=1)) as server:

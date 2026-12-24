@@ -28,7 +28,8 @@ MAX_TRACKED_VISITORS = 10_000
 # Gemini's free tier takes this many requests a minute for gemini-3.5-flash-lite; a check makes two.
 DEFAULT_GEMINI_PER_MINUTE = 15
 GEMINI_CALLS_PER_CHECK = 2
-# How long a check may wait for them. With two readings of up to 45 s each it still ends inside 145 s.
+# How long a check may wait for them. With two readings of up to 45 s each it still ends inside
+# 145 s; with the backup readers on there is no time to spare, so a check does not wait.
 GEMINI_WAIT_SECONDS = 20.0
 
 
@@ -177,9 +178,10 @@ class MinuteBudget:
                     return Places(self, calls)
                 # When enough of the calls made will have left the window, if that alone can do it.
                 due = self._made[short - 1] + self.window if short <= len(self._made) else None
-                if now >= until or (due is not None and due > until):
+                # Held places may be given back sooner than any call made leaves the window.
+                if now >= until or (due is not None and due > until and not self._held):
                     return None
-                self._changed.wait(min(until, due if due is not None else until) - now)
+                self._changed.wait(min(until, due if due is not None and due <= until else until) - now)
 
 
 class Places:
@@ -189,17 +191,22 @@ class Places:
         self.budget = budget
         self.left = calls
 
-    def take(self) -> bool:
-        """Count one call as it is made. False, past the places held, when the minute is full."""
+    def take(self, retry: bool = False) -> bool:
+        """Count one call as it is made.
+
+        A first call uses a place held for it. A retry never does, or the contract's place would be
+        gone: it needs a free one, and False says the minute has none.
+        """
         budget = self.budget
         with budget._changed:
             now = budget.clock()
             free = budget._free(now)
-            if self.left:
+            if retry:
+                if free <= 0:
+                    return False
+            elif self.left:
                 self.left -= 1
                 budget._held -= 1
-            elif free <= 0:
-                return False
             budget._made.append(now)
             return True
 

@@ -75,13 +75,13 @@ The "reader failed" and "timeout" answers are the stand-in readers' own, on purp
 - **No visitor got a broken connection or an error that is not ours.** Over the limit, the answer is `service_busy`, within 2 s even while 30 files of 8 MB were arriving.
 - **Memory:** the most held, the load command included, was 2,094 MB of 4,096.
 - **After 200 checks**, 3 at once: memory at rest was 67 MB at the start, then 874, 886, 886 and 887 MB after each 50. It rises once and stays level. 5 threads, no temporary file left, no place still taken.
-- **A visitor who closed the page** with every place taken: the places were free again after 1.4 s.
+- **A visitor who closed the page** while every place was being read: the places were free again when the reading under way ended (10 to 30 s in three further runs on Windows), and no further reading was started.
 
 What it found, and what was changed:
 
-- **A busy visitor could wait about a second to hear it.** The library keeps only 5 connections waiting to be taken. With 30 arriving together, the median busy answer took 0.5 to 1.0 s; with 128 it takes 0.1 s.
+- **A busy visitor could wait about a second to hear it.** The library keeps only 5 connections waiting to be taken. With 30 small PDFs arriving together, the median busy answer took 0.5 to 1.0 s; with 128 it takes 0.1 s. With large files it takes up to about 1 s either way, the time to receive them.
 - **A visitor who closed the page kept the place** until both documents had been read. The service now looks before each reading whether the caller is still there, and stops if not. The place is free when the reading under way ends. Behind a proxy that keeps its own connection open after the browser has gone, this cannot be seen.
-- **Gemini's free tier takes 15 requests a minute, and a check makes 2**, so the 8th check in a minute failed with `reader_failed` (a `429` is not retried). Reproduced with a stand-in Gemini in `api/test_many_visitors.py`. Now the service counts its own requests: a check holds 2 before anything is read or spent, waits up to 20 s for them, and is otherwise told `service_busy` ("Wait a minute and try again"). A day's limit is never waited for.
+- **Gemini's free tier takes 15 requests a minute, and a check makes 2**, so the 8th check in a minute failed with `reader_failed` (a `429` is not retried). Reproduced with a stand-in Gemini in `api/test_many_visitors.py`. Now the service counts its own requests: a check holds 2 before anything is read or spent, waits up to 20 s for them (not at all with the backup readers on, which leave no time to spare), and is otherwise told `service_busy` ("Wait a minute and try again"). A day's limit is never waited for.
 
 The limits a visitor can meet today, and what is suggested for hosting:
 
