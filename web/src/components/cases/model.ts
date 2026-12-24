@@ -16,6 +16,7 @@ export interface CaseView {
   shared: boolean;
   facts: ComparedFact[];
   warnings: WarningSign[];
+  recruiter_facts?: SavedCaseDetail["recruiter_facts"];
   changedCount: number;
   warningCount: number;
 }
@@ -49,6 +50,7 @@ function fromMomen(item: SavedCaseDetail): CaseView {
     shared: item.sharedAt !== null,
     facts: item.facts,
     warnings: item.warnings,
+    recruiter_facts: item.recruiter_facts,
     changedCount: item.changedCount,
     warningCount: item.warningCount,
   };

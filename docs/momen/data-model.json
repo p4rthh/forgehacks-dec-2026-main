@@ -867,7 +867,20 @@
       "generated": false
      },
      {
-      "id": "9dd6b0cb-4822-5aff-bc42-f30a86a565e4",
+      "id": "85f94e85-aaa0-4212-99a3-af12c366f9c6",
+      "name": "saved_case_id",
+      "displayName": "saved_case_id",
+      "type": "BIGINT",
+      "typeIdentifier": "s:p:bigint",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "99fc9f57-946d-4a48-b9e2-5edfd259b1ee",
       "name": "fee_status",
       "displayName": "fee_status",
       "type": "TEXT",
@@ -880,7 +893,7 @@
       "generated": false
      },
      {
-      "id": "64b67510-64e1-5a79-a0b7-3153b487e559",
+      "id": "e7bb7090-6ead-48a3-8953-1a43a98031ee",
       "name": "fee_change_direction",
       "displayName": "fee_change_direction",
       "type": "TEXT",
@@ -893,7 +906,7 @@
       "generated": false
      },
      {
-      "id": "2bf7b77e-5ff5-59bc-86d1-4d249bfa38e6",
+      "id": "b71543c5-e109-43e2-be69-eadddf979da6",
       "name": "promise_fee_status",
       "displayName": "promise_fee_status",
       "type": "TEXT",
@@ -906,7 +919,7 @@
       "generated": false
      },
      {
-      "id": "4e472393-bb53-59a6-968d-45b9a2426bfc",
+      "id": "45e5dd27-d5ab-4f0b-ad67-5e40b8600d06",
       "name": "promise_fee_number",
       "displayName": "promise_fee_number",
       "type": "DECIMAL",
@@ -919,7 +932,7 @@
       "generated": false
      },
      {
-      "id": "1c830e27-2952-5461-be16-b3dad938aa9f",
+      "id": "b146272e-e520-42f7-bf10-12a3f6d79114",
       "name": "promise_fee_number_max",
       "displayName": "promise_fee_number_max",
       "type": "DECIMAL",
@@ -932,7 +945,7 @@
       "generated": false
      },
      {
-      "id": "2ce768af-ba52-5be5-9a43-f897eb49f7e8",
+      "id": "137c2071-508e-4e48-9d5c-be7ecd9512d4",
       "name": "promise_fee_approx",
       "displayName": "promise_fee_approx",
       "type": "BOOLEAN",
@@ -945,7 +958,7 @@
       "generated": false
      },
      {
-      "id": "fe72a3c8-0ba6-56e9-9559-5c0eadb17f50",
+      "id": "aca92232-d7b9-4336-a8a8-540f491e9891",
       "name": "promise_fee_currency",
       "displayName": "promise_fee_currency",
       "type": "TEXT",
@@ -958,7 +971,7 @@
       "generated": false
      },
      {
-      "id": "8b09c706-07c0-5471-ba13-42e7d35cb057",
+      "id": "380a8673-8560-4ac5-8987-f4169c3ac915",
       "name": "promise_worked_out",
       "displayName": "promise_worked_out",
       "type": "BOOLEAN",
@@ -971,7 +984,7 @@
       "generated": false
      },
      {
-      "id": "b0b9c7e4-90fc-531e-80ec-cf2bece5eeb1",
+      "id": "b749a305-a439-4ca9-8645-9d7329d83c4c",
       "name": "contract_fee_status",
       "displayName": "contract_fee_status",
       "type": "TEXT",
@@ -984,7 +997,7 @@
       "generated": false
      },
      {
-      "id": "ea58f099-4451-5567-b85e-657aa45beb5a",
+      "id": "2267a03f-e3d8-4cfb-bee6-d0a77ed92dff",
       "name": "contract_fee_number",
       "displayName": "contract_fee_number",
       "type": "DECIMAL",
@@ -997,7 +1010,7 @@
       "generated": false
      },
      {
-      "id": "e9179c89-9d68-58f0-acd5-5707bcabc25b",
+      "id": "cf71240f-6939-4408-bd33-ddc238d1640e",
       "name": "contract_fee_number_max",
       "displayName": "contract_fee_number_max",
       "type": "DECIMAL",
@@ -1010,7 +1023,7 @@
       "generated": false
      },
      {
-      "id": "a3b32673-3ddb-59a8-b41e-f0492e389ff5",
+      "id": "97a8936b-9f33-446e-b647-a333fde8cabd",
       "name": "contract_fee_approx",
       "displayName": "contract_fee_approx",
       "type": "BOOLEAN",
@@ -1023,7 +1036,7 @@
       "generated": false
      },
      {
-      "id": "f73352c7-2669-5933-b572-12012a0381ad",
+      "id": "5df59984-f2ef-4b75-bd1f-0cb035a4601e",
       "name": "contract_fee_currency",
       "displayName": "contract_fee_currency",
       "type": "TEXT",
@@ -1036,7 +1049,7 @@
       "generated": false
      },
      {
-      "id": "87d82e9a-bb1f-501f-be1b-c7bfd4709961",
+      "id": "16e628b2-27f3-4fd6-bc40-ad5592f66e79",
       "name": "contract_worked_out",
       "displayName": "contract_worked_out",
       "type": "BOOLEAN",
@@ -1046,19 +1059,6 @@
       "primaryKey": false,
       "uiHidden": false,
       "systemDefined": false,
-      "generated": false
-     },
-     {
-      "id": "85f94e85-aaa0-4212-99a3-af12c366f9c6",
-      "name": "saved_case_id",
-      "displayName": "saved_case_id",
-      "type": "BIGINT",
-      "typeIdentifier": "s:p:bigint",
-      "required": false,
-      "unique": false,
-      "primaryKey": false,
-      "uiHidden": false,
-      "systemDefined": true,
       "generated": false
      }
     ],
