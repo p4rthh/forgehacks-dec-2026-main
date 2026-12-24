@@ -75,7 +75,7 @@ Each document is read twice, by models from two different companies. Both calls 
 | Primary | `gemini:gemini-3.5-flash-lite` | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` |
 | Backup | `adaption:deepseek-v4.1-flash-1017`, `reasoning_effort: none` | `adaption:glm-5.3-flash`, `reasoning_effort: none` |
 
-**Up to two retries.** A call that fails with HTTP 500, 502, 503 or 504, or loses its connection, is tried up to twice more — after 1 second, then after 3 seconds — for both providers, inside the same 45 seconds (35 seconds with the backup on, and the same 145 seconds for the whole check). A retry that cannot start in time does not start. A 429, a timeout, a refusal or a bad reply is never retried. A third failure is treated like a first.
+**Retries.** A call that fails with HTTP 500, 502, 503 or 504, or loses its connection, is tried up to twice more — after 1 second, then after 3 seconds — for both providers. A 503 that came back within 10 seconds gets a third retry, after another 10 seconds: an overloaded model often answers a little later. All of it happens inside the same 45 seconds (35 seconds with the backup on, and the same 145 seconds for the whole check), and a retry that cannot start in time does not start. So retries do not lengthen the worst case: two documents take 90 seconds of reading at most with the backup off. A 429, a timeout, a refusal or a bad reply is never retried. The last failure is treated like a first.
 
 A message check with consent retries the same failures only once, after 1 second, for its Adaption and Kariaa calls; a certificate error is not retried. A second failure is handled as a single failure was before, and never ends in a no-signs state. An Adaption call waits up to 20 seconds and a Kariaa exchange up to 15 (three requests of 5), so a check takes at most 55 seconds without retries and 113 with every call retried. A retry is skipped unless it and the calls after it fit in the 145 seconds a check has. These limits bound each wait for the network, so a reply that trickles in can take longer. The job-market lookup does not retry.
 
@@ -111,8 +111,8 @@ The 5 seconds left cover checking and drawing the pages; a four-page contract to
 
 ### Provider limits
 
-- **Gemini free tier, 500 requests a day on Flash-Lite:** one check makes two (promise and contract), and each can be retried up to twice, so up to six. In the very worst case 500 requests a day guarantees **83 full checks a day** (250 if nothing is ever retried). The default `SAMEDEAL_DAILY_LIVE_LIMIT` stays at **125**, which is no longer a guarantee if every call needs both retries (up to 750 requests). The count restarts with the service, and anything else using the same key spends the same 500.
-- **Adaption, 25 requests a minute on the account:** a normal contract check makes 2, about 12 checks a minute, or up to 6 if both need both retries. A message check makes 1 (typed English) or 2 (anything translated, and every picture), or up to twice that if calls are retried. With the backup on, a check that falls back makes up to 6, or 18 with both retries. Past the limit a check returns `reader_failed`.
+- **Gemini free tier, 500 requests a day on Flash-Lite:** one check makes two (promise and contract), and each can be retried up to twice, or three times after a quick 503, so up to eight. In the very worst case 500 requests a day guarantees **62 full checks a day** (250 if nothing is ever retried). The default `SAMEDEAL_DAILY_LIVE_LIMIT` stays at **125**, which is no longer a guarantee if every call needs all its retries (up to 1,000 requests). The count restarts with the service, and anything else using the same key spends the same 500.
+- **Adaption, 25 requests a minute on the account:** a normal contract check makes 2, about 12 checks a minute, or up to 8 if both need all their retries. A message check makes 1 (typed English) or 2 (anything translated, and every picture), or up to twice that if calls are retried. With the backup on, a check that falls back makes up to 6, or 24 with all the retries. Past the limit a check returns `reader_failed`.
 
 
 ## Live timing, retakes and repeated demos
@@ -193,3 +193,14 @@ At start the service prints one line: live or fixture for each part, the allowed
 - **Allowed origins stop other websites, not scripts:** a request with no `Origin` header is accepted, so the limits above are what protects the credits.
 - Keys are set as the host's secret variables (`reader/env.py` reads them). Never put them in the image or the repository; `.dockerignore` leaves `.env` files out.
 
+### Check a deployed service
+
+```powershell
+python -m api.deploy_check --service https://<service> --site https://<site>
+```
+
+It only gets the two addresses and prints one line per check, `PASS`, `FAIL` or `NOT CHECKED`; the exit code is 1 on any `FAIL`. It looks at https, the health address, the allowed origins, uploads just under and over 10 MiB, bad input, the per-visitor limit and whether the site was built for this service. It takes about a minute, longer on a slow line.
+
+- **By default it spends nothing:** every upload it sends is refused before a model reads it, so the model keys are not tried. `--one-check` adds one real contract check on the invented papers.
+- **It uses up your allowance.** The limit is tried by reaching it, so that address is refused for up to 10 minutes. If the service counts the proxy's address instead of the visitor's, everyone is. `--no-limit-probe` leaves it out; `--visitor-limit` says what `SAMEDEAL_VISITOR_LIMIT` was set to, if not 60.
+- **One thing it cannot see:** from one machine, the proxy's address and yours look alike. While yours is refused, try one check from another network. The service's start-up line also says which `client_ip_header` it was given.
