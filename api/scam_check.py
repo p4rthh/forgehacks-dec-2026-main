@@ -728,6 +728,206 @@ def _fee_warnings(text: str, quote_source: QuoteSource) -> list[ScamWarning]:
     return warnings
 
 
+# --- Urgency, chat-only contact and no interview, on the words as written. ---
+# A wrong mark on an honest message costs more than a missed sign. Each rule wants words that say the sign
+# itself, and stands down beside a denial, a warning against such offers, or a question.
+
+def _plain(text: str) -> str:
+    """Without the Hindi dot and the Arabic vowel marks, which writers put in or leave out."""
+    return re.sub("[\u093c\u0640\u064b-\u065f\u0670]", "", unicodedata.normalize("NFD", text))
+
+
+def _rule(pattern: str) -> re.Pattern[str]:
+    return re.compile(_plain(pattern), re.IGNORECASE)
+
+
+_SENTENCE_RE = _rule(r"(?<=[.!?;।؟])\s+|(?<=[।؟])|\bbut\b|\bhowever\b|\blekin\b|लेकिन|لكن")
+_CAUTION_RE = _rule(
+    r"\b(?:beware|avoid|fraud\w*|fake|scams?|cheat\w*|careful|caution|savdhan|saavdhan|dhokh?a)\b"
+    r"|\b(?:do\s+not|don['’]?t|never)\s+(?:trust|believe|accept)\b|सावधान|धोख|फर्जी|احذر|احتيال|وهمي|لا تثق"
+)
+_DAY_RE = _rule(
+    r"\b(?:today|tomorrow|tonight|aaj|kal|parso|abhi|(?:mon|tues|wednes|thurs|fri|satur|sun)day|somvar|shukravar)\b"
+    r"|आज|कल|परसों|अभी|सोमवार|शुक्रवार|اليوم|غدا"
+)
+_INTERVIEW_HI = r"(?:इंटरव्यू|इन्टरव्यू|इंटरव्यु|साक्षात्कार)"
+# Said outright: no interview is held for this job.
+_NO_INTERVIEW_RE = _rule(
+    r"\bno\s+(?:need\s+(?:for|of|to\s+(?:give|attend|face))\s+(?:an?\s+|any\s+)?)?interviews?"
+    r"(?:\s+(?:is\s+|are\s+)?(?:needed|required|necessary)\b"
+    r"|(?=\s*(?:$|[.!;:|)\]&+*✅]|,(?!\s*no\s)|[-–—]|and\b|just\b|direct\b)))"
+    r"|\binterviews?\s+(?:is\s+)?not\s+(?:required|needed|necessary)\b"
+    r"|\b(?:koi\s+interview\s+(?:nahi|nahin|nhi)|interview\s+(?:ki\s+|ka\s+)?(?:koi\s+)?"
+    r"(?:zaroorat|zarurat|jarurat|jaroorat|tension)\s+(?:nahi|nahin|nhi))\b"
+    rf"|{_INTERVIEW_HI}\s+(?:की\s+)?(?:कोई\s+)?(?:जरूरत|आवश्यकता)\s+नहीं|कोई\s+{_INTERVIEW_HI}\s+नहीं|नो\s+इंटरव्यू"
+    r"|لا\s+(?:توجد\s+|يشترط\s+|تشترط\s+|داعي\s+ل|حاجة\s+(?:ل|الى\s+))?(?:اجراء\s+)?(?:ال)?مقابلة"
+)
+# "Without an interview" says it too, unless the sentence denies it: "no job without interview".
+_WITHOUT_INTERVIEW_RE = _rule(
+    r"\bwithout\s+(?:any\s+|an?\s+)?interviews?\b|\b(?:bina|bin)\s+(?:kisi\s+)?interview\b"
+    rf"|बिना\s+(?:किसी\s+)?{_INTERVIEW_HI}|(?:بدون|بلا|دون|من غير)\s+(?:اجراء\s+)?(?:اي\s+)?(?:ال)?مقابلة"
+)
+_DENIAL_RE = _rule(
+    r"\b(?:no|not|never|cannot|nobody|nahi|nahin|nhi|mat)\b|n['’]t\b|नहीं|(?<![\u0900-\u097f])(?:मत|न)(?![\u0900-\u097f])"
+    r"|(?<!\w)(?:لا|لن|ليس)(?!\w)"
+)
+# A day named beside these may only move an interview: "kal interview nahi hoga".
+_INTERVIEW_NOT_HELD_RE = _rule(
+    r"\binterview\s+(?:nahi|nahin|nhi)\s+(?:hoga|lagega|chahiye|dena)\b"
+    rf"|{_INTERVIEW_HI}\s+नहीं\s+(?:होगा|देना|लिया)"
+)
+
+_APP = r"(?:whats\s?app|watsapp|whatapp|telegram|botim|imo)"
+_APP_HI = r"(?:(?:व्हा|व्हॉ|वॉ|वा)ट्स\s?(?:[एऐअ]प|प्प)|टेलीग्राम|टेलिग्राम)"
+_APP_AR = r"(?:(?:ال)?(?:واتساب|واتس\s?اب|وتساب)|تيليجرام|تلجرام|تلغرام|تليجرام)"
+_ONLY_APP_RE = _rule(
+    rf"\b{_APP}(?:\s+(?:messages?|msg|chat))?\s+only\b|\bonly\s+(?:(?:on|via|through|by|over)\s+)?{_APP}\b"
+    rf"|\bno\s+(?:phone\s+)?calls?\b[^.!?\n]{{0,20}}\b{_APP}\b|\b{_APP}\b[^.!?\n]{{0,20}}\bno\s+(?:phone\s+)?calls?\b"
+    rf"|\b(?:sirf|sirph|keval)\s+{_APP}\b|\b{_APP}\s+(?:pe|par|pr)\s+(?:sirf|sirph|keval)\b"
+    rf"|(?:सिर्फ|केवल)\s+(?:{_APP_HI}|{_APP})|(?:{_APP_HI}|{_APP})\s+(?:पर|पे)\s+(?:ही\s+)?(?:सिर्फ|केवल)"
+    rf"|{_APP_AR}\s+فقط|فقط\s+(?:(?:على|عبر|من خلال)\s+)?{_APP_AR}"
+)
+# The app named beside this is how to get in touch, not a rule about phones or a time of day.
+_CONTACT_RE = _rule(
+    r"\b(?:contact|message|msg|apply|send|reply|details|cv|resume|biodata|enquir\w*|inquir\w*|interested|calls?|"
+    r"chat|dm|inbox|reach|sampark|baat|bhej\w*)\b|संपर्क|मैसेज|भेज|आवेदन|कॉल|للتواصل|تواصل|راسل|التقديم|ارسل|اتصال"
+)
+_NO_CALLS_RE = _rule(
+    r"\bno\s+(?:phone\s+)?calls?\b|\b(?:do\s+not|don['’]?t)\s+call\b|\bcall\s+(?:mat|nahi|na)\s+(?:karo|karein|karen|kare)\b"
+    r"|कॉल\s+(?:न|मत|नहीं)\s+\S+|بدون\s+اتصال|لا\s+(?:للاتصال|تتصل)\S*"
+)
+_NOT_CONTACT_RE = _rule(r"\b(?:family|workers?|employees?|duty|break)\b|परिवार|العمال|الاسرة")
+_LATER_RE = _rule(r"^\W*(?:after|before|from|between|till|until|during|if|or|and|/|&)\b")
+# Another way in is offered, so the chat app is not the only one.
+_OTHER_WAY_RE = _rule(
+    r"\b(?:visit|walk[\s-]?in|come\s+to|office\s+(?:at|address|aa\w*|mein\s+aa\w*)|address\s*:|e-?mail)\b"
+    r"|ऑफिस\s+(?:में\s+)?आ|कार्यालय\s+(?:में\s+)?आ|زيارة|زوروا|العنوان"
+)
+
+_HURRY_RE = _rule(
+    r"\bhurry\b(?!\s+of\b)|\blast\s+chance\b|\bact\s+(?:now|fast)\b|\btoday\s+or\s+never\b"
+    r"|\b(?:only|just)\s+(?:a\s+few|\d{1,3}|one|two|three|four|five)\s+"
+    r"(?:seats?|vacanc(?:y|ies)|positions?|posts?|slots?|openings?|visas?)\s+(?:left|remaining)\b"
+    r"|\b(?:seats?|vacancies|slots?|visas?)\s+(?:are\s+|is\s+)?(?:limited|filling(?:\s+up)?\s+fast|(?:going|running)\s+(?:out\s+)?fast)\b"
+    r"|\blimited\s+(?:number\s+of\s+)?(?:seats|slots)\b"
+    r"|\b(?:offer|booking)\s+(?:is\s+)?(?:(?:valid|open)\s+)?(?:(?:for\s+)?today\s+only|only\s+(?:for\s+|till\s+)?today|ends?\s+(?:today|tonight))\b"
+    r"|\bjaldi\s+(?:karo|karein|karen|kijiye)\b|\bseats?\s+(?:bahut\s+)?(?:kam|limited)\b"
+    r"|\b(?:sirf|bas)\s+\d{1,3}\s+(?:seats?|vacancy|vacancies|jagah|post)\s+(?:bach\w+|baki|baaki|left)\b"
+    r"|जल्दी\s+(?:करें|करो|कीजिए|कीजिये)|सीट(?:ें)?\s+(?:बहुत\s+)?(?:सीमित|कम)|सीमित\s+(?:सीट|पद)"
+    r"|(?:सिर्फ|केवल|बस)\s+\d{1,3}\s+(?:सीट\S*|पद|जगह\S*)\s+(?:बच|बाकी|शेष)"
+    r"|(?:المقاعد|الشواغر|الاماكن|العدد|الفرص)\s+محدود|اخر\s+فرصة|الفرصة\s+الاخيرة"
+)
+# Lose it unless you act.
+_OR_LOSE_RE = _rule(
+    r"\b(?:today|tonight|now|immediately)\b[^.!?\n]{0,30}\b(?:or|otherwise|else)\b[^.!?\n]{0,50}\b(?:lose|lost|miss|cancel\w*|gone|given\s+to)\b"
+    r"|\b(?:warna|varna|nahi\s+toh?|nahin\s+toh?)\b[^.!?\n]{0,40}\b(?:seat|job|visa|offer|mauka|chance)\b[^.!?\n]{0,30}\b(?:chal[ai]\s*j|gay[ai]|jayeg|cancel|khatam|nikal|miss)"
+    r"|(?:वरना|नहीं\s+तो|अन्यथा)[^.।!?\n]{0,50}(?:सीट|नौकरी|वीजा|मौका|ऑफर)[^.।!?\n]{0,30}(?:चली|जाएग|रद्द|खत्म|निकल)"
+    r"|والا\s+(?:ستفقد|ستخسر|ستضيع|سيضيع|ستلغى|سيلغى)"
+)
+# Money wanted by a deadline: the demand, the money and the hour, all in one sentence.
+_PAY_NOW = (
+    (
+        _rule(r"\b(?:pay|send|transfer|deposit)\b"),
+        _rule(r"\b(?:fees?|money|amount|charges?|deposit|payment|advance)\b|₹|\b(?:rs\.?|inr)\s?\d|\b\d{1,3}(?:,\d{2,3})+\b"),
+        _rule(r"\b(?:today|tonight|now|immediately|urgently|at\s+once|within\s+\d{1,2}\s*(?:hours?|hrs?|minutes?|mins?))\b"),
+    ),
+    (
+        _rule(r"\b(?:bhejo|bhejein|bhej\s+(?:do|dijiye|dein)|jama\s+(?:karo|karein|karna|karen|kar\s+do)|"
+              r"transfer\s+(?:karo|karein|kar\s+do)|pay\s+(?:karo|karein|kar\s+do)|dena\s+(?:hoga|padega))\b"),
+        _rule(r"\b(?:paise|paisa|rupaye|rupees?|fees?|amount|charges?|advance|deposit|payment)\b|\b\d{4,}\b|\b\d{1,3}(?:,\d{2,3})+\b"),
+        _rule(r"\b(?:aaj\s+(?:hi|raat|shaam)|abhi|turant|fauran)\b"),
+    ),
+    (
+        _rule(r"भेजें|भेजो|भेज\s+(?:दें|दो|दीजिए)|जमा\s+(?:करें|करो|कर\s+(?:दें|दो)|करना|कराएं|करवाएं)|देने\s+होंगे|देना\s+होगा|ट्रांसफर\s+कर"),
+        _rule(r"पैसे|पैसा|रुपये|रुपए|रूपये|फीस|शुल्क|राशि"),
+        _rule(r"आज\s+(?:ही|रात|शाम)|तुरंत|फौरन|अभी"),
+    ),
+    (
+        _rule(r"ادفع|ادفعوا|حولوا?(?!\w)|ارسلوا?(?!\w)|سددوا?(?!\w)|يجب\s+(?:عليك\s+)?(?:دفع|تحويل|ارسال|سداد)"),
+        _rule(r"المبلغ|مبلغ|رسوم|المال|فلوس|دفعة"),
+        _rule(r"اليوم|فورا|حالا|الان(?!\w)"),
+    ),
+)
+# Someone else pays: "the company will send your ticket money today".
+_THEY_PAY_RE = _rule(
+    r"\b(?:we|company|employer|sponsor)\s+(?:will\s+|shall\s+|can\s+)?(?:pays?|sends?|transfers?|deposits?)\b"
+    r"|\bwill\s+be\s+(?:paid|sent|transferred|deposited)\b"
+)
+_NOT_JUST_BEFORE_RE = _rule(r"(?:\b(?:no|not|never|without|dont)\b|n['’]t\b)[^,.!?\n]{0,20}$")
+_OR_ELSE_RE = _rule(r"\b(?:nahi|nahin)\s+toh?\b|नहीं\s+तो")
+
+
+def _no_interview(sentence: str) -> bool:
+    if _NO_INTERVIEW_RE.search(sentence):
+        return True
+    if _INTERVIEW_NOT_HELD_RE.search(sentence) and not _DAY_RE.search(sentence):
+        return True
+    found = _WITHOUT_INTERVIEW_RE.search(sentence)
+    return bool(found) and not _DENIAL_RE.search(sentence[:found.start()] + " " + sentence[found.end():])
+
+
+def _chat_only(sentence: str) -> bool:
+    found = _ONLY_APP_RE.search(sentence)
+    if not found or _NOT_CONTACT_RE.search(sentence) or _LATER_RE.search(sentence[found.end():]):
+        return False
+    if _DENIAL_RE.search(_NO_CALLS_RE.sub(" ", sentence)):
+        return False
+    return len(sentence.split()) <= 5 or bool(_CONTACT_RE.search(sentence))
+
+
+def _pressure(sentence: str) -> bool:
+    if _OR_LOSE_RE.search(sentence):
+        return True
+    for found in _HURRY_RE.finditer(sentence):
+        if not _NOT_JUST_BEFORE_RE.search(sentence[max(0, found.start() - 30):found.start()]):
+            return True
+    if _THEY_PAY_RE.search(sentence) or _DENIAL_RE.search(_OR_ELSE_RE.sub(" ", sentence)):
+        return False
+    return any(all(part.search(sentence) for part in parts) for parts in _PAY_NOW)
+
+
+# A cheap first look, so a long message with none of these words costs almost nothing.
+_SIGN_WORDS = (
+    ("urgency_pressure", "low", _pressure, _rule(
+        r"hurry|chance|act |never|left|remaining|limited|filling|fast|offer|booking|jaldi|seat|bach|baki|baaki|"
+        r"warna|varna|nahi|today|tonight|now|immediately|urgently|at once|within|aaj|abhi|turant|fauran|"
+        r"जल्दी|सीट|सीमित|बच|बाकी|शेष|वरना|नहीं|अन्यथा|आज|तुरंत|फौरन|अभी|محدود|فرصة|والا|اليوم|فورا|حالا|الان")),
+    ("im_only_contact", "elevated", _chat_only, _rule(rf"{_APP}|{_APP_HI}|{_APP_AR}")),
+    ("hiring_without_interview", "elevated", _no_interview, _rule(rf"interview|{_INTERVIEW_HI}|इंटरव्यू|مقابلة")),
+)
+_OWN_SIGN_CODES = frozenset(code for code, *_ in _SIGN_WORDS)
+
+
+# A chat app's own link is not another way in.
+_CHAT_LINK_RE = _rule(r"^(?:[a-z]+://)?(?:www\.)?(?:wa\.me|t\.me|(?:api|chat)\.whatsapp\.com)\b")
+
+
+def _another_way_in(text: str) -> bool:
+    """A link, a mail address or an office to visit: then the chat app is not the only contact."""
+    return bool(
+        any(not _CHAT_LINK_RE.search(link.group(0)) for link in _URL_RE.finditer(text))
+        or _OTHER_WAY_RE.search(_plain(text))
+        # The address pattern is slow on one very long word, so only where there is an "@" to find.
+        or any(at in text for at in _AT) and _EMAIL_RE.search(text)
+    )
+
+
+def _recruiting_warnings(text: str) -> list[ScamWarning]:
+    """One warning for each of the three signs, quoting the first line that shows it."""
+    lines = [(line, _plain(line)) for line in _lines(text)]
+    warnings: list[ScamWarning] = []
+    for code, severity, shows, words in _SIGN_WORDS:
+        for line, plain in lines:
+            if words.search(plain) and any(
+                not sentence.rstrip().endswith(("?", "؟")) and not _CAUTION_RE.search(sentence) and shows(sentence)
+                for sentence in _SENTENCE_RE.split(plain) if sentence and words.search(sentence)
+            ):
+                if code != "im_only_contact" or not _another_way_in(text):
+                    warnings.append(_warning("SameDeal", code, severity, line, "original_message"))
+                break
+    return warnings
+
+
 def local_warnings(original_text: str, english_text: str) -> list[ScamWarning]:
     """Run local rules on both forms; a sign found in the original is not repeated from the translation."""
     def judged(text: str, quote_source: QuoteSource) -> list[ScamWarning]:
@@ -739,7 +939,8 @@ def local_warnings(original_text: str, english_text: str) -> list[ScamWarning]:
     # A clear demand found in either form makes "check this line" redundant.
     found = {warning["code"] for warning in warnings}
     redundant = {soft for firm, soft in _SOFT_FORM.items() if firm in found}
-    return [warning for warning in warnings if warning["code"] not in redundant]
+    warnings = [warning for warning in warnings if warning["code"] not in redundant]
+    return warnings + _recruiting_warnings(original_text)
 
 
 def _non_latin(text: str) -> bool:
@@ -1204,5 +1405,8 @@ def check_message(
     # Kariaa's fee sign says more than "check this line".
     if any(signal.code == "upfront_fee" for signal in signals):
         warnings = [warning for warning in warnings if warning["code"] != "fee_line_to_check"]
+    # A sign our own rule already shows is not listed again.
+    shown = {warning["code"] for warning in warnings if warning["code"] in _OWN_SIGN_CODES}
+    signals = [signal for signal in signals if signal.code not in shown]
     warnings.extend(_kariaa_warning(signal, lines, sent_lines, quote_source) for signal in signals)
     return _result(warnings, consent, "checked", model_status, as_typed=as_typed, failed=steering)

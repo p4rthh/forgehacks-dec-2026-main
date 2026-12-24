@@ -20,6 +20,7 @@ from api.check_server import CHECK_TIMEOUT_SECONDS, CheckServer, DEFAULT_ORIGIN
 from api.message_cases import measure
 from api.reading_service import configured_readers
 from api.scam_check import (
+    _recruiting_warnings,
     MESSAGE_CHECK_SECONDS,
     KariaaSignal,
     PictureText,
@@ -242,7 +243,8 @@ class ScamCheckTests(unittest.TestCase):
         self.assertIn("original_passport_demand", [warning["code"] for warning in result["warnings"]])
 
     def test_local_rules_alone_never_report_no_signs_found(self):
-        message = "Urgent, contact on WhatsApp only. Start next week."
+        # No word rule reads anything into this one.
+        message = "Urgent vacancy for a cook. Start next week."
         for result in (check_message(message, consent=False), check_message(message, consent=True, fixture_mode=True)):
             self.assertEqual(result["state"], "could_not_check")
 
@@ -640,7 +642,7 @@ class ScamCheckTests(unittest.TestCase):
         result = check_message(message, consent=True, translator=lambda **kwargs: kwargs["text"], kariaa=lambda sent: [
             KariaaSignal("upfront_fee", "high", "…visa you must pay a registration fee of Rs 8,000 to our office. Co…"),
             KariaaSignal("urgency_pressure", "low", "Urgent offer for a kitchen helpe…"),
-            KariaaSignal("im_only_contact", "elevated", "…[number] on WhatsApp only."),
+            KariaaSignal("deception", "elevated", "…[number] on WhatsApp only."),
             KariaaSignal("no_company_named", "low", "no company domain or registered name appears in the posting"),
         ])
         lines = message.split("\n")
@@ -757,7 +759,7 @@ class ScamCheckTests(unittest.TestCase):
         read = "Aaj hi 5000 rupaye registration fees bhejo."
         result, sent = self._checked("", f"READ: {read}\nTRANSLATION: {read}", image=True)
         self.assertEqual((result["state"], sent), ("could_not_check", []))
-        self.assertEqual([item["code"] for item in result["warnings"]], ["upfront_fee_demand"])
+        self.assertEqual([item["code"] for item in result["warnings"]], ["upfront_fee_demand", "urgency_pressure"])
 
     def test_a_picture_reply_in_the_wrong_shape_is_could_not_check(self):
         for reply in ("TRANSLATION: You have to send the money today.", "READ: paise bhejo", "NO_MESSAGE",
@@ -1395,6 +1397,165 @@ class MessageCheckRetryTests(unittest.TestCase):
             with self.assertRaises(UpstreamUnavailable):
                 check_kariaa("This invented job message has enough characters for Kariaa.")
         self.assertEqual(len(sent), 1)
+
+
+# Invented messages for the three signs that have their own rules (#94).
+_MARKED = {
+    "hiring_without_interview": [
+        "Driver visa for Doha. No interview needed, direct joining.",
+        "Direct selection. No interview! Send your CV.",
+        "No need for any interview, your visa is ready.",
+        "Interview is not required for this helper job.",
+        "You are selected for the job without interview.",
+        "Dubai helper job, koi interview nahi, seedha joining.",
+        "Interview ki koi zaroorat nahi hai, visa ready hai.",
+        "Bina interview ke joining, visa 10 din mein.",
+        "दुबई में हेल्पर की नौकरी, बिना इंटरव्यू के सीधी भर्ती।",
+        "इंटरव्यू की कोई ज़रूरत नहीं है, वीज़ा तैयार है।",
+        "कोई साक्षात्कार नहीं होगा, सीधे काम पर आइए।",
+        "وظيفة سائق في الدوحة بدون مقابلة.",
+        "لا يشترط إجراء مقابلة، التأشيرة جاهزة.",
+    ],
+    "im_only_contact": [
+        "Helper job in Dubai. Contact only on WhatsApp.",
+        "WhatsApp only.",
+        "No calls, only WhatsApp your CV.",
+        "Interested candidates message on Telegram only.",
+        "Apply only via WhatsApp: 98765 43210",
+        "Visa ke liye sirf WhatsApp karein, call mat karo.",
+        "नौकरी के लिए सिर्फ व्हाट्सएप पर मैसेज करें, कॉल न करें।",
+        "केवल वॉट्सऐप पर संपर्क करें।",
+        "للتواصل واتساب فقط.",
+        "التقديم فقط عبر الواتساب، بدون اتصال.",
+    ],
+    "urgency_pressure": [
+        "Hurry up! Visa processing closes soon.",
+        "Only 3 seats left for Qatar drivers.",
+        "Seats are filling fast, confirm your name.",
+        "Last chance to go to Dubai this month.",
+        "Confirm today or you will lose the job.",
+        "Pay the registration fee today to keep your place.",
+        "Transfer INR 9,000 for the ticket within 2 hours.",
+        "Offer valid today only, book your visa.",
+        "Jaldi karo, visa khatam hone wala hai.",
+        "Sirf 2 seat bachi hai bhai.",
+        "Aaj hi 5000 rupaye jama karo.",
+        "Fees bhejo nahi to seat kisi aur ko chali jayegi.",
+        "जल्दी करें, सीटें सीमित हैं।",
+        "आज ही रजिस्ट्रेशन फीस भेजें।",
+        "तुरंत 2000 रुपये जमा करें।",
+        "वरना यह नौकरी हाथ से निकल जाएगी।",
+        "المقاعد محدودة.",
+        "ادفع الرسوم اليوم.",
+        "أرسل المبلغ فوراً وإلا ستفقد الوظيفة.",
+        "هذه آخر فرصة للسفر.",
+    ],
+}
+_UNMARKED = [
+    "Please reply today.",
+    "Send your CV today, we will call you this week.",
+    "Urgent requirement of welders for Dubai.",
+    "Urgently required: 10 drivers for Muscat.",
+    "The company will send your air ticket money today.",
+    "Your first salary will be paid today.",
+    "Do not pay any fee today or any day.",
+    "You do not need to pay the fee now.",
+    "There is no hurry, think it over and reply.",
+    "Don't hurry, read the contract first.",
+    "We are not in a hurry.",
+    "Last date to apply is 30 December.",
+    "Interview on Monday at our office, bring your documents today.",
+    "Limited vacancies for experienced cooks. Apply by Friday.",
+    "No interview fee is charged.",
+    "There is no interview today, come on Sunday.",
+    "No interview on Friday, the office is closed.",
+    "We never hire anyone without an interview.",
+    "No job is given without interview.",
+    "Beware of agents offering a visa without interview.",
+    "Is there really no interview?",
+    "No interview slots are free this week.",
+    "Contact us on WhatsApp or call the office.",
+    "Call or WhatsApp 98765 43210.",
+    "WhatsApp your CV, then visit our office for the interview.",
+    "Send your CV on WhatsApp or to hr@invented-company.com only.",
+    "Not only WhatsApp, you can also call us.",
+    "You can WhatsApp only after 6 pm, call before that.",
+    "Apply only on WhatsApp or email.",
+    "Workers may use only WhatsApp to call their family during break.",
+    "We never take applications only on WhatsApp.",
+    "Hum jaldi aapko call karenge.",
+    "Aaj office aa jao, documents saath laana.",
+    "Kal interview nahi hoga, parso hoga.",
+    "Aaj paise mat bhejna, pehle contract dekho.",
+    "Bina interview ke job nahi milti.",
+    "Sirf WhatsApp par bharosa mat karo, office aao.",
+    "हम जल्द ही आपसे संपर्क करेंगे।",
+    "आज ही अपना बायोडाटा भेजें।",
+    "किसी को आज पैसे मत भेजें।",
+    "बिना इंटरव्यू के नौकरी नहीं मिलती।",
+    "आज इंटरव्यू नहीं होगा, सोमवार को आइए।",
+    "फर्जी एजेंटों से सावधान रहें जो बिना इंटरव्यू वीज़ा देते हैं।",
+    "جلسة المقابلة يوم الأحد.",
+    "لا توظيف بدون مقابلة.",
+    "الخدمة بدون مقابل.",
+    "سيتم دفع الراتب اليوم.",
+    "لا تدفع أي رسوم اليوم.",
+    "سارعوا بالتقديم على الوظيفة.",
+    "تواصل معنا عبر الواتساب أو الهاتف.",
+]
+
+
+class OwnSignRuleTests(unittest.TestCase):
+    CODES = frozenset(_MARKED)
+
+    def _signs(self, message):
+        return [w for w in local_warnings(message, message) if w["code"] in self.CODES]
+
+    def test_messages_that_must_be_marked(self):
+        for code, messages in _MARKED.items():
+            for message in messages:
+                with self.subTest(code=code, message=message):
+                    found = [w for w in self._signs(message) if w["code"] == code]
+                    self.assertEqual([(w["origin"], w["quote"], w["quote_source"]) for w in found],
+                                     [("SameDeal", message, "original_message")])
+
+    def test_ordinary_messages_stay_unmarked(self):
+        for message in _UNMARKED:
+            with self.subTest(message=message):
+                self.assertEqual(self._signs(message), [])
+
+    def test_the_first_line_that_shows_a_sign_is_quoted_once(self):
+        message = "Helper job in Doha.\nHurry up, apply.\nOnly 2 seats left."
+        self.assertEqual([(w["code"], w["quote"]) for w in self._signs(message)], [("urgency_pressure", "Hurry up, apply.")])
+
+    def test_a_chat_link_is_still_chat_only_and_another_link_is_not(self):
+        chat = "WhatsApp only: https://wa.me/910000000000"
+        self.assertEqual([w["code"] for w in self._signs(chat)], ["im_only_contact"])
+        self.assertEqual(self._signs("WhatsApp only.\nDetails: https://invented-company.com/jobs"), [])
+
+    def test_the_rules_read_the_original_words_not_the_translation(self):
+        original = "नौकरी पक्की है।"
+        warnings = local_warnings(original, "No interview needed. Hurry up.")
+        self.assertEqual([w for w in warnings if w["code"] in self.CODES], [])
+
+    def test_kariaa_finding_the_same_sign_is_shown_once(self):
+        message = "We are hiring drivers in Dubai. No interview needed."
+        result = check_message(
+            message, consent=True, translator=lambda **kwargs: kwargs["text"], model=lambda _: "{}",
+            kariaa=lambda _: [KariaaSignal("hiring_without_interview", "elevated", "No interview needed."),
+                              KariaaSignal("urgency_pressure", "low", "We are hiring drivers in Dubai.")],
+        )
+        self.assertEqual([(w["origin"], w["code"]) for w in result["warnings"]],
+                         [("SameDeal", "hiring_without_interview"), ("Kariaa", "urgency_pressure")])
+
+    def test_the_rules_stay_quick_on_long_crafted_input(self):
+        pieces = ("hurry ", "whatsapp only ", "no interview ", "without interview ", "pay fee today ", "today or ",
+                  "warna seat ", "बिना इंटरव्यू ", "interview nahi ", "only whatsapp \n", "only 5 seats ", "a", " ")
+        start = monotonic()
+        for piece in pieces:
+            local_warnings((piece * 20_000)[:4_000], "")
+            _recruiting_warnings(("interview whatsapp hurry " + piece * 20_000)[:20_000])
+        self.assertLess(monotonic() - start, 10)
 
 
 if __name__ == "__main__":
