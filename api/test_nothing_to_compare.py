@@ -109,6 +109,13 @@ class NothingToCompareTests(unittest.TestCase):
         self.refused("no_terms_in_promise", reading(), reading(basic_pay="read"), text="👍")
         self.assertEqual(self.calls, ["promise"])
 
+    def test_recruiter_facts_left_out_of_a_reply_are_not_a_term_in_the_promise(self) -> None:
+        core = {name: RawFactExtraction(fact=name, status="not_stated") for name in FACT_NAMES}
+        promise = reading() | {"facts": [asdict(fact) for fact in verify_dual_readings(
+            core, core, promise_mode=True, include_recruiter_facts=True)]}
+        self.assertIn("cannot_verify", {fact["status"] for fact in promise["facts"]})
+        self.refused("no_terms_in_promise", promise, reading(basic_pay="read"), text="👍")
+
     def test_a_promise_of_only_a_job_or_only_a_fee_is_compared(self) -> None:
         for promised in ({"job_title": "read"}, {"recruitment_fee_amount": "read"}):
             with self.subTest(promised):
