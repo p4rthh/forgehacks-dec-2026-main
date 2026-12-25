@@ -821,6 +821,12 @@ _NOT_CONTACT_RE = _rule(
     r"\b(?:family|workers?|employees?|staff|duty|break|leave|payslips?|slips?|salary|roster|shift|attendance)\b"
     r"|परिवार|छुट्टी|वेतन|العمال|الاسرة|الراتب|الاجازة"
 )
+# A job on offer: a pay or staff word outside the chat app's own clause is then about the job.
+_ADVERT_RE = _rule(
+    r"\b(?:wanted|vacanc\w+|hiring|recruit\w*|jobs?|naukri|bharti|cv|resume|biodata)\b|\bapply\b(?!\s+for\s+(?:\w+\s+)?leave\b)"
+    r"|\b(?:salary|वेतन|الراتب)\s{0,3}[:=-]?\s{0,3}(?:(?:aed|sar|qar|omr|kwd|bhd|rs\.?|inr)\s{0,3})?\d[\d,]{2}"
+    r"|नौकरी|भर्ती|आवेदन|(?<!छुट्टी )चाहिए(?!\s*तो)|مطلوب(?!\s+من)|وظيفة|وظائف|توظيف|التقديم"
+)
 _LATER_RE = _rule(
     rf"^\W*(?:after|before|from|between|till|until|during|/|&)\b"
     rf"|^\W*or\b(?!\s+(?:(?:on|via|through|by|over)\s+)?(?:{_APP}|{_APP_HI}|{_APP_AR})(?!\w))"
@@ -904,12 +910,15 @@ def _chat_only(sentence: str) -> bool:
     clause = sentence[start:min(ends) if ends else len(sentence)]
     if _NOT_CONTACT_RE.search(clause):
         return False
-    has_other_clause_work = bool(_NOT_CONTACT_RE.search(sentence))
+    elsewhere = bool(_NOT_CONTACT_RE.search(sentence))
+    # "For salary queries, message HR" is a notice to people already at work, not a way to apply.
+    if elsewhere and not _ADVERT_RE.search(sentence):
+        return False
     for link in _links(sentence):
         sentence = sentence.replace(link, " ")
         clause = clause.replace(link, " ")
-    if has_other_clause_work:
-        return bool(_CONTACT_RE.search(clause))
+    if elsewhere:
+        return bool(_BARE_ONLY_RE.search(clause) or _CONTACT_RE.search(clause))
     return bool(_BARE_ONLY_RE.search(sentence) or _CONTACT_RE.search(sentence))
 
 
