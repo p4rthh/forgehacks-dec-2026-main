@@ -1657,6 +1657,37 @@ class OwnSignRuleTests(unittest.TestCase):
                 with self.subTest(code=code, message=message):
                     self.assertIn(code, [w["code"] for w in local_warnings(message, "")])
 
+    def test_137_review_workplace_notices_stay_unmarked(self):
+        harmless = (
+            "Dear staff, message on WhatsApp only.",
+            "For leave requests, contact HR on WhatsApp only.",
+            "For salary queries, message HR on WhatsApp only.",
+            "Salary is paid on the 5th, for any query message HR on WhatsApp only.",
+            "To all workers, message your supervisor on WhatsApp only.",
+            "Before your shift, message the site manager on WhatsApp only.",
+            "Duty roster changes, message on WhatsApp only.",
+            "Attendance: send your photo, message on WhatsApp only.",
+            "To apply for leave, message HR on WhatsApp only.",
+            "Your salary of 1800 AED is credited, for queries message HR on WhatsApp only.",
+            "छुट्टी के लिए, सिर्फ़ WhatsApp पर मैसेज करें।",
+            "छुट्टी चाहिए तो, सिर्फ़ WhatsApp पर मैसेज करें।",
+            "بخصوص الراتب، تواصل عبر واتساب فقط.",
+        )
+        for message in harmless:
+            with self.subTest(message=message):
+                self.assertEqual([w for w in local_warnings(message, "") if w["code"] in self.CODES], [])
+
+    def test_137_review_job_adverts_are_still_marked(self):
+        adverts = (
+            "Driver job, salary 2000, WhatsApp only.",
+            "Vacancy for cleaners, duty 10 hours, WhatsApp only.",
+            "Salary: AED 1800, message on WhatsApp only.",
+            "Helper wanted for staff canteen, message on WhatsApp only.",
+        )
+        for message in adverts:
+            with self.subTest(message=message):
+                self.assertIn("im_only_contact", [w["code"] for w in local_warnings(message, "")])
+
     def test_132_review_harmless_messages_stay_unmarked(self):
         harmless = (
             "दुबई में हेल्पर की नौकरी है। जल्दी करेंगे।",

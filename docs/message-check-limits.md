@@ -175,9 +175,11 @@ fixes for PR 132:
 - `"or"` right after the chat app is still quiet unless it names another chat app (`WhatsApp`, `Telegram`, `BOTIM`,
   `imo`), because `"or in person"`, `"or SMS"` and `"or phone"` offer another way in.
 - A workplace-rule word (`salary`, `staff`, `workers`, `employees`, `duty`, `leave`, `family`, etc.) in the same
-  comma clause still keeps `im_only_contact` quiet (for example `"salary 1800 AED and apply on WhatsApp only"`),
-  while a comma-separated workplace note such as `"For leave requests, contact HR on WhatsApp only."` can be
-  marked.
+  comma clause keeps `im_only_contact` quiet (for example `"salary 1800 AED and apply on WhatsApp only"`). In
+  another clause it keeps it quiet too, unless the sentence reads as a job advert (`wanted`, `vacancy`, `job`,
+  `apply`, a salary with its figure, and the like). So `"Hotel staff required, WhatsApp only."` is missed, and a
+  notice to workers that uses one of those words can still be marked.
+- A warning that reports the words, such as `"We will never tell you, act now!"`, can be marked as urgency.
 - Arabic words such as `للإجازة` spelled with hamza are not matched by `الاجازة` in the workplace-rule list.
 
 Measured on the saved invented texts (before, none of the three was marked by any rule of ours):
