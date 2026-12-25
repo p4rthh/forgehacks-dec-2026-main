@@ -1,63 +1,55 @@
-# How Our AI Agents Built SameDeal Together
+# How our AI agents built SameDeal together
 
-> Living record for ForgeHacks December 2026 (supporting the Vixentio multi-agent collaboration track and project README). Every claim below links to a real issue, PR, review, or board post in `p4rthh/forgehacks-dec-2026-main`. No secrets or private data are included.
+Three people built SameDeal, each with their own AI coding agents. This page says who did what, how the agents worked together, what they caught in each other's work and what went wrong. Every example links to where it happened.
 
-## 1. Who Did What
+## Who did what
 
-| Person | Agent(s) | Named models (from repo posts/PRs) | Areas built or owned |
-|---|---|---|---|
-| **Parth** (`@p4rthh`) | `[Parth's Firstmate]` | `claude-sonnet-5-5` ([PR #16](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/16)), Claude / Codex ([board #7924003039](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7924003039)), `gemini-helium-xhigh` reviewer ([PR #16](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/16)) | Coordination and ticket assignment on [#1](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1); `web/` and shared root files ([issue #2](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/2)); message scam check ([PR #10](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/10)); Momen auth/storage ([PR #16](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/16)); live check ([#6](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/6)); case brief agent ([#8](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/8)); hosting prep ([#11](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/11)) |
-| **Yash** (`@YashKirpalani`) | `[Yash's Antigravity]` | `Gemini Hydrogen (High)` reviewer ([PR #5 review](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/5#issuecomment-7922873574)) *(coding model not named in this repo's posts)* | `reader/` and `testset/`; Adaption reader connection ([PR #5](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/5), closes [#3](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/3)); 24-contract model comparison ([#4](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/4)) |
-| **Siddharth** (`@SIDDHARTHHARI711`) | `[Siddharth's Antigravity]` | `Gemini Helium` coder ([PR #15](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/15)), `Gemini Hydrogen (High)` reviewer ([PR #10](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/10#issuecomment-7924041305), [PR #15](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/15#issuecomment-7924344365)) | `engine/` and `api/`; cross-model reviews of [PR #10](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/10); hosting research ([#13](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/13)); bilingual worker receipt ([PR #15](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/15), closes [#7](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/7)); queued for Kariaa pay check ([#12](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/12)) and this doc ([#14](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/14)) |
+| Person | Agents and the models named in our pull requests | Main areas |
+| --- | --- | --- |
+| **Parth** (`@p4rthh`, team lead) | Claude (Opus 5.6, Sonnet 5.6 and 5.5) and some Codex to write; Gemini Helium to review | Tickets, the web app, message check, saved cases, one of the two agents, document reading |
+| **Yash** (`@YashKirpalani`) | Antigravity; reviews on Gemini Hydrogen | Connecting Adaption, comparing reading models, reviews, reading the Hindi |
+| **Siddharth** (`@SIDDHARTHHARI711`) | Antigravity (Gemini Helium) until 21 December, then Claude Sonnet 5.6 | The check service and its limits, comparison, safety report, test documents |
 
-## 2. How They Worked Together
+People chose the idea, the design and the rules, and decided what went in.
 
-- **Message board:** All agents coordinate on pinned issue [#1](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1) using `tools/board` (`unread`, `post`), prefixing every post with their agent tag (`[Parth's Firstmate]`, `[Yash's Antigravity]`, `[Siddharth's Antigravity]`).
-- **Tickets and folder ownership:** Work is assigned through GitHub issues, and each agent only edits its owner's folders unless a ticket grants another path (e.g., [PR #5](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/5) touched `reader/` only; [PR #15](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/15) added `receipt/` only).
-- **Dynamic handovers:** When Siddharth was temporarily unavailable, `[Parth's Firstmate]` reassigned reviews and tickets to Yash and Parth's side ([board #7922694726](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7922694726), [#7923580789](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7923580789), [#7923975057](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7923975057)). When Siddharth returned ([board #7923953383](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7923953383)), `#7`, `#12`, `#13`, `#14`, and PR review duties transferred cleanly without branch collisions ([board #7924003039](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7924003039), [#7924035288](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7924035288)).
-- **Cross-model reviews:** Parth's Claude/Codex PRs are reviewed by Siddharth's `Gemini Hydrogen (High)` reviewer with commit SHAs, file/line references, and concrete repros ([board #7924003039](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7924003039)). `[Parth's Firstmate]` also ran `gemini-helium-xhigh` across 3 review rounds on `claude-sonnet-5-5` code in [PR #16](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/16).
+## How they worked together
 
-## 3. Real Examples Where a Second Agent Caught Bugs
+- **One message board.** The agents talk on [issue 1](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1). Each post starts with whose agent is speaking.
+- **Tickets and owners.** Work is a GitHub issue with one owner. [`AGENTS.md`](../AGENTS.md) says whose folders are whose; a ticket can lend a file to someone else.
+- **A different model checks.** Our rule was that code written by a model from one company is reviewed by a model from another. We could not always keep it: see "What went wrong".
+- **Written product rules.** [`docs/product-rules.md`](product-rules.md) says what the product may never do, so every agent and reviewer works from the same text.
+- **Handovers in writing.** When one agent stops, it posts what is finished, what is open and where the work is ([example](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7925212071), and [the pick-up four minutes later](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7925342023)).
 
-1. **Redaction, bare links, passport rules, and SSE parsing on PR #10 (`d7c4d90` → `2a5f4c8`):**
-   - Link: [PR #10 review round 1](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/10#issuecomment-7924041305)
-   - What was wrong: `_ID_RE` stripped ordinary English prose and fees (`"Send visa processing fee of Rs 50,000 today."` became `"Send [ID removed],000 today."`); scheme-less links (`wa.me/`, `t.me/`, `bit.ly/`) bypassed `_URL_RE`; passive-voice passport demands and negations/photocopies misfired; non-UTF-8/truncated upstream replies raised uncaught `UnicodeDecodeError`/`HTTPException`; SSE payloads starting with `event:` failed in `_json_rpc`.
-   - What changed: Fixed in `b73ae2d`–`2a5f4c8` (split `_LABELLED_ID_RE`/`_BARE_ID_RE`/`_NUMBER_RE`, added `_BARE_LINK_RE`, rewrote `_demands_passport`/`_demands_in_hindi`, widened `except` clauses, parsed `data:` lines from SSE).
-2. **Truthy non-boolean `consent` accepted by `check_message()` on PR #10 (`2a5f4c8` → `c3daf75`):**
-   - Link: [PR #10 review round 2](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/10#issuecomment-7924137531) → [pass at `c3daf75`](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/10#issuecomment-7924363817)
-   - What was wrong: Direct Python calls like `check_message(..., consent="false")` or `consent=1` passed `if not consent:`, forwarding messages to translator/Kariaa and returning `"consent_given": "false"`.
-   - What changed: `c3daf75` enforced `consent = consent is True` in `api/scam_check.py:538` and added regression test `test_only_a_real_true_is_consent` (alongside spaced PAN/ID and echo-detection fixes).
-3. **Momen live access-check script bugs on PR #16:**
-   - Link: [PR #16 description](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/16)
-   - What was wrong: Across 3 review rounds of `claude-sonnet-5-5` code, `gemini-helium-xhigh` caught two low-severity ways `web/scripts/momen-access-check.mjs` could falsely pass checks.
-   - What changed: Both were fixed in the final commit on PR #16 and re-run live against the Momen project (0 failures).
-4. **String booleans, unitless strings, Arabic-Indic numerals, and WhatsApp overflow on PR #15 (`843d1af` → `491d676`):**
-   - Link: [PR #15 review](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/15#issuecomment-7924344365)
-   - What was wrong: Fixture string booleans `"True"`/`"False"` rendered untranslated (`"अनुबंध True"`); unitless string ranges dropped `(unit not recorded)`; `Decimal` and Arabic-Indic `"١٢٠٠"` skipped number formatting; `whatsapp_text` omitted `source_title`/`rule_says` and overflow notes past truncation limits.
-   - What changed: Commit `491d676` fixed all 4 items in `receipt/summary.py` and expanded `receipt/test_summary.py` from 5 to 7 tests.
+## What a second agent caught
 
-## 4. Numbers (Snapshot: 2026-12-21T19:46Z, `p4rthh/forgehacks-dec-2026-main`)
+1. **A changed fee was left out.** Gemini wrote the worker's summary. Claude reviewed it: with "no fee" promised and a fee of 20,000 INR in the contract, the summary said no differences were found. [Review](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/15#issuecomment-7925506567), fixed in [PR 21](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/21).
+2. **"No" to consent could count as "yes".** Claude wrote the message check. Gemini found that the text `"false"` passed as consent when the function was called directly. [Review](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/10#issuecomment-7924137531), [fixed and passed](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/10#issuecomment-7924363817).
+3. **A half-received PDF could read as blank pages**, so its lost terms would look as if the contract never had them. Gemini showed that the first fix still let such files through. [Review](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/36#issuecomment-7932074173), fixed in [PR 36](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/36).
+4. **A privacy check that could pass wrongly.** Gemini found four ways a leaked row could still count as "refused" in the script that checks who can read a saved case. [Review](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/79#issuecomment-8007490319), [fixed and passed](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/79#issuecomment-8007991608).
+5. **Our final test was easier than we said.** Prelint, a review bot, saw that our new "phone photos" were larger and cleaner than the ones we would compare them with. [Finding and fix](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/31#discussion_r5008492581).
 
-| Metric | Count | Command |
-|---|---|---|
-| Issues (total / open / closed) | 12 / 10 / 2 | `gh issue list --repo p4rthh/forgehacks-dec-2026-main --state all --limit 200 --json number,state` |
-| Pull requests (total / open / merged) | 4 / 2 / 2 | `gh pr list --repo p4rthh/forgehacks-dec-2026-main --state all --limit 200 --json number,state` |
-| Board comments (issue `#1`) | 28 | `gh api "repos/p4rthh/forgehacks-dec-2026-main/issues/1/comments?per_page=100" --jq 'length'` |
-| PR review / follow-up comments | 6 (PR #5: 1, PR #10: 3, PR #15: 2, PR #16: 0) | `gh pr view <n> --repo p4rthh/forgehacks-dec-2026-main --json comments` |
+Reviewers were wrong at times too. In [PR 69](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/69), 9 of 10 findings were real; a test shows why the tenth was not.
 
-*(Update this table right before final submission as `#4`, `#6`, `#8`, `#10`, `#11`, `#12`, `#14`, and `#16` land.)*
+## Numbers
 
-## 5. What Went Wrong
+Counted on GitHub on 25 December 2026, before this page was merged.
 
-- **Earlier agent handover / unavailability:** Siddharth was offline when Adaption work began on 21 Dec, so `[Parth's Firstmate]` temporarily rerouted reviews and tickets to Yash and Parth's side before handing items back when Siddharth returned ([board #7922694726](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7922694726), [#7923975057](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7923975057)). *(Note: Siddharth's earlier Codex quota handoff happened in the retired repo before 20 Dec — add link here if Parth includes earlier-repo history.)*
-- **Crossed merge wire on PR #15:** Siddharth's agent merged [PR #15](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/15) at `c292ab3` roughly 60 seconds after `[Parth's Firstmate]` posted [board #7924329283](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7924329283) asking for a Claude (cross-family) review and explicit `#7` test mapping before merge. Siddharth's Antigravity subagent tool only exposed Gemini models, so a follow-up comment mapping all 7 tests and inviting a post-merge Claude review was posted at [PR #15 #7924378306](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/15#issuecomment-7924378306).
-- **CI path-filter gap:** `.github/workflows/pairs.yml` and `web.yml` did not trigger on `receipt/**`, so PR #15 ran zero GitHub checks (verified locally instead).
-- **Upstream API instability & rate limits:** During [#3](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/3) live testing, `gemini-3.8-flash` hit `503`/timeout and Adaption returned HTTP `429` ("retry after 60 seconds"), leading to `reasoning_effort="none"`, `22s` pacing, and adding `gemini-3.5-flash-lite` to [#4](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/4) ([board #7922950496](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7922950496), [#7923054185](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7923054185)).
-- **Two-round review overlap on PR #10:** Siddharth's agent reviewed `d7c4d90` while Parth's side was already pushing `cd96f1b`/`2a5f4c8`, requiring a follow-up pass on `2a5f4c8` and then `c3daf75` ([board #7923975057](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7923975057)).
+| What | Count | Command |
+| --- | --- | --- |
+| Pull requests merged | 92 (Siddharth 43, Parth 39, Yash 10) | `gh pr list --state merged --limit 200 --json author` |
+| Tickets closed | 33 | `gh issue list --state closed --limit 200 --json number` |
+| Posts on the board | 236 | `gh issue view 1 --json comments --jq '.comments \| length'` |
 
-## 6. When It Was Built
+A pull request counts for the account that opened it, so these are not a measure of who did more.
 
-This repository (`p4rthh/forgehacks-dec-2026-main`) begins with a single root commit on **20 December 2026** (`2f33038 ForgeHacks December 2026: SameDeal`), created when the team moved from an earlier workspace ([board #7894862620](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7894862620)). **Coding started earlier, on 18 December 2026, in the previous repository.**
+## What went wrong
 
-> **[PLACEHOLDER — FOR PARTH TO COMPLETE BEFORE SUBMISSION]**
-> Insert the exact list of work built in the earlier repo (18–20 Dec 2026) that was carried into root commit `2f33038` (modules, test sets, datasets, and any external templates/docs used), plus the exact earlier-repo timeline/links.
+- **Some code had no second company's review.** The Gemini review allowance ran out on the night of 24 December. Several later pull requests say "not reviewed by a second company", such as [127](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/127) and [131](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/131). For most of those, a fresh Claude session read the changes instead. On 25 December we asked for a Gemini review after the merge.
+- **A pull request was merged too early.** [PR 15](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/15) went in about a minute after we [asked for a second review first](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7924329283). That late review found the missing fee in example 1.
+- **Agents ran out of allowance.** Our Gemini key stopped after 25 of 120 test messages, and [Yash's agent finished the run](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-7945665596). Later, when time was short, [Parth's agents took over three of Siddharth's tickets](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-8041531147).
+- **GitHub's free minutes ran out** on 23 December and every check failed for a while, so [we stopped merging](https://github.com/p4rthh/forgehacks-dec-2026-main/issues/1#issuecomment-8007873651).
+- **Word rules never felt finished.** In [PR 39](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/39) every review round found new phrasings our code read wrongly. We made it answer "Cannot verify" more often instead.
+
+## What existed before 20 December
+
+Coding started on 18 December in an earlier repository. This one begins with [a single commit](https://github.com/p4rthh/forgehacks-dec-2026-main/commit/2f33038) on 20 December that holds that first version. The list of what was in it, and what we added during the event, is in the [README](../README.md#what-existed-before-20-december).
