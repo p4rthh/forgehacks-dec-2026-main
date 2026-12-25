@@ -2,27 +2,29 @@
 
     python -m samples.draw
 
-Every name in them is invented and every page says so. manifest.json records what was
-drawn from what, so a change to the data without a new drawing fails the test.
+Every name in them is invented and every page says so. The test draws each file again and
+compares what it shows, so a change to the data without a new drawing fails it. The PDF
+library names its parts differently each time, so a file that shows the same is left as it is.
 """
 
 from __future__ import annotations
 
-import hashlib
 import html
 import io
 import json
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 import pymupdf
 
 SAMPLES = Path(__file__).resolve().parent
 PAGE_WIDTH, PAGE_HEIGHT = 595, 842  # A4 in points
 CHAT_WIDTH, CHAT_HEIGHT = 390, 780
 LONG_PAGES = 10
+# How many pixels may differ strongly between two drawings of one paper.
+MOST_STRAY_PIXELS = 4
 CHAT_GROUND = (236 / 255, 229 / 255, 221 / 255)  # the wallpaper colour of a phone chat
-# General conditions for the long contract. They state no term that is compared.
+# General conditions for the long contract, each used once. They state no term that is compared.
 GENERAL_CONDITIONS = (
     ("Conduct", "The Employee follows the safety rules of the site and wears the clothing provided."),
     ("Equipment", "Tools and protective equipment are provided by the Employer and returned after use."),
@@ -33,6 +35,21 @@ GENERAL_CONDITIONS = (
     ("Confidentiality", "Drawings and client information are not shared outside the company."),
     ("Changes", "A change to this contract is made in writing and signed by both parties."),
     ("Notices", "Each party keeps the other informed of a change of address."),
+    ("Site access", "An identity badge is worn on the site and shown when asked."),
+    ("Reporting", "An accident or a near miss is reported to the supervisor the same day."),
+    ("Drinking water", "Drinking water and shaded places to rest are provided on the site."),
+    ("First aid", "A first aid box and a trained person are available on every site."),
+    ("Housekeeping", "Work areas are kept clean and walkways are kept clear."),
+    ("Vehicles", "Company vehicles are driven only by people the Employer has named."),
+    ("Fire", "The Employee is shown the fire exits and the meeting points."),
+    ("Instructions", "Instructions are given in a language the Employee understands, or are translated."),
+    ("Quality", "Work follows the drawings and is checked by the site engineer."),
+    ("Materials", "Materials are stored where the supervisor directs."),
+    ("Visitors", "Visitors report to the site office before entering a work area."),
+    ("Lifting", "Heavy loads are moved with the equipment provided or by more than one person."),
+    ("Respect", "Every person on the site is treated with courtesy, whatever their language or faith."),
+    ("Signed copy", "The Employee is given a signed copy of this contract."),
+    ("Weather", "Outdoor work stops when the supervisor judges the weather to be dangerous."),
 )
 
 
@@ -113,14 +130,16 @@ def document(paper: dict, notice: str) -> pymupdf.Document:
     cut = next(index for index, line in enumerate(lines) if "last_page" in line)
     first, last = lines[:cut], lines[cut + 1:]
     _page(made, _heading(paper) + blocks(first), notice, f"Page 1 of {LONG_PAGES}")
-    for number, (title, text) in enumerate(GENERAL_CONDITIONS[:LONG_PAGES - 2], start=2):
-        body = f"<h3>{number + 2}. {title}</h3><p>{html.escape(text)}</p>"
-        body += "".join(
-            f"<h4>{html.escape(other)}</h4><p>{html.escape(words)}</p>"
-            for other, words in GENERAL_CONDITIONS if other != title
-        )
+    # The conditions carry the numbering on from page 1 to the schedule on the last page.
+    counted = sum("s" in line for line in first) + 1
+    each = len(GENERAL_CONDITIONS) // (LONG_PAGES - 2)
+    for number in range(2, LONG_PAGES):
+        body = ""
+        for title, words in GENERAL_CONDITIONS[(number - 2) * each:(number - 1) * each]:
+            body += f"<h3>{counted}. {title}</h3><p>{html.escape(words)}</p>"
+            counted += 1
         _page(made, body, notice, f"Page {number} of {LONG_PAGES}")
-    _page(made, blocks(last, len(first) + 1) + _signatures(paper), notice, f"Page {LONG_PAGES} of {LONG_PAGES}")
+    _page(made, blocks(last, counted) + _signatures(paper), notice, f"Page {LONG_PAGES} of {LONG_PAGES}")
     return made
 
 
@@ -178,6 +197,33 @@ def contents(paper: dict, notice: str) -> bytes:
     with document(paper, notice) as made:
         made.set_metadata({})
         return made.tobytes(garbage=4, deflate=True, no_new_id=True)
+
+
+def _shows(name: str, content: bytes) -> tuple[list, list]:
+    """What a reader of the file sees: its words, and its pages or picture as pixels."""
+    if name.endswith(".png"):
+        return [], [Image.open(io.BytesIO(content)).convert("L")]
+    if not name.endswith(".pdf"):
+        return [content.replace(b"\r\n", b"\n")], []
+    words, pictures = [], []
+    with pymupdf.open(stream=content, filetype="pdf") as document:
+        for page in document:
+            words.append(page.get_text())
+            drawn = page.get_pixmap(dpi=100, colorspace=pymupdf.csGRAY)
+            pictures.append(Image.frombytes("L", (drawn.width, drawn.height), drawn.samples))
+    return words, pictures
+
+
+def same_drawing(name: str, first: bytes, second: bytes) -> bool:
+    (words, pictures), (other_words, other_pictures) = _shows(name, first), _shows(name, second)
+    if words != other_words or [one.size for one in pictures] != [one.size for one in other_pictures]:
+        return False
+    # Edges may be shaded a little differently on another machine. A changed figure is dark where there
+    # was paper, and even one digit differs that much in dozens of places.
+    return all(
+        sum(ImageChops.difference(one, other).histogram()[65:]) <= MOST_STRAY_PIXELS
+        for one, other in zip(pictures, other_pictures)
+    )
 
 
 def papers(data: dict):
@@ -255,14 +301,14 @@ def main() -> None:
     for message in data["messages"]:
         drawn[message["file"]] = (message["text"] + "\n").encode("utf-8")
     drawn["README.md"] = readme(data).encode("utf-8")
+    written = 0
     for name, made in drawn.items():
-        (SAMPLES / name).write_bytes(made)
-    manifest = {
-        "data.json": hashlib.sha256((SAMPLES / "data.json").read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
-        "files": {name: hashlib.sha256(made).hexdigest() for name, made in sorted(drawn.items()) if name != "README.md"},
-    }
-    (SAMPLES / "manifest.json").write_bytes((json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
-    print(f"{len(drawn)} files, {sum(len(made) for made in drawn.values()) / 1024:.0f} KiB")
+        path = SAMPLES / name
+        if path.exists() and same_drawing(name, path.read_bytes(), made):
+            continue
+        path.write_bytes(made)
+        written += 1
+    print(f"{written} of {len(drawn)} files written")
 
 
 if __name__ == "__main__":
