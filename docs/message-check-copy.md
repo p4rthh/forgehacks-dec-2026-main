@@ -15,7 +15,7 @@ Names, addresses and other personal details may remain in what is sent.
 
 Buttons: **Send and check my message** / **Check only with SameDeal rules (nothing is sent)**
 
-Note under the second button: SameDeal's own rules look only for three signs: being asked to pay, your original passport being asked for, and a personal email address. For a picture, nothing is read unless you agree, so these rules find nothing.
+Note under the second button: SameDeal's own rules look only for six signs: being asked to pay, your original passport being asked for, a personal email address, being rushed, a chat app being the only contact given, and a job offered without an interview. For a picture, nothing is read unless you agree, so these rules find nothing.
 
 ## Result headings
 
