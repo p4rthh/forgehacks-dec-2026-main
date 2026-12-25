@@ -20,22 +20,22 @@ SameDeal is for workers going from India to the Gulf, and the support group help
 
 **The worker** adds the offer (text, picture or PDF, in Hindi or English) and the contract (photo or PDF; Arabic is fine). No account is needed.
 
-SameDeal checks 11 terms, such as pay, hours, fees and who keeps the passport. Each is the same, changed, not stated or "Cannot verify". Results are in English or Hindi. Each change sits beside the original words, with warning signs and official Government of India contacts.
+SameDeal checks 11 terms, such as pay, hours, fees and who keeps the passport. Each is the same, changed, not stated or "Cannot verify". In English or Hindi, each change sits beside the original words, with warning signs and official Government of India contacts.
 
-The worker can save the result, share it with a support group, and check a recruiter's message before answering it.
+The worker can save and share the result, and check a recruiter's message before answering.
 
-**The helper** sees only the cases a worker chose to share: what changed, warning signs, country, date, and the recruiter if the worker added one. Cases naming the same recruiter or licence are marked as a possible match. Code drafts a short brief for the helper to edit and approve. SameDeal never gives the helper the documents.
+**The helper** sees only the cases a worker chose to share: what changed, warning signs, country, date, and the recruiter if the worker added one. Cases naming the same recruiter or licence are marked as a possible match. Code drafts a short brief for the helper to edit and approve. For a real case, no model chooses what goes in. Code writes every sentence, because a model can reverse a claim, such as who keeps the passport. SameDeal never gives the helper the documents.
 
 ## AI reads. Plain code decides.
 
-Reading a phone photo needs AI, but AI can be confidently wrong. So code, which anyone can check, decides what changed.
+Reading a phone photo needs AI, but AI can be confidently wrong.
 
 1. Two AI models from different companies (Google's Gemini and DeepSeek) each read the documents and quote the lines they used.
 2. If the readings disagree, or code finds that a quote does not support its value, the answer is "Cannot verify".
 3. Plain code, never AI, decides what changed and whether it is worse for the worker.
 4. Plain code adds the contract's warning signs.
 
-In a recruiter's message, an AI finding counts only if code finds its quoted words there.
+For recruiter messages, a sign from the model we run on Adaption counts only if code finds its quoted words in the message.
 
 ## What is new
 
@@ -43,7 +43,7 @@ SameDeal holds the contract against the promise, even a chat message. And it wou
 
 ## Why it matters
 
-A worker who cannot read the contract can see what changed, and ask about it before signing or flying. A support group can see the changes without collecting anyone's papers, and notice a recruiter who may be appearing again.
+A worker who cannot read the contract can see what changed, and ask about it before signing or flying. A support group can see the changes without collecting anyone's papers.
 
 We have not yet tested it with real workers or a support group.
 
@@ -63,13 +63,15 @@ Our rule: one company's model reviews another's code. Claude found a bug in summ
 
 - **Two readers can be wrong in the same way.** So code also checks that the quoted line supports the value, though it cannot check a photo really holds that line.
 - **A document can hide instructions for an AI.** Code catches several kinds, not all.
-- **Judging wording never felt finished.** Reviews kept finding phrasings our code read wrongly, so we made it say "Cannot verify" more.
+- **Word checks never felt finished.** Reviews kept finding misreadings, so we chose "Cannot verify" more often.
 
 ## How well it works
 
-We tested reading once, on 25 December, on **12 invented contracts** kept aside. Of their **132 facts** (11 each), **71** came out right, **61** "Cannot verify", and **0 wrong in 132**.
+We tested reading once, on 25 December, on **12 invented contracts** kept aside. Of **132 facts**, **71** came out right, **61** "Cannot verify", and **0 wrong in 132**.
 
 The limits: a small set. Stamps, handwriting and photo effects are computer-made. The values were new, but the five form layouts were the same as in earlier tests. Almost half the answers were "Cannot verify", and the next paper could go worse.
+
+A live product test on 25 December passed 28 of 28 steps (without saved cases; we then checked save, share on and off, and delete by hand there).
 
 ## What it does not do
 
