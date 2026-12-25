@@ -166,7 +166,19 @@ those are fixed. These are word patterns all the same: **expect that some honest
 a warning written in other words does not quiet them. Chat only is the weakest of the three.
 
 **Missed:** wording and spelling outside the patterns, a sign spread over two sentences, "limited seats", "without
-interview" said only of a visa or of work, and many signs beside a "no" or "not" in the same sentence.
+interview" said only of a visa or of work, and many signs beside a "no" or "not" in the same sentence. After the
+fixes for PR 132:
+
+- `"Message on WhatsApp only if interested."` is still missed: `"only if"` right after the chat app reads the same
+  as an ordinary condition (`"Message on WhatsApp only if you have a valid passport."`). `"Apply only on WhatsApp
+  if interested."` and `"Message on WhatsApp only, if interested."` are marked.
+- `"or"` right after the chat app is still quiet unless it names another chat app (`WhatsApp`, `Telegram`, `BOTIM`,
+  `imo`), because `"or in person"`, `"or SMS"` and `"or phone"` offer another way in.
+- A workplace-rule word (`salary`, `staff`, `workers`, `employees`, `duty`, `leave`, `family`, etc.) in the same
+  comma clause still keeps `im_only_contact` quiet (for example `"salary 1800 AED and apply on WhatsApp only"`),
+  while a comma-separated workplace note such as `"For leave requests, contact HR on WhatsApp only."` can be
+  marked.
+- Arabic words such as `للإجازة` spelled with hamza are not matched by `الاجازة` in the workplace-rule list.
 
 Measured on the saved invented texts (before, none of the three was marked by any rule of ours):
 
