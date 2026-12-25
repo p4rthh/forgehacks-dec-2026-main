@@ -13,9 +13,10 @@ Plain facts for the Devpost page, to be reworded. Every number names the file it
 | Warning signs and published rules | Plain code, each with its source | `engine/warnings.py`, `engine/corridor_rules.py` |
 | Message check | Looks for warning signs in a recruiter's message, typed or a picture | `api/scam_check.py`, `warning_model/` |
 | Similar jobs | Searches jobs found online for the same title and country, after consent | `api/job_market.py` |
-| Second look (off unless switched on) | On a disagreement, picks a next step from a list code allows | `agent/` |
+| Second look (off unless switched on) | For a fact left unclear, gives the worker the next step. No model on a real upload; on invented test documents one picks from a list code allows | `agent/` |
 | Saved cases | Sign-in, private cases, sharing with a support group | `web/src/lib/momen/`, `docs/momen.md` |
-| Draft brief | For a support group helper: the model picks what goes in, code writes every sentence | `case_agent/` |
+| Draft brief | For a support group helper, on a shared case. Code writes every sentence; a model picks what goes in only for the invented sample cases | `case_agent/` |
+| Guard | Code decides whether each agent's model call, tool call and search may happen | `agent_guard/` |
 | Web app | The screens, in English and Hindi | `web/` |
 
 Linear was planned for the support group's queue and is not used.
@@ -27,6 +28,7 @@ Linear was planned for the support group's queue and is not used.
 - **A model that writes sentences can reverse a claim**, such as who keeps the passport. In the draft brief the model never writes a sentence (`case_agent/README.md`).
 - **A message can hold phone numbers and ID numbers.** Typed text has numbers and emails removed before it leaves. Names can remain, and a picture goes as it is (`docs/product-rules.md`, rule 12).
 - **Model providers get busy.** Server errors are retried inside a fixed time limit. A failed reading is an error, never "not stated" (`api/README.md`).
+- **Many visitors at once.** The service counts the free model's requests a minute, makes a check wait or says it is busy before anything is read, and stops reading for a visitor who has left (`docs/service-safety.md`, "Many visitors at once").
 
 ## Measured numbers
 

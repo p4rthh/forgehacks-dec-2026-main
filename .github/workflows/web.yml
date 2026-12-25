@@ -2,7 +2,7 @@ name: web
 
 on:
   push:
-    paths: ["web/**", "api/**", "engine/**", "reader/preprocess.py", ".github/workflows/web.yml"]
+    paths: ["web/**", "api/**", "engine/**", "reader/preprocess.py", "case_agent/**", "agent_guard/**", ".github/workflows/web.yml"]
 
 permissions:
   contents: read
@@ -28,6 +28,9 @@ jobs:
       - run: npm run typecheck
       # The demo data is real engine output; fail if api/ or engine/ changed and it was not rebuilt.
       - run: npm run demo-data:check
+      # The sample case briefs are the case agent's real output; fail if it changed and they were not rebuilt.
+      # It runs the agent, which needs the reader's packages.
+      - run: python -m pip install -r ../reader/requirements.txt && npm run brief-samples:check
       # Every error code in api/README.md must have its own wording in the app.
       - run: npm run error-codes:check
       # Every reason a photo is sent back for must have its own sentence in the app.
