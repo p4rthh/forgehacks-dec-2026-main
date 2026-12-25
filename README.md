@@ -111,11 +111,17 @@ All offline: fake models, invented documents, no keys. The web app's own tests a
 - A picture sent to the message check goes to the AI provider as it is, with nothing removed.
 - A saved case keeps no document, and there is no password reset.
 
-Measured numbers, with the file each one comes from, are in [`docs/submission-notes.md`](docs/submission-notes.md). The rules the product follows are in [`docs/product-rules.md`](docs/product-rules.md).
+Measured numbers, with the file each one comes from, are in [`docs/submission-notes.md`](docs/submission-notes.md). The rules the product follows are in [`docs/product-rules.md`](docs/product-rules.md). How our agents worked together: [docs/how-we-built-it.md](docs/how-we-built-it.md).
+
+In the final run on 12 invented contracts (`testset/fresh`, 132 facts, 25 December on `4bd57bd`), the service got 71 right (53.8%), 61 "Cannot verify" (46.2%) and 0 wrong in 132, with no failed calls. This is a small set of invented papers with computer-made stamps, handwriting and photo effects, using new values on the same five form layouts as `testset/hard`.
+
+## What existed before 20 December
+
+**To be added by Parth.**
 
 ## Demo and video
 
-**To be added:** demo link.
+Demo: https://samedeal.vercel.app
 
 **To be added:** video link.
 

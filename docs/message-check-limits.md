@@ -80,8 +80,8 @@ turn one into the other. It can still be wrong:
 ## Without the model or Kariaa
 
 Without consent only SameDeal's own rules run (being asked to pay, original passport, personal email, urgency,
-chat-only contact, no interview), and a picture is not read at all. The note on the consent screen still names
-three signs. When they find nothing the result is "could not check", never a no-signs state. The
+chat-only contact, no interview), and a picture is not read at all. The note on the consent screen names
+six signs. When they find nothing the result is "could not check", never a no-signs state. The
 same happens when the model call or Kariaa fails and nothing was found.
 
 ## Fee rule

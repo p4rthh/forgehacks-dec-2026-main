@@ -2,7 +2,7 @@
 
 Plain facts for the Devpost page, to be reworded. Every number names the file it comes from. All test documents and messages are invented.
 
-**Demo link:** to be added. **Video:** to be added.
+**Demo link:** https://samedeal.vercel.app. **Video:** to be added.
 
 ## What each part does
 
@@ -31,6 +31,23 @@ Linear was planned for the support group's queue and is not used.
 - **Many visitors at once.** The service counts the free model's requests a minute, makes a check wait or says it is busy before anything is read, and stops reading for a visitor who has left (`docs/service-safety.md`, "Many visitors at once").
 
 ## Measured numbers
+
+### Final run on `testset/fresh`
+
+Run once on 25 December on `4bd57bd` with the service's two readers: 12 invented contracts, 132 facts, **71 right (53.8%)**, **61 "Cannot verify" (46.2%)**, **0 wrong in 132**, and no failed calls.
+
+Right / "Cannot verify", 33 facts each:
+
+| Form style | Right | "Cannot verify" |
+| --- | --- | --- |
+| Typed | 21 | 12 |
+| Stamped | 17 | 16 |
+| Phone photo | 15 | 18 |
+| Handwriting style | 18 | 15 |
+
+**Limits:** these are invented contracts, not real workers' papers; the stamps, handwriting and photo effects are computer-made; the values are new, but the five form layouts are the same as in `testset/hard`; and it is a small set. Read this as "0 wrong in 132", not a promise about future papers.
+
+In the live product test of 25 December on `4bd57bd`, **28 of 28 steps passed** (saved cases were not part of it).
 
 ### Reading a contract
 
@@ -93,6 +110,5 @@ Lines written by a second model that had seen neither the rules nor the tests (`
 ## What is next
 
 - Real pen-written forms and, with consent and care for privacy, real layouts.
-- The final accuracy run on the contracts kept aside for it (`testset/fresh/README.md`).
 - Fewer "Cannot verify" answers without more wrong ones.
 - The open points in the safety report.
