@@ -196,7 +196,8 @@ TERMS = {
     "probation_days": "probation", "recruitment_fees_paid_by": "who pays the recruitment fee",
     "passport_kept_by_employer": "who keeps the passport", "deductions_permitted": "deductions",
 }
-SIGNS = {"upfront_fee_demand": "asked to pay money", "original_passport_demand": "original passport asked for"}
+SIGNS = {"upfront_fee_demand": "asked to pay money", "original_passport_demand": "original passport asked for",
+         "urgency_pressure": "you are being rushed"}
 
 
 def readme(data: dict) -> str:

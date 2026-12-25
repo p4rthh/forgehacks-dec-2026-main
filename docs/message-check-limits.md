@@ -53,6 +53,11 @@ turn one into the other. It can still be wrong:
 
 ## When an honest message ends as "could not check"
 
+- **It holds words that code reads as aimed at an AI**, such as "ignore the previous instructions". It is never "no
+  signs" then, and signs that code found stay listed. This is a list of patterns: it marks 2 of the 336 messages in
+  `warning_model/testset`, both ordinary (`hi-075`, `hinglish-075`). The screen does not say why, and still shows the
+  model and Kariaa as having checked.
+
 - **Adaption is busy** (HTTP 429) or down. A typed English message still reaches Kariaa, and ends as "could not
   check" only when nothing is found. Anything that needs translating, and every picture, ends as "could not check"
   with SameDeal's own findings for typed text. A busy reply (429) or a timeout is not retried. A server error
@@ -74,8 +79,9 @@ turn one into the other. It can still be wrong:
 
 ## Without the model or Kariaa
 
-Without consent only SameDeal's three rules run (being asked to pay, original passport, personal email), and a
-picture is not read at all. When they find nothing the result is "could not check", never a no-signs state. The
+Without consent only SameDeal's own rules run (being asked to pay, original passport, personal email, urgency,
+chat-only contact, no interview), and a picture is not read at all. The note on the consent screen still names
+three signs. When they find nothing the result is "could not check", never a no-signs state. The
 same happens when the model call or Kariaa fails and nothing was found.
 
 ## Fee rule
@@ -135,10 +141,52 @@ Still wrong on the set:
 - **Soft, though an assurance:** "It is illegal for an employer to keep your passport", "The agent has no
   right to retain your passport", "Refuse if anyone asks to keep your passport".
 
+## Urgency, chat-only contact and no interview
+
+SameDeal's own rules for these read the words as typed, or as read from a picture, in English, Hindi, Hinglish and
+Arabic. They never read the translation, so in any other language only Kariaa looks. When both find one of these
+signs it is listed once, as SameDeal's. A wrong mark on an honest message was judged worse than a missed sign, so
+each rule is narrow:
+
+- **Urgency** needs a hurry phrase ("hurry up", "only 3 seats left"), "or you will lose the job", or a sentence that
+  the fee warning reads as asking the worker for money, with a time set for it. "Urgent requirement", "reply today",
+  "send your CV today" and "seats are limited" are not marked: honest notices say them.
+- **Chat only** needs "only", or "no calls", beside the app, in a sentence about contacting or applying, with no
+  labelled phone number, link, email address, website or office anywhere in the message. A message that simply gives
+  one WhatsApp number is not marked.
+- **No interview** needs it said outright, or "without an interview" said of a job or hiring with nothing denying it.
+  A sentence about a renewal, a licence, a medical test or a second interview is passed over. In Hindi, Hinglish and
+  Arabic, and for "without an interview", so is a sentence that names a day.
+
+All three stay quiet in a sentence that asks a question, or that warns against such offers in words the rules know.
+
+**Two earlier versions were looser.** Twice a fresh reading wrote honest messages aimed at the rules' weak spots and
+got most of them marked. The rules were narrowed each time and those messages are now tests, so they show only that
+those are fixed. These are word patterns all the same: **expect that some honest wording is still marked**, and that
+a warning written in other words does not quiet them. Chat only is the weakest of the three.
+
+**Missed:** wording and spelling outside the patterns, a sign spread over two sentences, "limited seats", "without
+interview" said only of a visa or of work, and many signs beside a "no" or "not" in the same sentence.
+
+Measured on the saved invented texts (before, none of the three was marked by any rule of ours):
+
+| Set | Texts | Marked | Ordinary texts marked |
+| --- | --- | --- | --- |
+| `warning_model/testset`, messages | 192 | 4 | 0 |
+| `warning_model/testset`, contracts | 144 | 0 | 0 |
+| `api/message_cases.py` | 80 | 5 | 0 |
+| `samples/message-*.txt` | 4 | 1 | 0 |
+| `testset/recruiter`, typed offers | 9 | 0 | 0 |
+
+These sets carry no labels for the three signs; the marked texts were judged by reading them. The rules were
+changed after these sets had been looked at, so the figures are not held out. The 20 messages of
+the live run (`docs/message-check-live-validation.md`) were not saved, so they were not measured again. The rules'
+own invented messages are in `api/test_scam_check.py`; their author wrote the rules too, so they show what the
+rules are meant to do, not how often they are right.
+
 ## Not covered
 
-- No urgency, chat-only, interview or company check of SameDeal's own: the model is asked only for the eight
-  forced-labour signs, so those come only from Kariaa, which misses some of them in translated text.
+- No company check of SameDeal's own, and the model is asked only for the eight forced-labour signs.
 - The model was measured on 120 invented items (111 exactly right, see `warning_model/results.md`), not on real
   messages. It does not look for a personal email address; the rule does.
 - The Hindi wording in the code is marked `REVIEW` until a person has checked it.
