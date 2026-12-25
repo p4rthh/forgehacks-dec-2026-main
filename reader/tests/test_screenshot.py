@@ -5,9 +5,10 @@ from __future__ import annotations
 import io
 import unittest
 
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from reader.preprocess import _is_screenshot, check_page_quality
+from testset import chat_screenshots
 
 LIGHT = {"wall": (236, 229, 221), "theirs": (255, 255, 255), "mine": (217, 253, 211), "ink": (17, 27, 33),
          "bar": (0, 128, 105)}
@@ -66,6 +67,66 @@ class ScreenshotTests(unittest.TestCase):
                     shown = image if quality is None else recompressed(image, quality)
                     self.assertEqual(reasons(shown), set())
                     self.assertEqual(reasons(shown, contract=True), set())
+
+    def test_dense_narrow_chats_saved_as_jpeg_and_short_crops_with_one_card(self) -> None:
+        cases = {
+            "dense, light": (720, 1600, False, "jpeg80", None, 0.95),
+            "dense, dark": (720, 1600, True, "jpeg80", None, 0.95),
+            "crop with one card, light": (1080, 1200, False, "jpeg55", "image", 0.35),
+            "crop with one card, dark": (1080, 1200, True, "jpeg80", "pdf", 0.35),
+        }
+        for name, (width, height, dark, fmt, card, fill) in cases.items():
+            with self.subTest(name):
+                drawn = chat_screenshots.chat(width, height, dark, card=card, fill=fill)
+                shown = chat_screenshots.encoded(drawn, fmt)
+                self.assertEqual(reasons(shown, contract=True), set())
+
+    def test_one_box_on_a_flat_picture_without_an_apps_bars_is_not_a_screen(self) -> None:
+        def card(top=None, bottom=None) -> Image.Image:
+            image = Image.new("RGB", (1080, 1200), (222, 222, 222))
+            draw = ImageDraw.Draw(image)
+            draw.rounded_rectangle((30, 300, 800, 700), 20, (255, 255, 255))
+            if top:
+                draw.rectangle((0, 0, 1080, 130), fill=top)
+            if bottom:
+                draw.rectangle((0, 1080, 1080, 1200), fill=bottom)
+            return image
+
+        self.assertTrue(_is_screenshot(card(top=(0, 128, 105), bottom=(245, 245, 245))))
+        for name, image in (("no bars", card()), ("a top bar only", card(top=(0, 128, 105))),
+                            ("bars like the ground", card(top=(224, 224, 224), bottom=(220, 220, 220)))):
+            with self.subTest(name):
+                self.assertFalse(_is_screenshot(image))
+
+    def test_a_cut_off_page_on_a_plain_desk_is_not_an_app_with_one_card(self) -> None:
+        for desk, paper in ((20, 232), (3, 230), (25, 215), (120, 232)):
+            page = Image.new("RGB", (1200, 1600), (desk,) * 3)
+            draw = ImageDraw.Draw(page)
+            draw.rectangle((0, 160, 1200, 1440), fill=(paper,) * 3)
+            draw.rectangle((40, 700, 560, 900), fill=(min(255, paper + 20),) * 3)
+            for y in range(260, 1400, 220):
+                draw.text((0, y), "The worker is paid 1500 SAR each month and gets one day off a week.",
+                          (25, 25, 25), ImageFont.load_default(36))
+            for quality in (None, 70):
+                with self.subTest(desk=desk, paper=paper, jpeg=quality):
+                    self.assertFalse(_is_screenshot(page if quality is None else recompressed(page, quality)))
+
+    def test_a_striped_table_saved_small_is_not_a_dense_chat(self) -> None:
+        # Phone shaped with plain top and bottom rows, and as flat as a dense chat: only the
+        # stripes reaching both sides tell it apart. A light spot fades over them.
+        page = Image.new("RGB", (1080, 2340), (222, 222, 222))
+        draw = ImageDraw.Draw(page)
+        for number, y in enumerate(range(160, 2200, 120)):
+            if number % 2:
+                draw.rectangle((20, y, 1060, y + 120), fill=(200, 200, 200))
+            draw.text((90, y + 40), "The worker is paid 1500 SAR each month and gets one day off.", (25, 25, 25),
+                      ImageFont.load_default(34))
+        spot = Image.new("L", page.size, 0)
+        ImageDraw.Draw(spot).ellipse((300, 900, 800, 1400), fill=255)
+        page.paste((255, 255, 255), (0, 0), spot.filter(ImageFilter.GaussianBlur(60)))
+        for quality in (10, 35, 55):
+            with self.subTest(jpeg=quality):
+                self.assertFalse(_is_screenshot(recompressed(page, quality)))
 
     def test_the_same_picture_with_camera_noise_is_checked_as_a_photo(self) -> None:
         noise = Image.effect_noise((1170, 2340), 4).convert("RGB")
