@@ -393,7 +393,7 @@ const en = {
       agree: "Send and check my message",
       refuse: "Check only with SameDeal rules (nothing is sent)",
       refuseNote:
-        "SameDeal's own rules look only for three signs: being asked to pay, your original passport being asked for, and a personal email address. For a picture, nothing is read unless you agree, so these rules find nothing.",
+        "SameDeal's own rules look only for six signs: being asked to pay, your original passport being asked for, a personal email address, being rushed, a chat app being the only contact given, and a job offered without an interview. For a picture, nothing is read unless you agree, so these rules find nothing.",
     },
 
     checking: "Checking this message",
@@ -1102,7 +1102,7 @@ const hi: Copy = {
       agree: "भेजें और मेरा संदेश जाँचें", // REVIEW
       refuse: "सिर्फ़ SameDeal के नियमों से जाँचें (कुछ भी नहीं भेजा जाता)", // REVIEW
       refuseNote:
-        "SameDeal के अपने नियम सिर्फ़ तीन संकेत ढूँढते हैं: पैसे माँगना, आपका असली पासपोर्ट माँगना, और निजी ईमेल पता। तस्वीर आपकी सहमति के बिना पढ़ी नहीं जाती, इसलिए उसमें इन नियमों को कुछ नहीं मिलता।", // REVIEW
+        "SameDeal के अपने नियम सिर्फ़ छह संकेत ढूँढते हैं: पैसे माँगना, आपका असली पासपोर्ट माँगना, निजी ईमेल पता, जल्दबाज़ी कराना, संपर्क के लिए सिर्फ़ एक चैट ऐप देना, और बिना इंटरव्यू के नौकरी देना। तस्वीर आपकी सहमति के बिना पढ़ी नहीं जाती, इसलिए उसमें इन नियमों को कुछ नहीं मिलता।", // REVIEW
     },
 
     checking: "यह संदेश जाँचा जा रहा है", // REVIEW
