@@ -108,6 +108,9 @@ def found(text: str) -> dict[str, str]:
     """Sign name to "firm" or "check", as SameDeal's own rules see one message."""
     result: dict[str, str] = {}
     for warning in local_warnings(text, text):
+        # Urgency, chat only and no interview have their own invented messages in test_scam_check.
+        if warning["code"] not in _CODES:
+            continue
         sign, strength = _CODES[warning["code"]]
         if result.get(sign) != "firm":
             result[sign] = strength

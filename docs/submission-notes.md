@@ -59,7 +59,7 @@ A live run on 22 December (`docs/message-check-live-validation.md`):
 | Signs not expected | 7 | 8 | 1 |
 | Could not check | 3 of 20 | 2 of 20 | 3 of 10 |
 
-The 10 misses on the saved messages are urgency, chat-only and no-interview signs, which only Kariaa looks for.
+The 10 misses on the saved messages are urgency, chat-only and no-interview signs, which only Kariaa looked for then. SameDeal now has narrow rules of its own for them; they have not been measured on a live run (`docs/message-check-limits.md`).
 
 ### Warning-sign models
 

@@ -177,7 +177,7 @@ class _ModelCall:
                 sleep(pause)
                 if monotonic() >= self._retry_before:  # the pause may have overrun, or nobody is waiting
                     break
-                if self._places is not None and not self._places.take():
+                if self._places is not None and not self._places.take(retry=True):
                     break  # one more request this minute would only be turned away
                 took = self._attempt(adapter, request)
         finally:

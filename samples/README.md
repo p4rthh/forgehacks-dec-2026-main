@@ -26,7 +26,7 @@ Paste one into the message check. The table lists what SameDeal's own rules find
 
 | Message | Signs from our own rules |
 | --- | --- |
-| [Fee and passport, in English](message-1.txt) | original passport asked for, asked to pay money |
+| [Fee and passport, in English](message-1.txt) | original passport asked for, asked to pay money, you are being rushed |
 | [Fee and passport, in Hinglish](message-2.txt) | original passport asked for, asked to pay money |
 | [An ordinary interview invitation](message-3.txt) | no signs |
 | [An ordinary message, in Hinglish](message-4.txt) | no signs |

@@ -27,7 +27,7 @@ Points 3, 6, 8, 9 and 10 were worked on 2026-12-24 (#85), offline with fake mode
    - **A "no deductions" worded with unlisted words between the "not" and the deduction** passes: code counts a "not" against deductions only when it stands close to the word for them, so that ordinary clauses ("shall not exceed 10%", "without prior notice") are still read.
    - **Limits, conditions and scope are not judged** ("only while on leave", "no deductions for food", "for two weeks").
    - **So do** an unrelated sentence that has a word of the term's family, a copy of the passport or a handover that does not say who keeps it, a bare label, and, in typed text, a denial or exception on another line or in another sentence. `reader/tests/test_quote_support.py` lists these as known to get through.
-   - **A PDF's text layer is not used** to check quotes: in our Arabic PDFs it comes out reversed or as the wrong letters.
+   - **A PDF's text layer is not used to accept or refuse a term a reader found**: in our Arabic PDFs it comes out reversed or as the wrong letters. Its one use (#93) is to leave a rest day "not stated" in a PDF typed throughout in English, when the text holds every line the readers quoted and no word for rest; a rest day written only in other words, or drawn with straight strokes, would be missed.
    - **Numbers, pay and allowances are not covered by this check.** A quote that talks to an AI still supports them if it names the term and the number. A detector added to `support.INSTRUCTION_DETECTORS` applies to every fact; none is plugged in yet.
    - **A recruiter name or licence** is not checked to be genuine.
    - **Some correct readings are lost.** Examples seen: a passport called only "the booklet", and a fee line with two payers where the rules understand one.
@@ -75,13 +75,13 @@ The "reader failed" and "timeout" answers are the stand-in readers' own, on purp
 - **No visitor got a broken connection or an error that is not ours.** Over the limit, the answer is `service_busy`, within 2 s even while 30 files of 8 MB were arriving.
 - **Memory:** the most held, the load command included, was 2,094 MB of 4,096.
 - **After 200 checks**, 3 at once: memory at rest was 67 MB at the start, then 874, 886, 886 and 887 MB after each 50. It rises once and stays level. 5 threads, no temporary file left, no place still taken.
-- **A visitor who closed the page** with every place taken: the places were free again after 1.4 s.
+- **A visitor who closed the page** while every place was being read: the places were free again when the reading under way ended (10 to 30 s in three further runs on Windows), and no further reading was started.
 
 What it found, and what was changed:
 
-- **A busy visitor could wait about a second to hear it.** The library keeps only 5 connections waiting to be taken. With 30 arriving together, the median busy answer took 0.5 to 1.0 s; with 128 it takes 0.1 s.
+- **A busy visitor could wait about a second to hear it.** The library keeps only 5 connections waiting to be taken. With 30 small PDFs arriving together, the median busy answer took 0.5 to 1.0 s; with 128 it takes 0.1 s. With large files it takes up to about 1 s either way, the time to receive them.
 - **A visitor who closed the page kept the place** until both documents had been read. The service now looks before each reading whether the caller is still there, and stops if not. The place is free when the reading under way ends. Behind a proxy that keeps its own connection open after the browser has gone, this cannot be seen.
-- **Gemini's free tier takes 15 requests a minute, and a check makes 2**, so the 8th check in a minute failed with `reader_failed` (a `429` is not retried). Reproduced with a stand-in Gemini in `api/test_many_visitors.py`. Now the service counts its own requests: a check holds 2 before anything is read or spent, waits up to 20 s for them, and is otherwise told `service_busy` ("Wait a minute and try again"). A day's limit is never waited for.
+- **Gemini's free tier takes 15 requests a minute, and a check makes 2**, so the 8th check in a minute failed with `reader_failed` (a `429` is not retried). Reproduced with a stand-in Gemini in `api/test_many_visitors.py`. Now the service counts its own requests: a check holds 2 before anything is read or spent, waits up to 20 s for them (not at all with the backup readers on, which leave no time to spare), and is otherwise told `service_busy` ("Wait a minute and try again"). A day's limit is never waited for.
 
 The limits a visitor can meet today, and what is suggested for hosting:
 
