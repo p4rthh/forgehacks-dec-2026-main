@@ -39,7 +39,7 @@ from api.limits import (
     visitor_key,
 )
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
-from api.reading_service import CheckReaders, ReaderUnavailable, check_deadline, gemini_places, configured_readers
+from api.reading_service import CheckReaders, ReaderUnavailable, backup_enabled, check_deadline, gemini_places, configured_readers
 from api.upload_folder import UploadFolder
 from api.scam_check import MessageCheckResult, check_message
 from reader.env import get_backend_api_key
@@ -481,10 +481,16 @@ def _run_check(
             if before_live is not None and not counted:
                 # Both Gemini requests are held before anything is read or spent.
                 if gemini is not None:
-                    wait = GEMINI_WAIT_SECONDS if deadline is None else min(GEMINI_WAIT_SECONDS, deadline - monotonic())
+                    wait = 0.0 if backup_enabled() else GEMINI_WAIT_SECONDS
+                    if deadline is not None:
+                        wait = min(wait, deadline - monotonic())
                     places = gemini.hold(GEMINI_CALLS_PER_CHECK, wait)
                     if places is None:
                         raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
+                    # The visitor may have left while the check waited: read and count nothing.
+                    if gone is not None and gone():
+                        places.release()
+                        raise VisitorGone
                 before_live()
                 counted = True
             token = check_deadline.set(deadline)
