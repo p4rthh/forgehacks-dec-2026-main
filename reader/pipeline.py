@@ -79,10 +79,13 @@ class DocumentReaderPipeline:
             mode="via_english",
             language_hint=language_hint,
         )
+        # Only a PDF typed throughout has text that can show a term is absent. Pages are parted by \f.
+        typed = bool(pages) and all(page.layer_text for page in pages)
         facts = verify_dual_readings(
             reading_a_map,
             reading_b_map,
             include_recruiter_facts=use_recruiter,
+            page_text="\f".join(page.layer_text for page in pages) if typed else None,
         )
 
         return DocumentReading(

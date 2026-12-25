@@ -254,7 +254,8 @@ test("the real service refuses a too-small photo and shows document, page, and r
 
   const alert = page.locator('p[role="alert"]');
   await expect(alert).toContainText(COPY.en.problems.needs_retake);
-  await expect(alert).toContainText(`Contract, Page 1: ${payload.issues[0].message}`);
+  expect(payload.issues[0].details.reason).toBe("too_small");
+  await expect(alert).toContainText(`Contract, Page 1: ${COPY.en.problems.retakeReason.too_small}`);
   await expect(alert).toContainText("HTTP 422, needs_retake");
 
   // Replacing the too-small photo with a proper contract succeeds.

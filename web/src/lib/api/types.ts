@@ -231,6 +231,10 @@ export function isServiceCode(value: string): value is ServiceCode {
 
 export type RetakeDocument = "promise" | "contract";
 
+/** Why a photo is sent back: `details.reason` of a quality issue. `retake-reasons:check` keeps this whole. */
+export const RETAKE_REASONS = ["too_small", "too_dark", "glare", "blurry", "cut_off", "page_missing"] as const;
+export type RetakeReason = (typeof RETAKE_REASONS)[number];
+
 export interface RetakeIssue {
   code: QualityIssue["code"] | (string & {});
   document: RetakeDocument;

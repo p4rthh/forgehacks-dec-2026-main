@@ -165,9 +165,12 @@ def serve(pace: float, seed: int) -> None:
     from api.reading_service import CheckReaders
 
     chance, lock = random.Random(seed), Lock()
+    started = 0
 
     def take_time() -> None:
+        nonlocal started
         with lock:
+            started += 1
             roll, usual = chance.random(), chance.uniform(4, 12)
         sleep(pace * (30 if roll < 0.1 else usual))
         if 0.1 <= roll < 0.15:
@@ -188,7 +191,8 @@ def serve(pace: float, seed: int) -> None:
         # Anything in the temporary folder but the service's own lock is something left behind.
         files = [path.name for path in Path(os.environ["TMPDIR"]).rglob("*") if path.is_file() and path.name != LOCK_NAME]
         taken = limits.concurrent_checks - server.check_slots._value
-        print(json.dumps({"threads": active_count(), "files": files, "places_taken": taken}), flush=True)
+        print(json.dumps({"threads": active_count(), "files": files, "places_taken": taken, "readings": started}),
+              flush=True)
     server.shutdown()
     server.server_close()
 
@@ -358,20 +362,31 @@ def crowd(service: Service, bodies: list[bytes]) -> dict:
     }
 
 
-def walk_away(service: Service, body: bytes, places: int) -> float | None:
-    """Fill every place, close the page, and time until the places are free again."""
+def walk_away(service: Service, body: bytes, places: int) -> tuple[float | None, int, str | None]:
+    """Fill every place, close the page while the readings run, and time until the places are free.
+
+    The seconds, the readings started after the visitors had gone, and what went wrong if anything.
+    """
+    before = service.stats()["readings"]
     connections = [_send(service.port, body) for _ in range(places)]
-    until = monotonic() + 30
-    while service.stats()["places_taken"] < places:
+    until = monotonic() + 90
+    while service.stats()["readings"] < before + places:
         if monotonic() > until:
-            return None
+            for connection in connections:
+                connection.close()
+            return None, 0, "not every place started a reading"
         sleep(0.05)
+    at_leaving = service.stats()["readings"]
     left = monotonic()
     for connection in connections:
         connection.close()
     while service.stats()["places_taken"]:
+        if monotonic() > left + 90:
+            return None, 0, "a place was still taken 90 s after the visitors had gone"
         sleep(0.05)
-    return monotonic() - left
+    seconds = monotonic() - left
+    after = service.stats()["readings"] - at_leaving
+    return seconds, after, f"{after} readings started for visitors who had gone" if after else None
 
 
 # --- the report --------------------------------------------------------------------------
@@ -421,10 +436,13 @@ def run(options: argparse.Namespace, say=print) -> list[str]:
                         f"{_seconds(result['busy'])} | {_megabytes(result['peak'])} | {result['after']['threads']} |")
                     wrong += problems(f"{kind}, {level} at once", result)
             if options.walk_away:
-                freed = walk_away(service, next(iter(bodies.values())), options.max_checks)
+                freed, after, fault = walk_away(service, next(iter(bodies.values())), options.max_checks)
                 say("")
-                say("Visitors closed the page with every place taken: "
-                    + ("the places were never all taken" if freed is None else f"free again after {freed:.1f} s") + ".")
+                say("Visitors closed the page while every place was reading: " + (
+                    fault if freed is None else
+                    f"free again after {freed:.1f} s, {after} readings started after they left") + ".")
+                if fault:
+                    wrong.append(f"walk away: {fault}")
         finally:
             service.close()
         if options.soak:

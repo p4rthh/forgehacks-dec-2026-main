@@ -39,7 +39,7 @@ from api.limits import (
     visitor_key,
 )
 from api.readings_cache import CACHE_DIRECTORY, ReadingsCache, demo_inputs
-from api.reading_service import CheckReaders, ReaderUnavailable, check_deadline, gemini_places, configured_readers
+from api.reading_service import CheckReaders, ReaderUnavailable, backup_enabled, check_deadline, gemini_places, configured_readers
 from api.upload_folder import UploadFolder
 from api.scam_check import MessageCheckResult, check_message
 from reader.env import get_backend_api_key
@@ -262,10 +262,14 @@ def _is_office_file(contents: bytes) -> bool:
 def _pdf_without_stray_bytes(contents: bytes) -> bytes | None:
     """The PDF in this file, without a few bytes a mail program or scanner put around it.
 
-    None when the file is no PDF. A file cut short is left as it is, and refused later.
+    None when the file is no PDF, such as a note that only mentions "%PDF-" further in. A file cut
+    short is left as it is, and refused later.
     """
     start = contents.find(b"%PDF-", 0, PDF_STRAY_BYTES + len(b"%PDF-"))
     if start < 0 or contents.startswith((b"\x89PNG", b"\xff\xd8", b"GIF8", b"RIFF", b"PK")) or contents[4:8] == b"ftyp":
+        return None
+    # Words before the mark and nothing a PDF is made of after it: a text file, not a damaged PDF.
+    if start and not PDF_PARTS.search(contents, start) and b"%%EOF" not in contents:
         return None
     contents = contents[start:]
     end = contents.rfind(b"%%EOF")
@@ -300,7 +304,7 @@ def _upload(contents: bytes, *, allow_pdf: bool, document: str) -> Upload:
             "issues": [{
                 "code": "low_resolution", "document": document, "page": 1,
                 "message": "Retake the photo with at least 900 pixels on its longer side.",
-                "details": {"width": width, "height": height, "min_long_side": MIN_PHOTO_LONG_SIDE},
+                "details": {"reason": "too_small", "width": width, "height": height, "min_long_side": MIN_PHOTO_LONG_SIDE},
             }],
         })
     return Upload(contents, suffix)
@@ -481,10 +485,16 @@ def _run_check(
             if before_live is not None and not counted:
                 # Both Gemini requests are held before anything is read or spent.
                 if gemini is not None:
-                    wait = GEMINI_WAIT_SECONDS if deadline is None else min(GEMINI_WAIT_SECONDS, deadline - monotonic())
+                    wait = 0.0 if backup_enabled() else GEMINI_WAIT_SECONDS
+                    if deadline is not None:
+                        wait = min(wait, deadline - monotonic())
                     places = gemini.hold(GEMINI_CALLS_PER_CHECK, wait)
                     if places is None:
                         raise CheckError("service_busy", HTTPStatus.SERVICE_UNAVAILABLE)
+                    # The visitor may have left while the check waited: read and count nothing.
+                    if gone is not None and gone():
+                        places.release()
+                        raise VisitorGone
                 before_live()
                 counted = True
             token = check_deadline.set(deadline)
