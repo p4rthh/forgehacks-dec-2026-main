@@ -178,6 +178,10 @@ class CheckServerTests(unittest.TestCase):
             ([self.valid[0], ("contract_file", b"plain text")], 415, "unsupported_file_type"),
             ([self.valid[0], ("contract_file", b"\x89PNG\r\n\x1a\n")], 422, "invalid_image"),
             ([self.valid[0], ("contract_file", b"%PDF-bad")], 422, "invalid_pdf"),
+            # A note that only mentions the mark is no damaged PDF; a damaged one with stray words still is.
+            ([self.valid[0], ("contract_file", b"A PDF begins with %PDF- and these bytes do not.")], 415,
+             "unsupported_file_type"),
+            ([self.valid[0], ("contract_file", b"scanner note\n%PDF-1.7\n1 0 obj broken")], 422, "invalid_pdf"),
             ([self.valid[0], ("contract_file", pdf(MAX_PDF_PAGES + 1))], 422, "too_many_pages"),
             ([self.valid[0], ("contract_file", b"x" * (MAX_FILE_BYTES + 1))], 413, "file_too_large"),
         ]

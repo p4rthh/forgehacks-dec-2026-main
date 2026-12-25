@@ -194,6 +194,7 @@ test("shows document, page and reason for needs_retake in English and Hindi", as
   };
   const enAlert = await refuse(page, 422, body, "en");
   await expect(enAlert).toContainText(COPY.en.problems.needs_retake);
+  // No reason in this reply, as from an older service: its own English is shown.
   await expect(enAlert).toContainText("Contract, Page 1: Retake the photo with at least 900 pixels on its longer side.");
   await expect(enAlert).toContainText("HTTP 422, needs_retake");
 
@@ -201,6 +202,16 @@ test("shows document, page and reason for needs_retake in English and Hindi", as
   await expect(hiAlert).toContainText(COPY.hi.problems.needs_retake);
   await expect(hiAlert).toContainText("अनुबंध, पेज 1: Retake the photo with at least 900 pixels on its longer side.");
   await expect(hiAlert).toContainText("HTTP 422, needs_retake");
+});
+
+test("words each photo problem in the chosen language, with the page", async ({ page }) => {
+  const issue = { code: "unreadable_file", document: "contract", page: 2, message: "Page 2 is too dark.", details: { reason: "too_dark" } };
+  const body = { error: "needs_retake", needs_retake: true, issues: [issue] };
+  const enAlert = await refuse(page, 422, body, "en");
+  await expect(enAlert).toContainText(`Contract, Page 2: ${COPY.en.problems.retakeReason.too_dark}`);
+
+  const hiAlert = await refuse(page, 422, body, "hi");
+  await expect(hiAlert).toContainText(`अनुबंध, पेज 2: ${COPY.hi.problems.retakeReason.too_dark}`);
 });
 
 test("says so when the service cannot be reached", async ({ page }) => {

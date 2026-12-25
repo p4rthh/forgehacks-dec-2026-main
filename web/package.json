@@ -14,6 +14,7 @@
     "brief-samples": "python3 scripts/build-brief-samples.py",
     "brief-samples:check": "python3 scripts/build-brief-samples.py --check",
     "error-codes:check": "node scripts/check-error-codes.mjs",
+    "retake-reasons:check": "node scripts/check-retake-reasons.mjs",
     "test:momen": "tsc -p tsconfig.momen-test.json && node --test .momen-test/momen/momen.test.js scripts/momen-access-rules.test.mjs",
     "service-replies": "python3 scripts/build-service-replies.py",
     "test:service": "python3 scripts/build-service-replies.py --check && tsc -p tsconfig.service-test.json && node --test .service-test/service-replies.test.js .service-test/brief/brief.test.js",

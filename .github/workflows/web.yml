@@ -2,7 +2,7 @@ name: web
 
 on:
   push:
-    paths: ["web/**", "api/**", "engine/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "api/**", "engine/**", "reader/preprocess.py", ".github/workflows/web.yml"]
 
 permissions:
   contents: read
@@ -30,6 +30,8 @@ jobs:
       - run: npm run demo-data:check
       # Every error code in api/README.md must have its own wording in the app.
       - run: npm run error-codes:check
+      # Every reason a photo is sent back for must have its own sentence in the app.
+      - run: npm run retake-reasons:check
       # Saved cases: stripping and the Momen client, offline. CI never calls Momen.
       - run: npm run test:momen
       # The clients of the check service against its real replies, offline. Fails if api/ or engine/

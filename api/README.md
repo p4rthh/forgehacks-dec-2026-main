@@ -133,7 +133,7 @@ The socket has a 20-second idle limit while receiving the upload. The upload as 
 A low-resolution retake response is:
 
 ```json
-{"error":"needs_retake","needs_retake":true,"issues":[{"code":"low_resolution","document":"contract","page":1,"message":"Retake the photo with at least 900 pixels on its longer side.","details":{"width":640,"height":480,"min_long_side":900}}]}
+{"error":"needs_retake","needs_retake":true,"issues":[{"code":"low_resolution","document":"contract","page":1,"message":"Retake the photo with at least 900 pixels on its longer side.","details":{"reason":"too_small","width":640,"height":480,"min_long_side":900}}]}
 ```
 
 The response names which photo needs replacement and leaves the comparison unevaluated. The same HTTP 422 `needs_retake` shape is also returned when the offline quality check or either document reader sets `quality.needs_retake` (for `blurry`, `too_dark`, `glare`, `cut_off`, `page_missing`, or `too_small` in `details.reason`), before invoking the engine or making further reader calls.
