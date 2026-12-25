@@ -825,7 +825,7 @@ _NOT_CONTACT_RE = _rule(
 _ADVERT_RE = _rule(
     r"\b(?:wanted|vacanc\w+|hiring|recruit\w*|jobs?|naukri|bharti|cv|resume|biodata)\b|\bapply\b(?!\s+for\s+(?:\w+\s+)?leave\b)"
     r"|\b(?:salary|वेतन|الراتب)\s{0,3}[:=-]?\s{0,3}(?:(?:aed|sar|qar|omr|kwd|bhd|rs\.?|inr)\s{0,3})?\d[\d,]{2}"
-    r"|नौकरी|भर्ती|आवेदन|(?<!छुट्टी )चाहिए(?!\s*तो)|مطلوب(?!\s+من)|وظيفة|وظائف|توظيف|التقديم"
+    r"|नौकरी|भर्ती|आवेदन|(?<!छुट्टी )चाहिए(?!\s*तो)|مطلوب(?!\s+من)|وظيفة|وظائف|توظيف|التقديم"  # REVIEW
 )
 _LATER_RE = _rule(
     rf"^\W*(?:after|before|from|between|till|until|during|/|&)\b"
