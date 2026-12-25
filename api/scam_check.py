@@ -821,7 +821,10 @@ _NOT_CONTACT_RE = _rule(
     r"\b(?:family|workers?|employees?|staff|duty|break|leave|payslips?|slips?|salary|roster|shift|attendance)\b"
     r"|परिवार|छुट्टी|वेतन|العمال|الاسرة|الراتب|الاجازة"
 )
-_LATER_RE = _rule(r"^\W*(?:after|before|from|between|till|until|during|if|or|and|/|&)\b")
+_LATER_RE = _rule(
+    rf"^\W*(?:after|before|from|between|till|until|during|/|&)\b"
+    rf"|^\W*or\b(?!\s+(?:(?:on|via|through|by|over)\s+)?(?:{_APP}|{_APP_HI}|{_APP_AR})(?!\w))"
+)
 # A time of day makes it a rule about hours, not the one way to apply.
 _CLOCK_RE = _rule(r"\b\d{1,2}\s*(?:[ap]\.?m\b|baje\b)|\d\s*बजे")
 # Another way in is offered, so the chat app is not the only one.
@@ -843,7 +846,7 @@ _HURRY_RE = _rule(
     r"(?:seats?|vacanc(?:y|ies)|positions?|posts?|openings?|visas?)\s+(?:left|remaining)\b"
     r"|\b(?:seats?|vacancies|visas?)\s+(?:are\s+|is\s+)?(?:filling(?:\s+up)?\s+fast|(?:going|running)\s+out\s+fast)\b"
     r"|\bjaldi\s+(?:karo|karein|karen|kijiye)\b|\b(?:sirf|bas)\s+\d{1,3}\s+(?:seats?|vacancy|vacancies|jagah|post)\s+(?:bach\w+|baki|baaki|left)\b"
-    r"|जल्दी\s+(?:करें|करो|कीजिए|कीजिये)(?![\u0900-\u097f])"
+    r"|जल्दी\s+(?:करें|करो|कीजिए|कीजिये)(?![\u0900-\u0963\u0966-\u097f])"
     r"|(?:सिर्फ|केवल|बस)\s+\d{1,3}\s+(?:सीट\S*|पद|जगह\S*)\s+(?:बच|बाकी|शेष)"
     r"|(?<!\w)(?:اخر\s+فرصة|الفرصة\s+الاخيرة)\s+(?:للسفر|للتقديم|للحصول\s+على\s+(?:ال)?(?:وظيفة|تاشيرة|فيزا))(?!\w)"
 )
@@ -888,12 +891,25 @@ def _no_interview(sentence: str) -> bool:
 
 def _chat_only(sentence: str) -> bool:
     found = _ONLY_APP_RE.search(sentence)
-    if not found or _NOT_CONTACT_RE.search(sentence) or _CLOCK_RE.search(sentence):
+    if not found or _CLOCK_RE.search(sentence):
         return False
-    if _LATER_RE.search(sentence[found.end():]) or _DENIAL_RE.search(_NO_CALLS_RE.sub(" ", sentence)):
+    rest = sentence[found.end():]
+    if _LATER_RE.search(rest) or (re.search(r"\bonly\W*$", found.group(0), re.IGNORECASE) and re.match(r"\s+if\b", rest, re.IGNORECASE)):
         return False
+    if _DENIAL_RE.search(_NO_CALLS_RE.sub(" ", sentence)):
+        return False
+    # Check workplace-rule words in the same comma clause so "salary 1800, apply on WhatsApp only" is still caught.
+    start = max(sentence.rfind(",", 0, found.start()), sentence.rfind("،", 0, found.start())) + 1
+    ends = [i for i in (sentence.find(",", found.end()), sentence.find("،", found.end())) if i != -1]
+    clause = sentence[start:min(ends) if ends else len(sentence)]
+    if _NOT_CONTACT_RE.search(clause):
+        return False
+    has_other_clause_work = bool(_NOT_CONTACT_RE.search(sentence))
     for link in _links(sentence):
         sentence = sentence.replace(link, " ")
+        clause = clause.replace(link, " ")
+    if has_other_clause_work:
+        return bool(_CONTACT_RE.search(clause))
     return bool(_BARE_ONLY_RE.search(sentence) or _CONTACT_RE.search(sentence))
 
 
@@ -903,7 +919,13 @@ def _pressure(sentence: str) -> bool:
     if lose and not _NOT_LOST_RE.search(_OR_ELSE_RE.sub(" ", sentence[lose.start():])):
         return True
     for found in _HURRY_RE.finditer(sentence):
-        if not _DENIAL_RE.search(sentence[max(0, found.start() - 20):found.start()]):
+        if found.group(0)[:1] in (",", "،"):
+            return True
+        lookback = sentence[max(0, found.start() - 20):found.start()]
+        cut = max(lookback.rfind(","), lookback.rfind("،"))
+        if cut != -1:
+            lookback = lookback[cut + 1:]
+        if not _DENIAL_RE.search(lookback):
             return True
     if _NO_DEMAND_RE.search(sentence):
         return False

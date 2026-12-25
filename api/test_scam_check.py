@@ -1625,6 +1625,66 @@ class OwnSignRuleTests(unittest.TestCase):
             _recruiting_warnings(("interview whatsapp hurry " + piece * 20_000)[:20_000])
         self.assertLess(monotonic() - start, 10)
 
+    def test_132_review_missed_signs_are_caught(self):
+        expected = {
+            "urgency_pressure": (
+                "दुबई में हेल्पर की नौकरी है। जल्दी करें।",
+                "दुबई में हेल्पर की नौकरी है। जल्दी करो।",
+                "दुबई में हेल्पर की नौकरी है। जल्दी करें॥",
+                "दुबई में हेल्पर की नौकरी है। जल्दी कीजिए।",
+                "Cook job in Dubai. No fees, only 2 seats left!",
+                "Helper job in Dubai. Don't wait, hurry up!",
+                "Helper job in Dubai. No fees, hurry!",
+                "दुबई में हेल्पर की नौकरी। कोई फीस नहीं, जल्दी करें।",
+                "وظيفة في دبي. لا توجد رسوم، آخر فرصة للسفر.",
+            ),
+            "im_only_contact": (
+                "Cook wanted in Dubai, salary 1800 AED, apply on WhatsApp only.",
+                "Cook wanted for hotel staff, contact on WhatsApp only.",
+                "दुबई में कुक चाहिए, वेतन 1800 दिरहम, सिर्फ व्हाट्सएप पर संपर्क करें।",
+                "مطلوب طباخ في دبي، الراتب 1800 درهم، للتواصل واتساب فقط.",
+                "Helper job in Dubai. Apply only on WhatsApp and send your CV.",
+                "Apply only on WhatsApp if interested.",
+                "Message on WhatsApp only, if interested.",
+                "Contact only on WhatsApp or Telegram.",
+                "सिर्फ व्हाट्सएप पर आवेदन करें और अपना सीवी भेजें।",
+                "सिर्फ व्हाट्सएप या टेलीग्राम पर संपर्क करें।",
+                "التقديم فقط عبر الواتساب أو التليجرام.",
+            ),
+        }
+        for code, messages in expected.items():
+            for message in messages:
+                with self.subTest(code=code, message=message):
+                    self.assertIn(code, [w["code"] for w in local_warnings(message, "")])
+
+    def test_132_review_harmless_messages_stay_unmarked(self):
+        harmless = (
+            "दुबई में हेल्पर की नौकरी है। जल्दी करेंगे।",
+            "Staff use WhatsApp only for shift changes.",
+            "Salary slips are sent on WhatsApp only.",
+            "No need to hurry up.",
+            "Contact on WhatsApp only after 6 pm.",
+            "Apply only on WhatsApp or visit our office.",
+            "Leave requests, WhatsApp only.",
+            "Duty roster: contact on WhatsApp only.",
+            "कर्मचारी छुट्टी के लिए सिर्फ व्हाट्सएप पर संपर्क करें।",
+            "वेतन पर्ची सिर्फ व्हाट्सएप पर।",
+            "العمال للتواصل واتساب فقط للاجازة.",
+            "No fees, don't hurry up!",
+            "कोई फीस नहीं, मत जल्दी करो।",
+            "Don't hurry up, think first.",
+            "We are not asking you to hurry up.",
+            # Ambiguous "only if" reads like a condition on when to message, so left unmarked.
+            "Message on WhatsApp only if interested.",
+            "Message on WhatsApp only if you have a valid passport.",
+            "Apply only on WhatsApp or in person.",
+            "Apply only on WhatsApp or SMS.",
+            "Apply only on WhatsApp or phone.",
+        )
+        for message in harmless:
+            with self.subTest(message=message):
+                self.assertEqual([w for w in local_warnings(message, "") if w["code"] in self.CODES], [])
+
 
 if __name__ == "__main__":
     unittest.main()
