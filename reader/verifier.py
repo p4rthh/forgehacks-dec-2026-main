@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 import logging
 import re
+import unicodedata
 
 from reader.arabic import (
     clean_quote,
@@ -1184,6 +1185,7 @@ def verify_dual_readings(
     promise_mode: bool = False,
     source_text_corpus: str | None = None,
     include_recruiter_facts: bool = False,
+    page_text: str | None = None,
 ) -> list[Fact]:
     """Compare direct-original and via-English readings across the 11 core facts (and optionally the 3 recruiter facts)."""
     verified: list[Fact] = []
@@ -1274,10 +1276,64 @@ def verify_dual_readings(
         }
         _refuse_silent_form_lines(by_name, silent_in_both)
         _refuse_weekly_ceiling(by_name, (reading_a_map, reading_b_map))
-        _refuse_silent_rest_day(by_name, (reading_a_map, reading_b_map))
+        printed = _trusted_text(page_text, (reading_a_map, reading_b_map))
+        _refuse_silent_rest_day(by_name, (reading_a_map, reading_b_map), printed)
         _refuse_bracketed_length(by_name, (reading_a_map, reading_b_map))
         _refuse_unverified_total(by_name)
     return verified
+
+
+# Any of these in a contract's text, and a rest day nobody read may still be written there.
+_REST_DAY_TEXT_RE = re.compile(
+    r"\b(?:rest(?:s|ed|ing)?|off|offs|week ?offs?|day ?offs?|holidays?|weeks?|weekly|weekends?|fortnight\w*"
+    r"|sabbath|vacations?|seven(?:th)?|7th|(?:mon|tues|wednes|thurs|fri|satur|sun)days?"
+    r"|mon|tue|tues|thu|thur|thurs|fri|sat|sun"
+    r"|(?:work(?:ing)?|duty)[ -]?days?|days? (?:of )?(?:work|duty)|days (?:a|per|each|every|in)"
+    r"|(?:every|each) (?:\d+|six|eight|ten|fourteen) days?|after (?:\d+|six) days"
+    r"|rest ?days?|off ?days?|wk|bi-?weekly|monthly leave|leave (?:per|a|in a) month|mo ?- ?(?:th|fr|sa))\b"
+    r"|\bdays? ?/"
+)
+_ENGLISH_WORD_RE = re.compile(r"\b(?:the|and|of|to|is|be|for|will|shall|per|with|by)\b")
+
+
+def _plain(text: str) -> str:
+    text = strip_marks(remove_invisible(unicodedata.normalize("NFKC", text)))
+    return " ".join(text.split()).casefold()
+
+
+def _is_latin(text: str) -> bool:
+    """No letter of another script and no sign of a font that could not be read."""
+    text = text.replace("\uf0b7", " ").replace("\uf0a7", " ")  # the bullets Word's symbol fonts leave
+    return all(
+        unicodedata.name(char, "").startswith("LATIN") if char.isalpha()
+        else char.isspace() or unicodedata.category(char) not in {"Cc", "Co", "Cn"} and char != "\ufffd"
+        for char in text
+    )
+
+
+def _trusted_text(page_text: str | None, readings: tuple[dict[str, RawFactExtraction], ...]) -> str | None:
+    """The document's own text, only when it can be searched for a word and believed.
+
+    A text layer can be reversed or in the wrong letters (our Arabic PDFs are, and Hindi
+    loses marks), and a search for a word finds nothing in it. So only English is trusted:
+    Latin letters throughout, a common English word on every page, every line the readers
+    quoted found in it, and one of those lines three words or longer.
+    """
+    if not page_text:
+        return None
+    raw_pages = page_text.split("\f")
+    pages = [_plain(page) for page in raw_pages]
+    printed = " ".join(pages)
+    quotes = [
+        quote for reading in readings for raw in reading.values()
+        if raw.status != "not_stated" and (quote := _plain(raw.source_text or "").strip(" .\"'"))
+    ]
+    # Letters are judged as extracted: tidying drops the control codes a broken font leaves.
+    if not all(map(_is_latin, raw_pages)) or not all(map(_ENGLISH_WORD_RE.search, pages)):
+        return None
+    if not any(len(quote.split()) >= 3 for quote in quotes) or any(quote not in printed for quote in quotes):
+        return None
+    return printed
 
 
 def _refuse_silent_form_lines(facts: dict[str, Fact], silent_in_both: set[str]) -> None:
@@ -1324,12 +1380,20 @@ def _refuse_weekly_ceiling(facts: dict[str, Fact], readings: tuple[dict[str, Raw
         hours.status, hours.value = "cannot_verify", None
 
 
-def _refuse_silent_rest_day(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+def _refuse_silent_rest_day(
+    facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...], printed: str | None = None,
+) -> None:
     """No rest day from either reader, though one of them found the working-hours line.
 
     Forms write the weekly rest with the working hours, so the line was likely missed.
-    With no hours line either, the contract may well say nothing about rest.
+    With no hours line either, the contract may well say nothing about rest, and so it
+    may when its own text (`printed`) has no word for one.
     """
+    if printed is not None:
+        # Read without brackets, "every (7) days", and with words broken over a line put back together.
+        open_text = " ".join(re.sub(r"[()\[\]]", " ", printed).split())
+        if not any(map(_REST_DAY_TEXT_RE.search, (open_text, open_text.replace("- ", "")))):
+            return
     rest = facts["days_off"]
     found = any(
         (raw := reading.get("daily_hours")) and raw.status != "not_stated" and (raw.source_text or "").strip()

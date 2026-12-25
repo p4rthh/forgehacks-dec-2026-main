@@ -55,6 +55,8 @@ class PageImage:
     original_width: int = 0
     original_height: int = 0
     text: str | None = None
+    # A PDF page's own text, for plain code only; unlike `text` it is never sent to a model.
+    layer_text: str | None = None
     # What png_bytes holds: a PNG unless the model image setting says JPEG.
     mime_type: str = "image/png"
     # Set when the model image setting asks for more detail than the provider's default.
@@ -1057,6 +1059,34 @@ def draw_page(page: pymupdf.Page, total_pages: int, dpi: int = DEFAULT_PDF_DPI) 
     return page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
 
 
+# A page's own text is used only when nothing else on it could say something: pictures that
+# together cover more than a tenth of it, one a quarter as wide or one outside the top and
+# bottom margins (where a logo sits), curves as writing or outlined letters leave, a note,
+# stamp or form field.
+MAX_PICTURE_SHARE = 0.1
+MAX_PICTURE_WIDTH = 0.25
+MAX_CURVES = 20
+PICTURE_MARGIN = 0.15
+MAX_CONTENT_BYTES = 200_000
+
+
+def _layer_text(page) -> str | None:
+    """A PDF page's own text, or None when the page may say more than its text does."""
+    if page.first_annot is not None or page.first_widget is not None or len(page.read_contents()) > MAX_CONTENT_BYTES:
+        return None
+    boxes = [pymupdf.Rect(picture["bbox"]) for picture in page.get_image_info()]
+    widest = MAX_PICTURE_WIDTH * min(page.rect.width, page.rect.height)
+    if sum(box.get_area() for box in boxes) > MAX_PICTURE_SHARE * page.rect.get_area() or any(
+        max(box.width, box.height) > widest
+        or PICTURE_MARGIN * page.rect.height < box.y1 and box.y0 < (1 - PICTURE_MARGIN) * page.rect.height
+        for box in boxes
+    ):
+        return None
+    if sum(item[0] == "c" for drawing in page.get_cdrawings() for item in drawing["items"]) > MAX_CURVES:
+        return None
+    return page.get_text("text").strip() or None
+
+
 def load_document_pages(
     path: str | Path,
     pdf_dpi: int = DEFAULT_PDF_DPI,
@@ -1097,6 +1127,7 @@ def load_document_pages(
                     PageImage(
                         page_number=idx,
                         png_bytes=png_bytes,
+                        layer_text=_layer_text(page),
                         mime_type=mime_type,
                         ultra_high=detail == "ultra_high",
                         width=out_w,
