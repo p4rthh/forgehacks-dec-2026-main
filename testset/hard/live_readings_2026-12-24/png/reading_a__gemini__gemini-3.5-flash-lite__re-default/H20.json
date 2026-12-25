@@ -1,0 +1,142 @@
+{
+  "case_id": "H20",
+  "model": "gemini:gemini-3.5-flash-lite",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": null,
+  "page_count": 2,
+  "elapsed_s": 4.832,
+  "wall_s": 16.668,
+  "finish_reason": "STOP",
+  "usage": {
+    "promptTokenCount": 3506,
+    "candidatesTokenCount": 1127,
+    "totalTokenCount": 4633,
+    "promptTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 2184
+      },
+      {
+        "modality": "TEXT",
+        "tokenCount": 1322
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "estimated_credits": null,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 12,
+      "unit": "hours/day",
+      "source_text": "لا يجوز تشغيل الطرف الثاني أكثر من 12 ساعة يوميا على أن تزيد ساعات العمل المتصلة عن خمس ساعات يوميا يعقبها فترة راحة لا تقل عن ساعة",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "أحقية الطرف الثاني في الحصول على يوم راحة أسبوعية مدفوع الأجر",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Domestic Worker",
+      "unit": null,
+      "source_text": "طباخ",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "مدة هذه العقد ...... سنتين",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "يتحمل مصاريف استقدام الطرف الثاني ولا يجوز له الرجوع بها عليه",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "يحق للطرف الثاني الاحتفاظ بجواز سفره أو أية مستندات أو وثائق إثبات شخصية ويحظر على الطرف الأول الاحتفاظ بها إلا بناء على موافقة الطرف الثاني",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-24T17:23:56.196011+00:00"
+}

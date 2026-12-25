@@ -1,0 +1,142 @@
+{
+  "case_id": "H09",
+  "model": "gemini:gemini-3.5-flash-lite",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": null,
+  "page_count": 3,
+  "elapsed_s": 4.59,
+  "wall_s": 4.595,
+  "finish_reason": "STOP",
+  "usage": {
+    "promptTokenCount": 4598,
+    "candidatesTokenCount": 1285,
+    "totalTokenCount": 5883,
+    "promptTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 3276
+      },
+      {
+        "modality": "TEXT",
+        "tokenCount": 1322
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "estimated_credits": null,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": null,
+      "unit": "SAR/month",
+      "source_text": "يدفع الطرف الأول للطرف الثاني أجرًا أساسيًا قدره (.........) فقط ............. ريال سعودي ، يستحق في نهاية كل ............ .",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "read",
+      "value": null,
+      "unit": "SAR/month",
+      "source_text": "بدل طعام: ٣٠٠ ريال شهرياً",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Nail artist",
+      "unit": null,
+      "source_text": "بوظيفة (.......... نحام .)",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 12,
+      "unit": "months",
+      "source_text": "مدة هذا العقد (.........١٢......) تبدأ من تاريخ مباشرة الطرف الثاني للعمل في ....\n /..../.... وتنتقي في ....\n /..../.... .",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "يخضع الطرف الثاني لفترة تجربة مدتها (........٦......) يومًا ، تبدأ من تاريخ مباشرته للعمل ، و لا يدخل في حسابها إجازة عيدي الفطر ، و الأضحى ، و الإجازة المرضية . و يكون (للطرفين)/(للطرف........... الحق في إنهاء العقد خلال هذه الفترة.",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "يتحمل الطرف الأول رسوم استقدام الطرف الثاني/نقل خدماته إليه، و رسوم الإقامة و رخصة العمل، و تجديدهما، و ما يترتب على تأخير ذلك من غرامات، و رسوم تغيير المهنة، و الخروج والعودة، و تذكرة عودة الطرف الثاني إلى موطنه - بالوسيلة التي قدم بها - بعد انتهاء العلاقة بين الطرفين .",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "الموافقة على استقطاع الطرف الأول للنسبة المقررة عليه من الأجر الشهري للاشتراك في المؤسسة العامة للتأمينات الاجتماعية.",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": true
+    }
+  },
+  "recorded_at": "2026-12-21T19:00:41.772044+00:00"
+}

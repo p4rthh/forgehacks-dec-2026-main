@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "incremental": false,
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "rootDir": "src/lib",
+    "outDir": ".momen-test"
+  },
+  "include": ["src/lib/momen/*.ts"]
+}

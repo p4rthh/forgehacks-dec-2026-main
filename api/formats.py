@@ -34,6 +34,8 @@ class Fact(TypedDict):
     page: int | None
     reading_a: FactValue
     reading_b: FactValue
+    # True when code calculated the value from other facts instead of reading it.
+    worked_out: NotRequired[bool]
 
 
 class QualityIssue(TypedDict):
@@ -172,6 +174,34 @@ class CheckProgress(TypedDict):
     reading_b: ReadingState
 
 
+class AgentStep(TypedDict):
+    step: int
+    action: str
+    reason: str
+    outcome: str
+
+
+class AgentTrace(TypedDict):
+    """How the agent handled one disputed fact. Fixed wording; no document text."""
+
+    document: Literal["promise", "contract"]
+    fact: FactName
+    status: Literal["read", "cannot_verify"]
+    steps: list[AgentStep]
+    new_photo_page: NotRequired[int]
+
+
+class NextStep(TypedDict):
+    """What the worker can do about one unverified fact. Fixed wording; see agent/next_steps.py."""
+
+    document: Literal["promise", "contract"]
+    fact: FactName | RecruiterFactName
+    action: Literal["retake_page", "check_page", "ask_question", "check_document"]
+    page: int | None
+    en: str
+    hi: str
+
+
 class CheckResult(TypedDict):
     id: str
     invented: bool
@@ -180,6 +210,10 @@ class CheckResult(TypedDict):
     warnings: list[WarningSign]
     rule_flags: NotRequired[list[RuleFlag]]
     recruiter_facts: NotRequired[RecruiterFacts]
+    # Present only when SAMEDEAL_AGENT=1 and the agent looked at a fact.
+    agent_trace: NotRequired[list[AgentTrace]]
+    # Present only when SAMEDEAL_AGENT=1 and a fact is "Cannot verify".
+    next_steps: NotRequired[list[NextStep]]
 
 
 class CaseSummary(TypedDict):

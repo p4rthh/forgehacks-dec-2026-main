@@ -1,0 +1,137 @@
+{
+  "case_id": "H21",
+  "model": "adaption:qwen3.5-397b",
+  "slot": "reading_b",
+  "mode": "via_english",
+  "reasoning_effort": "none",
+  "page_count": 3,
+  "elapsed_s": 12.677,
+  "wall_s": 12.68,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 2124,
+    "completion_tokens": 1049,
+    "total_tokens": 3173,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.0048397,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 1500,
+      "unit": "SAR/month",
+      "source_text": "١٥٠٠ ريال سعودي",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "read",
+      "value": 0,
+      "unit": "SAR/month",
+      "source_text": "لا يوجد",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "read",
+      "value": 1500,
+      "unit": "SAR/month",
+      "source_text": "١٥٠٠ ريال سعودي",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "٨ ساعات",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "يوم واحد",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Driver",
+      "unit": null,
+      "source_text": "سائق",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "٢٤ شهراً",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "٩٠ يوماً",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "يتحمل الطرف الأول كافة مصاريف استقدام العامل",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "لا يجوز للطرف الأول الاحتفاظ بجواز سفر العامل أو أي من وثائقه الشخصية",
+      "page": 4,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "لا يجوز للطرف الأول اقتطاع أي مبالغ من أجر العامل إلا في الحالات التالية...",
+      "page": 4,
+      "from_header": false,
+      "conditional_only": true
+    }
+  },
+  "recorded_at": "2026-12-21T19:25:45.091583+00:00"
+}

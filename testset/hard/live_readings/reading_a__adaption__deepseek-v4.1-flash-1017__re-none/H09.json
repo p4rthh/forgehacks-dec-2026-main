@@ -1,0 +1,137 @@
+{
+  "case_id": "H09",
+  "model": "adaption:deepseek-v4.1-flash-1017",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": "none",
+  "page_count": 3,
+  "elapsed_s": 6.628,
+  "wall_s": 6.645,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 4254,
+    "completion_tokens": 906,
+    "total_tokens": 5160,
+    "prompt_tokens_details": {
+      "cached_tokens": 1152
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.0023634,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 48,
+      "unit": "hours/week",
+      "source_text": "و لا تزيد ساعات العمل عن (٤٨) ساعة في الأسبوع",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 6,
+      "unit": "working days/week",
+      "source_text": "أيام في الأسبوع",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "لا تزيد التجربة عن ٩٠ يوما",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "الموافقة على استقطاع الطرف الأول للنسبة المقررة عليه من الأجر الشهري للاشتراك في المؤسسة العامة للتأمينات الاجتماعية.",
+      "page": 4,
+      "from_header": false,
+      "conditional_only": true
+    }
+  },
+  "recorded_at": "2026-12-21T19:47:13.315279+00:00"
+}

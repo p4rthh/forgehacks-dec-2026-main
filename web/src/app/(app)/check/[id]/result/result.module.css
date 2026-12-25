@@ -1,0 +1,364 @@
+/* The result screen. The rows of terms are in src/components/comparison.module.css. */
+
+/* 1. The biggest change */
+.top {
+  --number-size: clamp(6rem, 17.5vw, 17rem);
+  --words-size: clamp(2.75rem, 6vw, 6rem);
+  --long-size: clamp(1.75rem, 3vw, 2.75rem);
+  padding-bottom: var(--space-7);
+}
+
+.title {
+  margin-top: var(--space-4);
+  color: var(--color-muted);
+  font-size: 1.5rem;
+  letter-spacing: 0;
+}
+
+.term {
+  margin-top: var(--space-1);
+  font-size: clamp(2.25rem, 1.7rem + 2vw, 3.5rem);
+}
+
+.change {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto minmax(0, auto);
+  justify-content: start;
+  align-items: end;
+  gap: var(--space-4) clamp(1.25rem, 3.5vw, 4rem);
+  margin-top: var(--space-5);
+}
+
+.big {
+  min-width: 0;
+}
+
+.bigLabel {
+  margin-bottom: 0.4rem;
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.bigValue {
+  font-family: var(--font-title);
+  font-weight: 700;
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+}
+
+.bigValue[data-size="number"] {
+  font-size: var(--number-size);
+}
+
+.bigValue[data-size="words"] {
+  max-width: 9em;
+  font-size: var(--words-size);
+  line-height: 1;
+}
+
+.bigValue[data-size="long"] {
+  max-width: 16em;
+  font-size: var(--long-size);
+  line-height: 1.1;
+}
+
+.big[data-new] .bigValue {
+  color: var(--amber);
+}
+
+.bigUnit {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--white);
+  font-family: var(--font-body);
+  font-size: 1.1875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.bigNote {
+  color: var(--color-muted);
+}
+
+.bigArrow {
+  align-self: center;
+}
+
+.bigArrow svg {
+  display: block;
+  width: clamp(2.75rem, 5.5vw, 5.5rem);
+  height: auto;
+  stroke-width: 2.5;
+}
+
+.meaning {
+  margin-top: var(--space-5);
+  font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.quietResult {
+  max-width: 48rem;
+  margin-top: var(--space-4);
+}
+
+.quietTitle {
+  margin-bottom: var(--space-4);
+  font-family: var(--font-title);
+  font-size: clamp(2.75rem, 2rem + 3.4vw, 5rem);
+  font-weight: 700;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.quietTitle:lang(hi) {
+  line-height: 1.2;
+}
+
+/* The old value is there; the new one arrives beside it. Once, when the result opens. */
+.big[data-new],
+.bigArrow {
+  animation: arrive 560ms var(--ease-out) 160ms both;
+}
+
+.bigArrow {
+  animation-duration: 420ms;
+  animation-delay: 60ms;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+
+/* 2. The bands under it */
+.band {
+  flex: none;
+  padding-block: clamp(2.5rem, 5vw, 4.5rem);
+}
+
+/* Between two pale bands, so that each reads as its own part. */
+.keepBand {
+  --color-border: color-mix(in srgb, var(--cobalt) 30%, var(--sky));
+  background: var(--sky);
+}
+
+/* Very dark blue, then the dark grey footer: the line keeps them apart. */
+.last {
+  border-bottom: 2px solid rgb(224 234 255 / 0.36);
+}
+
+.help {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--color-muted);
+}
+
+/* 3. Keep this result */
+.keep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-5) clamp(2rem, 6vw, 6rem);
+  align-items: start;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.save {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.save :global(.field) {
+  width: min(100%, 22rem);
+}
+
+/* The summary, as a printed slip */
+.summary {
+  max-height: 27rem;
+  padding: var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: 0 0.75rem 2rem rgb(11 20 48 / 0.12);
+  font-size: var(--text-small);
+  white-space: pre-line;
+}
+
+/* 4. Similar jobs */
+.jobs {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.jobsIntro {
+  margin-top: var(--space-2);
+  color: var(--color-muted);
+}
+
+.ask {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.looking {
+  margin-left: var(--space-3);
+}
+
+.found {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.payCard {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.payLabel {
+  color: var(--color-muted);
+}
+
+.range {
+  font-family: var(--font-title);
+  font-size: clamp(2.25rem, 1.6rem + 2.6vw, 4rem);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.listings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.listing {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.listing h4 {
+  margin: 0;
+  font-size: 1.1875rem;
+}
+
+.listing a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  font-weight: 600;
+}
+
+.listingPay {
+  font-weight: 600;
+}
+
+.invented {
+  width: fit-content;
+  padding: 0.1rem 0.5rem;
+  border: 2px dashed currentColor;
+  border-radius: 0.4rem;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.signs {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.notices {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+.startOver {
+  margin-top: var(--space-6);
+}
+
+@media (max-width: 48rem) {
+  .keep,
+  .ask {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A phone puts the old value above the new one, so both can be huge. */
+@media (max-width: 40rem) {
+  .top {
+    --number-size: min(37vw, 11rem);
+    padding-top: var(--space-5);
+  }
+
+  .change {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .big:not([data-new]) .bigValue[data-size="number"] {
+    font-size: calc(var(--number-size) * 0.62);
+  }
+
+  .bigArrow svg {
+    transform: rotate(90deg);
+  }
+
+  .startOver,
+  .save :global(.button) {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .big[data-new],
+  .bigArrow {
+    animation: none;
+  }
+}
+
+/* On paper, only the summary. */
+@media print {
+  :global(body) * {
+    visibility: hidden;
+  }
+
+  /* Hidden parts still take up room, which would print as empty pages. */
+  .top,
+  .band:not(:has(.summary)) {
+    display: none;
+  }
+
+  .summary {
+    position: absolute;
+    inset: 0 0 auto;
+    max-height: none;
+    overflow: visible;
+    visibility: visible;
+    box-shadow: none;
+    color: black;
+    font-size: 12pt;
+  }
+}

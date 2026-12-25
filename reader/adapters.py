@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 import base64
 import json
+import time
 from typing import Any, Callable
 import urllib.error
 import urllib.request
@@ -15,6 +16,81 @@ from reader.prompts import build_extraction_prompt, build_promise_extraction_pro
 from reader.schema import ALL_FACT_NAMES, FACT_NAMES, RawFactExtraction, ReadMode
 
 DEFAULT_ADAPTION_BASE_URL = "https://api.prod.adaptionlabs.ai/api/v1"
+
+
+def _strict_flag(raw: Any) -> bool | None:
+    """Read a JSON boolean flag. None means the model sent something else.
+
+    bool("false") is True, which would turn an unrestricted deduction clause into
+    a conditional one, so only real booleans and the words true/false count.
+    """
+    if raw is None or raw is False:
+        return False
+    if raw is True:
+        return True
+    if isinstance(raw, str):
+        return {"true": True, "false": False}.get(raw.strip().lower())
+    return None
+
+
+_STATUSES = ("read", "not_stated", "cannot_verify")
+
+
+class _JsonObject(dict):
+    """A JSON object that remembers the names it was given twice with different answers."""
+
+    conflicting: frozenset[str] = frozenset()
+
+
+def _conflicted(value: Any) -> bool:
+    """A name answered twice, here or anywhere inside."""
+    if getattr(value, "conflicting", None):
+        return True
+    inside = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+    return any(map(_conflicted, inside))
+
+
+def _same_answer(first: Any, second: Any) -> bool:
+    """Whether a repeat says the same again. To == alone, True is 1 and a conflict is invisible."""
+    if _conflicted(first) or _conflicted(second):
+        return False
+    return json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+
+
+def _json_object(pairs: list[tuple[str, Any]]) -> _JsonObject:
+    found = _JsonObject()
+    conflicting = set()
+    for key, value in pairs:
+        if key in found and not _same_answer(found[key], value):
+            conflicting.add(key)
+        found[key] = value
+    found.conflicting = frozenset(conflicting)
+    return found
+
+
+def _unanswered(fact_name: str) -> RawFactExtraction:
+    """No usable answer, which is not the same as the model saying "not stated"."""
+    return RawFactExtraction(fact=fact_name, status="cannot_verify")
+
+
+def _raw_fact(fact_name: str, entry: dict[str, Any]) -> RawFactExtraction:
+    if _conflicted(entry):
+        return _unanswered(fact_name)
+    from_header = _strict_flag(entry.get("from_header"))
+    conditional_only = _strict_flag(entry.get("conditional_only"))
+    status = entry.get("status")
+    if status not in _STATUSES or from_header is None or conditional_only is None:
+        status = "cannot_verify"
+    return RawFactExtraction(
+        fact=fact_name,
+        status=status,
+        value=entry.get("value"),
+        unit=entry.get("unit"),
+        source_text=entry.get("source_text"),
+        page=entry.get("page"),
+        from_header=bool(from_header),
+        conditional_only=bool(conditional_only),
+    )
 
 
 def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]:
@@ -29,7 +105,7 @@ def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]
                 inner = inner[4:].strip()
             cleaned = inner
 
-    decoder = json.JSONDecoder()
+    decoder = json.JSONDecoder(object_pairs_hook=_json_object)
     data: Any = None
     pos = 0
     while True:
@@ -52,49 +128,47 @@ def parse_model_json_response(payload_text: str) -> dict[str, RawFactExtraction]
         raise ValueError("Model response contained no valid JSON facts object")
 
     raw_container = data.get("facts", data) if isinstance(data, dict) else {}
+    if "facts" in getattr(data, "conflicting", ()):
+        raw_container = {}
+    # A fact answered twice with different answers has no answer: neither one is picked.
+    twice: set[str] = set()
     if isinstance(raw_container, list):
-        raw_facts: dict[str, Any] = {
-            item["fact"]: item
-            for item in raw_container
-            if isinstance(item, dict) and isinstance(item.get("fact"), str)
-        }
+        raw_facts: dict[str, Any] = {}
+        for item in raw_container:
+            if "fact" in getattr(item, "conflicting", ()):
+                raise ValueError("Model response named two facts in one entry")
+            if not isinstance(item, dict) or not isinstance(item.get("fact"), str):
+                continue
+            name = item["fact"]
+            if name in raw_facts and not _same_answer(raw_facts[name], item):
+                twice.add(name)
+            raw_facts[name] = item
     elif isinstance(raw_container, dict):
         raw_facts = raw_container
+        twice.update(getattr(raw_container, "conflicting", ()))
     else:
         raw_facts = {}
+    # A refusal, an empty reply or a cut-off reply names no fact. Reading that as "not stated"
+    # would tell a worker the contract leaves out what was promised.
+    if not any(isinstance(raw_facts.get(name), dict) for name in ALL_FACT_NAMES):
+        raise ValueError("Model response contained no valid JSON facts object")
     parsed: dict[str, RawFactExtraction] = {}
 
     for fact_name in FACT_NAMES:
         entry = raw_facts.get(fact_name)
-        if not isinstance(entry, dict):
-            parsed[fact_name] = RawFactExtraction(fact=fact_name, status="not_stated")
+        # A fact the reply left out was not looked at, which is not the same as not stated.
+        if fact_name in twice or not isinstance(entry, dict):
+            parsed[fact_name] = _unanswered(fact_name)
             continue
-        parsed[fact_name] = RawFactExtraction(
-            fact=fact_name,
-            status=entry.get("status", "not_stated"),
-            value=entry.get("value"),
-            unit=entry.get("unit"),
-            source_text=entry.get("source_text"),
-            page=entry.get("page"),
-            from_header=bool(entry.get("from_header", False)),
-            conditional_only=bool(entry.get("conditional_only", False)),
-        )
+        parsed[fact_name] = _raw_fact(fact_name, entry)
     for fact_name in ALL_FACT_NAMES:
         if fact_name in parsed:
             continue
         entry = raw_facts.get(fact_name)
-        if not isinstance(entry, dict):
-            continue
-        parsed[fact_name] = RawFactExtraction(
-            fact=fact_name,
-            status=entry.get("status", "not_stated"),
-            value=entry.get("value"),
-            unit=entry.get("unit"),
-            source_text=entry.get("source_text"),
-            page=entry.get("page"),
-            from_header=bool(entry.get("from_header", False)),
-            conditional_only=bool(entry.get("conditional_only", False)),
-        )
+        if fact_name in twice:
+            parsed[fact_name] = _unanswered(fact_name)
+        elif isinstance(entry, dict):
+            parsed[fact_name] = _raw_fact(fact_name, entry)
     return parsed
 
 
@@ -176,6 +250,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
         self.api_key_env = api_key_env
         self.timeout_s = timeout_s
         self.reasoning_effort = reasoning_effort
+        self.last_call_meta: dict[str, Any] | None = None
 
     def read_document(
         self,
@@ -184,6 +259,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
         language_hint: str = "ar",
         document_kind: str = "contract",
     ) -> dict[str, RawFactExtraction]:
+        self.last_call_meta = None
         api_key = get_backend_api_key(self.api_key_env)
 
         prompt = _prompt_for_kind(mode=mode, language_hint=language_hint, document_kind=document_kind)
@@ -197,7 +273,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
                 content.append(
                     {
                         "type": "image_url",
-                        "image_url": {"url": f"data:image/png;base64,{b64}"},
+                        "image_url": {"url": f"data:{page.mime_type};base64,{b64}"},
                     }
                 )
 
@@ -221,6 +297,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
             method="POST",
         )
         # Single request with no automatic retry loop on 429 rate limits.
+        t0 = time.perf_counter()
         try:
             with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
@@ -239,6 +316,7 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
                     parts.append(detail)
                 raise RuntimeError("; ".join(parts)) from exc
             raise
+        elapsed_s = time.perf_counter() - t0
 
         if not isinstance(payload, dict):
             raise ValueError(f"{self.family} response for model {self.model_id} was not a JSON object")
@@ -274,6 +352,13 @@ class OpenAICompatibleVisionAdapter(ModelAdapter):
             reason = f" (finish_reason={finish_reason!r})" if finish_reason else ""
             raise ValueError(f"{self.family} response for model {self.model_id} was empty{reason}")
 
+        self.last_call_meta = {
+            "elapsed_s": round(elapsed_s, 3),
+            "finish_reason": finish_reason,
+            "usage": payload.get("usage"),
+            "model": payload.get("model", self.model_id),
+            "reasoning_effort": self.reasoning_effort,
+        }
         return parse_model_json_response(text)
 
 
@@ -286,11 +371,14 @@ class GeminiVisionAdapter(ModelAdapter):
         family: str = "gemini",
         api_key_env: str = "GEMINI_API_KEY",
         timeout_s: float = 60.0,
+        thinking_level: str | None = None,
     ) -> None:
+        self.thinking_level = thinking_level
         self.model_id = model_id
         self.family = family
         self.api_key_env = api_key_env
         self.timeout_s = timeout_s
+        self.last_call_meta: dict[str, Any] | None = None
 
     def read_document(
         self,
@@ -299,6 +387,7 @@ class GeminiVisionAdapter(ModelAdapter):
         language_hint: str = "ar",
         document_kind: str = "contract",
     ) -> dict[str, RawFactExtraction]:
+        self.last_call_meta = None
         api_key = get_backend_api_key(self.api_key_env)
 
         prompt = _prompt_for_kind(mode=mode, language_hint=language_hint, document_kind=document_kind)
@@ -308,23 +397,24 @@ class GeminiVisionAdapter(ModelAdapter):
             if page.text is not None:
                 parts.append({"text": page.text})
             if page.png_bytes:
-                parts.append(
-                    {
-                        "inline_data": {
-                            "mime_type": "image/png",
-                            "data": base64.b64encode(page.png_bytes).decode("ascii"),
-                        }
+                part: dict[str, Any] = {
+                    "inline_data": {
+                        "mime_type": page.mime_type,
+                        "data": base64.b64encode(page.png_bytes).decode("ascii"),
                     }
-                )
+                }
+                if page.ultra_high:
+                    part["media_resolution"] = {"level": "MEDIA_RESOLUTION_ULTRA_HIGH"}
+                parts.append(part)
 
+        generation_config: dict[str, Any] = {
+            "temperature": 0,
+            "responseMimeType": "application/json",
+        }
+        if self.thinking_level:
+            generation_config["thinkingConfig"] = {"thinkingLevel": self.thinking_level}
         body = json.dumps(
-            {
-                "contents": [{"parts": parts}],
-                "generationConfig": {
-                    "temperature": 0,
-                    "responseMimeType": "application/json",
-                },
-            }
+            {"contents": [{"parts": parts}], "generationConfig": generation_config}
         ).encode("utf-8")
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model_id}:generateContent"
@@ -338,12 +428,16 @@ class GeminiVisionAdapter(ModelAdapter):
             method="POST",
         )
         # Single request with no automatic retry loop on 429 rate limits.
+        t0 = time.perf_counter()
         with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
+        elapsed_s = time.perf_counter() - t0
 
         candidates = payload.get("candidates") or []
         if not candidates:
             raise ValueError("Gemini response contained no candidates")
+        if candidates[0].get("finishReason") == "MAX_TOKENS":
+            raise ValueError(f"Gemini response for model {self.model_id} was cut off")
         parts_out = candidates[0].get("content", {}).get("parts", [])
         text_chunks = [
             part.get("text", "")
@@ -353,6 +447,12 @@ class GeminiVisionAdapter(ModelAdapter):
         text = "\n".join(chunk for chunk in text_chunks if chunk).strip()
         if not text:
             raise ValueError("Gemini response contained no text parts")
+        self.last_call_meta = {
+            "elapsed_s": round(elapsed_s, 3),
+            "finish_reason": candidates[0].get("finishReason"),
+            "usage": payload.get("usageMetadata"),
+            "model": payload.get("modelVersion", self.model_id),
+        }
         return parse_model_json_response(text)
 
 
@@ -394,7 +494,7 @@ class AnthropicVisionAdapter(ModelAdapter):
                         "type": "image",
                         "source": {
                             "type": "base64",
-                            "media_type": "image/png",
+                            "media_type": page.mime_type,
                             "data": base64.b64encode(page.png_bytes).decode("ascii"),
                         },
                     }
@@ -422,5 +522,7 @@ class AnthropicVisionAdapter(ModelAdapter):
         with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
 
+        if payload.get("stop_reason") == "max_tokens":
+            raise ValueError(f"Anthropic response for model {self.model_id} was cut off")
         text = extract_anthropic_text_blocks(payload)
         return parse_model_json_response(text)

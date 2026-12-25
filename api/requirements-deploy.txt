@@ -1,0 +1,4 @@
+# Exact versions for the container. CI and local runs use reader/requirements.txt.
+pillow-heif==1.9.0
+pillow==13.0.0
+pymupdf==2.3

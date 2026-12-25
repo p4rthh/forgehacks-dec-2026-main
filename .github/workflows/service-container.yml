@@ -1,0 +1,58 @@
+name: service-container
+
+on:
+  push:
+    paths: &paths
+      - "Dockerfile"
+      - ".dockerignore"
+      - "agent/**"
+      - "agent_guard/**"
+      - "api/**"
+      - "case_agent/**"
+      - "engine/**"
+      - "reader/**"
+      - "testset/cases/**"
+      - "testset/promises/**"
+      - "warning_model/__init__.py"
+      - "warning_model/check.py"
+      - "warning_model/labels.py"
+      - ".github/workflows/service-container.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag samedeal-check .
+      # Fixture mode: no keys and no provider calls.
+      - name: Start the container
+        run: >
+          docker run --detach --name check --publish 127.0.0.1:8766:8766
+          --env SAMEDEAL_FAKE_READERS=1 --env SAMEDEAL_FAKE_SCAM_CHECK=1 samedeal-check
+      - name: Health check
+        run: >
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors
+          http://127.0.0.1:8766/healthz
+      - name: One sample check
+        run: |
+          curl --fail --silent --show-error \
+            --form 'promise_text=Invented promise' \
+            --form 'contract_file=@testset/cases/case_001/contract.pdf' \
+            http://127.0.0.1:8766/api/checks |
+            python3 -c 'import json, sys; r = json.load(sys.stdin); assert r["invented"] is True and r["facts"]; print(len(r["facts"]), "facts")'
+      # Many visitors at once, inside the limits the service is hosted with. No model is called.
+      - name: Load check in the container
+        run: >
+          docker run --rm --memory=4g --memory-swap=4g --cpus=4 samedeal-check
+          python -m api.load_check --quick
+      - name: The service does not run as root
+        run: test "$(docker exec check id -u)" != "0"
+      - name: Show the service log
+        if: failure()
+        run: docker logs check || true

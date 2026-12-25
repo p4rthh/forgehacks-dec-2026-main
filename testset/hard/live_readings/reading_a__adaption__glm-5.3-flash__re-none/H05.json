@@ -1,0 +1,137 @@
+{
+  "case_id": "H05",
+  "model": "adaption:glm-5.3-flash",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": "none",
+  "page_count": 3,
+  "elapsed_s": 23.446,
+  "wall_s": 23.456,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 9735,
+    "completion_tokens": 798,
+    "total_tokens": 10533,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.00185925,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "يحدد أيام العمل العادية بـ(....) و ساعات الأعمال بـ(....) يومياً",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "يخضع الطرف الثاني لفترة تجريبية مدتها (....)و(....) يوماً ، تبدأ من تاريخ مباشرته للعمل",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "يتحمل الطرف الأول رسوم (استقدام الطرف الثاني)/(نقل خدماته إليه)",
+      "page": 4,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "لا يدخل في حسابه إجازة عيدى الفطر ، و الأضحى ، و الإجازة المرضية",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "يستحق الطرف الثاني عن كل عام إجازة سنوية مدتها (....) يوماً مدفوعة الأجر",
+      "page": 4,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T19:52:42.338737+00:00"
+}

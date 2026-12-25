@@ -9,7 +9,7 @@
       "outcome": "cannot_verify"
     },
     "total_pay": {
-      "outcome": "contract_only"
+      "outcome": "cannot_verify"
     },
     "daily_hours": {
       "outcome": "cannot_verify"

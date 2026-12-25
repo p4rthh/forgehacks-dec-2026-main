@@ -2,15 +2,35 @@ name: pairs
 
 on:
   push:
-    paths: ["reader/**", "testset/**", "api/**", "engine/**", ".github/workflows/pairs.yml"]
+    paths: ["tools/**", "web/src/copy.ts", "agent/**", "agent_guard/**", "reader/**", "testset/**", "api/**", "engine/**", "case_agent/**", "receipt/**", "samples/**", "web/src/lib/momen/types.ts", ".github/workflows/pairs.yml"]
   pull_request:
-    paths: ["reader/**", "testset/**", "api/**", "engine/**", ".github/workflows/pairs.yml"]
+    paths: ["tools/**", "web/src/copy.ts", "agent/**", "agent_guard/**", "reader/**", "testset/**", "api/**", "engine/**", "case_agent/**", "receipt/**", "samples/**", "web/src/lib/momen/types.ts", ".github/workflows/pairs.yml"]
 
 permissions:
   contents: read
 
 jobs:
-  pairs-offline:
+  # Split so that no job runs near its time limit. Every test is in exactly one part: "rest" is
+  # whatever the named parts are not, so a new directory cannot fall between them.
+  pairs-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [testset, api, rest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r reader/requirements.txt
+      - if: matrix.part != 'rest'
+        run: python -m pytest -v ${{ matrix.part }}
+      - if: matrix.part == 'rest'
+        run: python -m pytest -v --ignore=testset --ignore=api
+
+  pairs-scores:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -19,7 +39,21 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r reader/requirements.txt
-      - run: python -m pytest -v
+      - run: python -m unittest receipt.test_summary -v
       - run: python -m testset.score --kind pairs
       - run: python -m testset.score --kind photos
       - run: python -m testset.score --kind hard
+
+  # The one name to require or wait for: green only if every part above was green.
+  pairs-offline:
+    needs: [pairs-tests, pairs-scores]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          TESTS: ${{ needs.pairs-tests.result }}
+          SCORES: ${{ needs.pairs-scores.result }}
+        run: |
+          echo "tests: $TESTS, scores: $SCORES"
+          test "$TESTS" = success && test "$SCORES" = success

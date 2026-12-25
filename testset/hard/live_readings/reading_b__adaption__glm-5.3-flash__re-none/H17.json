@@ -1,0 +1,137 @@
+{
+  "case_id": "H17",
+  "model": "adaption:glm-5.3-flash",
+  "slot": "reading_b",
+  "mode": "via_english",
+  "reasoning_effort": "none",
+  "page_count": 3,
+  "elapsed_s": 20.521,
+  "wall_s": 20.539,
+  "finish_reason": "stop",
+  "usage": {
+    "prompt_tokens": 11585,
+    "completion_tokens": 1037,
+    "total_tokens": 12622,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "estimated_credits": 0.00225625,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 450,
+      "unit": "SAR/month",
+      "source_text": "كما يلتزم الطرف الأول للطرف الثاني بالتالي: ١. دفع مبلغ ٤٥٠ ريال شهرياً",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 8,
+      "unit": "hours/day",
+      "source_text": "وتحدد ساعات العمل بـ(....) يومياً",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "وتحدد ساعات العمل بـ(....) يومياً ، أو بـ(....) ساعة عمل أسبوعياً",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "House Worker (Domestic Worker)",
+      "unit": null,
+      "source_text": "أولاً: شركة / مؤسسة .................. - سجلانشطةالبلديةرقمالأوسطه .................. - وعنوانها .................. ص.ب .................. - الرمز البريدي .................. - هاتف .................. - فاكس .................. ، البريد الالكتروني ..................@........com - ويمثلها في التوقيع على هذا العقد",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "انه في يوم ......./...../١٤.. هـ الموافق ....../...../٢٠..م تم الاتفاق بين كل من:-",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "يخضع الطرف الثاني لفترة تجربة مدتها (....) يومًا",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "الموافقة على استقطاع الطرف الأول للنسبة المقررة عليه من الأجر الشهري للاشتراكات في المؤسسة العامة للتأمينات الاجتماعية",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "read",
+      "value": false,
+      "unit": null,
+      "source_text": "يلتزم الطرف الأول بنفقات تجهيز جثمان الطرف الثاني ، ونقلـه الى الجهة التي أبرم فيها العقد ، أو استقدام العامل منها ، ما لم يدفع بموافقته ذويه داخل لمملكة ، أو لتلتزم المؤسسة العامة للتأمينات الاجتماعية بذلك",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "الموافقة على استقطاع الطرف الأول للنسبة المقررة عليه من الأجر الشهري للاشتراكات في المؤسسة العامة للتأمينات الاجتماعية",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": true
+    }
+  },
+  "recorded_at": "2026-12-21T19:00:24.668914+00:00"
+}

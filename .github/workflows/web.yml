@@ -2,7 +2,7 @@ name: web
 
 on:
   push:
-    paths: ["web/**", "api/**", "engine/**", ".github/workflows/web.yml"]
+    paths: ["web/**", "api/**", "engine/**", "reader/preprocess.py", "case_agent/**", "agent_guard/**", ".github/workflows/web.yml"]
 
 permissions:
   contents: read
@@ -10,7 +10,7 @@ permissions:
 jobs:
   demo:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: web
@@ -28,8 +28,18 @@ jobs:
       - run: npm run typecheck
       # The demo data is real engine output; fail if api/ or engine/ changed and it was not rebuilt.
       - run: npm run demo-data:check
+      # The sample case briefs are the case agent's real output; fail if it changed and they were not rebuilt.
+      # It runs the agent, which needs the reader's packages.
+      - run: python -m pip install -r ../reader/requirements.txt && npm run brief-samples:check
       # Every error code in api/README.md must have its own wording in the app.
       - run: npm run error-codes:check
+      # Every reason a photo is sent back for must have its own sentence in the app.
+      - run: npm run retake-reasons:check
+      # Saved cases: stripping and the Momen client, offline. CI never calls Momen.
+      - run: npm run test:momen
+      # The clients of the check service against its real replies, offline. Fails if api/ or engine/
+      # changed a reply and src/lib/service-replies.json was not rebuilt.
+      - run: npm run test:service
       - run: npm run build
       # The same app pointed at the check service on port 8766: mocked in e2e/upload.spec.ts,
       # real in e2e/endpoint.spec.ts.

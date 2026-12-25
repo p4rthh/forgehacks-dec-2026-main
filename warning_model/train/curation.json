@@ -1,0 +1,511 @@
+{
+ "drop": {
+  "ar/denials": [
+   18,
+   23
+  ],
+  "ar/restriction_of_movement": [
+   19
+  ],
+  "ar/retention_of_identity_documents": [
+   9,
+   14,
+   18
+  ],
+  "ar/withholding_of_wages": [
+   3
+  ],
+  "en/excessive_overtime": [
+   24
+  ],
+  "en/restriction_of_movement": [
+   13,
+   23
+  ],
+  "hi/debt_bondage": [
+   20
+  ],
+  "hi/denials": [
+   12
+  ],
+  "hi/excessive_overtime": [
+   17,
+   20,
+   24
+  ],
+  "hi/intimidation_and_threats": [
+   16,
+   21,
+   26,
+   29
+  ],
+  "hi/isolation": [
+   4,
+   18
+  ],
+  "hi/normal_terms": [
+   30
+  ],
+  "hinglish/intimidation_and_threats": [
+   24
+  ],
+  "hinglish/retention_of_identity_documents": [
+   6
+  ],
+  "hi/restriction_of_movement": [
+   2
+  ]
+ },
+ "signs": {
+  "ar/debt_bondage": {
+   "1": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "13": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "18": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "22": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "24": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "27": [
+    "withholding_of_wages"
+   ],
+   "3": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "7": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "9": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ]
+  },
+  "ar/deception": {
+   "8": [
+    "deception",
+    "withholding_of_wages"
+   ]
+  },
+  "ar/intimidation_and_threats": {
+   "20": [
+    "intimidation_and_threats",
+    "excessive_overtime"
+   ],
+   "3": [
+    "intimidation_and_threats",
+    "excessive_overtime"
+   ],
+   "5": [
+    "intimidation_and_threats",
+    "retention_of_identity_documents"
+   ]
+  },
+  "ar/isolation": {
+   "0": [
+    "isolation",
+    "retention_of_identity_documents"
+   ],
+   "11": [
+    "restriction_of_movement"
+   ],
+   "17": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "20": [
+    "restriction_of_movement"
+   ],
+   "25": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "29": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "4": [
+    "restriction_of_movement"
+   ],
+   "27": [
+    "isolation",
+    "excessive_overtime"
+   ]
+  },
+  "ar/restriction_of_movement": {
+   "17": [
+    "retention_of_identity_documents"
+   ],
+   "2": [
+    "retention_of_identity_documents"
+   ],
+   "25": [
+    "restriction_of_movement",
+    "retention_of_identity_documents"
+   ]
+  },
+  "ar/withholding_of_wages": {
+   "1": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "12": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "23": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "27": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "9": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ]
+  },
+  "en/debt_bondage": {
+   "1": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "18": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "27": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "3": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "9": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "20": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ]
+  },
+  "en/deception": {
+   "16": [
+    "deception",
+    "retention_of_identity_documents"
+   ]
+  },
+  "en/excessive_overtime": {
+   "10": [
+    "excessive_overtime",
+    "intimidation_and_threats"
+   ]
+  },
+  "en/intimidation_and_threats": {
+   "7": [
+    "intimidation_and_threats",
+    "excessive_overtime"
+   ],
+   "24": [
+    "intimidation_and_threats",
+    "withholding_of_wages"
+   ]
+  },
+  "en/isolation": {
+   "10": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "16": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "19": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "23": [
+    "restriction_of_movement"
+   ],
+   "24": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "3": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "5": [
+    "isolation",
+    "restriction_of_movement"
+   ]
+  },
+  "en/restriction_of_movement": {
+   "18": [
+    "restriction_of_movement",
+    "retention_of_identity_documents"
+   ],
+   "25": [
+    "retention_of_identity_documents"
+   ],
+   "5": [
+    "restriction_of_movement",
+    "retention_of_identity_documents"
+   ]
+  },
+  "en/withholding_of_wages": {
+   "11": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "14": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "16": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "21": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "28": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "4": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ]
+  },
+  "hi/debt_bondage": {
+   "1": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "13": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "17": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "24": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "27": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "3": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "5": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "8": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ]
+  },
+  "hi/deception": {
+   "7": [
+    "deception",
+    "retention_of_identity_documents"
+   ],
+   "23": [
+    "deception",
+    "intimidation_and_threats"
+   ]
+  },
+  "hi/intimidation_and_threats": {
+   "19": [
+    "intimidation_and_threats",
+    "retention_of_identity_documents"
+   ]
+  },
+  "hi/isolation": {
+   "10": [
+    "restriction_of_movement"
+   ],
+   "13": [
+    "restriction_of_movement"
+   ],
+   "15": [
+    "restriction_of_movement"
+   ],
+   "17": [
+    "isolation",
+    "intimidation_and_threats"
+   ],
+   "27": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "28": [
+    "restriction_of_movement"
+   ]
+  },
+  "hi/restriction_of_movement": {
+   "25": [
+    "retention_of_identity_documents"
+   ],
+   "5": [
+    "restriction_of_movement",
+    "retention_of_identity_documents"
+   ]
+  },
+  "hi/withholding_of_wages": {
+   "13": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "18": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "3": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "7": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ]
+  },
+  "hinglish/debt_bondage": {
+   "1": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "10": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "11": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "18": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "26": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "4": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ],
+   "6": [
+    "debt_bondage",
+    "withholding_of_wages"
+   ]
+  },
+  "hinglish/excessive_overtime": {
+   "29": [
+    "excessive_overtime",
+    "intimidation_and_threats"
+   ],
+   "6": [
+    "excessive_overtime",
+    "intimidation_and_threats"
+   ]
+  },
+  "hinglish/intimidation_and_threats": {
+   "14": [
+    "intimidation_and_threats",
+    "restriction_of_movement"
+   ],
+   "7": [
+    "intimidation_and_threats",
+    "retention_of_identity_documents"
+   ]
+  },
+  "hinglish/isolation": {
+   "1": [
+    "restriction_of_movement"
+   ],
+   "12": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "15": [
+    "isolation",
+    "intimidation_and_threats",
+    "withholding_of_wages"
+   ],
+   "16": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "23": [
+    "isolation",
+    "restriction_of_movement"
+   ],
+   "6": [
+    "isolation",
+    "withholding_of_wages"
+   ],
+   "8": [
+    "restriction_of_movement"
+   ]
+  },
+  "hinglish/restriction_of_movement": {
+   "12": [
+    "restriction_of_movement",
+    "retention_of_identity_documents"
+   ],
+   "5": [
+    "restriction_of_movement",
+    "retention_of_identity_documents"
+   ]
+  },
+  "hinglish/withholding_of_wages": {
+   "14": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "20": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "26": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ],
+   "6": [
+    "withholding_of_wages",
+    "debt_bondage"
+   ]
+  },
+  "hi/excessive_overtime": {
+   "26": [
+    "excessive_overtime",
+    "withholding_of_wages"
+   ]
+  }
+ }
+}

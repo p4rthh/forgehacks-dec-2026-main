@@ -2,6 +2,7 @@
 
 import tempfile
 import unittest
+from dataclasses import asdict
 from pathlib import Path
 from typing import cast
 
@@ -10,6 +11,9 @@ from api.cases import SQLiteCaseStore
 from api.checks import check_readings, create_case
 from api.formats import FACT_NAMES, DocumentReading, Fact, FactName, FactValue, ReadStatus
 from engine.compare import compare
+from reader.schema import RawFactExtraction
+from reader.verifier import verify_dual_readings
+from receipt.summary import build_receipt
 
 
 def fact(name: FactName, value: FactValue, unit: str | None = None, *,
@@ -99,6 +103,81 @@ class ComparisonTests(unittest.TestCase):
         total = next(item for item in compare(combined, free) if item["fact"] == "total_pay")
         self.assertEqual(total["status"], "same")
 
+    def test_swapping_a_benefit_for_cash_is_never_called_better_or_worse(self):
+        def pay(basic, allowance=None, unit=None):
+            facts = [fact("basic_pay", basic, "QAR/month")]
+            if allowance is not None:
+                facts.append(fact("allowances", allowance, unit))
+            return facts
+
+        def cash(basic, amount):
+            return pay(basic, amount, "QAR/month")
+
+        house, food = pay(2000, "free housing"), pay(2000, "free food")
+        changed = ("changed", "undetermined")
+        cases = [
+            # label, promise, contract, allowances row, total_pay row
+            ("housing became cash", house, cash(2000, 200), changed, changed),
+            # An unchanged cash figure stays "same"; the swap is reported on allowances.
+            ("housing became cash, same total", house, cash(1800, 200), changed, ("same", None)),
+            ("housing left out, same total", house, [fact("total_pay", 2000, "QAR/month")],
+             ("missing", None), ("same", None)),
+            ("cash became housing", cash(2000, 200), house, changed, changed),
+            ("cash became housing, more cash", cash(1800, 200), pay(2500, "free housing"), changed, changed),
+            ("food became cash", food, cash(2000, 200), changed, changed),
+            ("cash became transport", cash(2000, 200), pay(2000, "transport provided"), changed, changed),
+            ("food became housing", food, house, changed, ("same", None)),
+            ("food became housing, more cash", food, pay(2500, "free housing"), changed, changed),
+            ("same benefits reworded", pay(2000, "free food and accommodation"),
+             pay(2000, "Free housing and meals provided."), ("same", None), ("same", None)),
+            ("housing gone from the contract", house, [fact("total_pay", 2200, "QAR/month")],
+             ("missing", None), changed),
+            ("other currency", house, [fact("basic_pay", 2000, "SAR/month"),
+                                       fact("allowances", 300, "SAR/month")], changed, changed),
+            ("yearly cash", house, [fact("basic_pay", 24000, "QAR/year"),
+                                    fact("allowances", 2400, "QAR/year")], changed, changed),
+            # Less cash and nothing new in return is still a proven loss.
+            ("housing lost and cash cut", house, cash(1500, 200), changed, ("changed", "worse")),
+            # A benefit the promise never mentioned does not hide a cash cut.
+            ("contract adds housing, cash cut", [fact("total_pay", 2000, "QAR/month")],
+             pay(1500, "free housing"), ("missing", None), ("changed", "worse")),
+        ]
+        for label, promise, contract, allowances, total in cases:
+            with self.subTest(label):
+                rows = {row["fact"]: row for row in compare(reading(*promise), reading(*contract))}
+                for name, expected in (("allowances", allowances), ("total_pay", total)):
+                    found = (rows[name]["status"], rows[name].get("change_direction"))
+                    self.assertEqual(found, expected, name)
+
+        store_case = check_readings(
+            reading(*food), reading(*cash(2000, 200)), samples.documents(), invented=True,
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            record = create_case(
+                store_case, SQLiteCaseStore(Path(folder) / "cases.db"),
+                worker_name="Invented Worker", recruiter_name="Invented Agency",
+            )
+        saved = {row["fact"]: row for row in record["result"]["facts"]}
+        self.assertEqual(saved["allowances"]["promise"]["value"], "free food")
+
+    def test_housing_swap_with_equal_cash_never_reads_as_no_differences(self):
+        def side(basic, allowance, unit=None):
+            return reading(fact("basic_pay", basic, "QAR/month"), fact("allowances", allowance, unit),
+                           fact("total_pay", 2000, "QAR/month"))
+
+        promise = side(2000, "free housing")
+        for label, contract in (("for food", side(2000, "free food")),
+                                ("for cash", side(1800, 200, "QAR/month"))):
+            with self.subTest(label):
+                result = check_readings(promise, contract, samples.documents(), invented=True)
+                rows = {row["fact"]: row for row in result["facts"]}
+                self.assertEqual(rows["total_pay"]["status"], "same")
+                self.assertEqual(rows["allowances"]["status"], "changed")
+                for lang in ("en", "hi"):
+                    receipt = build_receipt(result, lang)
+                    self.assertIsNone(receipt["clean_note"])
+                    self.assertIn("allowances", [line["fact"] for line in receipt["changed"]])
+
     def test_follow_up_job_aliases_preserve_seniority_and_occupation(self):
         cases = [
             ("Maid", "Housemaid", "same"),
@@ -145,6 +224,84 @@ class ComparisonTests(unittest.TestCase):
                 self.assertEqual(row["status"], "missing")
                 self.assertEqual(row["promise"]["status"], left)
                 self.assertEqual(row["contract"]["status"], right)
+    def total_row(self, promise: DocumentReading, contract: DocumentReading):
+        return next(item for item in compare(promise, contract) if item["fact"] == "total_pay")
+
+    def test_a_total_nobody_stated_is_marked_as_worked_out(self):
+        basic = fact("basic_pay", 1500, "AED/month", quote="basic 1500")
+        for allowance, expected in (
+            (fact("allowances", 0, "AED/month", quote="allowances 0"), 1500),
+            (fact("allowances", 0, None, quote="No allowances"), 1500),
+            (fact("allowances", 300, "AED/month"), 1800),
+            (fact("allowances", "free housing"), 1500),
+        ):
+            with self.subTest(allowance=allowance["value"]):
+                row = self.total_row(reading(basic, allowance), reading(basic, allowance))
+                for side in ("promise", "contract"):
+                    self.assertEqual((row[side]["status"], row[side]["value"]), ("read", expected))
+                    self.assertIs(row[side]["worked_out"], True)
+                self.assertEqual(row["status"], "same")
+
+    def test_a_total_that_was_read_is_not_marked_as_worked_out(self):
+        stated = reading(fact("total_pay", 1500, "AED/month"))
+        row = self.total_row(stated, stated)
+        self.assertNotIn("worked_out", row["promise"])
+        self.assertNotIn("worked_out", row["contract"])
+
+    def test_basic_pay_alone_is_never_turned_into_a_total(self):
+        alone = reading(fact("basic_pay", 1500, "AED/month"))
+        row = self.total_row(alone, alone)
+        for side in ("promise", "contract"):
+            self.assertEqual((row[side]["status"], row[side]["value"]), ("not_stated", None))
+            self.assertNotIn("worked_out", row[side])
+
+    def test_with_an_unverified_part_the_total_cannot_be_verified(self):
+        basic = fact("basic_pay", 1500, "AED/month")
+        stated = reading(fact("total_pay", 1500, "AED/month"))
+        unclear = {
+            "allowances unverified": reading(basic, fact("allowances", None, status="cannot_verify")),
+            "allowances without a quote": reading(basic, fact("allowances", 0, "AED/month", quote=None)),
+            "non-zero allowances without a unit": reading(basic, fact("allowances", 300, None)),
+            "zero allowances in another currency": reading(basic, fact("allowances", 0, "SAR/month")),
+            "allowances in other words": reading(basic, fact("allowances", "as per company policy")),
+            "basic pay unverified": reading(fact("basic_pay", None, status="cannot_verify"),
+                                            fact("allowances", 0, "AED/month")),
+            "basic pay is a range": reading(fact("basic_pay", "1500-1800", "AED/month"),
+                                            fact("allowances", 0, "AED/month")),
+        }
+        for label, document in unclear.items():
+            for side, pair in (("promise", (document, stated)), ("contract", (stated, document))):
+                with self.subTest(label=label, side=side):
+                    row = self.total_row(*pair)
+                    self.assertEqual(row[side]["status"], "cannot_verify")
+                    self.assertIsNone(row[side]["value"])
+                    self.assertEqual(row["status"], "cannot_verify")
+
+    def test_a_document_with_no_pay_line_still_states_no_total(self):
+        for document in (reading(), reading(fact("allowances", 300, "AED/month"))):
+            row = self.total_row(document, document)
+            self.assertEqual(row["promise"]["status"], "not_stated")
+            self.assertEqual(row["contract"]["status"], "not_stated")
+
+    def test_the_reader_and_the_engine_together(self):
+        """A total the reader refused stays refused, and only a clear allowance line gives a worked-out one."""
+        def raw(name, value, unit, quote):
+            return RawFactExtraction(fact=name, status="read", value=value, unit=unit, source_text=quote, page=1)
+
+        basic = raw("basic_pay", 1500, "SAR/month", "Basic salary 1500 SAR per month")
+        for label, allowance, status, value in (
+            ("a printed zero", raw("allowances", 0, "SAR/month", "Allowances: 0 SAR per month"), "read", 1500),
+            ("none, in words", raw("allowances", "none", None, "Allowances: none"), "cannot_verify", None),
+            ("no allowance line", None, "not_stated", None),
+        ):
+            with self.subTest(label=label):
+                # Every other term is one the model answered "not stated"; a missing entry is no answer.
+                found = {name: RawFactExtraction(fact=name, status="not_stated") for name in FACT_NAMES}
+                found |= {"basic_pay": basic, **({"allowances": allowance} if allowance else {})}
+                contract = reading(*(asdict(item) for item in verify_dual_readings(dict(found), dict(found))))
+                total = self.total_row(contract, contract)["contract"]
+                self.assertEqual((total["status"], total["value"]), (status, value))
+
     def test_refused_total_is_never_reconstructed(self):
         explicit = reading(fact("total_pay", 1500, "AED/month"))
         refused = reading(fact("basic_pay", 1200, "AED/month"), fact("allowances", 300, "AED/month"),

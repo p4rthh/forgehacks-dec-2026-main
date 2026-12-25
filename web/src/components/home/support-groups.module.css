@@ -1,0 +1,262 @@
+/* "For support groups". Change colours, sizes and spacing here; the words are in src/copy.ts. */
+.section {
+  --ground: #e0eaff;
+  --ink: #0b1430;
+  --ink-soft: #46506f;
+  --line: #a9bfee;
+  --worker: #c4d4f8;
+  --group: #1f4dbf;
+  --card: #ffffff;
+  --on: #1f4dbf;
+
+  --pad: clamp(1.1rem, 2vw, 2.25rem);
+  /* Between the two sides, where the switch is. */
+  --between: clamp(8.5rem, 12vw, 14rem);
+  --name: clamp(3.5rem, 7svh, 4.75rem);
+  --row: clamp(3rem, 7.6svh, 5.25rem);
+  --round: 1.25rem;
+
+  min-height: 100svh;
+  padding: clamp(4rem, 11svh, 8rem) var(--home-gutter);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(2.5rem, 8svh, 5.5rem);
+  color: var(--ink);
+  background: var(--ground);
+}
+
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 1.25rem 3rem;
+  align-items: end;
+}
+
+.title {
+  font-family: var(--home-font-title);
+  font-size: clamp(2.6rem, min(6.4vw, 12svh), 8.5rem);
+  font-weight: 700;
+  line-height: 0.88;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.title:lang(hi) {
+  font-size: clamp(2.3rem, min(5vw, 9svh), 6.5rem);
+  line-height: 1.12;
+  letter-spacing: 0;
+}
+
+.line {
+  max-width: 24em;
+  font-size: clamp(1.25rem, 1.75vw, 2.125rem);
+  font-weight: 500;
+  line-height: 1.32;
+  text-wrap: balance;
+}
+
+.control {
+  text-wrap: balance;
+  max-width: 30em;
+  margin-top: 0.75em;
+  color: var(--ink-soft);
+  font-size: clamp(1.0625rem, 1.2vw, 1.4rem);
+  line-height: 1.45;
+}
+
+.line:lang(hi),
+.control:lang(hi) {
+  line-height: 1.55;
+}
+
+/* The picture: two folders with a tab each. Both are the same size, so the card covers one list exactly until it leaves. */
+.picture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--between) minmax(0, 1fr);
+}
+
+.side {
+  --folder: var(--worker);
+  display: grid;
+  grid-template-rows: var(--name) 1fr;
+}
+
+.group {
+  --folder: var(--group);
+}
+
+.group .name {
+  color: #ffffff;
+}
+
+.inside {
+  padding: var(--pad);
+  display: grid;
+  border-radius: 0 var(--round) var(--round);
+  background: var(--folder);
+}
+
+.name {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0.4rem var(--pad) 0;
+  display: flex;
+  align-items: center;
+  border-radius: var(--round) var(--round) 0 0;
+  background: var(--folder);
+  color: inherit;
+  font-family: var(--home-font-title);
+  font-size: clamp(1.5rem, 2vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stays,
+.card {
+  display: grid;
+  grid-auto-rows: minmax(var(--row), 1fr);
+  font-size: clamp(1.0625rem, 1.35vw, 1.625rem);
+  line-height: 1.25;
+}
+
+.stays li,
+.card li {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.stays li:first-child,
+.card li:first-child {
+  border-top: 0;
+}
+
+.card {
+  padding: 0 var(--pad);
+  border-radius: calc(var(--round) * 0.6);
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: 0 0.75rem 1.5rem rgb(11 20 48 / 0.14);
+  font-weight: 600;
+  /* It sets off gently and arrives gently: it is handed over, not thrown. */
+  transition: transform 1100ms cubic-bezier(0.77, 0, 0.175, 1) 420ms;
+}
+
+.card li {
+  border-color: #dfe7f7;
+}
+
+.between {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 0 0.75rem;
+  text-align: center;
+}
+
+.switch {
+  width: 5.25rem;
+  height: 3rem;
+  padding: 0.3rem;
+  border-radius: 9rem;
+  background: var(--on);
+  transition: background-color 240ms ease;
+}
+
+.knob {
+  display: block;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 9rem;
+  background: #ffffff;
+  transform: translateX(2.25rem);
+  transition: transform 260ms var(--ease-out);
+}
+
+.on {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Before it is shared, the case is still with the worker. It is put there at once; only the way across is shown. */
+:global([data-play="wait"]) .card,
+:global([data-play="wait"]) .switch,
+:global([data-play="wait"]) .knob,
+:global([data-play="done"]) .card,
+:global([data-play="done"]) .switch,
+:global([data-play="done"]) .knob {
+  transition: none;
+}
+
+:global([data-play="wait"]) .card {
+  transform: translate(calc(-100% - var(--pad) * 2 - var(--between)), 0);
+}
+
+:global([data-play="wait"]) .switch {
+  background: #7b88ab;
+}
+
+:global([data-play="wait"]) .knob {
+  transform: none;
+}
+
+/* Upright screens: from above to below. */
+@media (max-width: 48rem) {
+  .section {
+    --between: 5.5rem;
+    --name: 3.75rem;
+    --row: 2.9rem;
+    gap: 2.25rem;
+    padding-block: 4rem;
+  }
+
+  .text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .picture {
+    grid-template: 1fr var(--between) 1fr / minmax(0, 1fr);
+  }
+
+  .between {
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: center;
+  }
+
+  :global([data-play="wait"]) .card {
+    transform: translate(0, calc(-100% - var(--pad) * 2 - var(--between) - var(--name)));
+  }
+}
+
+/* Where the fox cannot move, nothing else does either: the finished picture. */
+:global([data-still] [data-play]) .card {
+  transform: none;
+  transition: none;
+}
+
+:global([data-still] [data-play]) .switch {
+  background: var(--group);
+}
+
+:global([data-still] [data-play]) .knob {
+  transform: translateX(2.25rem);
+}
+
+@media (forced-colors: active) {
+  .card,
+  .switch {
+    border: 1px solid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .knob,
+  .switch {
+    transition: none;
+  }
+}

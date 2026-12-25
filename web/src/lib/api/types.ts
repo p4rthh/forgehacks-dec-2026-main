@@ -39,6 +39,8 @@ export interface Fact {
   page: number | null;
   reading_a: FactValue;
   reading_b: FactValue;
+  /** True when code calculated the value from other facts instead of reading it. */
+  worked_out?: boolean;
 }
 
 export interface QualityIssue {
@@ -128,6 +130,8 @@ export interface CheckProgress {
   reading_a: ReadingState;
   /** Through an English translation. */
   reading_b: ReadingState;
+  /** Web app only: how much of the documents has left this device, 0 to 1. Absent once all of it has. */
+  sent?: number;
 }
 
 export interface CheckResult {
@@ -136,7 +140,16 @@ export interface CheckResult {
   documents: Documents;
   facts: ComparedFact[];
   warnings: WarningSign[];
+  /** Only what the app shows of it: how much the recruitment fee is, and whether that changed. */
+  recruiter_facts?: {
+    recruitment_fee_amount?: { promise: FeeAmount; contract: FeeAmount };
+    fee_comparison?: { status: ComparisonStatus; change_direction?: ChangeDirection | null; currency_rounding?: CurrencyRounding };
+    [other: string]: unknown;
+  };
 }
+
+/** An amount of money paid once, for example 65,000 INR. */
+export type FeeAmount = Omit<Fact, "fact">;
 
 export interface CaseSummary {
   id: string;
@@ -185,6 +198,7 @@ export const SERVICE_CODES = [
   "empty_file",
   "empty_promise_text",
   "invalid_promise_text",
+  "text_too_long",
   "origin_refused",
   "cors_preflight_refused",
   "not_found",
@@ -193,10 +207,17 @@ export const SERVICE_CODES = [
   "image_size_limit",
   "unsupported_media_type",
   "unsupported_file_type",
+  "office_file",
   "invalid_image",
   "invalid_pdf",
+  "pdf_too_slow",
+  "password_protected_pdf",
   "too_many_pages",
+  "not_a_contract",
+  "no_terms_in_promise",
   "needs_retake",
+  "rate_limited",
+  "daily_limit_reached",
   "reader_failed",
   "reader_not_connected",
   "service_busy",
@@ -209,6 +230,10 @@ export function isServiceCode(value: string): value is ServiceCode {
 }
 
 export type RetakeDocument = "promise" | "contract";
+
+/** Why a photo is sent back: `details.reason` of a quality issue. `retake-reasons:check` keeps this whole. */
+export const RETAKE_REASONS = ["too_small", "too_dark", "glare", "blurry", "cut_off", "page_missing"] as const;
+export type RetakeReason = (typeof RETAKE_REASONS)[number];
 
 export interface RetakeIssue {
   code: QualityIssue["code"] | (string & {});

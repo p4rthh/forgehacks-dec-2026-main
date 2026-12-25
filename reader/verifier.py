@@ -2,20 +2,38 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+import logging
 import re
+import unicodedata
 
 from reader.arabic import (
+    clean_quote,
+    duration_is_inexact,
+    duration_mentions,
+    extract_durations,
     extract_english_word_numbers,
     extract_numbers_in_text,
     extract_promise_numbers,
+    mentions_duration_unit,
     normalize_arabic_digits,
     normalize_unit,
     parse_approx_value,
     parse_number,
     parse_promise_scalar,
     parse_range_value,
+    strip_marks,
 )
 from reader.schema import ALL_FACT_NAMES, FACT_NAMES, Fact, FactValue, RawFactExtraction
+from reader.support import (
+    CHECKED_FACTS,
+    quote_supports,
+    remove_invisible,
+    text_supports,
+    unusable_quote,
+)
+
+_LOG = logging.getLogger(__name__)
 
 NUMERIC_FACTS = frozenset(
     {
@@ -90,6 +108,13 @@ _CLAUSE_MARKER_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Narrower, for durations: a dash after a leading number may belong to it ("2-year contract").
+_DURATION_MARKER_RE = re.compile(
+    r"(?<![^\s(\[])(?:article|clause|section|item|paragraph|para|البند|المادة|الفقرة|رقم)\s+\d+(?:\.\d+)*"
+    r"|(?:^|\n)\s*\d+(?:\.\d+)*\s*[.)]\s+",
+    re.IGNORECASE,
+)
+
 _HOUR_VALUE_RE = re.compile(
     r"(?:"
     r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h(?:/|\b)|ساعات|ساعة|घंटे|घंटा)"
@@ -98,13 +123,15 @@ _HOUR_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Require an explicit weekly scope word (per week / weekly / أسبوعياً / في الأسبوع / الأسبوعية) for working-days terms.
+# Require an explicit weekly scope word (per week / weekly / أسبوعيا / في الأسبوع / الأسبوعية) for working-days terms.
+# Arabic patterns are written without vowel marks because clean_quote() removes them first.
 _WORKING_DAYS_PER_WEEK_RE = re.compile(
     r"(?:"
     r"(?:working\s+days?|workdays?)\s*(?:per\s+week|/week|weekly)\s*[:\-]?\s*(\d+)"
     r"|(\d+)\s*(?:working\s+days?|workdays?)\s*(?:per\s+week|/week|weekly)"
-    r"|أيام\s+(?:ال)?عمل\s*(?:الأسبوعية)?\s*[:\-]?\s*(\d+)\s*(?:أيام|يوم)?\s*(?:في\s+الأسبوع|أسبوعياً)"
-    r"|(\d+)\s*(?:أيام|يوم)\s+عمل\s*(?:في\s+الأسبوع|أسبوعياً)"
+    r"|أيام\s+(?:ال)?عمل\s*(?:ال[أا]سبوعية)?\s*[:\-]?\s*(\d+)\s*(?:أيام|يوم)?\s*(?:في\s+ال[أا]سبوع(?!ين)|[أا]سبوعيا)"
+    r"|أيام\s+(?:ال)?عمل(?:\s+[^\d\s.،؛]+){0,3}?\s+(\d+)\s*(?:أيام|يوم)\s+(?:في\s+ال[أا]سبوع(?!ين)|[أا]سبوعيا)"
+    r"|(\d+)\s*(?:أيام|يوم)\s+عمل\s*(?:في\s+ال[أا]سبوع(?!ين)|[أا]سبوعيا)"
     r")",
     re.IGNORECASE,
 )
@@ -113,10 +140,135 @@ _WORKING_DAYS_PER_WEEK_RE = re.compile(
 _DAYS_OFF_RE = re.compile(
     r"(?:"
     r"(\d+)\s*(?:days?\s+off|rest\s+days?|day(?:s)?\s+off/week|days?\s+off\s+per\s+week|يوم\s+(?:إجازة|راحة)|أيام\s+(?:إجازة|راحة))"
-    r"|(?:days?\s+off|weekly\s+rest|الراحة\s+الأسبوعية|الإجازة\s+الأسبوعية)\s*[:\-]?\s*(\d+)"
+    r"|(?:days?\s+off|weekly\s+rest|الراحة\s+ال[أا]سبوعية|الإجازة\s+ال[أا]سبوعية)\s*[:\-]?\s*(\d+)"
     r")",
     re.IGNORECASE,
 )
+
+
+# A weekly rest day written without a digit: "يوم راحة أسبوعية" is one day, the dual is two.
+# "يوم راحة" alone means one day only where nothing can have stood between it and the words
+# before it. A misread digit ("٠ يوم" returned as "، يوم") must not turn into "one day".
+_ONE_REST_DAY_RE = re.compile(
+    r"(?:^\s*|(?<!\w)(?:على|يستحق)\s+)يوم\s+(?:راحة|إجازة|اجازة)(?!\w)"
+    r"|(?<!\w)يوم\s+(?:راحة|إجازة|اجازة)\s+واحد[ةه]?(?!\w)"
+    r"|\bone\s+(?:day\s+off|rest\s+day)\b"
+    # "rest of one day in the week": only with the week written after it.
+    r"|(?<!\w)(?:راحة|إجازة|اجازة)\s+يوم\s+واحد[ةه]?\s+(?:(?:في|فى|من)\s+(?:كل\s+)?(?:ال)?[أا]سبوع|كل\s+[أا]سبوع|[أا]سبوعي[اةً]{0,2})(?!\w)",
+    re.IGNORECASE,
+)
+_FLOOR_WORDS_RE = re.compile(r"تقل|\bless\b|\bminimum\b|\bat\s+least\b", re.IGNORECASE)
+_TWO_REST_DAYS_RE = re.compile(r"(?<!\w)(?:(?:يومين|يومان|يومي)\s+(?:راحة|إجازة|اجازة)|two\s+(?:days\s+off|rest\s+days))(?!\w)", re.IGNORECASE)
+_NEGATION_WORDS_RE = re.compile(
+    r"(?<!\w)(?:[وف]?(?:لا|لن|لم|بدون|دون|ليس|عدم|غير|بلا)|no|not|never|without|cannot)(?!\w)|n['’]t\b|नहीं|\bnahi",
+    re.IGNORECASE,
+)
+# "conditional" means deductions are ruled out apart from named cases, so the quote has to name a
+# deduction and an exception to it. A loan repayment clause or a bare prohibition does neither.
+_DEDUCTION_WORDS_RE = re.compile(
+    r"خصم|خصوم|حسم|حسوم|استقطاع|قتطاع|قتطع|\bdeduct|कटौती|\bkatauti\b|\bcut\b", re.IGNORECASE
+)
+_EXCEPTION_WORDS_RE = re.compile(
+    r"(?<!\w)(?:إلا|الا|فقط|سوى)(?!\w)|(?<!not )\bonly\b|\bexcept\b|\bunless\b|केवल|सिर्फ|\b(?:sirf|keval)\b",
+    re.IGNORECASE,
+)
+# "Other deductions" beside a negation may permit them or rule them out, so neither is claimed.
+_OTHER_WORD_RE = re.compile(r"\bother\b|(?<!\w)(?:ال)?(?:أخرى|اخرى|آخر|اخر)(?!\w)|अन्य", re.IGNORECASE)
+# A reason to deduct that is not loan repayment.
+_OTHER_DEDUCTION_REASON_RE = re.compile(
+    r"\b(?:fines?|penalt(?:y|ies)|loss(?:es)?|damages?|violations?)\b"
+    r"|\bother\s+(?:deductions?|charges?|obligations?|debts?)\b"
+    r"|غرام|خسارة|خسائر|تلف|مخالف|ضرر|أضرار|اضرار|جزاء|(?:خصومات|استقطاعات|التزامات|ديون)\s+أخرى",
+    re.IGNORECASE,
+)
+_PROBATION_WORDS_RE = re.compile(r"تجربة|التجربه|اختبار|\bprobation|\btrial\b|परिवीक्षा", re.IGNORECASE)
+_TERM_WORDS_RE = re.compile(r"مدة\s+(?:هذا\s+)?العقد|العقد\s+لمدة|\bcontract\b|\bagreement\b|अनुबंध", re.IGNORECASE)
+_EXTENSION_WORDS_RE = re.compile(r"تمديد|\bextend|\bextension", re.IGNORECASE)
+# Only these may stand between two amounts that form one range or sum.
+_JOINED_DURATIONS_RE = re.compile(
+    r"[\s\-–—/,،+&]*(?:(?:to|or|and|plus|se)\b|से|या|और|إلى|الى|أو|او|حتى|و)?[\s\-–—/,،]*"
+)
+# A minimum rest period is not working time.
+_REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|आराम", re.IGNORECASE)
+# "صاحب العمل" (employer) and "عقد العمل" (employment contract) do not describe working time.
+_NOT_WORKING_TIME_RE = re.compile(r"(?:صاحب|جهة|رب|عقد|مكتب|وزارة|قانون|نظام|من)\s+(?:ال)?عمل|\bfrom\s+work\b")
+_WORK_WORDS_RE = re.compile(
+    r"عمل|دوام|وردية|نوبة|\bwork(?:ing)?\b|\bduty\b|\bshift\b|काम|ड्यूटी|शिफ्ट", re.IGNORECASE
+)
+# Only words about hiring the worker count as naming who pays the recruitment fee.
+_RECRUITMENT_WORDS_RE = re.compile(
+    r"استقدام|توظيف|وكالة|وكاله|recruit|\bagen(?:t|cy)\b|\bhiring\b|भर्ती|एजेंट",
+    re.IGNORECASE,
+)
+# Visa and placement charges count only where the quote itself says the worker pays them. An exit
+# or return visa is not a recruitment charge.
+_WORKER_PAYS_VISA_RE = re.compile(
+    r"(?:يتحمل|يدفع)\s+(?:العامل|الطرف\s+الثاني)\s+(?:\(\s*العامل\s*\)\s+)?(?:(?:كامل|كافة|جميع)\s+)?"
+    r"(?:(?:رسوم|تكلفة|تكاليف|مصاريف|نفقات|قيمة|ثمن|مبلغ)\s+)?(?:(?:إصدار|اصدار|استخراج)\s+)?"
+    r"(?:(?:ال)?سفر\s+و)?(?:ال)?(?:تأشيرة|فيزا)(?!\w)(?!\s+(?:ال)?(?:خروج|عودة))"
+    r"|\b(?:worker|employee|candidate)\s+(?:(?:shall|will|must|to)\s+)?(?:pays?|bears?)\s+"
+    r"(?:for\s+)?(?:(?:the|all|a|his|her|their|own|full)\s+){0,2}(?:(?:costs?|fees?)\s+(?:of|for)\s+(?:(?:the|a|his|her|their)\s+)?)?"
+    r"(?:(?:work|employment|entry)\s+)?(?:visa|placement)\b(?![\s\-]+(?:renewal|extension))",
+    re.IGNORECASE,
+)
+# Taking back a loan or advance, usually in instalments, is not a general permission to deduct pay.
+_LOAN_WORDS_RE = re.compile(
+    r"قرض|(?<!\w)[وبلكف]{0,2}(?:ال|لل)?سلف(?:ة|ه)?(?!\w)|[أا]قساط|\bloans?\b|\binstall?ments?\b|\badvance\s+(?:pay|salary|payment)|कर्ज|उधार|किस्त",
+    re.IGNORECASE,
+)
+# Every employment contract form has a line for these, so silence from both readers
+# means the line was not read, not that the contract omits the term.
+_ALWAYS_ON_CONTRACT_FORMS = ("basic_pay", "job_title", "contract_length_months")
+_BRACKETS_RE = re.compile(r"\(([^()]*)\)")
+
+# A ceiling on the week's hours, as the law words it and forms print it. It is not the hours agreed.
+_CEILING_RE = re.compile(
+    r"(?<!\w)و?[أا]?لا\s+(?:يجوز\s+[أا]ن\s+)?(?:تزيد|يزيد|تتجاوز|يتجاوز|تتعدى|يتعدى)(?!\w)"
+    r"|(?<!\w)و?[بكل]?(?:ال)?حد\s+(?:ال)?(?:أقصى|اقصى)"
+    r"|\b(?:(?:not|never)\s+(?:to\s+)?|cannot\s+)(?:exceed(?:ing)?|(?:be\s+)?(?:more|longer)\s+than)\b"
+    r"|\bno(?:\s+\w+)?\s+(?:more|longer)\s+than\b|\bmax(?:imum)?\b|\bat\s+most\b|\bup\s+to\b(?=\W*\d)"
+    r"|अधिकतम|अधिक\s+से\s+अधिक|(?:ज\u093c?|\u095b)्यादा\s+से\s+(?:ज\u093c?|\u095b)्यादा"
+    r"|से\s+(?:अधिक|(?:ज\u093c?|\u095b)्यादा)\s+(?:नहीं|न(?![\u0900-\u097f]))",
+    re.IGNORECASE,
+)
+
+
+def _duration_matches_quote(fact_name: str, parsed: int | float, quote: str) -> bool | None:
+    """Check a months/days duration against the units written in the quote.
+
+    Returns None when the quote writes no amount with a unit, so the plain
+    number check applies.
+    """
+    if duration_is_inexact(quote) or _APPROX_WORDS_RE.search(clean_quote(quote)):
+        return False
+    scale = {"month": 1, "year": 12} if fact_name == "contract_length_months" else {"day": 1, "month": 30}
+    # Clause numbers ("البند 2 - سنة") are not amounts. Ranges were checked on the whole quote above.
+    text, mentions = duration_mentions(_DURATION_MARKER_RE.sub(" ", clean_quote(quote)))
+    for (_, end, amount, unit), (start, _, next_amount, next_unit) in zip(mentions, mentions[1:]):
+        same = unit in scale and next_unit in scale and scale[unit] * amount == scale[next_unit] * next_amount
+        if not same and _JOINED_DURATIONS_RE.fullmatch(text[end:start]):
+            return False
+    # "may be extended by two months": the first amount belongs to the extension, not the period.
+    lead = text[: mentions[0][0]] if mentions else text
+    if _EXTENSION_WORDS_RE.search(lead):
+        return False
+    durations = [(amount, unit) for _, _, amount, unit in mentions]
+    # A clause stating both the term and the probation period: order does not say which is which.
+    other = _PROBATION_WORDS_RE if fact_name == "contract_length_months" else _TERM_WORDS_RE
+    if other.search(clean_quote(quote)) and len({scale[u] * n for n, u in durations if u in scale}) > 1:
+        return False
+    if durations:
+        # The first amount in a usable unit is the base period; later ones are usually extensions.
+        for amount, unit in durations:
+            if unit in scale:
+                return parsed == scale[unit] * amount
+        return False
+    unstated = ("year",) if fact_name == "contract_length_months" else ("month", "year", "week")
+    return False if mentions_duration_unit(quote, *unstated) else None
+
+
+def _is_rest_only(text: str) -> bool:
+    return bool(_REST_WORDS_RE.search(text)) and not _WORK_WORDS_RE.search(_NOT_WORKING_TIME_RE.sub(" ", text))
 
 
 def _strip_clause_markers(text: str) -> str:
@@ -135,12 +287,15 @@ def _matched_numbers(pattern: re.Pattern[str], text: str) -> list[int | float]:
 
 
 _DAILY_SCOPE_RE = re.compile(
-    r"\b(?:per\s+day|/day|daily)\b|يومياً|في\s+اليوم|اليومية|रोज़|रोज|प्रतिदिन",
+    r"\b(?:per\s+day|/day|daily)\b|يوميا|في\s+اليوم|اليومية|रोज़|रोज|प्रतिदिन",
     re.IGNORECASE,
 )
-_WEEKLY_SCOPE_RE = re.compile(r"\b(?:per\s+week|/week|weekly)\b|أسبوعياً|في\s+الأسبوع|الأسبوعية|أسبوعية", re.IGNORECASE)
+_WEEKLY_SCOPE_RE = re.compile(
+    r"\b(?:per\s+week|/week|weekly)\b|[أا]سبوعيا|في\s+ال[أا]سبوع(?!ين)|كل\s+[أا]سبوع(?!ين)|ال[أا]سبوعية|[أا]سبوعية",
+    re.IGNORECASE,
+)
 _NON_WEEKLY_PERIOD_RE = re.compile(
-    r"\b(?:per\s+month|/month|monthly|this\s+month|per\s+year|/year|yearly|annually)\b|شهرياً|في\s+الشهر|سنوياً|في\s+السنة",
+    r"\b(?:per\s+month|/month|monthly|this\s+month|per\s+year|/year|yearly|annually)\b|شهريا|في\s+الشهر|سنويا|في\s+السنة",
     re.IGNORECASE,
 )
 _PROMISE_DUTY_HOUR_RE = re.compile(
@@ -166,6 +321,55 @@ _PROMISE_FREE_HOUSING_VALUES = frozenset(
         "food & stay free",
     }
 )
+# Exact full phrases only; longer or mixed text ("no allowances except food") falls through unchanged.
+_NO_ALLOWANCES_PHRASES = frozenset(
+    {
+        "no allowances",
+        "no allowance",
+        "without allowances",
+        "zero allowances",
+        "कोई भत्ता नहीं",
+        "कोई भत्ते नहीं",
+        "बिना भत्ते",
+        "बिना भत्ता",
+        "भत्ता नहीं",
+        "भत्ते नहीं",
+        "لا توجد بدلات",
+        "لا يوجد بدل",
+        "لا يوجد بدلات",
+        "بدون بدلات",
+        "بلا بدلات",
+        "لا بدلات",
+    }
+)
+_NO_ALLOWANCES_VALUES = _NO_ALLOWANCES_PHRASES | frozenset({"none", "nil", "zero", "0", "0.0"})
+_WHOLE_CLAUSE_DELIMS = (".", "\n", ";", "!", "?", "؛", "।")
+
+
+def _normalize_no_allowances_text(text: str) -> str:
+    return re.sub(r"\s+", " ", strip_marks(text)).strip().rstrip(".।!?;؛:").strip().casefold()
+
+
+def _is_zero_or_no_allowances_value(value: FactValue) -> bool:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value == 0
+    if isinstance(value, str):
+        return _normalize_no_allowances_text(value) in _NO_ALLOWANCES_VALUES
+    return False
+
+
+def _quote_is_whole_clause_in_corpus(quote: str, corpus: str) -> bool:
+    norm_q = _normalize_no_allowances_text(quote)
+    norm_c = re.sub(
+        r"[ \t\f\v]+",
+        " ",
+        strip_marks(corpus).replace("\r\n", "\n").replace("\r", "\n"),
+    ).strip().casefold()
+    if not norm_q:
+        return False
+    # Split only on sentence/line delimiters so ", except ..." stays part of the clause.
+    clause_re = re.compile("[" + "".join(re.escape(d) for d in _WHOLE_CLAUSE_DELIMS) + "]")
+    return any(_normalize_no_allowances_text(part) == norm_q for part in clause_re.split(norm_c))
 _PROMISE_FREE_HOUSING_QUOTE_RE = re.compile(
     r"\b(?:"
     r"free\s+(?:food\s*(?:&|and)\s*)?(?:housing|accommodation|stay|room|board|lodging)"
@@ -188,9 +392,9 @@ _PAID_HOUSING_RE = re.compile(
 
 # Order specific multi-word Gulf currencies (QAR, OMR, BHD) before generic SAR riyal/ريال and KWD dinar/دينار.
 _CURRENCY_QUOTE_PATTERNS: dict[str, str] = {
-    "QAR": r"(?:\bqar\b|\bqr\b|\bqatari\s+riyals?\b|ر\.?ق|ريال\s+قطري)",
-    "OMR": r"(?:\bomr\b|\bro\b|\bomani\s+rials?\b|ر\.?ع|ريال\s+عماني)",
-    "BHD": r"(?:\bbhd\b|\bbd\b|\bbahraini\s+dinars?\b|د\.?ب|دينار\s+بحريني)",
+    "QAR": r"(?:\bqar\b|\bqr\b|\bqatari\s+riyals?\b|ر\.?ق|ريالا?\s+قطري)",
+    "OMR": r"(?:\bomr\b|\bro\b|\bomani\s+rials?\b|ر\.?ع|ريالا?\s+عماني)",
+    "BHD": r"(?:\bbhd\b|\bbd\b|\bbahraini\s+dinars?\b|د\.?ب|دينارا?\s+بحريني)",
     "AED": r"(?:\baed\b|\bdhs?\b|\bdirhams?\b|د\.?إ|درهم(?:\s+إماراتي)?)",
     "KWD": r"(?:\bkwd\b|\bkd\b|\bkuwaiti\s+dinars?\b|د\.?ك|دينار(?:\s+كويتي)?)",
     "INR": r"(?:\binr\b|\brs\.?(?=\s|\d|$)|\brupees?\b|\brupaye\b|\brupiye\b|\brupya\b|रुपये|रुपए|रुपया|₹)",
@@ -210,6 +414,13 @@ _RANGE_OR_AMT = rf"{_AMT_EXPR}(?:\s*(?:-|–|—|to|se|से)\s*{_AMT_EXPR})?"
 _NEGATION_PREFIX_RE = re.compile(
     r"\b(?:no|not|never|without|none|neither|nahi|nahin|mat)\b|नहीं|बिना|لا|ليس|غير",
     re.IGNORECASE,
+)
+
+
+# The amount may be spelled out again in words, in brackets or before the currency.
+_PAY_FORM_LINE_RE = re.compile(
+    r"(?:أجر|اجر|راتب)[^\d]*\d[\d,]*(?:\.\d+)?\s*(?:\([^\d()]*\)\s*)?فقط\s*"
+    rf"(?:[^\d\s.،؛()%]+\s+){{0,6}}?(?:{_ANY_CURRENCY_RE.pattern})"
 )
 
 
@@ -268,6 +479,8 @@ def _currency_bound_numbers(norm_quote: str, target_currency: str) -> list[int |
 
 def _quote_in_corpus(quote: str, corpus: str) -> bool:
     """Verify quote is a token-bounded span in corpus without cropping enclosing negation or grouped numbers."""
+    # Unseen characters are dropped first: one inside "not" must not hide it.
+    quote, corpus = remove_invisible(quote), remove_invisible(corpus)
     norm_q = re.sub(r"\s+", " ", normalize_arabic_digits(quote)).strip().casefold()
     # Preserve line breaks in corpus so prior-line negations (e.g. "No agent fee\nWorker keeps...") stay separate.
     norm_c = re.sub(r"[ \t\f\v]+", " ", normalize_arabic_digits(corpus).replace("\r\n", "\n").replace("\r", "\n")).strip().casefold()
@@ -300,6 +513,10 @@ _QUOTE_RANGE_RE = re.compile(
 )
 _QUOTE_APPROX_RE = re.compile(
     r"\b(?:approx\.?|approximately|around|about|roughly|nearly|lagbhag|लगभग|करीब)\s+(?:\w+\s+){0,2}?(\d+(?:\.\d+)?(?:\s*k|\s+(?:hazaar|hazar|sau))?)\b|~\s*(\d+(?:\.\d+)?(?:\s*k)?)",
+    re.IGNORECASE,
+)
+_APPROX_WORDS_RE = re.compile(
+    r"\b(?:approx\.?|approximately|around|about|roughly|nearly|lagbhag|takriban)\b|~|लगभग|करीब|تقريبا|حوالي|نحو",
     re.IGNORECASE,
 )
 _VAGUE_CLAIM_RE = re.compile(
@@ -512,12 +729,14 @@ def _numeric_matches_quote(
     promise_mode: bool = False,
 ) -> bool:
     """Verify extracted number binds to the requested term/unit in the quote and respects bounds."""
-    norm_quote = _strip_clause_markers(normalize_arabic_digits(quote))
+    norm_quote = _strip_clause_markers(clean_quote(quote))
 
     if fact_name == "daily_hours":
         has_daily = bool(_DAILY_SCOPE_RE.search(norm_quote))
         has_weekly = bool(_WEEKLY_SCOPE_RE.search(norm_quote))
         has_non_daily_period = bool(_NON_WEEKLY_PERIOD_RE.search(norm_quote))
+        if _is_rest_only(norm_quote):
+            return False
         if norm_unit == "hours/week":
             if not (0 < parsed <= 168) or not has_weekly or (has_daily and not has_weekly):
                 return False
@@ -550,22 +769,112 @@ def _numeric_matches_quote(
             days_off_nums = _matched_numbers(_DAYS_OFF_RE, norm_quote)
             if parsed in days_off_nums and parsed not in working_nums:
                 return True
-            if any(0 <= wd <= 7 and (7 - wd) == parsed for wd in working_nums):
+            # "Working days not less than 5" leaves at most 2 days off, not 2.
+            if not _FLOOR_WORDS_RE.search(norm_quote) and any(0 <= wd <= 7 and (7 - wd) == parsed for wd in working_nums):
                 return True
+            if not extract_numbers_in_text(norm_quote) and not _NEGATION_WORDS_RE.search(norm_quote):
+                # Matched before dot leaders are removed: a stray mark may be a misread digit.
+                if parsed == 1 and _ONE_REST_DAY_RE.search(_strip_clause_markers(strip_marks(quote))):
+                    return True
+                if parsed == 2 and _TWO_REST_DAYS_RE.search(norm_quote):
+                    return True
             return False
         return False
+
+    if fact_name in {"contract_length_months", "probation_days"}:
+        # The number is stored in months or days, so a unit naming anything else is refused.
+        others = ("year", "week", "day") if fact_name == "contract_length_months" else ("year", "month", "week")
+        if norm_unit and mentions_duration_unit(norm_unit, *others):
+            return False
+        matched = _duration_matches_quote(fact_name, parsed, quote)
+        if matched is not None:
+            return matched
 
     target_currency = _target_currency_from_unit(norm_unit)
     if fact_name in {"basic_pay", "allowances", "total_pay"} and target_currency is not None:
         bound_nums = _currency_bound_numbers(norm_quote, target_currency)
         if bound_nums is not None:
-            return parsed in bound_nums
+            if parsed in bound_nums:
+                return True
+            # One other layout is understood: the printed pay line "أجرا ... 2100 فقط ... ريال".
+            # The quote must hold one number and name no other currency.
+            line = _PAY_FORM_LINE_RE.search(norm_quote)
+            currencies = {m.lastgroup for m in _NAMED_CURRENCY_RE.finditer(norm_quote)}
+            return (
+                not bound_nums
+                and line is not None
+                and currencies == {target_currency}
+                and set(extract_numbers_in_text(norm_quote)) == {parsed}
+            )
 
     quote_nums = extract_promise_numbers(norm_quote) if promise_mode else extract_numbers_in_text(norm_quote)
     return parsed in quote_nums
 
 
+def _boolean_reading(fact_name: str, value: FactValue) -> bool | None:
+    """The true/false a model sent, in any of the spellings the verifier accepts."""
+    if isinstance(value, bool):
+        return value
+    if not isinstance(value, str):
+        return None
+    low = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip().lower()).rstrip(".")
+    if low in _BOOLEAN_PHRASES.get(fact_name, {}):
+        return _BOOLEAN_PHRASES[fact_name][low]
+    if low in {"true", "yes", "1", "permitted", "kept"}:
+        return True
+    if low in {"false", "no", "0", "prohibited", "not permitted", "not kept"}:
+        return False
+    return None
+
+
 def _normalize_single_extraction(
+    raw: RawFactExtraction,
+    *,
+    promise_mode: bool = False,
+    source_text_corpus: str | None = None,
+) -> RawFactExtraction:
+    """One reading after every code check. A check that breaks refuses its own fact, not the whole request."""
+    try:
+        return _checked_extraction(raw, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
+    except Exception as error:
+        # The type only: an error message can carry words from the worker's document.
+        _LOG.error("quote check failed for %s: %s", raw.fact, type(error).__name__)
+        return RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=raw.source_text, page=raw.page)
+
+
+def _checked_extraction(
+    raw: RawFactExtraction,
+    *,
+    promise_mode: bool = False,
+    source_text_corpus: str | None = None,
+) -> RawFactExtraction:
+    """One reading after every code check, refused when its own quote speaks against the value."""
+    written = (raw.source_text or "").strip()
+    if raw.status != "read" or not written:
+        return _ground_extraction(raw, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
+
+    refused = RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=written, page=raw.page)
+    if not remove_invisible(written).strip() or unusable_quote(raw.fact, written):
+        return refused
+    # The checks read the quote without unseen characters; the worker sees it as written.
+    checked = _ground_extraction(
+        replace(raw, source_text=remove_invisible(written)),
+        promise_mode=promise_mode,
+        source_text_corpus=source_text_corpus,
+    )
+    if checked.source_text is not None:
+        checked.source_text = written
+    if checked.status == "read" and raw.fact in CHECKED_FACTS:
+        supported = quote_supports(raw.fact, checked.value, written) and (
+            source_text_corpus is None or text_supports(raw.fact, checked.value, written, source_text_corpus)
+        )
+        if not supported:
+            refused.unit = checked.unit
+            return refused
+    return checked
+
+
+def _ground_extraction(
     raw: RawFactExtraction,
     *,
     promise_mode: bool = False,
@@ -600,7 +909,18 @@ def _normalize_single_extraction(
     if raw.fact == "job_title" and (raw.from_header or _is_header_boilerplate(quote)):
         return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
 
-    if raw.fact == "deductions_permitted" and raw.conditional_only:
+    if raw.fact == "deductions_permitted":
+        cleaned = clean_quote(quote)
+        if all(
+            words.search(cleaned) for words in (_OTHER_WORD_RE, _DEDUCTION_WORDS_RE, _NEGATION_WORDS_RE)
+        ):
+            return RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=quote, page=raw.page)
+
+    claims_conditional = raw.conditional_only or str(raw.value).strip().lower() == "conditional"
+    if raw.fact == "deductions_permitted" and claims_conditional:
+        cleaned = clean_quote(quote)
+        if not (_DEDUCTION_WORDS_RE.search(cleaned) and _EXCEPTION_WORDS_RE.search(cleaned)):
+            return RawFactExtraction(fact=raw.fact, status="cannot_verify", source_text=quote, page=raw.page)
         return RawFactExtraction(
             fact=raw.fact,
             status="read",
@@ -613,6 +933,26 @@ def _normalize_single_extraction(
 
     norm_unit = normalize_unit(raw.unit)
     value = raw.value
+
+    if raw.fact == "allowances" and _normalize_no_allowances_text(quote) in _NO_ALLOWANCES_PHRASES:
+        if source_text_corpus is not None and not _quote_is_whole_clause_in_corpus(quote, source_text_corpus):
+            return RawFactExtraction(
+                fact=raw.fact,
+                status="cannot_verify",
+                value=None,
+                unit=norm_unit,
+                source_text=quote,
+                page=raw.page,
+            )
+        if _is_zero_or_no_allowances_value(value):
+            return RawFactExtraction(
+                fact=raw.fact,
+                status="read",
+                value=0,
+                unit=norm_unit,
+                source_text=quote,
+                page=raw.page,
+            )
 
     if raw.fact == "allowances" and isinstance(value, str):
         low_allow = re.sub(r"\s+", " ", value.strip().lower())
@@ -642,7 +982,10 @@ def _normalize_single_extraction(
         if promise_mode:
             norm_quote = _strip_clause_markers(normalize_arabic_digits(quote))
             quote_nums = extract_promise_numbers(norm_quote)
-            if not quote_nums:
+            rest_day_in_words = _ONE_REST_DAY_RE.search(strip_marks(quote)) or _TWO_REST_DAYS_RE.search(
+                clean_quote(quote)
+            )
+            if not quote_nums and not extract_durations(quote) and not rest_day_in_words:
                 # Vague claims ("good salary", "best company") or non-numeric phrases -> not_stated.
                 return RawFactExtraction(fact=raw.fact, status="not_stated", page=raw.page)
 
@@ -702,6 +1045,14 @@ def _normalize_single_extraction(
                         fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
                     )
 
+            # A converted duration ("about 2 years" -> 24) must not lose its qualifier either.
+            if raw.fact in {"contract_length_months", "probation_days"} and (
+                _QUOTE_APPROX_RE.search(norm_quote) or _APPROX_WORDS_RE.search(clean_quote(quote))
+            ):
+                return RawFactExtraction(
+                    fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
+                )
+
             # Refuse stripping "approx"/"around" from an approximate number.
             for a_match in _QUOTE_APPROX_RE.finditer(norm_quote):
                 raw_approx_tok = next((g for g in a_match.groups() if g is not None), None)
@@ -752,6 +1103,15 @@ def _normalize_single_extraction(
         neg_guard = _ARABIC_NEGATIVE_GUARDS.get(raw.fact)
         if value is True and neg_guard is not None and neg_guard.search(quote):
             value = None
+        if value is True and raw.fact == "deductions_permitted":
+            cleaned = clean_quote(quote)
+            # A loan repayment clause permits deductions in general only if it also names another reason.
+            if _LOAN_WORDS_RE.search(cleaned) and (
+                not _OTHER_DEDUCTION_REASON_RE.search(cleaned)
+                or _EXCEPTION_WORDS_RE.search(cleaned)
+                or _NEGATION_WORDS_RE.search(cleaned)
+            ):
+                value = None
         if not isinstance(value, bool) and value != "conditional":
             return RawFactExtraction(
                 fact=raw.fact,
@@ -764,6 +1124,14 @@ def _normalize_single_extraction(
     elif raw.fact == "recruitment_fees_paid_by" and isinstance(value, str):
         key = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip().lower())
         value = _FEE_PAYER_ALIASES.get(key, key)
+        cleaned = clean_quote(quote)
+        worker_pays_visa = (
+            value == "worker" and _WORKER_PAYS_VISA_RE.search(cleaned) and not _NEGATION_WORDS_RE.search(cleaned)
+        )
+        if not promise_mode and not (_RECRUITMENT_WORDS_RE.search(quote) or worker_pays_visa):
+            return RawFactExtraction(
+                fact=raw.fact, status="cannot_verify", source_text=quote, page=raw.page
+            )
     elif isinstance(value, str):
         value = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip())
 
@@ -807,6 +1175,11 @@ def _values_match(fact_name: str, val_a: FactValue, unit_a: str | None, val_b: F
     return val_a == val_b
 
 
+def _empty_claim(raw: RawFactExtraction) -> bool:
+    """The model said it read the fact, and gave no value or no line for it."""
+    return raw.status == "read" and (raw.value is None or not (raw.source_text or "").strip())
+
+
 def verify_dual_readings(
     reading_a_map: dict[str, RawFactExtraction],
     reading_b_map: dict[str, RawFactExtraction],
@@ -814,19 +1187,23 @@ def verify_dual_readings(
     promise_mode: bool = False,
     source_text_corpus: str | None = None,
     include_recruiter_facts: bool = False,
+    page_text: str | None = None,
 ) -> list[Fact]:
     """Compare direct-original and via-English readings across the 11 core facts (and optionally the 3 recruiter facts)."""
     verified: list[Fact] = []
     fact_list = ALL_FACT_NAMES if include_recruiter_facts else FACT_NAMES
 
     for fact_name in fact_list:
-        raw_a = reading_a_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="not_stated")
-        raw_b = reading_b_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="not_stated")
+        # A reading with no entry for a fact did not answer it: only the model can say "not stated".
+        raw_a = reading_a_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="cannot_verify")
+        raw_b = reading_b_map.get(fact_name) or RawFactExtraction(fact=fact_name, status="cannot_verify")
 
         norm_a = _normalize_single_extraction(raw_a, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
         norm_b = _normalize_single_extraction(raw_b, promise_mode=promise_mode, source_text_corpus=source_text_corpus)
 
-        if norm_a.status == "not_stated" and norm_b.status == "not_stated":
+        # Two empty claims drop to "not stated" above, yet neither model said that.
+        neither_said_so = _empty_claim(raw_a) and _empty_claim(raw_b)
+        if norm_a.status == "not_stated" and norm_b.status == "not_stated" and not neither_said_so:
             verified.append(
                 Fact(
                     fact=fact_name,
@@ -856,7 +1233,13 @@ def verify_dual_readings(
             )
             continue
 
-        if _values_match(fact_name, norm_a.value, norm_a.unit, norm_b.value, norm_b.unit):
+        conditional_disagreement = fact_name == "deductions_permitted" and {
+            _boolean_reading(fact_name, raw_a.value),
+            _boolean_reading(fact_name, raw_b.value),
+        } == {True, False}
+        if not conditional_disagreement and _values_match(
+            fact_name, norm_a.value, norm_a.unit, norm_b.value, norm_b.unit
+        ):
             verified.append(
                 Fact(
                     fact=fact_name,
@@ -883,4 +1266,202 @@ def verify_dual_readings(
                 )
             )
 
+    by_name = {fact.fact: fact for fact in verified}
+    if not promise_mode:
+        silent_in_both = {
+            name
+            for name in _ALWAYS_ON_CONTRACT_FORMS
+            if all(
+                (raw := reading.get(name)) is None or raw.status == "not_stated"
+                for reading in (reading_a_map, reading_b_map)
+            )
+        }
+        _refuse_silent_form_lines(by_name, silent_in_both)
+        _refuse_weekly_ceiling(by_name, (reading_a_map, reading_b_map))
+        printed = _trusted_text(page_text, (reading_a_map, reading_b_map))
+        _refuse_silent_rest_day(by_name, (reading_a_map, reading_b_map), printed)
+        _refuse_bracketed_length(by_name, (reading_a_map, reading_b_map))
+        _refuse_unverified_total(by_name)
     return verified
+
+
+# Any of these in a contract's text, and a rest day nobody read may still be written there.
+_REST_DAY_TEXT_RE = re.compile(
+    r"\b(?:rest(?:s|ed|ing)?|off|offs|week ?offs?|day ?offs?|holidays?|weeks?|weekly|weekends?|fortnight\w*"
+    r"|sabbath|vacations?|seven(?:th)?|7th|(?:mon|tues|wednes|thurs|fri|satur|sun)days?"
+    r"|mon|tue|tues|thu|thur|thurs|fri|sat|sun"
+    r"|(?:work(?:ing)?|duty)[ -]?days?|days? (?:of )?(?:work|duty)|days (?:a|per|each|every|in)"
+    r"|(?:every|each) (?:\d+|six|eight|ten|fourteen) days?|after (?:\d+|six) days"
+    r"|rest ?days?|off ?days?|wk|bi-?weekly|monthly leave|leave (?:per|a|in a) month|mo ?- ?(?:th|fr|sa))\b"
+    r"|\bdays? ?/"
+)
+_ENGLISH_WORD_RE = re.compile(r"\b(?:the|and|of|to|is|be|for|will|shall|per|with|by)\b")
+
+
+def _plain(text: str) -> str:
+    text = strip_marks(remove_invisible(unicodedata.normalize("NFKC", text)))
+    return " ".join(text.split()).casefold()
+
+
+def _is_latin(text: str) -> bool:
+    """No letter of another script and no sign of a font that could not be read."""
+    text = text.replace("\uf0b7", " ").replace("\uf0a7", " ")  # the bullets Word's symbol fonts leave
+    return all(
+        unicodedata.name(char, "").startswith("LATIN") if char.isalpha()
+        else char.isspace() or unicodedata.category(char) not in {"Cc", "Co", "Cn"} and char != "\ufffd"
+        for char in text
+    )
+
+
+def _trusted_text(page_text: str | None, readings: tuple[dict[str, RawFactExtraction], ...]) -> str | None:
+    """The document's own text, only when it can be searched for a word and believed.
+
+    A text layer can be reversed or in the wrong letters (our Arabic PDFs are, and Hindi
+    loses marks), and a search for a word finds nothing in it. So only English is trusted:
+    Latin letters throughout, a common English word on every page, every line the readers
+    quoted found in it, and one of those lines three words or longer.
+    """
+    if not page_text:
+        return None
+    raw_pages = page_text.split("\f")
+    pages = [_plain(page) for page in raw_pages]
+    printed = " ".join(pages)
+    quotes = [
+        quote for reading in readings for raw in reading.values()
+        if raw.status != "not_stated" and (quote := _plain(raw.source_text or "").strip(" .\"'"))
+    ]
+    # Letters are judged as extracted: tidying drops the control codes a broken font leaves.
+    if not all(map(_is_latin, raw_pages)) or not all(map(_ENGLISH_WORD_RE.search, pages)):
+        return None
+    if not any(len(quote.split()) >= 3 for quote in quotes) or any(quote not in printed for quote in quotes):
+        return None
+    return printed
+
+
+def _refuse_silent_form_lines(facts: dict[str, Fact], silent_in_both: set[str]) -> None:
+    for name in silent_in_both:
+        fact = facts[name]
+        # A contract may state one combined salary and no separate basic line.
+        if name == "basic_pay" and facts["total_pay"].status == "read":
+            continue
+        fact.status = "cannot_verify"
+
+
+def _quotes(name: str, readings: tuple[dict[str, RawFactExtraction], ...]) -> list[str]:
+    return [(raw.source_text or "").strip() if (raw := reading.get(name)) else "" for reading in readings]
+
+
+def _is_ceiling_on(quote: str, value: FactValue) -> bool:
+    """Whether a ceiling in this line is about this number.
+
+    "Not more than 8 a day or 48 a week" caps 48. "48 a week (not more than 8 a day)" does not:
+    a number before a ceiling counts only with no punctuation or other number between them.
+    A line that writes its numbers in words is taken as capped.
+    """
+    text = clean_quote(quote)
+    if not re.search(r"\d", text):
+        return bool(_CEILING_RE.search(text))
+    for found in _CEILING_RE.finditer(text):
+        before = re.search(r"(\d+(?:\.\d+)?)[^\d(),;.،؛]{0,30}$", text[:found.start()])
+        near = re.findall(r"\d+(?:\.\d+)?", text[found.end():]) + ([before[1]] if before else [])
+        if any(float(number) == value for number in near):
+            return True
+    return False
+
+
+def _refuse_weekly_ceiling(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+    """"Not more than 48 hours a week" on both readers' lines: a limit, not the hours agreed.
+
+    The result would otherwise set a legal maximum against the promised day and call it better.
+    One reader quoting a line without a ceiling is enough to keep the answer.
+    """
+    hours = facts["daily_hours"]
+    if hours.status != "read" or "week" not in (hours.unit or ""):
+        return
+    if all(_is_ceiling_on(quote, hours.value) for quote in _quotes("daily_hours", readings)):
+        hours.status, hours.value = "cannot_verify", None
+
+
+def _refuse_silent_rest_day(
+    facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...], printed: str | None = None,
+) -> None:
+    """No rest day from either reader, though one of them found the working-hours line.
+
+    Forms write the weekly rest with the working hours, so the line was likely missed.
+    With no hours line either, the contract may well say nothing about rest, and so it
+    may when its own text (`printed`) has no word for one.
+    """
+    if printed is not None:
+        # Read without brackets, "every (7) days", and with words broken over a line put back together.
+        open_text = " ".join(re.sub(r"[()\[\]]", " ", printed).split())
+        if not any(map(_REST_DAY_TEXT_RE.search, (open_text, open_text.replace("- ", "")))):
+            return
+    rest = facts["days_off"]
+    found = any(
+        (raw := reading.get("daily_hours")) and raw.status != "not_stated" and (raw.source_text or "").strip()
+        for reading in readings
+    )
+    if rest.status == "not_stated" and found:
+        rest.status = "cannot_verify"
+
+
+def _is_bracketed_words(quote: str) -> bool:
+    """A duration in brackets written in words, "(two years)", "(سنتان)", with no digits for it."""
+    text, mentions = duration_mentions(quote)
+    if any(char.isdigit() for start, end, _, _ in mentions for char in text[start:end]):
+        return False  # "(24) months (two years)": the line gives the number too
+    if duration_mentions(_BRACKETS_RE.sub(" ", clean_quote(quote)))[1]:
+        return False  # "two years (renewable for one year)": stated outside the brackets
+    return any(duration_mentions(inner)[1] for inner in _BRACKETS_RE.findall(clean_quote(quote)))
+
+
+def _refuse_bracketed_length(facts: dict[str, Fact], readings: tuple[dict[str, RawFactExtraction], ...]) -> None:
+    """The length both readers give is a word in brackets, as the standard form words its usual term.
+
+    A reader that cannot make out a handwritten blank answers with that usual term,
+    so the two can agree on words that are not on the page.
+    """
+    length = facts["contract_length_months"]
+    if length.status == "read" and all(map(_is_bracketed_words, _quotes("contract_length_months", readings))):
+        length.status, length.value = "cannot_verify", None
+
+
+def _is_unitless_zero_allowance(allowance: Fact) -> bool:
+    return (
+        allowance.status == "read"
+        and allowance.unit is None
+        and isinstance(allowance.value, (int, float))
+        and not isinstance(allowance.value, bool)
+        and allowance.value == 0
+    )
+
+
+# Pay read only since the "-an" ending was accepted: "130 ريالا عمانيا".
+_ACCUSATIVE_MONEY_RE = re.compile(r"ريالا\s+(?:قطري|عماني)|دينارا\s+بحريني")
+
+
+def _refuse_unverified_total(facts: dict[str, Fact]) -> None:
+    """A total with no printed line is only as good as the pay lines behind it.
+
+    The engine adds up basic pay and cash allowances in code. When a part is
+    unverified, or the parts cannot be added, "not stated" would be a claim
+    nobody checked, so a contract's total is "cannot verify". No total is filled
+    in here, on either side.
+    """
+    total, basic, allowances = facts["total_pay"], facts["basic_pay"], facts["allowances"]
+    if total.status != "not_stated":
+        return
+    parts_unverified = "cannot_verify" in (basic.status, allowances.status)
+    cannot_add = (
+        basic.status == "read"
+        and allowances.status == "read"
+        and allowances.value != "free housing"
+        and not _is_unitless_zero_allowance(allowances)
+        and basic.unit != allowances.unit
+    )
+    # Such a line was "cannot verify" before, and so was the total beside it. With only that line
+    # read it may be the whole salary, so nobody may claim there is no total.
+    newly_read = (basic.status == "read" and allowances.status == "not_stated"
+                  and _ACCUSATIVE_MONEY_RE.search(strip_marks(basic.source_text or "")))
+    if parts_unverified or cannot_add or newly_read:
+        total.status = "cannot_verify"

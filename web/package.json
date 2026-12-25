@@ -8,21 +8,30 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test",
-    "build:service": "NEXT_DIST_DIR=.next-service NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766 next build",
+    "build:service": "NEXT_DIST_DIR=.next-service NEXT_PUBLIC_SAMEDEAL_API_URL=http://127.0.0.1:8766 NEXT_PUBLIC_MOMEN_GRAPHQL_URL=http://127.0.0.1:8767/graphql next build",
     "demo-data": "python3 scripts/build-demo-data.py",
     "demo-data:check": "python3 scripts/build-demo-data.py --check",
-    "error-codes:check": "node scripts/check-error-codes.mjs"
+    "brief-samples": "python3 scripts/build-brief-samples.py",
+    "brief-samples:check": "python3 scripts/build-brief-samples.py --check",
+    "error-codes:check": "node scripts/check-error-codes.mjs",
+    "retake-reasons:check": "node scripts/check-retake-reasons.mjs",
+    "test:momen": "tsc -p tsconfig.momen-test.json && node --test .momen-test/momen/momen.test.js scripts/momen-access-rules.test.mjs",
+    "service-replies": "python3 scripts/build-service-replies.py",
+    "test:service": "python3 scripts/build-service-replies.py --check && tsc -p tsconfig.service-test.json && node --test .service-test/service-replies.test.js .service-test/brief/brief.test.js",
+    "momen:access-check": "tsc -p tsconfig.momen-test.json && node scripts/momen-access-check.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
     "@types/node": "^22.19.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "typescript": "5.9.3"
   }
 }

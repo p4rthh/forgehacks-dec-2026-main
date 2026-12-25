@@ -1,0 +1,5 @@
+# The sample papers are drawn files: keep their line ends as written.
+samples/*.pdf binary
+samples/*.png binary
+samples/*.txt text eol=lf
+samples/README.md text eol=lf

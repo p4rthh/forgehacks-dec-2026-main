@@ -1,0 +1,142 @@
+{
+  "case_id": "H18",
+  "model": "gemini:gemini-3.5-flash-lite",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": null,
+  "page_count": 3,
+  "elapsed_s": 8.828,
+  "wall_s": 8.835,
+  "finish_reason": "STOP",
+  "usage": {
+    "promptTokenCount": 4541,
+    "candidatesTokenCount": 1186,
+    "totalTokenCount": 5727,
+    "promptTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 3219
+      },
+      {
+        "modality": "TEXT",
+        "tokenCount": 1322
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "estimated_credits": null,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 1450,
+      "unit": "QAR/month",
+      "source_text": "يتقاضى الطرف الثاني أجزاً أساسياً قدره 1450 ريال قطري في الشهر",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "read",
+      "value": 300,
+      "unit": "QAR/month",
+      "source_text": "يتعهد الطرف الأول بتوفير بدل طعام قدره 300 ريال قطري",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "cannot_verify",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 48,
+      "unit": "hours/week",
+      "source_text": "مقابل عدد ساعات العمل الأساسية (48 ساعة أسبوعيا)",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 1,
+      "unit": "days/week",
+      "source_text": "ويحق للطرف الثاني الحصول على يوم راحة أسبوعية مدفوعة الأجر كل أسبوع",
+      "page": 3,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Plumber",
+      "unit": null,
+      "source_text": "سباك",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "مدة هذا العقد هي سنتان تبدأ من تاريخ مغادرة الطرف الثاني من بلد المنشأ",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "وتُعتبر الأشهر الثلاثة الأولى فترة تجربة",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "read",
+      "value": true,
+      "unit": null,
+      "source_text": "يخصم من مستحقات الطرف الثاني على اقساط شهرية بواقع 10% (عشرة في المائة) من الراتب الاساسي الشهري. يبدأ خصم اقساط القرض من اجر الشهر التالي لبدء عمل الطرف الثاني.",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": true
+    }
+  },
+  "recorded_at": "2026-12-21T19:02:32.441110+00:00"
+}

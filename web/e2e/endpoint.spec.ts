@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { COPY } from "../src/copy";
-import { BROKEN_PNG, PDF, PDF_FIVE_PAGES, PNG, PNG_900, TEXT, TOO_BIG } from "./files";
+import { BROKEN_PNG, PDF, PDF_TOO_MANY_PAGES, PNG, PNG_900, TEXT, TOO_BIG } from "./files";
+import { openRows, waitForResult } from "./steps";
 
 // The real thing, end to end: this build of the app (npm run build:service, port 3101) calls the
 // real check service, started the way api/README.md says, in fixture mode:
@@ -19,12 +20,11 @@ type Upload = { name: string; mimeType: string; buffer: Buffer };
 const contractPdf: Upload = { name: "contract.pdf", mimeType: "application/pdf", buffer: PDF };
 
 async function fillForm(page: Page, contract: Upload, promise: "text" | "image" = "text") {
-  await page.goto("/");
+  await page.goto("/check");
   if (promise === "text") {
     await page.getByLabel("Promise text").fill("Basic pay: SAR 1,800 per month. Free housing. One day off a week.");
   } else {
-    await page.getByRole("button", { name: "Add a picture" }).click();
-    await page.getByLabel("Picture of the promise").setInputFiles({ name: "promise.png", mimeType: "image/png", buffer: PNG_900 });
+    await page.getByLabel("Picture or PDF of the promise").setInputFiles({ name: "promise.png", mimeType: "image/png", buffer: PNG_900 });
   }
   await page.getByLabel("Photo or PDF of the contract").setInputFiles(contract);
 }
@@ -81,8 +81,9 @@ function changedKind(fact: Fact): "worse" | "better" | "undetermined" {
 async function expectScreenMatches(page: Page, reply: Reply) {
   // The service says its result is invented, so the app says so.
   expect(reply.invented).toBe(true);
-  await expect(page.getByText("Invented example.", { exact: false })).toBeVisible();
+  await expect(page.locator(".banner")).toContainText("Invented example.");
 
+  await openRows(page);
   const rows = page.locator("[data-fact]");
   await expect(rows).toHaveCount(reply.facts.length);
   expect(await rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-fact")).sort())).toEqual(
@@ -94,7 +95,7 @@ async function expectScreenMatches(page: Page, reply: Reply) {
   }
   for (const status of ["changed", "missing", "cannot_verify", "same"] as const) {
     const expected = reply.facts.filter((fact) => fact.status === status).length;
-    await expect(page.locator(`.count.status-${status} strong`)).toHaveText(String(expected));
+    await expect(page.locator(`[data-count="${status}"] strong`)).toHaveText(String(expected));
   }
 
   for (const fact of reply.facts) {
@@ -106,17 +107,19 @@ async function expectScreenMatches(page: Page, reply: Reply) {
     if (fact.contract.status === "read" && fact.contract.source_text) {
       await expect(row.locator('blockquote[lang="ar"]')).toContainText(fact.contract.source_text);
     }
-    const warnings = reply.warnings.filter((warning) => warning.fact === fact.fact && warning.indicator);
-    await expect(row.locator(".warning")).toHaveCount(warnings.length);
-    for (const warning of warnings) await expect(row.locator(`.warning[data-indicator="${warning.indicator}"]`)).toBeVisible();
+    // A sign is shown once, with the terms it was seen in.
+    for (const warning of reply.warnings) {
+      if (warning.fact !== fact.fact || !warning.indicator) continue;
+      await expect(page.locator(`[data-indicator="${warning.indicator}"][data-facts~="${fact.fact}"]`)).toBeVisible();
+    }
   }
 
   // The basic pay row: the contract is in Arabic, so it reads right to left, and it names an amount.
   const basicPay = page.locator('[data-fact="basic_pay"]');
   await expect(basicPay.locator('blockquote[lang="ar"]')).toHaveAttribute("dir", "rtl");
-  await expect(basicPay.getByText("1,200 SAR a month")).toBeVisible();
+  await expect(basicPay.getByText("1,200 SAR a month").first()).toBeVisible();
   // A warning carries its ILO source and page.
-  const warning = page.locator(".warning").first();
+  const warning = page.locator("[data-indicator]").first();
   await expect(warning.getByRole("link", { name: /ILO indicators of forced labour/ })).toBeVisible();
   await expect(warning).toContainText("Page ");
 }
@@ -139,7 +142,7 @@ test("uploads a typed promise and a PDF contract and shows the real service's re
   expect(sent).toContain('name="contract_file"; filename="contract.pdf"');
   expect(sent).not.toContain('name="promise_file"');
 
-  await page.getByRole("link", { name: "See what changed" }).click();
+  await waitForResult(page);
   await expectScreenMatches(page, reply);
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: `screens/${testInfo.project.name}-10-real-service-result.png`, fullPage: true });
@@ -155,14 +158,14 @@ test("uploads a picture of the promise and a picture of the contract", async ({ 
   expect(sent).toContain('name="contract_file"; filename="contract.png"');
   expect(sent).not.toContain('name="promise_text"');
   const reply: Reply = await response.json();
-  await page.getByRole("link", { name: "See what changed" }).click();
+  await waitForResult(page);
   await expectScreenMatches(page, reply);
 });
 
 test("shows the result in Hindi", async ({ page }) => {
   await fillForm(page, contractPdf);
   const reply: Reply = await (await compare(page)).json();
-  await page.getByRole("link", { name: "See what changed" }).click();
+  await waitForResult(page);
   await chooseHindi(page);
   const basicPay = reply.facts.find((fact) => fact.fact === "basic_pay")!;
   expect(basicPay.status).toBe("changed");
@@ -188,8 +191,8 @@ const REFUSALS: { name: string; contract: Upload; status: number; code: string; 
     message: COPY.en.problems.invalid_image,
   },
   {
-    name: "a PDF with five pages",
-    contract: { name: "contract.pdf", mimeType: "application/pdf", buffer: PDF_FIVE_PAGES },
+    name: "a PDF with 21 pages",
+    contract: { name: "contract.pdf", mimeType: "application/pdf", buffer: PDF_TOO_MANY_PAGES },
     status: 422,
     code: "too_many_pages",
     message: COPY.en.problems.too_many_pages,
@@ -214,7 +217,7 @@ for (const { name, contract, status, code, message } of REFUSALS) {
     await expect(alert).toContainText(message);
     await expect(alert).toContainText(`HTTP ${status}, ${code}`);
     // Nothing was invented: still on the upload screen.
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/check");
     await expect(page.locator("[data-fact]")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Compare", exact: true })).toBeEnabled();
     await expectNoSidewaysScroll(page);
@@ -223,9 +226,10 @@ for (const { name, contract, status, code, message } of REFUSALS) {
     }
 
     // Following the advice works: a proper contract goes through.
+    await page.getByRole("button", { name: `Remove ${contract.name}` }).click();
     await page.getByLabel("Photo or PDF of the contract").setInputFiles(contractPdf);
     expect((await compare(page)).status()).toBe(200);
-    await expect(page.getByRole("link", { name: "See what changed" })).toBeVisible();
+    await waitForResult(page);
   });
 }
 
@@ -250,11 +254,13 @@ test("the real service refuses a too-small photo and shows document, page, and r
 
   const alert = page.locator('p[role="alert"]');
   await expect(alert).toContainText(COPY.en.problems.needs_retake);
-  await expect(alert).toContainText(`Contract, Page 1: ${payload.issues[0].message}`);
+  expect(payload.issues[0].details.reason).toBe("too_small");
+  await expect(alert).toContainText(`Contract, Page 1: ${COPY.en.problems.retakeReason.too_small}`);
   await expect(alert).toContainText("HTTP 422, needs_retake");
 
   // Replacing the too-small photo with a proper contract succeeds.
+  await page.getByRole("button", { name: "Remove small-contract.png" }).click();
   await page.getByLabel("Photo or PDF of the contract").setInputFiles(contractPdf);
   expect((await compare(page)).status()).toBe(200);
-  await expect(page.getByRole("link", { name: "See what changed" })).toBeVisible();
+  await waitForResult(page);
 });

@@ -1,0 +1,284 @@
+.section {
+  /* How far one scrolls through each step. */
+  --each: 72svh;
+  position: relative;
+  margin-top: var(--home-dusk);
+  height: calc(100svh + var(--each) * 3);
+}
+
+.screen,
+.stage {
+  /* The size of the big phone: one unit of its drawing. The phone is 38.4 wide and 71.4 high. */
+  --unit: min(1.33svh, 0.84vw);
+  position: sticky;
+  top: 0;
+  height: 100svh;
+}
+
+.stage {
+  overflow: clip;
+  background: radial-gradient(52rem 30rem at 78% 92%, color-mix(in oklab, var(--home-ground) 34%, transparent), transparent 72%);
+}
+
+.place {
+  position: absolute;
+  left: calc(37.5vw - var(--unit) * 19.2);
+  top: calc(50% - var(--unit) * 35.7);
+}
+
+.text {
+  position: absolute;
+  left: var(--home-gutter);
+  top: 50%;
+  width: calc(37.5vw - var(--unit) * 19.2 - var(--home-gutter) - 1.25rem);
+  transform: translateY(-50%);
+}
+
+.title {
+  font-family: var(--home-font-title);
+  font-size: clamp(2.6rem, min(5.2vw, 10svh), 7rem);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.title:lang(hi) {
+  font-size: clamp(2.1rem, min(3.5vw, 7.4svh), 4.6rem);
+  line-height: 1.14;
+  letter-spacing: 0;
+}
+
+.steps {
+  margin-top: clamp(1.75rem, 6svh, 4.5rem);
+  display: grid;
+  gap: clamp(0.9rem, 2.4svh, 1.75rem);
+}
+
+.name {
+  font-family: var(--home-font-title);
+  font-size: clamp(1.35rem, min(2.05vw, 4svh), 2.8rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: #7f90c4;
+  transition: color 240ms var(--ease-out);
+}
+
+.name:lang(hi) {
+  line-height: 1.3;
+}
+
+.step[data-now] .name {
+  color: var(--home-ink);
+}
+
+.invented {
+  margin-top: clamp(1.75rem, 6svh, 4rem);
+  color: #93a3d2;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+/* Said, not shown. */
+.told {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.still {
+  display: none;
+}
+
+.spot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 40vw;
+  height: 78svh;
+}
+
+/* Upright screens: the words above, the phone and the fox under them. */
+@media (max-width: 64rem) and (orientation: portrait), (max-width: 48rem) {
+  .screen,
+  .stage {
+    --unit: min(1.05svh, 1.4vw);
+  }
+
+  .place {
+    left: var(--home-gutter);
+    top: auto;
+    bottom: 4svh;
+  }
+
+  .text {
+    top: 4.5svh;
+    width: auto;
+    right: var(--home-gutter);
+    transform: none;
+  }
+
+  .title,
+  .title:lang(hi) {
+    font-size: clamp(2.6rem, 8.4vw, 4.6rem);
+  }
+
+  .steps {
+    margin-top: 1.25rem;
+    grid-auto-flow: column;
+    justify-content: start;
+    gap: 2.25rem;
+  }
+
+  .name {
+    font-size: clamp(1.4rem, 3.4vw, 1.9rem);
+  }
+
+  .invented {
+    position: absolute;
+    right: 0;
+    top: 0.9rem;
+    margin: 0;
+  }
+
+  .spot {
+    width: 43vw;
+    height: 60svh;
+  }
+}
+
+/* Phones: the big one takes the middle. Under it, the step that is playing and the fox. */
+@media (max-width: 36rem) and (orientation: portrait) {
+  .screen,
+  .stage {
+    --unit: min(0.87svh, 1.92vw);
+  }
+
+  .place {
+    left: calc(50vw - var(--unit) * 19.2);
+    top: calc(2.4rem + 7svh);
+    bottom: auto;
+  }
+
+  .text {
+    inset: 3svh var(--home-gutter) 3.5svh;
+  }
+
+  .title,
+  .title:lang(hi) {
+    font-size: clamp(1.9rem, min(9.6vw, 5svh), 2.8rem);
+    line-height: 1;
+    text-align: center;
+  }
+
+  .steps {
+    position: absolute;
+    left: 0;
+    bottom: 3.4rem;
+    width: 52%;
+    margin: 0;
+    display: grid;
+    align-items: end;
+  }
+
+  .step {
+    grid-area: 1 / 1;
+  }
+
+  .name {
+    font-size: clamp(1.75rem, min(8.6vw, 4.6svh), 2.5rem);
+    line-height: 1;
+    text-wrap: balance;
+    opacity: 0;
+    transition: opacity 200ms var(--ease-out);
+  }
+
+  .step[data-now] .name {
+    opacity: 1;
+  }
+
+  .invented {
+    top: auto;
+    right: auto;
+    bottom: 0;
+  }
+
+  .spot {
+    width: 56vw;
+    height: 25.5svh;
+  }
+}
+
+/* Nothing moves, or nothing can: a picture for each step. */
+:global([data-still]) .stage,
+:global([data-still]) .spot {
+  display: none;
+}
+
+:global([data-still]) .section {
+  height: auto;
+}
+
+:global([data-still]) .screen {
+  --unit: min(0.95svh, 0.72vw);
+  position: relative;
+  height: auto;
+  padding: 5rem var(--home-gutter) 6rem;
+}
+
+:global([data-still]) .text {
+  position: static;
+  width: auto;
+  transform: none;
+}
+
+:global([data-still]) .title {
+  text-align: center;
+}
+
+:global([data-still]) .steps {
+  position: static;
+  width: auto;
+  margin-top: 3.5rem;
+  display: grid;
+  grid-auto-flow: column;
+  justify-content: space-evenly;
+  gap: 2rem;
+}
+
+:global([data-still]) .step {
+  grid-area: auto;
+  display: grid;
+  justify-items: center;
+  gap: 2rem;
+}
+
+:global([data-still]) .step .name {
+  color: var(--home-ink);
+  opacity: 1;
+  text-align: center;
+}
+
+:global([data-still]) .still {
+  display: block;
+}
+
+:global([data-still]) .invented {
+  position: static;
+  margin-top: 3.5rem;
+  text-align: center;
+}
+
+@media (max-width: 48rem) {
+  :global([data-still]) .screen {
+    --unit: min(0.95svh, 1.8vw);
+  }
+
+  :global([data-still]) .steps {
+    grid-auto-flow: row;
+    gap: 5rem;
+  }
+}

@@ -76,30 +76,100 @@ def is_free_housing(value: FactValue) -> bool:
     )
 
 
-def _derive_total(facts: dict[FactName, Fact]) -> None:
-    if facts.get("total_pay", _unverified_fact("total_pay"))["status"] != "not_stated":
-        return
-    basic = facts.get("basic_pay")
-    allowance = facts.get("allowances")
-    if basic is None or allowance is None or not (_read(basic) and _read(allowance)):
-        return
-    base_money = _money(basic)
-    if base_money is None:
-        return
+_BENEFITS = {
+    "housing": "housing", "accommodation": "housing", "food": "food", "meals": "food",
+    "transportation": "transport", "transport": "transport",
+}
+_BENEFIT = "(?:" + "|".join(_BENEFITS) + ")"
+_BENEFITS_RE = re.compile(
+    rf"(?:free )?{_BENEFIT}(?:(?: and | ?& ?| ?, ?){_BENEFIT})*(?: provided)?(?: at no cost)?"
+)
+
+
+def in_kind_benefits(value: FactValue) -> frozenset[str]:
+    """Return benefits given instead of cash, or nothing when the wording does not plainly say so."""
+    if is_free_housing(value):
+        return frozenset({"housing"})
+    if not isinstance(value, str):
+        return frozenset()
+    text = _text(value).rstrip(".")
+    free = text.startswith("free ") or text.endswith((" provided", " provided at no cost"))
+    if not free or not _BENEFITS_RE.fullmatch(text):
+        return frozenset()
+    return frozenset(_BENEFITS[word] for word in re.findall(_BENEFIT, text))
+
+
+def _benefit_hides_direction(promised: Fact, contracted: Fact, direction: int) -> bool:
+    """True when differing cash totals cannot show whether pay got better (-1) or worse (1)."""
+    if direction == 0:
+        return False  # the figure did not move; the allowances row reports the swap
+    before = in_kind_benefits(promised["value"]) if _read(promised) else frozenset()
+    after = in_kind_benefits(contracted["value"]) if _read(contracted) else frozenset()
+    lost, gained = before - after, after - before
+    if lost:
+        # Less cash with nothing new in return is still a proven loss.
+        return bool(gained) or direction < 0
+    cash = _money(promised) if _read(promised) else None
+    return bool(gained) and cash is not None and cash[0] > 0
+
+
+def _cash_total(basic: Fact, allowance: Fact) -> tuple[Decimal, str, str] | None:
+    """Basic pay plus the cash allowances, or nothing when the two lines do not settle it."""
+    if not (_read(basic) and _read(allowance)):
+        return None
+    base = _money(basic)
+    if base is None:
+        return None
+    amount, currency, period = base
     extra = _money(allowance)
-    amount, currency, period = base_money
     if extra is not None and extra[1:] == (currency, period):
-        amount += extra[0]
-    elif not is_free_housing(allowance["value"]):
+        return amount + extra[0], currency, period
+    # Zero with no currency (e.g. "No allowances") adds nothing to basic pay.
+    if allowance["unit"] is None and _number(allowance["value"]) == 0:
+        return base
+    # Benefits given instead of cash leave the cash total at basic pay.
+    return base if in_kind_benefits(allowance["value"]) else None
+
+
+def _derive_total(facts: dict[FactName, Fact]) -> None:
+    """Work out a total the document does not state, or say it cannot be verified.
+
+    A total the reader read or refused is left as it is.
+    """
+    total = facts.get("total_pay", _unverified_fact("total_pay"))
+    if total["status"] != "not_stated":
         return
-    # A derived cash total cites both inputs and has no direct dual-read values.
+    basic = facts.get("basic_pay", _unverified_fact("basic_pay"))
+    allowance = facts.get("allowances", _unverified_fact("allowances"))
+    parts = (basic["status"], allowance["status"])
+    if "cannot_verify" not in parts and "not_stated" in parts:
+        return  # basic pay alone is not a total: the document may give allowances it does not list
+    cash = _cash_total(basic, allowance)
+    if cash is None:
+        # A part is unverified, or both are there and cannot be added.
+        facts["total_pay"] = {**total, "status": "cannot_verify"}
+        return
+    amount, currency, period = cash
+    # A worked-out cash total cites both inputs and has no direct dual-read values.
     facts["total_pay"] = {
         "fact": "total_pay", "status": "read", "value": float(amount),
         "unit": f"{currency}/{period}",
         "source_text": f'{basic["source_text"]}\n{allowance["source_text"]}',
         "page": basic["page"] if basic["page"] == allowance["page"] else None,
-        "reading_a": None, "reading_b": None,
+        "reading_a": None, "reading_b": None, "worked_out": True,
     }
+
+
+def within_rounding(
+    promised: Decimal, promised_rate: Decimal, contracted: Decimal, contracted_rate: Decimal,
+    allowance_percent: Decimal,
+) -> bool:
+    """Whether two amounts differ by no more than this share of the promised one, once converted.
+
+    Cross-multiplied, so nothing is divided: a difference of exactly the allowance is inside it.
+    """
+    difference = abs(contracted * promised_rate - promised * contracted_rate)
+    return 100 * difference <= allowance_percent * promised * contracted_rate
 
 
 def _compare_money(promise: Fact, contract: Fact) -> tuple[int | None, CurrencyRounding | None]:
@@ -109,15 +179,15 @@ def _compare_money(promise: Fact, contract: Fact) -> tuple[int | None, CurrencyR
         return None, None
     a, left_currency, left_period = left
     b, right_currency, right_period = right
-    a = a / 12 if left_period == "year" else a
-    b = b / 12 if right_period == "year" else b
+    # Both by the year: multiplying keeps a monthly and a yearly figure exact.
+    a = a * 12 if left_period == "month" else a
+    b = b * 12 if right_period == "month" else b
     if left_currency == right_currency:
         return (b > a) - (b < a), None
     if left_currency not in FX_RATES or right_currency not in FX_RATES:
         return None, None
-    a /= FX_RATES[left_currency]
-    b /= FX_RATES[right_currency]
-    if a == b:
+    left_rate, right_rate = FX_RATES[left_currency], FX_RATES[right_currency]
+    if a * right_rate == b * left_rate:
         return 0, None
     currencies = {left_currency, right_currency}
     allowance = None
@@ -125,15 +195,14 @@ def _compare_money(promise: Fact, contract: Fact) -> tuple[int | None, CurrencyR
         allowance = Decimal("0.5")
     elif "INR" in currencies:
         allowance = Decimal("2")
-    if a and allowance is not None:
-        change = 100 * (b - a) / a
-        if abs(change) <= allowance:
-            return 0, {
-                "rate_date": FX_DATE,
-                "allowance_percent": float(allowance),
-                "change_percent": float(change),
-            }
-    return (b > a) - (b < a), None
+    converted, promised = b * left_rate, a * right_rate  # over the same divisor, so they compare exactly
+    if allowance is not None and within_rounding(a, left_rate, b, right_rate, allowance):
+        return 0, {
+            "rate_date": FX_DATE,
+            "allowance_percent": float(allowance),
+            "change_percent": float(100 * (converted - promised) / promised),
+        }
+    return (converted > promised) - (converted < promised), None
 
 
 def _weekly_days_off(fact: Fact) -> Decimal | None:
@@ -329,7 +398,9 @@ def _schedule_direction_uncertain(a: Fact, b: Fact, off_a: Fact, off_b: Fact) ->
     return weekly_b > weekly_a and weekly_b * work_a < weekly_a * work_b
 
 
-def _compare_row(row: ComparedFact, off_a: Fact, off_b: Fact) -> None:
+def _compare_row(
+    row: ComparedFact, off_a: Fact, off_b: Fact, perks_a: Fact, perks_b: Fact,
+) -> None:
     name, a, b = row["fact"], row["promise"], row["contract"]
     if "cannot_verify" in (a["status"], b["status"]):
         row["status"] = "cannot_verify"
@@ -337,12 +408,12 @@ def _compare_row(row: ComparedFact, off_a: Fact, off_b: Fact) -> None:
     if not (_read(a) and _read(b)):
         return
     if name in MONEY_FACTS:
-        left_in_kind, right_in_kind = is_free_housing(a["value"]), is_free_housing(b["value"])
+        left_in_kind, right_in_kind = in_kind_benefits(a["value"]), in_kind_benefits(b["value"])
         if name == "allowances" and (left_in_kind or right_in_kind):
-            # Cash and housing are different benefits; their relative value is unknown.
-            if left_in_kind and right_in_kind:
+            # Cash and benefits, or two different benefits, have no known relative value.
+            if left_in_kind == right_in_kind:
                 direction = 0
-            elif _money(a) is not None or _money(b) is not None:
+            elif (left_in_kind and right_in_kind) or _money(a) is not None or _money(b) is not None:
                 row.update(status="changed", change_direction="undetermined")
                 return
             else:
@@ -353,6 +424,9 @@ def _compare_row(row: ComparedFact, off_a: Fact, off_b: Fact) -> None:
                 row["currency_rounding"] = rounding
         if direction is not None:
             direction = -direction
+            if name == "total_pay" and _benefit_hides_direction(perks_a, perks_b, direction):
+                row.update(status="changed", change_direction="undetermined")
+                return
     elif name == "job_title":
         left, right = normalized_job_title(a), normalized_job_title(b)
         if left is None or right is None:
@@ -389,11 +463,13 @@ def compare(promise: DocumentReading, contract: DocumentReading) -> list[Compare
     _derive_total(right)
     off_a = left.get("days_off", _unverified_fact("days_off"))
     off_b = right.get("days_off", _unverified_fact("days_off"))
+    perks_a = left.get("allowances", _unverified_fact("allowances"))
+    perks_b = right.get("allowances", _unverified_fact("allowances"))
     results: list[ComparedFact] = []
     for name in FACT_NAMES:
         a = left.get(name, _unverified_fact(name))
         b = right.get(name, _unverified_fact(name))
         row: ComparedFact = {"fact": name, "status": "missing", "promise": a, "contract": b}
-        _compare_row(row, off_a, off_b)
+        _compare_row(row, off_a, off_b, perks_a, perks_b)
         results.append(row)
     return results

@@ -1,0 +1,142 @@
+{
+  "case_id": "H05",
+  "model": "gemini:gemini-3.5-flash-lite",
+  "slot": "reading_a",
+  "mode": "direct_original",
+  "reasoning_effort": null,
+  "page_count": 3,
+  "elapsed_s": 4.104,
+  "wall_s": 4.108,
+  "finish_reason": "STOP",
+  "usage": {
+    "promptTokenCount": 4598,
+    "candidatesTokenCount": 1154,
+    "totalTokenCount": 5752,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1322
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 3276
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "estimated_credits": null,
+  "reported_credits": null,
+  "facts": {
+    "basic_pay": {
+      "fact": "basic_pay",
+      "status": "read",
+      "value": 1500,
+      "unit": "SAR/month",
+      "source_text": "يدفع الطرف الأول للطرف الثاني أجرًا أساسيًا 1500 (.............) فقط ............. ريال سعودي",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "allowances": {
+      "fact": "allowances",
+      "status": "read",
+      "value": 400,
+      "unit": "SAR/month",
+      "source_text": "بدل سكن ونقل: 400 ريال شهرياً",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "total_pay": {
+      "fact": "total_pay",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "daily_hours": {
+      "fact": "daily_hours",
+      "status": "read",
+      "value": 48,
+      "unit": "hours/week",
+      "source_text": "أو ب (....)........ 48 عمل أسبوعيًا",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "days_off": {
+      "fact": "days_off",
+      "status": "read",
+      "value": 6,
+      "unit": "working days/week",
+      "source_text": "لا يزيد عدد أيام العمل عن (6) أيام في الأسبوع",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "job_title": {
+      "fact": "job_title",
+      "status": "read",
+      "value": "Electrician",
+      "unit": null,
+      "source_text": "كهربائي",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "contract_length_months": {
+      "fact": "contract_length_months",
+      "status": "read",
+      "value": 24,
+      "unit": "months",
+      "source_text": "مدة هذا العقد (........ 24) تبدأ من تاريخ مباشرة الطرف الثاني للعمل في .…../..../…...",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "probation_days": {
+      "fact": "probation_days",
+      "status": "read",
+      "value": 90,
+      "unit": "days",
+      "source_text": "بحيث لا تزيد التجربة عن 90 يوما",
+      "page": 1,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "recruitment_fees_paid_by": {
+      "fact": "recruitment_fees_paid_by",
+      "status": "read",
+      "value": "employer",
+      "unit": null,
+      "source_text": "يتحمل الطرف الأول رسوم (استقدام الطرف الثاني)/(نقل خدماته إليه)، و رسوم الإقامة و رخصة العمل ، و تجديدهما",
+      "page": 2,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "passport_kept_by_employer": {
+      "fact": "passport_kept_by_employer",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    },
+    "deductions_permitted": {
+      "fact": "deductions_permitted",
+      "status": "not_stated",
+      "value": null,
+      "unit": null,
+      "source_text": null,
+      "page": null,
+      "from_header": false,
+      "conditional_only": false
+    }
+  },
+  "recorded_at": "2026-12-21T18:58:30.334796+00:00"
+}

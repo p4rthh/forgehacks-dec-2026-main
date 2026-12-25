@@ -1,0 +1,367 @@
+/* The login screen's own look. Everything adjustable is at the top.
+   The 3D picture's colours and sizes are at the top of login-scene.ts. */
+.page {
+  --login-ground: #1f4dbf;
+  --login-ground-far: #2557cc;
+  --login-ground-near: #1741a6;
+  --login-drawer: #2456c6;
+  --login-drawer-line: #1a43a8;
+  --login-on-ground: #ffffff;
+  --login-panel: #ffffff;
+  --login-ink: #0b1a45;
+  --login-soft: #46527a;
+  --login-line: #7483b3;
+  --login-main: #1f4dbf;
+  --login-main-hover: #1741a6;
+  --login-notice: #fff1cc;
+  --login-notice-line: #ffc94d;
+  --login-problem: #a3201a;
+  --login-focus: #ffc94d;
+
+  --login-font: var(--font-text), var(--font-text-hindi), system-ui, sans-serif;
+  --login-font-title: var(--font-display), var(--login-font);
+  --login-gutter: clamp(1.25rem, 4.4vw, 5rem);
+  --login-bar: 4.5rem;
+  --login-panel-width: 27.5rem;
+  --login-ease: cubic-bezier(0.23, 1, 0.32, 1);
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  background: linear-gradient(var(--login-ground-far), var(--login-ground) 62%, var(--login-ground-near));
+  color: var(--login-on-ground);
+  font-family: var(--login-font);
+  font-size: 1.0625rem;
+  overflow-wrap: break-word;
+}
+
+/* Picture */
+
+.picture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.picture > * {
+  position: absolute;
+}
+
+.canvas {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  background: linear-gradient(var(--login-ground-far), var(--login-ground) 62%, var(--login-ground-near));
+  transition: opacity 500ms var(--login-ease);
+}
+
+.canvas[data-ready] {
+  opacity: 1;
+}
+
+.drawers {
+  inset: 0;
+  background:
+    linear-gradient(var(--login-drawer-line) 0 0) 0 0 / 100% 6px repeat-y,
+    repeating-linear-gradient(90deg, var(--login-drawer-line) 0 6px, transparent 6px 14rem),
+    repeating-linear-gradient(var(--login-drawer-line) 0 6px, var(--login-drawer) 6px 8rem);
+}
+
+/* Keeps the name and the language clear of the drawers behind them. */
+.shade {
+  inset: 0 0 auto;
+  height: 6.5rem;
+  background: linear-gradient(var(--login-ground) 45%, transparent);
+}
+
+.drawnFox {
+  right: 14vw;
+  bottom: 14%;
+  height: 46%;
+  width: auto;
+}
+
+.spot {
+  right: 2vw;
+  bottom: 0;
+  width: 56vw;
+  height: min(87%, 62rem);
+}
+
+/* Bar */
+
+.bar {
+  height: var(--login-bar);
+  padding: 0 var(--login-gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  color: inherit;
+  text-decoration: none;
+  font-family: var(--login-font-title);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.mark {
+  height: 1.28em;
+  width: auto;
+  margin-top: -0.1rem;
+}
+
+.barButton {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  margin-right: -0.75rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+}
+
+/* Form */
+
+.panel {
+  width: min(var(--login-panel-width), 100% - 2 * var(--login-gutter));
+  margin: auto 0 auto var(--login-gutter);
+  padding: 2.25rem 2.25rem 1.5rem;
+  border-radius: 1.25rem;
+  background: var(--login-panel);
+  color: var(--login-ink);
+  box-shadow: 0 1.5rem 4rem rgb(4 16 58 / 0.35);
+}
+
+.title {
+  font-family: var(--login-font-title);
+  font-size: 3.25rem;
+  line-height: 0.95;
+}
+
+.title:lang(hi) {
+  font-size: 2.6rem;
+  line-height: 1.15;
+}
+
+.why {
+  margin: 0.5rem 0 1.5rem;
+  color: var(--login-soft);
+  line-height: 1.45;
+}
+
+.form {
+  display: grid;
+  gap: 1.125rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0 1rem;
+  border: 2px solid var(--login-line);
+  border-radius: 0.75rem;
+  background: var(--login-panel);
+  color: var(--login-ink);
+  font: inherit;
+  font-size: 1.1875rem;
+  font-weight: 500;
+}
+
+.field input:focus {
+  border-color: var(--login-main);
+  outline: 3px solid var(--login-focus);
+  outline-offset: 0;
+}
+
+.help {
+  color: var(--login-soft);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.secret {
+  position: relative;
+}
+
+.secret input {
+  padding-right: 5.75rem;
+}
+
+.show {
+  position: absolute;
+  inset: 0.375rem 0.375rem 0.375rem auto;
+  min-height: 0;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  box-shadow: none;
+  color: var(--login-main);
+  font: inherit;
+  font-weight: 600;
+}
+
+.notice {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--login-notice-line);
+  border-radius: 0.25rem;
+  background: var(--login-notice);
+  line-height: 1.45;
+}
+
+.title + .notice {
+  margin: 1rem 0 1.5rem;
+}
+
+.problem {
+  color: var(--login-problem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.main {
+  width: 100%;
+  min-height: 3.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--login-main);
+  color: #ffffff;
+  font: inherit;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    transform 160ms var(--login-ease),
+    background-color 160ms ease;
+}
+
+.main:active {
+  transform: scale(0.98);
+}
+
+.quiet {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--login-main);
+  font: inherit;
+  font-weight: 600;
+}
+
+.skip {
+  margin-top: 0.5rem;
+  border-top: 1px solid #d5dcf0;
+  padding-top: 0.5rem;
+  text-align: center;
+}
+
+.skip a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--login-soft);
+}
+
+.page :is(button, a) {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.page :is(button, a):focus-visible {
+  outline: 3px solid var(--login-focus);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .main:hover {
+    background: var(--login-main-hover);
+  }
+
+  .quiet:hover,
+  .skip a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Phones and upright tablets: the fox looks over the top of the form. */
+@media (max-width: 56rem) {
+  .page {
+    --login-bar: 4rem;
+    --login-peek: clamp(13rem, 31svh, 24rem);
+  }
+
+  .picture {
+    bottom: auto;
+    height: calc(var(--login-bar) + var(--login-peek) + 6rem);
+  }
+
+  .spot {
+    left: 0;
+    right: 0;
+    bottom: -4.5rem;
+    width: auto;
+    height: calc(100% - var(--login-bar) + 4.25rem);
+  }
+
+  .drawnFox {
+    right: 50%;
+    bottom: 7rem;
+    height: 11rem;
+    transform: translateX(50%);
+  }
+
+  .panel {
+    flex: 1;
+    width: 100%;
+    margin: var(--login-peek) 0 0;
+    padding: 1.75rem max(var(--login-gutter), 50% - 15rem) calc(1rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 1.5rem 1.5rem 0 0;
+    box-shadow: 0 -0.75rem 2.5rem rgb(4 16 58 / 0.3);
+  }
+
+  .title {
+    font-size: 2.75rem;
+  }
+
+  .title:lang(hi) {
+    font-size: 2.2rem;
+  }
+
+  .why {
+    margin-bottom: 1.125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas,
+  .main {
+    transition: none;
+  }
+}

@@ -1,0 +1,173 @@
+{
+ "SD-002": {
+  "caseId": "SD-002",
+  "invented": true,
+  "notice": {
+   "en": "Invented example. Not a real person, recruiter or contract. Case SD-002, saved on 2026-12-14. These lines come from the saved comparison. The worker can still change a shared case and nothing in it is proven, so check the documents first. Draft for a support group helper to check, edit and approve. It is not legal advice and it does not judge any person or company. Finding no difference does not mean there is no problem.",
+   "hi": "काल्पनिक उदाहरण। कोई असली व्यक्ति, भर्ती एजेंट या अनुबंध नहीं। मामला SD-002, 2026-12-14 को सहेजा गया। ये पंक्तियाँ सहेजी गई तुलना से ली गई हैं। कामगार साझा मामले को अब भी बदल सकता है और इसमें कुछ भी साबित नहीं है, इसलिए पहले दस्तावेज़ जाँचें। सहायता समूह के सहायक के लिए मसौदा, जिसे वह जाँचे, सुधारे और मंज़ूर करे। यह कानूनी सलाह नहीं है और किसी व्यक्ति या कंपनी पर कोई फ़ैसला नहीं देता। कोई अंतर न मिलने का मतलब यह नहीं कि कोई समस्या नहीं है।"
+  },
+  "sections": [
+   {
+    "id": "summary",
+    "title": {
+     "en": "Summary",
+     "hi": "सारांश"
+    },
+    "lines": {
+     "en": [
+      "Terms that differ between the promise and the contract: 3. Warning signs to look into: 2. Terms that could not be verified: 0."
+     ],
+     "hi": [
+      "वादे और अनुबंध के बीच अलग शर्तें: 3। जाँचने लायक चेतावनी संकेत: 2। जिन शर्तों की पुष्टि नहीं हो सकी: 0।"
+     ]
+    }
+   },
+   {
+    "id": "key_changes",
+    "title": {
+     "en": "Key changes",
+     "hi": "मुख्य बदलाव"
+    },
+    "lines": {
+     "en": [
+      "Who pays recruitment fees: saved as no one in the promise and the worker in the contract. This is worse for the worker than the promise.",
+      "Basic pay: saved as 2200 SAR per month in the promise and 1600 SAR per month in the contract. This is worse for the worker than the promise.",
+      "Allowances: saved as free housing in the promise and 600 SAR per month in the contract. It is not clear which is better for the worker."
+     ],
+     "hi": [
+      "भर्ती शुल्क कौन देता है: वादे में कोई नहीं और अनुबंध में कामगार दर्ज है। यह कामगार के लिए वादे से बुरा है।",
+      "मूल वेतन: वादे में 2200 SAR प्रति माह और अनुबंध में 1600 SAR प्रति माह दर्ज है। यह कामगार के लिए वादे से बुरा है।",
+      "भत्ते: वादे में मुफ़्त आवास और अनुबंध में 600 SAR प्रति माह दर्ज है। कामगार के लिए कौन-सा बेहतर है, यह साफ़ नहीं है।"
+     ]
+    }
+   },
+   {
+    "id": "warning_signs",
+    "title": {
+     "en": "Warning signs to look into",
+     "hi": "जाँचने लायक चेतावनी संकेत"
+    },
+    "lines": {
+     "en": [
+      "Warning sign to look into, not proof: debt bondage, about “Who pays recruitment fees”. Source: ILO indicators of forced labour, 2025 revised edition, section 3.9 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=12) says: “No recruitment fees or related costs”",
+      "Warning sign to look into, not proof: deception, about “Basic pay”. Source: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) says: “False promises may concern not only wages and working conditions”"
+     ],
+     "hi": [
+      "जाँचने लायक चेतावनी संकेत, सबूत नहीं: कर्ज़ में बाँधना, “भर्ती शुल्क कौन देता है” के बारे में। स्रोत: ILO indicators of forced labour, 2025 revised edition, section 3.9 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=12) में लिखा है: “No recruitment fees or related costs”",
+      "जाँचने लायक चेतावनी संकेत, सबूत नहीं: धोखे में रखना, “मूल वेतन” के बारे में। स्रोत: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) में लिखा है: “False promises may concern not only wages and working conditions”"
+     ]
+    }
+   },
+   {
+    "id": "documents",
+    "title": {
+     "en": "Documents to ask for",
+     "hi": "माँगने वाले दस्तावेज़"
+    },
+    "lines": {
+     "en": [
+      "Ask for the original job promise (message, poster or typed text), unedited.",
+      "Ask for a clear copy of the contract with every page."
+     ],
+     "hi": [
+      "नौकरी का मूल वादा (संदेश, पोस्टर या लिखा हुआ पाठ) बिना बदलाव के माँगें।",
+      "अनुबंध के सभी पन्नों की साफ़ कॉपी माँगें।"
+     ]
+    }
+   }
+  ]
+ },
+ "SD-001": {
+  "caseId": "SD-001",
+  "invented": true,
+  "notice": {
+   "en": "Invented example. Not a real person, recruiter or contract. Case SD-001, saved on 2026-11-30. These lines come from the saved comparison. The worker can still change a shared case and nothing in it is proven, so check the documents first. Draft for a support group helper to check, edit and approve. It is not legal advice and it does not judge any person or company. Finding no difference does not mean there is no problem.",
+   "hi": "काल्पनिक उदाहरण। कोई असली व्यक्ति, भर्ती एजेंट या अनुबंध नहीं। मामला SD-001, 2026-11-30 को सहेजा गया। ये पंक्तियाँ सहेजी गई तुलना से ली गई हैं। कामगार साझा मामले को अब भी बदल सकता है और इसमें कुछ भी साबित नहीं है, इसलिए पहले दस्तावेज़ जाँचें। सहायता समूह के सहायक के लिए मसौदा, जिसे वह जाँचे, सुधारे और मंज़ूर करे। यह कानूनी सलाह नहीं है और किसी व्यक्ति या कंपनी पर कोई फ़ैसला नहीं देता। कोई अंतर न मिलने का मतलब यह नहीं कि कोई समस्या नहीं है।"
+  },
+  "sections": [
+   {
+    "id": "summary",
+    "title": {
+     "en": "Summary",
+     "hi": "सारांश"
+    },
+    "lines": {
+     "en": [
+      "Terms that differ between the promise and the contract: 2. Warning signs to look into: 2. Terms that could not be verified: 2."
+     ],
+     "hi": [
+      "वादे और अनुबंध के बीच अलग शर्तें: 2। जाँचने लायक चेतावनी संकेत: 2। जिन शर्तों की पुष्टि नहीं हो सकी: 2।"
+     ]
+    }
+   },
+   {
+    "id": "key_changes",
+    "title": {
+     "en": "Key changes",
+     "hi": "मुख्य बदलाव"
+    },
+    "lines": {
+     "en": [
+      "Basic pay: saved as 2000 in the promise and 1400 in the contract. It is not clear which is better for the worker.",
+      "Job title: saved as different between the promise and the contract. Check both documents for the exact words. It is not clear which is better for the worker."
+     ],
+     "hi": [
+      "मूल वेतन: वादे में 2000 और अनुबंध में 1400 दर्ज है। कामगार के लिए कौन-सा बेहतर है, यह साफ़ नहीं है।",
+      "काम का पद: वादे और अनुबंध में अलग दर्ज है। सही शब्द दोनों दस्तावेज़ों में देखें। कामगार के लिए कौन-सा बेहतर है, यह साफ़ नहीं है।"
+     ]
+    }
+   },
+   {
+    "id": "warning_signs",
+    "title": {
+     "en": "Warning signs to look into",
+     "hi": "जाँचने लायक चेतावनी संकेत"
+    },
+    "lines": {
+     "en": [
+      "Warning sign to look into, not proof: deception, about “Basic pay”. Source: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) says: “False promises may concern not only wages and working conditions”",
+      "Warning sign to look into, not proof: deception, about “Job title”. Source: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) says: “False promises may concern not only wages and working conditions”"
+     ],
+     "hi": [
+      "जाँचने लायक चेतावनी संकेत, सबूत नहीं: धोखे में रखना, “मूल वेतन” के बारे में। स्रोत: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) में लिखा है: “False promises may concern not only wages and working conditions”",
+      "जाँचने लायक चेतावनी संकेत, सबूत नहीं: धोखे में रखना, “काम का पद” के बारे में। स्रोत: ILO indicators of forced labour, 2025 revised edition, section 3.2 (https://www.ilo.org/sites/default/files/2025-11/ILO%20Indicators%20of%20Forced%20Labour%202025.pdf#page=5) में लिखा है: “False promises may concern not only wages and working conditions”"
+     ]
+    }
+   },
+   {
+    "id": "open_questions",
+    "title": {
+     "en": "Questions for the worker",
+     "hi": "कामगार से पूछने के सवाल"
+    },
+    "lines": {
+     "en": [
+      "“Working hours” could not be verified. Can you send a clearer photo or copy of both documents?",
+      "“Probation period” could not be verified. Can you send a clearer photo or copy of both documents?"
+     ],
+     "hi": [
+      "“काम के घंटे” की पुष्टि नहीं हो सकी। क्या आप दोनों दस्तावेज़ों की साफ़ फ़ोटो या कॉपी भेज सकते हैं?",
+      "“परिवीक्षा (ट्रायल) अवधि” की पुष्टि नहीं हो सकी। क्या आप दोनों दस्तावेज़ों की साफ़ फ़ोटो या कॉपी भेज सकते हैं?"
+     ]
+    }
+   },
+   {
+    "id": "documents",
+    "title": {
+     "en": "Documents to ask for",
+     "hi": "माँगने वाले दस्तावेज़"
+    },
+    "lines": {
+     "en": [
+      "Ask for the original job promise (message, poster or typed text), unedited.",
+      "Ask for a clear copy of the contract with every page."
+     ],
+     "hi": [
+      "नौकरी का मूल वादा (संदेश, पोस्टर या लिखा हुआ पाठ) बिना बदलाव के माँगें।",
+      "अनुबंध के सभी पन्नों की साफ़ कॉपी माँगें।"
+     ]
+    }
+   }
+  ]
+ }
+}

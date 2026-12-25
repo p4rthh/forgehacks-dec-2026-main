@@ -1,0 +1,1781 @@
+{
+ "dataModel": {
+  "tableMetadata": [
+   {
+    "id": "43f89470-23c3-4f5d-a99c-f9275a453418",
+    "name": "account",
+    "displayName": "account",
+    "hiddenInZed": false,
+    "columnMetadata": [
+     {
+      "id": "3bd37424-7bbe-4a49-bf2d-03b32101469c",
+      "name": "id",
+      "displayName": "id",
+      "type": "BIGSERIAL",
+      "typeIdentifier": "s:p:bigint",
+      "required": false,
+      "unique": true,
+      "primaryKey": true,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "75ad5118-c7a0-42bb-ab59-361bcaf9aa17",
+      "name": "created_at",
+      "displayName": "created_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "85a79c8a-a6ca-4fa4-a6c5-36df0c0927ad",
+      "name": "updated_at",
+      "displayName": "updated_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "b29a315c-f0d1-4ae8-b707-83a6812b4469",
+      "name": "username",
+      "displayName": "username",
+      "type": "TEXT",
+      "typeIdentifier": "null|s:p:string",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "290d85f0-570e-47df-a59d-5b372c054111",
+      "name": "password",
+      "displayName": "password",
+      "type": "TEXT",
+      "typeIdentifier": "null|s:p:string",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": true,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "69084c23-e6db-467a-87bb-4c6ea9e7cfdf",
+      "name": "oauth2_user_info_map",
+      "displayName": "oauth2_user_info_map",
+      "type": "JSONB",
+      "typeIdentifier": "null|s:p:jsonb",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": true,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "07db9c99-3bc8-41da-8a23-1474159da638",
+      "name": "profile_image",
+      "displayName": "profile_image",
+      "type": "IMAGE",
+      "typeIdentifier": "null|s:p:image",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "5bfd1717-8ba3-4ebe-96b6-249ec6b4f19d",
+      "name": "fz_deleted",
+      "displayName": "cancelled",
+      "type": "BOOLEAN",
+      "typeIdentifier": "null|s:p:boolean",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "e3d721a2-2b87-48da-9ade-45ffcf4ac9d3",
+      "name": "fz_phone_number",
+      "displayName": "phone_number",
+      "type": "TEXT",
+      "typeIdentifier": "null|s:p:string",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "42be9220-1e2d-4aaa-8d2a-bb31b28f85ae",
+      "name": "fz_email",
+      "displayName": "email",
+      "type": "TEXT",
+      "typeIdentifier": "null|s:p:string",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     }
+    ],
+    "constraintMetadata": [
+     {
+      "name": "account_pkey",
+      "primaryKeyColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "account_id_key",
+      "compositeUniqueColumns": [
+       "id"
+      ]
+     }
+    ],
+    "isView": false,
+    "writableForAdminOnly": false,
+    "schemaModifiable": true
+   },
+   {
+    "id": "c70676b8-2b90-4cf3-a7c5-be7526fa8dd0",
+    "name": "fz_permission_role",
+    "displayName": "role table",
+    "hiddenInZed": true,
+    "columnMetadata": [
+     {
+      "id": "e260a2ea-e6e0-4cab-9e5b-fa9bef5cc40b",
+      "name": "id",
+      "displayName": "id",
+      "type": "BIGINT",
+      "typeIdentifier": "s:p:bigint",
+      "required": false,
+      "unique": true,
+      "primaryKey": true,
+      "uiHidden": true,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "749cbb7b-f5c3-494e-9e72-9c293b277815",
+      "name": "created_at",
+      "displayName": "created_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": true,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "3e022dcb-ec6f-468a-ad5d-03d2b7cafcb7",
+      "name": "updated_at",
+      "displayName": "updated_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": true,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "70c7637a-4aac-4c1d-9185-ace358db65e9",
+      "name": "uuid",
+      "displayName": "role_uuid",
+      "type": "TEXT",
+      "typeIdentifier": "null|s:p:string",
+      "required": true,
+      "unique": true,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "9aef39fc-0270-4e33-8b65-1c9530f1129b",
+      "name": "name",
+      "displayName": "role_name",
+      "type": "TEXT",
+      "typeIdentifier": "null|s:p:string",
+      "required": true,
+      "unique": true,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     }
+    ],
+    "constraintMetadata": [
+     {
+      "name": "fz_permission_role_pkey",
+      "primaryKeyColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "fz_permission_role_id_key",
+      "compositeUniqueColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "fz_permission_role_uuid_key",
+      "compositeUniqueColumns": [
+       "uuid"
+      ]
+     },
+     {
+      "name": "fz_permission_role_name_key",
+      "compositeUniqueColumns": [
+       "name"
+      ]
+     }
+    ],
+    "isView": false,
+    "writableForAdminOnly": true,
+    "schemaModifiable": false
+   },
+   {
+    "id": "78f83942-9b28-4280-a5c6-b92dcaa4a4aa",
+    "name": "fz_account_has_permission_role",
+    "displayName": "user role",
+    "hiddenInZed": true,
+    "columnMetadata": [
+     {
+      "id": "aab1cc4b-dd58-42c6-8b9f-bed13bf08d06",
+      "name": "id",
+      "displayName": "id",
+      "type": "BIGINT",
+      "typeIdentifier": "s:p:bigint",
+      "required": false,
+      "unique": false,
+      "primaryKey": true,
+      "uiHidden": true,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "516ff37c-df6b-4917-9aaf-7c8dd577e12a",
+      "name": "created_at",
+      "displayName": "created_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": true,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "d7a06b1f-e126-4c80-9f2d-3e79950408dc",
+      "name": "account_id",
+      "displayName": "account_id",
+      "type": "BIGINT",
+      "typeIdentifier": "null|s:p:bigint",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": true,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "e2968238-55c3-4fb4-8428-26bad9db7833",
+      "name": "role_id",
+      "displayName": "role_id",
+      "type": "BIGINT",
+      "typeIdentifier": "null|s:p:bigint",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": true,
+      "systemDefined": true,
+      "generated": false
+     }
+    ],
+    "constraintMetadata": [
+     {
+      "name": "fz_account_has_permission_role_pkey",
+      "primaryKeyColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "fk_account_id_account_id",
+      "sourceUnitedColumns": [
+       "account_id"
+      ],
+      "targetTable": "fz_account_has_permission_role",
+      "targetUnitedColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "fk_role_id_fz_permission_role_id",
+      "sourceUnitedColumns": [
+       "role_id"
+      ],
+      "targetTable": "fz_account_has_permission_role",
+      "targetUnitedColumns": [
+       "id"
+      ]
+     }
+    ],
+    "isView": false,
+    "writableForAdminOnly": true,
+    "schemaModifiable": false
+   },
+   {
+    "id": "264ddbc0-3a43-4bc6-8fd3-b5b86f14edfe",
+    "name": "saved_case",
+    "displayName": "saved_case",
+    "hiddenInZed": false,
+    "columnMetadata": [
+     {
+      "id": "9ec745d7-a1d1-40d6-9056-ab2a814042ba",
+      "name": "id",
+      "displayName": "id",
+      "type": "BIGSERIAL",
+      "typeIdentifier": "s:p:bigint",
+      "required": false,
+      "unique": true,
+      "primaryKey": true,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "76f48247-b0b5-4fca-a173-ed5bbcc51ece",
+      "name": "created_at",
+      "displayName": "created_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "93b1fc40-ce04-4e07-b8ac-a2d98f760816",
+      "name": "updated_at",
+      "displayName": "updated_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "4d037530-148b-421a-9420-6ed925df3abe",
+      "name": "country",
+      "displayName": "country",
+      "type": "TEXT",
+      "typeIdentifier": "u:e:qagb9j1j9",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "21b9d6c7-f5f0-4e19-b40e-b4de125d2a03",
+      "name": "contract_language",
+      "displayName": "contract_language",
+      "type": "TEXT",
+      "typeIdentifier": "u:e:m1r3zl6yk",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "ba3a9054-7037-4e4b-b047-7fdca7db13f3",
+      "name": "changed_count",
+      "displayName": "changed_count",
+      "type": "BIGINT",
+      "typeIdentifier": "s:p:bigint",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "b0cd53e1-9289-41f7-b09f-91e1823154c3",
+      "name": "warning_count",
+      "displayName": "warning_count",
+      "type": "BIGINT",
+      "typeIdentifier": "s:p:bigint",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "3b52c31c-1055-4bd7-97d1-a2296869c8a0",
+      "name": "invented",
+      "displayName": "invented",
+      "type": "BOOLEAN",
+      "typeIdentifier": "s:p:boolean",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "d47e1fc3-65cb-4f0e-a8a2-7b67172efcdd",
+      "name": "handling_status",
+      "displayName": "handling_status",
+      "type": "TEXT",
+      "typeIdentifier": "u:e:hetykdyyk",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "defaultValue": {
+       "id": "db-offg82l67",
+       "valueBinding": {
+        "id": "vb-al3nr96vv",
+        "kind": "enumOption",
+        "enumId": "hetykdyyk",
+        "optionId": "ezlwwmbbu"
+       },
+       "type": "u:e:hetykdyyk"
+      },
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "f9f35a87-a101-4c4a-934d-1865ce30396d",
+      "name": "owner_account_id",
+      "displayName": "owner_account_id",
+      "type": "BIGINT",
+      "typeIdentifier": "s:p:bigint",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "defaultValue": {
+       "id": "db-ilg7wc7sp",
+       "valueBinding": {
+        "id": "vb-wcyry4wed",
+        "kind": "literal",
+        "category": "BIGINT",
+        "value": 0
+       },
+       "type": "s:p:bigint"
+      },
+      "systemDefined": false,
+      "generated": false
+     }
+    ],
+    "constraintMetadata": [
+     {
+      "name": "saved_case_pkey",
+      "primaryKeyColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "saved_case_id_key",
+      "compositeUniqueColumns": [
+       "id"
+      ]
+     }
+    ],
+    "schemaModifiable": true
+   },
+   {
+    "id": "506b644c-46b3-46f6-8a13-c086ed92aa20",
+    "name": "case_fact",
+    "displayName": "case_fact",
+    "hiddenInZed": false,
+    "columnMetadata": [
+     {
+      "id": "875bbeee-f0b9-4f0e-9586-fb2c4eb418e4",
+      "name": "id",
+      "displayName": "id",
+      "type": "BIGSERIAL",
+      "typeIdentifier": "s:p:bigint",
+      "required": false,
+      "unique": true,
+      "primaryKey": true,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "0bc37720-261d-4265-9e14-86b3325318c5",
+      "name": "created_at",
+      "displayName": "created_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "9ec9f83d-e931-421b-b0d8-268d4a5a3523",
+      "name": "updated_at",
+      "displayName": "updated_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "637f494f-7daa-4be2-b7dc-efa157f0a06c",
+      "name": "fact",
+      "displayName": "fact",
+      "type": "TEXT",
+      "typeIdentifier": "u:e:u615guxk3",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "fa66818e-456f-4cf8-844c-72c9236575f7",
+      "name": "status",
+      "displayName": "status",
+      "type": "TEXT",
+      "typeIdentifier": "u:e:ugh7q3pzw",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "18b99630-d0de-41ca-9e31-1f639341bf5b",
+      "name": "change_direction",
+      "displayName": "change_direction",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:ie9f56f7t",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "a965b04b-1f3c-48e9-87c7-2f30e53b0440",
+      "name": "indicator",
+      "displayName": "indicator",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:swylskm8f",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "5f59f00e-9f7f-467f-95dd-a5019e866d05",
+      "name": "rate_date",
+      "displayName": "rate_date",
+      "type": "DATE",
+      "typeIdentifier": "null|s:p:date",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "5068bf88-a9bd-4d00-8f59-f8e4a00100da",
+      "name": "allowance_percent",
+      "displayName": "allowance_percent",
+      "type": "DECIMAL",
+      "typeIdentifier": "null|s:p:decimal",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "9adc8343-8eea-4345-a9b4-662d274785dc",
+      "name": "change_percent",
+      "displayName": "change_percent",
+      "type": "DECIMAL",
+      "typeIdentifier": "null|s:p:decimal",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "092dc875-f03d-4e64-8a3c-95fb2ae757de",
+      "name": "promise_status",
+      "displayName": "promise_status",
+      "type": "TEXT",
+      "typeIdentifier": "u:e:sc88hd1uv",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "6f3ecc5b-a7f2-4b3f-9f1b-2b8d3b12e33a",
+      "name": "promise_number",
+      "displayName": "promise_number",
+      "type": "DECIMAL",
+      "typeIdentifier": "null|s:p:decimal",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "ecb221b5-2a1e-44fa-8d08-9041652b8b44",
+      "name": "promise_flag",
+      "displayName": "promise_flag",
+      "type": "BOOLEAN",
+      "typeIdentifier": "null|s:p:boolean",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "162191b0-329b-4d6f-b217-f1468b821ed1",
+      "name": "promise_choice",
+      "displayName": "promise_choice",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:c5zolfq8y",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "3c6d1a8c-3fc3-4d9d-821f-a0ccdab1e370",
+      "name": "promise_title",
+      "displayName": "promise_title",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:phdiq80i6",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "baf1a100-5253-4345-8728-6e3bd2470856",
+      "name": "promise_currency",
+      "displayName": "promise_currency",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:di0hj1mvx",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "b4941bc9-c628-4471-baf7-00703cddb114",
+      "name": "promise_period",
+      "displayName": "promise_period",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:h1wy69y2g",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "2bd3b49f-0b5b-4db9-ac3c-e42feb7fd67e",
+      "name": "promise_measure",
+      "displayName": "promise_measure",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:m3w958wz7",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "275e04b4-ce0b-4ac3-9e19-bd81c11ed790",
+      "name": "contract_status",
+      "displayName": "contract_status",
+      "type": "TEXT",
+      "typeIdentifier": "u:e:sc88hd1uv",
+      "required": true,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "f1b78bf3-ed20-401c-8cc3-093c116859ff",
+      "name": "contract_number",
+      "displayName": "contract_number",
+      "type": "DECIMAL",
+      "typeIdentifier": "null|s:p:decimal",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "59fa7f2e-bcc8-47df-8292-54b496a19ad2",
+      "name": "contract_flag",
+      "displayName": "contract_flag",
+      "type": "BOOLEAN",
+      "typeIdentifier": "null|s:p:boolean",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "68ed8ba3-13a9-4ebb-856c-f44b80d3c8d9",
+      "name": "contract_choice",
+      "displayName": "contract_choice",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:c5zolfq8y",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "54deeeef-f8e0-412b-8699-998cc688e16a",
+      "name": "contract_title",
+      "displayName": "contract_title",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:phdiq80i6",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "68a44c11-eb74-467d-9769-19dec79171e4",
+      "name": "contract_currency",
+      "displayName": "contract_currency",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:di0hj1mvx",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "d240dbf2-2647-4deb-9cf3-28ef0676a30f",
+      "name": "contract_period",
+      "displayName": "contract_period",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:h1wy69y2g",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "8ef304f2-5e3f-4b35-ab69-ee0b45785e43",
+      "name": "contract_measure",
+      "displayName": "contract_measure",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:m3w958wz7",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "85f94e85-aaa0-4212-99a3-af12c366f9c6",
+      "name": "saved_case_id",
+      "displayName": "saved_case_id",
+      "type": "BIGINT",
+      "typeIdentifier": "s:p:bigint",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "99fc9f57-946d-4a48-b9e2-5edfd259b1ee",
+      "name": "fee_status",
+      "displayName": "fee_status",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:ugh7q3pzw",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "e7bb7090-6ead-48a3-8953-1a43a98031ee",
+      "name": "fee_change_direction",
+      "displayName": "fee_change_direction",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:ie9f56f7t",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "b71543c5-e109-43e2-be69-eadddf979da6",
+      "name": "promise_fee_status",
+      "displayName": "promise_fee_status",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:sc88hd1uv",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "45e5dd27-d5ab-4f0b-ad67-5e40b8600d06",
+      "name": "promise_fee_number",
+      "displayName": "promise_fee_number",
+      "type": "DECIMAL",
+      "typeIdentifier": "null|s:p:decimal",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "b146272e-e520-42f7-bf10-12a3f6d79114",
+      "name": "promise_fee_number_max",
+      "displayName": "promise_fee_number_max",
+      "type": "DECIMAL",
+      "typeIdentifier": "null|s:p:decimal",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "137c2071-508e-4e48-9d5c-be7ecd9512d4",
+      "name": "promise_fee_approx",
+      "displayName": "promise_fee_approx",
+      "type": "BOOLEAN",
+      "typeIdentifier": "null|s:p:boolean",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "aca92232-d7b9-4336-a8a8-540f491e9891",
+      "name": "promise_fee_currency",
+      "displayName": "promise_fee_currency",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:di0hj1mvx",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "380a8673-8560-4ac5-8987-f4169c3ac915",
+      "name": "promise_worked_out",
+      "displayName": "promise_worked_out",
+      "type": "BOOLEAN",
+      "typeIdentifier": "null|s:p:boolean",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "b749a305-a439-4ca9-8645-9d7329d83c4c",
+      "name": "contract_fee_status",
+      "displayName": "contract_fee_status",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:sc88hd1uv",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "2267a03f-e3d8-4cfb-bee6-d0a77ed92dff",
+      "name": "contract_fee_number",
+      "displayName": "contract_fee_number",
+      "type": "DECIMAL",
+      "typeIdentifier": "null|s:p:decimal",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "cf71240f-6939-4408-bd33-ddc238d1640e",
+      "name": "contract_fee_number_max",
+      "displayName": "contract_fee_number_max",
+      "type": "DECIMAL",
+      "typeIdentifier": "null|s:p:decimal",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "97a8936b-9f33-446e-b647-a333fde8cabd",
+      "name": "contract_fee_approx",
+      "displayName": "contract_fee_approx",
+      "type": "BOOLEAN",
+      "typeIdentifier": "null|s:p:boolean",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "5df59984-f2ef-4b75-bd1f-0cb035a4601e",
+      "name": "contract_fee_currency",
+      "displayName": "contract_fee_currency",
+      "type": "TEXT",
+      "typeIdentifier": "null|u:e:di0hj1mvx",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "16e628b2-27f3-4fd6-bc40-ad5592f66e79",
+      "name": "contract_worked_out",
+      "displayName": "contract_worked_out",
+      "type": "BOOLEAN",
+      "typeIdentifier": "null|s:p:boolean",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     }
+    ],
+    "constraintMetadata": [
+     {
+      "name": "case_fact_pkey",
+      "primaryKeyColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "case_fact_id_key",
+      "compositeUniqueColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "fk_saved_case_id_saved_case_id",
+      "sourceUnitedColumns": [
+       "saved_case_id"
+      ],
+      "targetTable": "saved_case",
+      "targetUnitedColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "case_fact_one_per_fact",
+      "compositeUniqueColumns": [
+       "saved_case_id",
+       "fact"
+      ]
+     }
+    ],
+    "schemaModifiable": true
+   },
+   {
+    "id": "43477048-8947-4eb5-9c0a-8600d8a438cd",
+    "name": "case_share",
+    "displayName": "case_share",
+    "hiddenInZed": false,
+    "columnMetadata": [
+     {
+      "id": "581559f3-9348-463a-bf4a-f4368c802b73",
+      "name": "id",
+      "displayName": "id",
+      "type": "BIGSERIAL",
+      "typeIdentifier": "s:p:bigint",
+      "required": false,
+      "unique": true,
+      "primaryKey": true,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "1bac26ee-bf9c-43cb-8063-97a68c459272",
+      "name": "created_at",
+      "displayName": "created_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "56d18004-26ee-457e-95d9-99604e7838a7",
+      "name": "updated_at",
+      "displayName": "updated_at",
+      "type": "TIMESTAMPTZ",
+      "typeIdentifier": "null|s:p:timestamptz",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "a5fb0303-b3e2-4228-af20-ed58d9026b2a",
+      "name": "saved_case_id",
+      "displayName": "saved_case_id",
+      "type": "BIGINT",
+      "typeIdentifier": "s:p:bigint",
+      "required": false,
+      "unique": true,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": true,
+      "generated": false
+     },
+     {
+      "id": "121afee4-a980-4de3-a5ed-ff350a80f61d",
+      "name": "recruiter_name",
+      "displayName": "recruiter_name",
+      "type": "TEXT",
+      "typeIdentifier": "null|s:p:string",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     },
+     {
+      "id": "15bdb1f1-c4be-4e60-a2c8-c149b636a31e",
+      "name": "recruiter_licence",
+      "displayName": "recruiter_licence",
+      "type": "TEXT",
+      "typeIdentifier": "null|s:p:string",
+      "required": false,
+      "unique": false,
+      "primaryKey": false,
+      "uiHidden": false,
+      "systemDefined": false,
+      "generated": false
+     }
+    ],
+    "constraintMetadata": [
+     {
+      "name": "case_share_pkey",
+      "primaryKeyColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "case_share_id_key",
+      "compositeUniqueColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "fk_saved_case_id_saved_case_id",
+      "sourceUnitedColumns": [
+       "saved_case_id"
+      ],
+      "targetTable": "saved_case",
+      "targetUnitedColumns": [
+       "id"
+      ]
+     },
+     {
+      "name": "case_share_saved_case_id_key",
+      "compositeUniqueColumns": [
+       "saved_case_id"
+      ]
+     }
+    ],
+    "schemaModifiable": true
+   }
+  ],
+  "relationMetadata": [
+   {
+    "id": "b2ad05c7-fd90-4189-98e1-30b8c21fb85b",
+    "type": "ONE_TO_MANY",
+    "sourceTable": "account",
+    "nameInSource": "roles",
+    "displayNameInSource": "role_list",
+    "sourceColumn": "id",
+    "targetTable": "fz_account_has_permission_role",
+    "nameInTarget": "user",
+    "displayNameInTarget": "user",
+    "targetColumn": "account_id"
+   },
+   {
+    "id": "b97c8967-1d8b-4af8-92e9-fffb65a8094a",
+    "type": "ONE_TO_MANY",
+    "sourceTable": "fz_permission_role",
+    "nameInSource": "users",
+    "displayNameInSource": "user_list",
+    "sourceColumn": "id",
+    "targetTable": "fz_account_has_permission_role",
+    "nameInTarget": "role",
+    "displayNameInTarget": "role",
+    "targetColumn": "role_id"
+   },
+   {
+    "id": "4634323f-4086-41db-80d4-bf2545025f43",
+    "type": "ONE_TO_MANY",
+    "sourceTable": "saved_case",
+    "nameInSource": "facts",
+    "displayNameInSource": "facts",
+    "sourceColumn": "id",
+    "targetTable": "case_fact",
+    "nameInTarget": "saved_case",
+    "displayNameInTarget": "saved_case",
+    "targetColumn": "saved_case_id"
+   },
+   {
+    "id": "379bf978-c0ff-407e-979e-18863d9794b4",
+    "type": "ONE_TO_ONE",
+    "sourceTable": "saved_case",
+    "nameInSource": "share",
+    "displayNameInSource": "share",
+    "sourceColumn": "id",
+    "targetTable": "case_share",
+    "nameInTarget": "saved_case",
+    "displayNameInTarget": "saved_case",
+    "targetColumn": "saved_case_id"
+   }
+  ]
+ },
+ "types": {
+  "definitionById": {
+   "send_verification_code_type": {
+    "id": "send_verification_code_type",
+    "displayName": "Verification code scenario",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "register",
+      "name": "register",
+      "systemReserved": true
+     },
+     {
+      "id": "login",
+      "name": "login",
+      "systemReserved": true
+     },
+     {
+      "id": "reset",
+      "name": "reset",
+      "systemReserved": true
+     },
+     {
+      "id": "bind_account",
+      "name": "bind_account",
+      "systemReserved": true
+     },
+     {
+      "id": "unbind_account",
+      "name": "unbind_account",
+      "systemReserved": true
+     },
+     {
+      "id": "delete",
+      "name": "delete",
+      "systemReserved": true
+     }
+    ],
+    "systemReserved": true
+   },
+   "qagb9j1j9": {
+    "id": "qagb9j1j9",
+    "displayName": "CaseCountry",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "tbg2lhm5d",
+      "name": "SA"
+     },
+     {
+      "id": "ke9x5l9tv",
+      "name": "QA"
+     },
+     {
+      "id": "miqfq9n7b",
+      "name": "KW"
+     },
+     {
+      "id": "bkwv1950p",
+      "name": "OM"
+     },
+     {
+      "id": "wmb9bvup1",
+      "name": "AE"
+     }
+    ]
+   },
+   "m1r3zl6yk": {
+    "id": "m1r3zl6yk",
+    "displayName": "DocLanguage",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "umxf0nabb",
+      "name": "en"
+     },
+     {
+      "id": "fnu0eupvl",
+      "name": "hi"
+     },
+     {
+      "id": "akinnamqb",
+      "name": "ar"
+     }
+    ]
+   },
+   "hetykdyyk": {
+    "id": "hetykdyyk",
+    "displayName": "HandlingStatus",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "ezlwwmbbu",
+      "name": "new"
+     },
+     {
+      "id": "va148hhow",
+      "name": "in_progress"
+     },
+     {
+      "id": "rkmslp7n9",
+      "name": "closed"
+     }
+    ]
+   },
+   "u615guxk3": {
+    "id": "u615guxk3",
+    "displayName": "FactName",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "flqk9m90k",
+      "name": "basic_pay"
+     },
+     {
+      "id": "z2cbrt22q",
+      "name": "allowances"
+     },
+     {
+      "id": "syp59zdw8",
+      "name": "total_pay"
+     },
+     {
+      "id": "ltg6igray",
+      "name": "daily_hours"
+     },
+     {
+      "id": "psh6l5n5o",
+      "name": "days_off"
+     },
+     {
+      "id": "o5mv4rlke",
+      "name": "job_title"
+     },
+     {
+      "id": "tw1kntdl4",
+      "name": "contract_length_months"
+     },
+     {
+      "id": "in5mlva47",
+      "name": "probation_days"
+     },
+     {
+      "id": "cs0y6knvj",
+      "name": "recruitment_fees_paid_by"
+     },
+     {
+      "id": "qw5ka9i7t",
+      "name": "passport_kept_by_employer"
+     },
+     {
+      "id": "kwk4frycg",
+      "name": "deductions_permitted"
+     }
+    ]
+   },
+   "ugh7q3pzw": {
+    "id": "ugh7q3pzw",
+    "displayName": "ComparisonStatus",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "eudrw4pkh",
+      "name": "same"
+     },
+     {
+      "id": "p1g1f93c9",
+      "name": "changed"
+     },
+     {
+      "id": "ffoywqbob",
+      "name": "missing"
+     },
+     {
+      "id": "i8cxrr273",
+      "name": "cannot_verify"
+     }
+    ]
+   },
+   "sc88hd1uv": {
+    "id": "sc88hd1uv",
+    "displayName": "ReadStatus",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "z2w2otfaa",
+      "name": "read"
+     },
+     {
+      "id": "uc91tgykf",
+      "name": "not_stated"
+     },
+     {
+      "id": "qbdi96fs4",
+      "name": "cannot_verify"
+     }
+    ]
+   },
+   "ie9f56f7t": {
+    "id": "ie9f56f7t",
+    "displayName": "ChangeDirection",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "qtpki1oja",
+      "name": "worse"
+     },
+     {
+      "id": "ihwuea1dp",
+      "name": "better"
+     },
+     {
+      "id": "kh8utsgmo",
+      "name": "undetermined"
+     }
+    ]
+   },
+   "swylskm8f": {
+    "id": "swylskm8f",
+    "displayName": "Indicator",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "u36aycgs1",
+      "name": "deception"
+     },
+     {
+      "id": "t98cbht4g",
+      "name": "retention_of_identity_documents"
+     },
+     {
+      "id": "uh0wx8xjs",
+      "name": "withholding_of_wages"
+     },
+     {
+      "id": "exxovt8f5",
+      "name": "debt_bondage"
+     },
+     {
+      "id": "mzd20p6u2",
+      "name": "excessive_overtime"
+     }
+    ]
+   },
+   "di0hj1mvx": {
+    "id": "di0hj1mvx",
+    "displayName": "Currency",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "zxzyekvku",
+      "name": "AED"
+     },
+     {
+      "id": "l0hulvgor",
+      "name": "BHD"
+     },
+     {
+      "id": "smt3arim3",
+      "name": "INR"
+     },
+     {
+      "id": "itavtsng7",
+      "name": "KWD"
+     },
+     {
+      "id": "nm3pammbs",
+      "name": "OMR"
+     },
+     {
+      "id": "vdd1y9s63",
+      "name": "QAR"
+     },
+     {
+      "id": "wib590b1j",
+      "name": "SAR"
+     },
+     {
+      "id": "r6huo95ey",
+      "name": "USD"
+     }
+    ]
+   },
+   "h1wy69y2g": {
+    "id": "h1wy69y2g",
+    "displayName": "UnitPeriod",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "tkq6t8t0a",
+      "name": "day"
+     },
+     {
+      "id": "z3xe2qegh",
+      "name": "week"
+     },
+     {
+      "id": "uh4mhmyqb",
+      "name": "month"
+     },
+     {
+      "id": "qrw7tpqyu",
+      "name": "year"
+     }
+    ]
+   },
+   "m3w958wz7": {
+    "id": "m3w958wz7",
+    "displayName": "UnitMeasure",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "td731evy1",
+      "name": "days"
+     },
+     {
+      "id": "two1fh5il",
+      "name": "hours"
+     },
+     {
+      "id": "d9u5c0xpd",
+      "name": "months"
+     },
+     {
+      "id": "qtztefezt",
+      "name": "years"
+     },
+     {
+      "id": "fe1kz64jy",
+      "name": "weeks"
+     },
+     {
+      "id": "pgfz9tlty",
+      "name": "working_days"
+     },
+     {
+      "id": "lvapf1zck",
+      "name": "off_days"
+     }
+    ]
+   },
+   "c5zolfq8y": {
+    "id": "c5zolfq8y",
+    "displayName": "FactChoice",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "zuk1cij0o",
+      "name": "worker"
+     },
+     {
+      "id": "lq5cufovx",
+      "name": "employer"
+     },
+     {
+      "id": "ojp5nz83a",
+      "name": "recruiter"
+     },
+     {
+      "id": "brfxegzyp",
+      "name": "shared"
+     },
+     {
+      "id": "xajcst35o",
+      "name": "none"
+     },
+     {
+      "id": "pe0bbnjv8",
+      "name": "conditional"
+     },
+     {
+      "id": "fmii186aw",
+      "name": "free_housing"
+     }
+    ]
+   },
+   "phdiq80i6": {
+    "id": "phdiq80i6",
+    "displayName": "JobTitle",
+    "category": "ENUM",
+    "options": [
+     {
+      "id": "wj3s0jfup",
+      "name": "air_conditioning_technician"
+     },
+     {
+      "id": "fix465c9p",
+      "name": "air_conditioning_technician_helper"
+     },
+     {
+      "id": "f1suakqjr",
+      "name": "carpenter"
+     },
+     {
+      "id": "xgrersb6b",
+      "name": "chef"
+     },
+     {
+      "id": "dd6aiz8sv",
+      "name": "cleaner"
+     },
+     {
+      "id": "q1ryzdx4j",
+      "name": "cook"
+     },
+     {
+      "id": "hc04b6l5t",
+      "name": "delivery_driver"
+     },
+     {
+      "id": "o01fe84lj",
+      "name": "domestic_worker"
+     },
+     {
+      "id": "hsdauup4w",
+      "name": "driver"
+     },
+     {
+      "id": "xvrke9d19",
+      "name": "electrician"
+     },
+     {
+      "id": "z3zvfcqru",
+      "name": "farm_worker"
+     },
+     {
+      "id": "qlgtbor3z",
+      "name": "helper"
+     },
+     {
+      "id": "c4ga2m00m",
+      "name": "housekeeper"
+     },
+     {
+      "id": "oaalw48jv",
+      "name": "labourer"
+     },
+     {
+      "id": "n1bitzeor",
+      "name": "mason"
+     },
+     {
+      "id": "xrcqiyxro",
+      "name": "painter"
+     },
+     {
+      "id": "sj2tnsizs",
+      "name": "plumber"
+     },
+     {
+      "id": "sm4wprgml",
+      "name": "private_driver"
+     },
+     {
+      "id": "dwyzt760y",
+      "name": "salesperson"
+     },
+     {
+      "id": "u0hbjmyo5",
+      "name": "security_guard"
+     },
+     {
+      "id": "w4mqi98ls",
+      "name": "steel_fixer"
+     },
+     {
+      "id": "ieiywl7co",
+      "name": "tailor"
+     },
+     {
+      "id": "odnwuo0i3",
+      "name": "truck_driver"
+     },
+     {
+      "id": "u6ou01f0y",
+      "name": "waiter"
+     },
+     {
+      "id": "rakwakmgu",
+      "name": "warehouse_worker"
+     },
+     {
+      "id": "lazsv4txz",
+      "name": "welder"
+     },
+     {
+      "id": "tdkodsjdu",
+      "name": "other"
+     }
+    ]
+   }
+  },
+  "groupConfiguration": {
+   "objectTypeGroups": [],
+   "ungroupedObjectType": [],
+   "enumTypeGroups": [],
+   "ungroupedEnumType": [
+    "qagb9j1j9",
+    "m1r3zl6yk",
+    "hetykdyyk",
+    "u615guxk3",
+    "ugh7q3pzw",
+    "sc88hd1uv",
+    "ie9f56f7t",
+    "swylskm8f",
+    "di0hj1mvx",
+    "h1wy69y2g",
+    "m3w958wz7",
+    "c5zolfq8y",
+    "phdiq80i6"
+   ],
+   "typeConversionGroups": []
+  }
+ }
+}

@@ -1,0 +1,486 @@
+/* The colour a headline letter rests in. Registered so it can fade. */
+@property --home-rest {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: black;
+}
+
+/* The home page's own look. Everything adjustable is at the top; the other screens do not read these.
+   The fox's colours are in src/fox/look.ts. */
+.page {
+  --home-ground: #1f4dbf;
+  --home-ground-far: #2557cc;
+  --home-ground-near: #1741a6;
+  --home-ink: #ffffff;
+  --home-soft: #e0eaff;
+  --home-scan: #86c1ff;
+  --home-scan-tip: #a4d2ff;
+  /* 'Ask AI.', the last line of the title. */
+  --home-ask: #ffc94d;
+  --home-button: #ffffff;
+  --home-button-hover: #dfe9ff;
+  --home-button-text: #12307e;
+
+  --home-font: var(--font-text), var(--font-text-hindi), system-ui, sans-serif;
+  --home-font-title: var(--font-display), var(--home-font);
+  --home-gutter: clamp(1.25rem, 4.4vw, 5rem);
+  --home-bar: 4.5rem;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* "How it works": the cobalt with the light turned down. */
+  --home-night: #060a1c;
+  --home-night-near: #0a1236;
+  --home-laser: #ff3527;
+  --home-laser-hot: #ffd9d2;
+  /* How long the first screen is held while the headline breaks, and how far the colour takes to go dark. */
+  --home-hold: 26svh;
+  --home-dusk: 34svh;
+
+  position: relative;
+  overflow-x: clip;
+  color: var(--home-ink);
+  font-family: var(--home-font);
+  font-size: clamp(1.0625rem, 0.95vw, 1.375rem);
+  overflow-wrap: normal;
+}
+
+.canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-out);
+}
+
+.canvas[data-ready] {
+  opacity: 1;
+}
+
+/* From the back: the grounds and the later sections, the fox, the words of the first two screens, the bar. */
+.canvas {
+  z-index: 1;
+}
+
+.scene,
+.rest {
+  position: relative;
+}
+
+.front {
+  position: relative;
+  z-index: 2;
+}
+
+/* The grounds */
+
+.ground {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* While the attack plays, the page ends below the first screen. Everything past that is still there, only cut off. */
+.page[data-hold] {
+  height: var(--home-cut);
+  overflow: clip;
+}
+
+.groundHero {
+  flex: none;
+  height: calc(100svh + var(--home-hold));
+  background: var(--home-ground-near);
+}
+
+.groundHero > div {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  background: linear-gradient(var(--home-ground-far), var(--home-ground) 62%, var(--home-ground-near));
+}
+
+/* The cobalt runs down into the dark without an edge. */
+.groundHow {
+  flex: 1;
+  padding-top: var(--home-dusk);
+  /* For browsers that cannot mix colours. */
+  background: var(--home-night);
+  background: linear-gradient(
+    in oklab,
+    var(--home-ground-near),
+    color-mix(in oklab, var(--home-ground-near) 52%, var(--home-night)) calc(var(--home-dusk) * 0.5),
+    var(--home-night-near) var(--home-dusk),
+    var(--home-night) calc(var(--home-dusk) * 1.9)
+  );
+}
+
+/* The first screen stays put for a while, then leaves. Plain scrolling throughout. */
+.track {
+  position: relative;
+}
+
+.track::after {
+  content: "";
+  display: block;
+  height: var(--home-hold);
+}
+
+/* Nothing moves, or nothing can. */
+.page[data-still] {
+  --home-hold: 0px;
+}
+
+.screen {
+  position: sticky;
+  top: 0;
+  min-height: 100svh;
+  padding-top: var(--home-bar);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Its pieces are drawn in the same place. It stays there for reading aloud and for copying. */
+.screen[data-broken] .headline {
+  opacity: 0;
+}
+
+/* Bar */
+
+.barTrack {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--home-bar) + var(--home-hold));
+  z-index: 3;
+  pointer-events: none;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  pointer-events: auto;
+  height: var(--home-bar);
+  padding: 0 var(--home-gutter);
+  display: flex;
+  align-items: center;
+  gap: 2.5rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  color: inherit;
+  text-decoration: none;
+  font-family: var(--home-font-title);
+  font-size: 1.3em;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.mark {
+  height: 1.28em;
+  width: auto;
+  margin-top: -0.1rem;
+}
+
+.sections {
+  display: flex;
+  gap: 2rem;
+}
+
+.sections a,
+.quiet {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--home-soft);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 160ms ease;
+}
+
+.actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.strong,
+.strongSmall,
+.second {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.625rem;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms ease;
+}
+
+.strong,
+.strongSmall {
+  background: var(--home-button);
+  color: var(--home-button-text);
+}
+
+.strongSmall {
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+}
+
+.strong {
+  min-height: 3em;
+  padding: 0 1.55em;
+  font-size: 1.12em;
+}
+
+.second {
+  min-height: 3em;
+  padding: 0 1.25rem;
+  font-size: 1.12em;
+}
+
+.strong:active,
+.strongSmall:active,
+.second:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sections a:hover,
+  .quiet:hover {
+    color: var(--home-ink);
+  }
+
+  .strong:hover,
+  .strongSmall:hover {
+    background: var(--home-button-hover);
+  }
+
+  .second:hover {
+    background: color-mix(in srgb, var(--home-ink) 8%, transparent);
+  }
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--home-scan);
+  outline-offset: 3px;
+  border-radius: 0.375rem;
+}
+
+.page :is(.strong, .strongSmall, .second):focus-visible {
+  border-radius: 0.625rem;
+}
+
+/* Hero */
+
+.hero {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1fr);
+  padding: 0 0 0 var(--home-gutter);
+}
+
+.text {
+  align-self: center;
+  padding-bottom: calc(var(--home-bar) * 0.9);
+}
+
+.headline {
+  font-family: var(--home-font-title);
+  font-size: clamp(3.8rem, min(9.8vw, 18svh), 12.2rem);
+  font-weight: 700;
+  line-height: 0.86;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.headline:lang(hi) {
+  font-size: clamp(3.1rem, min(7.7vw, 13.6svh), 9.3rem);
+  line-height: 1.06;
+  letter-spacing: 0;
+}
+
+.row {
+  --home-rest: var(--home-ink);
+  display: block;
+  transition: --home-rest 320ms ease;
+}
+
+.row[data-ask] {
+  --home-rest: var(--home-ask);
+}
+
+/* While it reads, the last line waits in ink for the light to colour it. */
+.headline[data-scanning] .row[data-ask] {
+  --home-rest: var(--home-ink);
+}
+
+/* The letters are painted by this one gradient all the time, so nothing about how they are drawn changes when a
+   scan starts or ends: only where the colours sit. At rest the light is far past the end of the word. */
+.word {
+  --beam: 100vw;
+  --trail: 1px;
+  display: inline-block;
+  /* Room for accents and tails, which would be cut off at the edge of the box. */
+  padding: 0.3em 0.12em;
+  margin: -0.3em -0.12em;
+  background-image: linear-gradient(
+    90deg,
+    var(--home-rest) calc(var(--beam) - var(--trail)),
+    var(--home-scan) calc(var(--beam) - var(--trail) * 0.35),
+    var(--home-scan-tip) var(--beam),
+    var(--home-rest) calc(var(--beam) + 1px)
+  );
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.line {
+  max-width: 26em;
+  margin-top: 1.2em;
+  color: var(--home-soft);
+  font-size: clamp(1.125rem, 1.5vw, 1.875rem);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.line:lang(hi) {
+  line-height: 1.55;
+}
+
+.buttons {
+  margin-top: 2.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.spot {
+  align-self: end;
+  justify-self: end;
+  /* A little smaller than its half, so the words have room to breathe. */
+  width: 96%;
+  height: calc(min(100%, 100svh - var(--home-bar)) * 0.96);
+}
+
+@media (max-width: 64rem) {
+  .sections {
+    display: none;
+  }
+}
+
+@media (max-width: 48rem) {
+  .page {
+    --home-bar: 4rem;
+    --home-hold: 22svh;
+  }
+
+  .actions {
+    gap: 1rem;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(20rem, 1fr);
+    padding: 0;
+  }
+
+  .text {
+    align-self: start;
+    padding: 1.25rem var(--home-gutter) 0;
+  }
+
+  .headline {
+    font-size: clamp(3.5rem, min(19.8vw, 10.2svh), 8rem);
+  }
+
+  .headline:lang(hi) {
+    font-size: clamp(2.85rem, min(15vw, 7.7svh), 6rem);
+  }
+
+  .line {
+    max-width: 21em;
+    margin-top: 0.85em;
+    font-size: clamp(1.1875rem, 3.1vw, 1.625rem);
+  }
+
+  .buttons {
+    margin-top: 1.25rem;
+  }
+
+  .spot {
+    justify-self: stretch;
+    width: auto;
+    height: 100%;
+  }
+
+  @media (min-width: 30.01rem) {
+    .spot {
+      margin-left: 34%;
+    }
+  }
+}
+
+/* Phones keep the name, the language and the one thing to do. */
+@media (max-width: 30rem) {
+  .login {
+    display: none;
+  }
+}
+
+/* Closer together, so that the menu button stays in the window. Hindi is the widest. */
+@media (max-width: 26rem) {
+  .bar,
+  .actions {
+    gap: 0.5rem;
+  }
+
+  .strongSmall {
+    padding: 0 0.75rem;
+  }
+}
+
+/* Too narrow for all four: the big button is right below. */
+@media (max-width: 22.25rem) {
+  .strongSmall {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  /* Left to itself the browser paints a plate behind each word, and a word's padding would hide the row above. */
+  .word {
+    forced-color-adjust: none;
+    background: none;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    --home-hold: 0px;
+  }
+
+  .canvas,
+  .strong,
+  .strongSmall,
+  .second {
+    transition: none;
+  }
+}
