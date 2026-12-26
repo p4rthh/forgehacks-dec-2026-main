@@ -239,7 +239,7 @@ test.describe("with motion", () => {
     // The switch is in the bar, which has left the screen.
     await page.getByRole("button", { name: "हिन्दी" }).dispatchEvent("click");
     await expect(page.locator("#how-title")).toContainText("यह कैसे काम करता है");
-    await expect(page.locator(live("feeWas"))).toContainText("कोई फ़ीस नहीं");
+    await expect(page.locator(live("feeWas"))).toContainText("कोई शुल्क नहीं");
     await isNow(page, 1);
     await toStep(page, 2);
     await shows(page, "feeIs", true);

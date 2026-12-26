@@ -200,7 +200,7 @@ test("shows document, page and reason for needs_retake in English and Hindi", as
 
   const hiAlert = await refuse(page, 422, body, "hi");
   await expect(hiAlert).toContainText(COPY.hi.problems.needs_retake);
-  await expect(hiAlert).toContainText("अनुबंध, पेज 1: Retake the photo with at least 900 pixels on its longer side.");
+  await expect(hiAlert).toContainText("अनुबंध, पन्ना 1: Retake the photo with at least 900 pixels on its longer side.");
   await expect(hiAlert).toContainText("HTTP 422, needs_retake");
 });
 
@@ -211,7 +211,7 @@ test("words each photo problem in the chosen language, with the page", async ({ 
   await expect(enAlert).toContainText(`Contract, Page 2: ${COPY.en.problems.retakeReason.too_dark}`);
 
   const hiAlert = await refuse(page, 422, body, "hi");
-  await expect(hiAlert).toContainText(`अनुबंध, पेज 2: ${COPY.hi.problems.retakeReason.too_dark}`);
+  await expect(hiAlert).toContainText(`अनुबंध, पन्ना 2: ${COPY.hi.problems.retakeReason.too_dark}`);
 });
 
 test("says so when the service cannot be reached", async ({ page }) => {
@@ -477,7 +477,7 @@ for (const { name, change, kind, shown, label, says, hindi } of [
     shown: ["No one", "Does not say who pays"],
     label: "Only in the promise",
     says: "The promise says who pays: No one. The contract does not say.",
-    hindi: "वादे में लिखा है कि फ़ीस कौन देगा: कोई नहीं। अनुबंध में नहीं लिखा कि कौन देगा।",
+    hindi: "वादे में लिखा है कि शुल्क कौन देगा: कोई नहीं। अनुबंध में नहीं लिखा कि कौन देगा।",
   },
   {
     name: "with a payer only in the contract says the promise does not say",
@@ -486,7 +486,7 @@ for (const { name, change, kind, shown, label, says, hindi } of [
     shown: ["Does not say who pays", "Worker"],
     label: "Only in the contract",
     says: "The contract says who pays: Worker. The promise does not say.",
-    hindi: "अनुबंध में लिखा है कि फ़ीस कौन देगा: मज़दूर। वादे में नहीं लिखा कि कौन देगा।",
+    hindi: "अनुबंध में लिखा है कि शुल्क कौन देगा: कामगार। वादे में नहीं लिखा कि कौन देगा।",
   },
 ] as FeeCase[]) {
   test(`a recruitment fee ${name}`, async ({ page }) => {
