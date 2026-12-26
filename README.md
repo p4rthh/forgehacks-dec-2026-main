@@ -117,7 +117,31 @@ In the final run on 12 invented contracts (`testset/fresh`, 132 facts, 25 Decemb
 
 ## What existed before 20 December
 
-**To be added by Parth.**
+We started before the event, so here is the line between the two. We picked the idea from 16 December and wrote a first version from 18 December to the early morning of 20 December (IST), before submissions opened. All of it is in [the first commit](https://github.com/p4rthh/forgehacks-dec-2026-main/commit/2f33038) of this repository. Every later commit was made during the event.
+
+**Before the event**
+
+- a basic web app in English and Hindi: upload, reading, result and support group screens, with invented cases
+- a first contract reader and a first offer reader
+- the first code that compares the two, with warning signs and a first set of published India-to-Gulf rules
+- a check service that ran on our own computers
+- invented test documents, including 24 hard contracts
+
+It was not online, and had no accounts, no way to save a case in the app and no message check.
+
+**Added during the event**
+
+- **Reading:** the reader reworked around measured errors, now with Gemini and DeepSeek. On 20 of the same 24 hard contracts (all but the four small 640 px photos), wrong values shown with no warning went from 29 of 220 to 1 ([PR 39](https://github.com/p4rthh/forgehacks-dec-2026-main/pull/39)); we built the changes by looking at those contracts
+- **A final test:** 12 new invented contracts kept aside and run once
+- **Recruiter messages:** a check for warning signs, typed or as a picture
+- **Similar jobs:** pay advertised for the same job, through Kariaa
+- **Accounts:** sign-in, saved cases and sharing with a support group, through Momen
+- **Support groups:** a draft brief that a helper edits and approves
+- **Next steps:** what to ask for when an answer is "Cannot verify" (built, but not switched on or shown on the live site)
+- **Uploads:** more photo types, longer PDFs, and a clear message when a file cannot be read
+- **A live service:** hosting, limits, privacy and safety checks
+- **Design:** every screen redone, with the fox detective
+- **An experiment:** fine-tuning a small warning-sign model, which did not clearly help, so we left it out
 
 ## Demo and video
 
