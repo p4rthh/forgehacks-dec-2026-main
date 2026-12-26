@@ -189,11 +189,11 @@ _JOINED_DURATIONS_RE = re.compile(
     r"[\s\-–—/,،+&]*(?:(?:to|or|and|plus|se)\b|से|या|और|إلى|الى|أو|او|حتى|و)?[\s\-–—/,،]*"
 )
 # A minimum rest period is not working time.
-_REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|आराम", re.IGNORECASE)
+_REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|\baa?ram\b|आराम", re.IGNORECASE)
 # "صاحب العمل" (employer) and "عقد العمل" (employment contract) do not describe working time.
 _NOT_WORKING_TIME_RE = re.compile(r"(?:صاحب|جهة|رب|عقد|مكتب|وزارة|قانون|نظام|من)\s+(?:ال)?عمل|\bfrom\s+work\b")
 _WORK_WORDS_RE = re.compile(
-    r"عمل|دوام|وردية|نوبة|\bwork(?:ing)?\b|\bduty\b|\bshift\b|काम|ड्यूटी|शिफ्ट", re.IGNORECASE
+    r"عمل|دوام|وردية|نوبة|\bwork(?:ing)?\b|\bduty\b|\bshift\b|\bkaam\b|काम|ड्यूटी|शिफ्ट", re.IGNORECASE
 )
 # Only words about hiring the worker count as naming who pays the recruitment fee.
 _RECRUITMENT_WORDS_RE = re.compile(

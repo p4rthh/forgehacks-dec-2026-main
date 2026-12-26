@@ -37,6 +37,7 @@ def _verified(
         (8, "hours/day", "Duty 8 ghante roz"),
         (9, "hours/day", "Har din 9 ghante kaam"),
         (10, "hours/day", "Roj 10 ghanta duty"),
+        (8, "hours/day", "Roz 8 ghante kaam aur 1 ghante aaram"),
     ],
 )
 def test_hinglish_daily_hours_pass(promise_mode: bool, value: int, unit: str, quote: str) -> None:
@@ -52,6 +53,8 @@ def test_hinglish_daily_hours_pass(promise_mode: bool, value: int, unit: str, qu
         (8, "hours/day", "Mahine mein 8 ghante"),
         (8, "hours/day", "Duty roz 8 din"),
         (8, "hours/day", "Roz 8 rupaye"),
+        (8, "hours/day", "Roz 8 ghante aaram"),
+        (8, "hours/day", "Roz 8 ghante aram"),
         (25, "hours/day", "Duty roz 25 ghante"),
     ],
 )
