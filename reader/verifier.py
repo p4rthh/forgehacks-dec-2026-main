@@ -117,7 +117,7 @@ _DURATION_MARKER_RE = re.compile(
 
 _HOUR_VALUE_RE = re.compile(
     r"(?:"
-    r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h(?:/|\b)|ساعات|ساعة|घंटे|घंटा)"
+    r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h(?:/|\b)|(?:ghante|ghanta)\b|ساعات|ساعة|घंटे|घंटा)"
     r"|(?:hours?|daily\s+hours?|weekly\s+hours?|ساعات\s+العمل(?:\s+اليومية|\s+الأسبوعية)?)\s*[:\-]?\s*(\d+(?:\.\d+)?)"
     r")",
     re.IGNORECASE,
@@ -139,7 +139,7 @@ _WORKING_DAYS_PER_WEEK_RE = re.compile(
 # Direct days-off / rest phrases only (never bare "N days/week"). Requires weekly scope via _WEEKLY_SCOPE_RE.
 _DAYS_OFF_RE = re.compile(
     r"(?:"
-    r"(\d+)\s*(?:days?\s+off|rest\s+days?|day(?:s)?\s+off/week|days?\s+off\s+per\s+week|يوم\s+(?:إجازة|راحة)|أيام\s+(?:إجازة|راحة))"
+    r"(\d+)\s*(?:days?\s+off|rest\s+days?|day(?:s)?\s+off/week|days?\s+off\s+per\s+week|(?:din\s+(?:ki\s+)?)?chh?utt(?:i|iyan|iyaan)\b|يوم\s+(?:إجازة|راحة)|أيام\s+(?:إجازة|راحة))"
     r"|(?:days?\s+off|weekly\s+rest|الراحة\s+ال[أا]سبوعية|الإجازة\s+ال[أا]سبوعية)\s*[:\-]?\s*(\d+)"
     r")",
     re.IGNORECASE,
@@ -287,15 +287,19 @@ def _matched_numbers(pattern: re.Pattern[str], text: str) -> list[int | float]:
 
 
 _DAILY_SCOPE_RE = re.compile(
-    r"\b(?:per\s+day|/day|daily)\b|يوميا|في\s+اليوم|اليومية|रोज़|रोज|प्रतिदिन",
+    r"\b(?:per\s+day|/day|daily|roz|roj|har\s+din|har\s+roz)\b|يوميا|في\s+اليوم|اليومية|रोज़|रोज|प्रतिदिन",
     re.IGNORECASE,
 )
 _WEEKLY_SCOPE_RE = re.compile(
-    r"\b(?:per\s+week|/week|weekly)\b|[أا]سبوعيا|في\s+ال[أا]سبوع(?!ين)|كل\s+[أا]سبوع(?!ين)|ال[أا]سبوعية|[أا]سبوعية",
+    r"\b(?:per\s+week|/week|weekly|(?:each|every)\s+week|haft(?:e|a)\s+(?:mein|me|ko)|har\s+hafte)\b"
+    r"|[أا]سبوعيا|في\s+ال[أا]سبوع(?!ين)|كل\s+[أا]سبوع(?!ين)|ال[أا]سبوعية|[أا]سبوعية",
     re.IGNORECASE,
 )
 _NON_WEEKLY_PERIOD_RE = re.compile(
-    r"\b(?:per\s+month|/month|monthly|this\s+month|per\s+year|/year|yearly|annually)\b|شهريا|في\s+الشهر|سنويا|في\s+السنة",
+    r"\b(?:per\s+month|/month|monthly|this\s+month|(?:each|every)\s+month|per\s+year|/year|yearly|annually|(?:each|every)\s+year"
+    r"|mahin(?:e|a)\s+(?:mein|me|ko)|har\s+mahin(?:e|a)|saal\s+(?:mein|me|ko)|har\s+saal"
+    r"|(?:\d+|do|two|teen|three|char|four)\s+haft(?:e|a|on))\b"
+    r"|हर\s+महीने|महीने\s+में|हर\s+साल|साल\s+में|شهريا|في\s+الشهر|سنويا|في\s+السنة",
     re.IGNORECASE,
 )
 _PROMISE_DUTY_HOUR_RE = re.compile(
@@ -564,6 +568,14 @@ def _normalize_license_for_compare(value: str) -> str:
     """Normalize licence strings for dual-reading agreement (digits, strip spaces/dashes/slashes, uppercase)."""
     normalized = normalize_arabic_digits(value)
     return re.sub(r"[\s\-/]+", "", normalized).upper()
+
+
+def _normalize_job_title_for_compare(value: str) -> str:
+    """Fold only spelling/punctuation differences like 'AC' vs 'A/C' / 'A.C.'."""
+    title = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip().lower()).rstrip(".")
+    title = re.sub(r"\ba\s*/\s*c(?=\s|$)", "ac", title)
+    title = re.sub(r"\ba\.\s*c\.?(?=\s|$)", "ac", title)
+    return re.sub(r"\s+", " ", title).strip()
 
 
 def _extract_fee_numbers_in_quote(norm_quote: str) -> list[int | float]:
@@ -1168,6 +1180,9 @@ def _values_match(fact_name: str, val_a: FactValue, unit_a: str | None, val_b: F
         if val_a != val_b:
             return False
         return (unit_a or "").strip().upper() == (unit_b or "").strip().upper()
+
+    if fact_name == "job_title" and isinstance(val_a, str) and isinstance(val_b, str):
+        return _normalize_job_title_for_compare(val_a) == _normalize_job_title_for_compare(val_b)
 
     if isinstance(val_a, str) and isinstance(val_b, str):
         return val_a.strip().lower() == val_b.strip().lower()
