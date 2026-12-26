@@ -13,7 +13,7 @@ test("the home page leads to the form and the example, in both languages", async
   const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   expect(content).toBeLessThanOrEqual(screen);
 
-  await page.getByRole("main").getByRole("link", { name: "अभी आज़माएँ" }).first().click();
+  await page.getByRole("main").getByRole("link", { name: "आज़माएँ" }).first().click();
   await expect(page).toHaveURL("/check");
 });
 
