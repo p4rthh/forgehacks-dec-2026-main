@@ -291,11 +291,24 @@ _DAILY_SCOPE_RE = re.compile(
     re.IGNORECASE,
 )
 _WEEKLY_SCOPE_RE = re.compile(
-    r"\b(?:per\s+week|/week|weekly)\b|[أا]سبوعيا|في\s+ال[أا]سبوع(?!ين)|كل\s+[أا]سبوع(?!ين)|ال[أا]سبوعية|[أا]سبوعية",
+    r"\b(?:per\s+week|/week|weekly|(?:each|every)\s+week)\b"
+    r"|[أا]سبوعيا|في\s+ال[أا]سبوع(?!ين)|كل\s+[أا]سبوع(?!ين)|ال[أا]سبوعية|[أا]سبوعية",
     re.IGNORECASE,
 )
 _NON_WEEKLY_PERIOD_RE = re.compile(
-    r"\b(?:per\s+month|/month|monthly|this\s+month|per\s+year|/year|yearly|annually)\b|شهريا|في\s+الشهر|سنويا|في\s+السنة",
+    r"\b(?:per\s+month|/month|monthly|this\s+month|a\s+month|(?:each|every)\s+month"
+    r"|per\s+year|/year|yearly|annually|a\s+year|(?:each|every)\s+year"
+    r"|a\s+fortnight|fortnightly|(?:each|every)\s+fortnight)\b"
+    r"|شهريا|في\s+الشهر|سنويا|في\s+السنة",
+    re.IGNORECASE,
+)
+# Whole-line plain Hinglish shapes only; anything extra stays "cannot verify".
+_HINGLISH_DAILY_HOURS_RE = re.compile(
+    r"(?:duty\s+)?(?:roz|har\s+din)\s+(\d+(?:\.\d+)?)\s*ghante(?:\s+(?:duty|kaam))?",
+    re.IGNORECASE,
+)
+_HINGLISH_WEEKLY_DAYS_OFF_RE = re.compile(
+    r"(?:hafte\s+mein|har\s+hafte)\s+(\d+)\s+(?:din\s+)?chutti(?:\s+(?:hai|milegi))?",
     re.IGNORECASE,
 )
 _PROMISE_DUTY_HOUR_RE = re.compile(
@@ -566,6 +579,14 @@ def _normalize_license_for_compare(value: str) -> str:
     return re.sub(r"[\s\-/]+", "", normalized).upper()
 
 
+def _normalize_job_title_for_compare(value: str) -> str:
+    """Fold only spelling/punctuation differences like 'AC' vs 'A/C' / 'A.C.'."""
+    title = re.sub(r"\s+", " ", normalize_arabic_digits(value).strip().lower()).rstrip(".")
+    title = re.sub(r"\ba\s*/\s*c(?=\s|$)", "ac", title)
+    title = re.sub(r"\ba\.\s*c\.?(?=\s|$)", "ac", title)
+    return re.sub(r"\s+", " ", title).strip()
+
+
 def _extract_fee_numbers_in_quote(norm_quote: str) -> list[int | float]:
     """Extract numeric, Hinglish, Devanagari, and English word amounts from a fee quote."""
     nums = list(extract_promise_numbers(norm_quote))
@@ -727,9 +748,11 @@ def _numeric_matches_quote(
     quote: str,
     *,
     promise_mode: bool = False,
+    source_text_corpus: str | None = None,
 ) -> bool:
     """Verify extracted number binds to the requested term/unit in the quote and respects bounds."""
     norm_quote = _strip_clause_markers(clean_quote(quote))
+    trimmed_quote = clean_quote(quote).strip().rstrip(".।!").strip()
 
     if fact_name == "daily_hours":
         has_daily = bool(_DAILY_SCOPE_RE.search(norm_quote))
@@ -745,6 +768,11 @@ def _numeric_matches_quote(
         if norm_unit in (None, "hours/day"):
             if not (0 < parsed <= 24) or (has_weekly and not has_daily):
                 return False
+            hinglish_match = _HINGLISH_DAILY_HOURS_RE.fullmatch(trimmed_quote)
+            if hinglish_match is not None:
+                if source_text_corpus is not None and not _quote_is_whole_clause_in_corpus(quote, source_text_corpus):
+                    return False
+                return float(hinglish_match.group(1)) == parsed
             if promise_mode and not has_non_daily_period:
                 duty_nums = _matched_numbers(_PROMISE_DUTY_HOUR_RE, norm_quote)
                 if parsed in duty_nums:
@@ -758,6 +786,12 @@ def _numeric_matches_quote(
     if fact_name == "days_off":
         if not (0 <= parsed <= 7):
             return False
+        if norm_unit in (None, "days/week"):
+            hinglish_match = _HINGLISH_WEEKLY_DAYS_OFF_RE.fullmatch(trimmed_quote)
+            if hinglish_match is not None:
+                if source_text_corpus is not None and not _quote_is_whole_clause_in_corpus(quote, source_text_corpus):
+                    return False
+                return float(hinglish_match.group(1)) == parsed
         has_weekly = bool(_WEEKLY_SCOPE_RE.search(norm_quote))
         has_non_weekly = bool(_NON_WEEKLY_PERIOD_RE.search(norm_quote))
         if not has_weekly or has_non_weekly:
@@ -1019,7 +1053,7 @@ def _ground_extraction(
             if approx_val is not None:
                 num = parse_number(approx_val.split(" ", 1)[1])
                 if num is None or not _QUOTE_APPROX_RE.search(norm_quote) or not _numeric_matches_quote(
-                    raw.fact, num, norm_unit, quote, promise_mode=True
+                    raw.fact, num, norm_unit, quote, promise_mode=True, source_text_corpus=source_text_corpus
                 ):
                     return RawFactExtraction(
                         fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
@@ -1061,7 +1095,9 @@ def _ground_extraction(
                         fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
                     )
 
-            if not _numeric_matches_quote(raw.fact, parsed, norm_unit, quote, promise_mode=True):
+            if not _numeric_matches_quote(
+                raw.fact, parsed, norm_unit, quote, promise_mode=True, source_text_corpus=source_text_corpus
+            ):
                 return RawFactExtraction(
                     fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
                 )
@@ -1077,7 +1113,9 @@ def _ground_extraction(
                     source_text=quote,
                     page=raw.page,
                 )
-            if not _numeric_matches_quote(raw.fact, parsed, norm_unit, quote, promise_mode=False):
+            if not _numeric_matches_quote(
+                raw.fact, parsed, norm_unit, quote, promise_mode=False, source_text_corpus=source_text_corpus
+            ):
                 # Review fix #4 + Codex review: require verbatim quote number (or explicit working-days/week for days_off).
                 return RawFactExtraction(
                     fact=raw.fact,
@@ -1168,6 +1206,9 @@ def _values_match(fact_name: str, val_a: FactValue, unit_a: str | None, val_b: F
         if val_a != val_b:
             return False
         return (unit_a or "").strip().upper() == (unit_b or "").strip().upper()
+
+    if fact_name == "job_title" and isinstance(val_a, str) and isinstance(val_b, str):
+        return _normalize_job_title_for_compare(val_a) == _normalize_job_title_for_compare(val_b)
 
     if isinstance(val_a, str) and isinstance(val_b, str):
         return val_a.strip().lower() == val_b.strip().lower()

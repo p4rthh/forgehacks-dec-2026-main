@@ -522,7 +522,22 @@ def normalize_unit(unit: str | None) -> str | None:
         return "hours/day"
     if lowered in {"hours/week", "hours per week", "h/week"}:
         return "hours/week"
-    if lowered in {"days/week", "day/week", "days off/week", "day off/week", "days per week"}:
+    if lowered in {
+        "days/week",
+        "day/week",
+        "days off/week",
+        "day off/week",
+        "days per week",
+        "day per week",
+        "days off per week",
+        "day off per week",
+        "days off each week",
+        "day off each week",
+        "days each week",
+        "day each week",
+        "days off every week",
+        "day off every week",
+    }:
         return "days/week"
     if lowered in {"working days/week", "workdays/week", "working days per week"}:
         return "working days/week"
