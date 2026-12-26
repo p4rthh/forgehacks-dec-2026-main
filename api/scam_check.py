@@ -1226,15 +1226,28 @@ def translate_to_english(*, text: str | None = None, image: bytes | None = None,
     return _read_text_reply(_adaption_request([{"type": "text", "text": f"{instruction}\n\nMessage:\n{safe}"}]), safe)
 
 
+def _kariaa_api_key() -> str | None:
+    """Optional Kariaa key for higher search limits; absent means unkeyed access as before."""
+    from reader.env import get_backend_api_key
+
+    try:
+        return get_backend_api_key("KARIAA_API_KEY")
+    except RuntimeError:
+        return None
+
+
 def _json_rpc(
     payload: dict[str, object], *, session_id: str | None = None, allow_empty: bool = False,
+    timeout: float = KARIAA_TIMEOUT_SECONDS,
 ) -> tuple[dict[str, object], str | None]:
     headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
     if session_id:
         headers["Mcp-Session-Id"] = session_id
+    if key := _kariaa_api_key():
+        headers["Authorization"] = f"Bearer {key}"
     request = Request(KARIAA_URL, data=json.dumps(payload).encode("utf-8"), method="POST", headers=headers)
     try:
-        with urlopen(request, timeout=KARIAA_TIMEOUT_SECONDS) as response:
+        with urlopen(request, timeout=timeout) as response:
             raw = response.read(1_000_000).decode("utf-8")
             next_session = response.headers.get("Mcp-Session-Id")
     except (OSError, HTTPException, ValueError) as exc:

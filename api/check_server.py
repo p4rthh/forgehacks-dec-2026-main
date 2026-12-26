@@ -1036,6 +1036,7 @@ def _startup_line(
         "daily_brief_limit": limits.briefs.limit if limits.briefs else "none",
         "gemini_key": _key_set("GEMINI_API_KEY"),
         "adaption_key": _key_set("ADAPTION_API_KEY"),
+        "kariaa_key": _key_set("KARIAA_API_KEY"),
     }
     host, port = address
     return f"check service on {host}:{port}: " + " ".join(f"{name}={value}" for name, value in fields.items())
