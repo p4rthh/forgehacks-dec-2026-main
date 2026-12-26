@@ -117,7 +117,7 @@ _DURATION_MARKER_RE = re.compile(
 
 _HOUR_VALUE_RE = re.compile(
     r"(?:"
-    r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h(?:/|\b)|(?:ghante|ghanta)\b|ساعات|ساعة|घंटे|घंटा)"
+    r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h(?:/|\b)|ساعات|ساعة|घंटे|घंटा)"
     r"|(?:hours?|daily\s+hours?|weekly\s+hours?|ساعات\s+العمل(?:\s+اليومية|\s+الأسبوعية)?)\s*[:\-]?\s*(\d+(?:\.\d+)?)"
     r")",
     re.IGNORECASE,
@@ -139,7 +139,7 @@ _WORKING_DAYS_PER_WEEK_RE = re.compile(
 # Direct days-off / rest phrases only (never bare "N days/week"). Requires weekly scope via _WEEKLY_SCOPE_RE.
 _DAYS_OFF_RE = re.compile(
     r"(?:"
-    r"(\d+)\s*(?:days?\s+off|rest\s+days?|day(?:s)?\s+off/week|days?\s+off\s+per\s+week|(?:din\s+(?:ki\s+)?)?chh?utt(?:i|iyan|iyaan)\b|يوم\s+(?:إجازة|راحة)|أيام\s+(?:إجازة|راحة))"
+    r"(\d+)\s*(?:days?\s+off|rest\s+days?|day(?:s)?\s+off/week|days?\s+off\s+per\s+week|يوم\s+(?:إجازة|راحة)|أيام\s+(?:إجازة|راحة))"
     r"|(?:days?\s+off|weekly\s+rest|الراحة\s+ال[أا]سبوعية|الإجازة\s+ال[أا]سبوعية)\s*[:\-]?\s*(\d+)"
     r")",
     re.IGNORECASE,
@@ -189,11 +189,11 @@ _JOINED_DURATIONS_RE = re.compile(
     r"[\s\-–—/,،+&]*(?:(?:to|or|and|plus|se)\b|से|या|और|إلى|الى|أو|او|حتى|و)?[\s\-–—/,،]*"
 )
 # A minimum rest period is not working time.
-_REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|\baa?ram\b|आराम", re.IGNORECASE)
+_REST_WORDS_RE = re.compile(r"راحة|استراحة|\brest\b|\bbreak\b|आराम", re.IGNORECASE)
 # "صاحب العمل" (employer) and "عقد العمل" (employment contract) do not describe working time.
 _NOT_WORKING_TIME_RE = re.compile(r"(?:صاحب|جهة|رب|عقد|مكتب|وزارة|قانون|نظام|من)\s+(?:ال)?عمل|\bfrom\s+work\b")
 _WORK_WORDS_RE = re.compile(
-    r"عمل|دوام|وردية|نوبة|\bwork(?:ing)?\b|\bduty\b|\bshift\b|\bkaam\b|काम|ड्यूटी|शिफ्ट", re.IGNORECASE
+    r"عمل|دوام|وردية|نوبة|\bwork(?:ing)?\b|\bduty\b|\bshift\b|काम|ड्यूटी|शिफ्ट", re.IGNORECASE
 )
 # Only words about hiring the worker count as naming who pays the recruitment fee.
 _RECRUITMENT_WORDS_RE = re.compile(
@@ -287,19 +287,28 @@ def _matched_numbers(pattern: re.Pattern[str], text: str) -> list[int | float]:
 
 
 _DAILY_SCOPE_RE = re.compile(
-    r"\b(?:per\s+day|/day|daily|roz|roj|har\s+din|har\s+roz)\b|يوميا|في\s+اليوم|اليومية|रोज़|रोज|प्रतिदिन",
+    r"\b(?:per\s+day|/day|daily)\b|يوميا|في\s+اليوم|اليومية|रोज़|रोज|प्रतिदिन",
     re.IGNORECASE,
 )
 _WEEKLY_SCOPE_RE = re.compile(
-    r"\b(?:per\s+week|/week|weekly|(?:each|every)\s+week|haft(?:e|a)\s+(?:mein|me|ko)|har\s+hafte)\b"
+    r"\b(?:per\s+week|/week|weekly|(?:each|every)\s+week)\b"
     r"|[أا]سبوعيا|في\s+ال[أا]سبوع(?!ين)|كل\s+[أا]سبوع(?!ين)|ال[أا]سبوعية|[أا]سبوعية",
     re.IGNORECASE,
 )
 _NON_WEEKLY_PERIOD_RE = re.compile(
-    r"\b(?:per\s+month|/month|monthly|this\s+month|(?:each|every)\s+month|per\s+year|/year|yearly|annually|(?:each|every)\s+year"
-    r"|mahin(?:e|a)\s+(?:mein|me|ko)|har\s+mahin(?:e|a)|saal\s+(?:mein|me|ko)|har\s+saal"
-    r"|(?:\d+|do|two|teen|three|char|four)\s+haft(?:e|a|on))\b"
-    r"|हर\s+महीने|महीने\s+में|हर\s+साल|साल\s+में|شهريا|في\s+الشهر|سنويا|في\s+السنة",
+    r"\b(?:per\s+month|/month|monthly|this\s+month|a\s+month|(?:each|every)\s+month"
+    r"|per\s+year|/year|yearly|annually|a\s+year|(?:each|every)\s+year"
+    r"|a\s+fortnight|fortnightly|(?:each|every)\s+fortnight)\b"
+    r"|شهريا|في\s+الشهر|سنويا|في\s+السنة",
+    re.IGNORECASE,
+)
+# Whole-line plain Hinglish shapes only; anything extra stays "cannot verify".
+_HINGLISH_DAILY_HOURS_RE = re.compile(
+    r"(?:duty\s+)?(?:roz|har\s+din)\s+(\d+(?:\.\d+)?)\s*ghante(?:\s+(?:duty|kaam))?",
+    re.IGNORECASE,
+)
+_HINGLISH_WEEKLY_DAYS_OFF_RE = re.compile(
+    r"(?:hafte\s+mein|har\s+hafte)\s+(\d+)\s+(?:din\s+)?chutti(?:\s+(?:hai|milegi))?",
     re.IGNORECASE,
 )
 _PROMISE_DUTY_HOUR_RE = re.compile(
@@ -739,9 +748,11 @@ def _numeric_matches_quote(
     quote: str,
     *,
     promise_mode: bool = False,
+    source_text_corpus: str | None = None,
 ) -> bool:
     """Verify extracted number binds to the requested term/unit in the quote and respects bounds."""
     norm_quote = _strip_clause_markers(clean_quote(quote))
+    trimmed_quote = clean_quote(quote).strip().rstrip(".।!").strip()
 
     if fact_name == "daily_hours":
         has_daily = bool(_DAILY_SCOPE_RE.search(norm_quote))
@@ -757,6 +768,11 @@ def _numeric_matches_quote(
         if norm_unit in (None, "hours/day"):
             if not (0 < parsed <= 24) or (has_weekly and not has_daily):
                 return False
+            hinglish_match = _HINGLISH_DAILY_HOURS_RE.fullmatch(trimmed_quote)
+            if hinglish_match is not None:
+                if source_text_corpus is not None and not _quote_is_whole_clause_in_corpus(quote, source_text_corpus):
+                    return False
+                return float(hinglish_match.group(1)) == parsed
             if promise_mode and not has_non_daily_period:
                 duty_nums = _matched_numbers(_PROMISE_DUTY_HOUR_RE, norm_quote)
                 if parsed in duty_nums:
@@ -770,6 +786,12 @@ def _numeric_matches_quote(
     if fact_name == "days_off":
         if not (0 <= parsed <= 7):
             return False
+        if norm_unit in (None, "days/week"):
+            hinglish_match = _HINGLISH_WEEKLY_DAYS_OFF_RE.fullmatch(trimmed_quote)
+            if hinglish_match is not None:
+                if source_text_corpus is not None and not _quote_is_whole_clause_in_corpus(quote, source_text_corpus):
+                    return False
+                return float(hinglish_match.group(1)) == parsed
         has_weekly = bool(_WEEKLY_SCOPE_RE.search(norm_quote))
         has_non_weekly = bool(_NON_WEEKLY_PERIOD_RE.search(norm_quote))
         if not has_weekly or has_non_weekly:
@@ -1031,7 +1053,7 @@ def _ground_extraction(
             if approx_val is not None:
                 num = parse_number(approx_val.split(" ", 1)[1])
                 if num is None or not _QUOTE_APPROX_RE.search(norm_quote) or not _numeric_matches_quote(
-                    raw.fact, num, norm_unit, quote, promise_mode=True
+                    raw.fact, num, norm_unit, quote, promise_mode=True, source_text_corpus=source_text_corpus
                 ):
                     return RawFactExtraction(
                         fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
@@ -1073,7 +1095,9 @@ def _ground_extraction(
                         fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
                     )
 
-            if not _numeric_matches_quote(raw.fact, parsed, norm_unit, quote, promise_mode=True):
+            if not _numeric_matches_quote(
+                raw.fact, parsed, norm_unit, quote, promise_mode=True, source_text_corpus=source_text_corpus
+            ):
                 return RawFactExtraction(
                     fact=raw.fact, status="cannot_verify", value=None, unit=norm_unit, source_text=quote, page=raw.page
                 )
@@ -1089,7 +1113,9 @@ def _ground_extraction(
                     source_text=quote,
                     page=raw.page,
                 )
-            if not _numeric_matches_quote(raw.fact, parsed, norm_unit, quote, promise_mode=False):
+            if not _numeric_matches_quote(
+                raw.fact, parsed, norm_unit, quote, promise_mode=False, source_text_corpus=source_text_corpus
+            ):
                 # Review fix #4 + Codex review: require verbatim quote number (or explicit working-days/week for days_off).
                 return RawFactExtraction(
                     fact=raw.fact,
