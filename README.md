@@ -137,7 +137,7 @@ It was not online, and had no accounts, no way to save a case in the app and no 
 - **Similar jobs:** pay advertised for the same job, through Kariaa
 - **Accounts:** sign-in, saved cases and sharing with a support group, through Momen
 - **Support groups:** a draft brief that a helper edits and approves
-- **Next steps:** what to ask for when an answer is "Cannot verify" (built, but not switched on for the live site)
+- **Next steps:** what to ask for when an answer is "Cannot verify" (built, but not switched on or shown on the live site)
 - **Uploads:** more photo types, longer PDFs, and a clear message when a file cannot be read
 - **A live service:** hosting, limits, privacy and safety checks
 - **Design:** every screen redone, with the fox detective
