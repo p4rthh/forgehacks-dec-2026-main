@@ -36,7 +36,7 @@ class StartupLineTests(unittest.TestCase):
             "on 0.0.0.0:8766:", "checks=live", "message_check=live", "job_market=live", "agent=off",
             "origins=https://invented.example", "client_ip_header=X-Real-IP", "visitor_limit=60",
             "max_checks=3", "upload_mb=80", "daily_live_limit=125", "daily_brief_limit=25",
-            "gemini_key=no", "adaption_key=no",
+            "gemini_key=no", "adaption_key=no", "kariaa_key=no",
         ):
             self.assertIn(part, line)
         self.assertNotIn("\n", line)
@@ -49,7 +49,7 @@ class StartupLineTests(unittest.TestCase):
 
     def test_a_key_is_said_to_be_set_and_never_shown(self):
         line = self.line({}, key=lambda name: "invented-secret-value")
-        self.assertIn("gemini_key=yes adaption_key=yes", line)
+        self.assertIn("gemini_key=yes adaption_key=yes kariaa_key=yes", line)
         self.assertNotIn("invented-secret-value", line)
 
 

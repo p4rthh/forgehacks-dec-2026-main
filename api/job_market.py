@@ -22,12 +22,16 @@ from typing import Callable
 from urllib.parse import urlsplit
 
 # The Kariaa protocol code belongs to the message check; there is no second copy.
-from api.scam_check import MAX_KARIAA_TEXT, MIN_KARIAA_TEXT, UpstreamUnavailable, _json_rpc, check_kariaa
+from api.scam_check import (
+    KARIAA_TIMEOUT_SECONDS, MAX_KARIAA_TEXT, MIN_KARIAA_TEXT, _MISSING_INFORMATION,
+    UpstreamUnavailable, _json_rpc, check_kariaa,
+)
 from engine.compare import normalized_job_title
 
 JOB_MARKET_PATH = "/api/job-market"
 MAX_REQUEST_BYTES = 4 * 1024
-TIMEOUT_SECONDS = 20
+SEARCH_TIMEOUT_SECONDS = 25
+TIMEOUT_SECONDS = 45
 MAX_KARIAA_CALLS = 4
 MAX_JOBS = 5
 SEARCH_LIMIT = 20
@@ -331,12 +335,18 @@ def select_jobs(query: Query, results: list) -> tuple[list[dict], int]:
 
 
 def kariaa_tool(name: str, arguments: dict) -> dict:
+    timeout = SEARCH_TIMEOUT_SECONDS if name == "search_jobs" else KARIAA_TIMEOUT_SECONDS
     response, _ = _json_rpc({
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": {"name": name, "arguments": arguments},
-    })
+    }, timeout=timeout)
     result = response.get("result")
-    if not isinstance(result, dict) or result.get("isError") or not isinstance(result.get("structuredContent"), dict):
+    if (
+        "error" in response
+        or not isinstance(result, dict)
+        or result.get("isError")
+        or not isinstance(result.get("structuredContent"), dict)
+    ):
         raise UpstreamUnavailable
     return result["structuredContent"]
 
@@ -392,12 +402,13 @@ class JobMarket:
             return not_checked
         signals = self.check_post(description)
         flat = " ".join(description.split()).casefold()
+        warning_signals = [signal for signal in signals if signal.code not in _MISSING_INFORMATION]
         signs = [
             {"code": signal.code, "quote": signal.evidence}
-            for signal in signals
+            for signal in warning_signals
             if signal.evidence.strip() and " ".join(signal.evidence.split()).casefold() in flat
         ]
-        if signals and not signs:
+        if warning_signals and not signs:
             raise UpstreamUnavailable  # a sign we cannot quote is neither shown nor called clean
         return {"status": "signs_found" if signs else "no_signs_found", "signs": signs}
 

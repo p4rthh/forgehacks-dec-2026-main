@@ -14,16 +14,19 @@ from urllib.request import Request, urlopen
 from api.check_server import DEFAULT_ORIGIN, CheckServer
 from api.job_market import (
     JOB_MARKET_PATH,
+    SEARCH_TIMEOUT_SECONDS,
+    TIMEOUT_SECONDS,
     JobMarket,
     JobMarketInputError,
     Query,
     compare_pay,
+    kariaa_tool,
     parse_request,
     same_job,
     select_jobs,
 )
 from api.reading_service import configured_readers
-from api.scam_check import KariaaSignal, UpstreamUnavailable
+from api.scam_check import KARIAA_TIMEOUT_SECONDS, KariaaSignal, UpstreamUnavailable, _json_rpc
 
 
 def _json_bytes(payload: object) -> bytes:
@@ -520,6 +523,115 @@ class JobMarketFlowAndEndpointTests(unittest.TestCase):
             self.assertEqual(payload["pay"]["status"], "not_enough_data")
             self.assertEqual(payload["pay"]["reason"], "consent_needed")
             self.assertIn("nothing_sent", [n["code"] for n in payload["notices"]])
+
+    def test_search_jobs_uses_longer_timeout_and_kariaa_key_header(self) -> None:
+        self.assertEqual(KARIAA_TIMEOUT_SECONDS, 5)
+        self.assertGreaterEqual(SEARCH_TIMEOUT_SECONDS, 20)
+        self.assertGreater(TIMEOUT_SECONDS, SEARCH_TIMEOUT_SECONDS)
+
+        seen_calls: list[tuple[str, float]] = []
+
+        def fake_rpc(payload: dict, *, session_id=None, allow_empty=False, timeout=KARIAA_TIMEOUT_SECONDS):
+            seen_calls.append((payload["params"]["name"], timeout))
+            return ({"result": {"structuredContent": {"jobs": []}}}, None)
+
+        with patch("api.job_market._json_rpc", side_effect=fake_rpc):
+            kariaa_tool("search_jobs", {"role": "Driver", "location": "Dubai, United Arab Emirates", "limit": 20})
+            kariaa_tool("estimate_pay", {"role": "Driver", "location": "Dubai, United Arab Emirates"})
+            kariaa_tool("get_job", {"job_id": "j1"})
+        self.assertEqual(seen_calls, [
+            ("search_jobs", SEARCH_TIMEOUT_SECONDS),
+            ("estimate_pay", KARIAA_TIMEOUT_SECONDS),
+            ("get_job", KARIAA_TIMEOUT_SECONDS),
+        ])
+
+        class FakeReply:
+            headers: dict[str, str] = {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _limit: int = -1) -> bytes:
+                return b'{"result":{"structuredContent":{"jobs":[]}}}'
+
+        sent_headers: list[tuple[dict[str, str], float]] = []
+
+        def fake_urlopen(req: Request, timeout: float):
+            sent_headers.append(({k.lower(): v for k, v in req.header_items()}, timeout))
+            return FakeReply()
+
+        with patch("reader.env.get_backend_api_key", return_value="kra_invented_test_key"), \
+                patch("api.scam_check.urlopen", side_effect=fake_urlopen):
+            _json_rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "search_jobs", "arguments": {}}}, timeout=SEARCH_TIMEOUT_SECONDS)
+        self.assertEqual(sent_headers[-1][0].get("authorization"), "Bearer kra_invented_test_key")
+        self.assertEqual(sent_headers[-1][1], SEARCH_TIMEOUT_SECONDS)
+
+        def no_key(_name: str) -> str:
+            raise RuntimeError("Missing backend API key")
+
+        with patch("reader.env.get_backend_api_key", side_effect=no_key), \
+                patch("api.scam_check.urlopen", side_effect=fake_urlopen):
+            _json_rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "estimate_pay", "arguments": {}}})
+        self.assertNotIn("authorization", sent_headers[-1][0])
+        self.assertEqual(sent_headers[-1][1], KARIAA_TIMEOUT_SECONDS)
+
+    def test_search_limit_is_not_retried_and_returns_could_not_check(self) -> None:
+        calls: list[dict] = []
+
+        def fake_rpc(payload: dict, *, session_id=None, allow_empty=False, timeout=KARIAA_TIMEOUT_SECONDS):
+            calls.append(payload)
+            return ({"result": {"isError": True, "structuredContent": {"error": "search_limit", "message": "Search limit reached (10 an hour without a key)"}}}, None)
+
+        market = JobMarket(call=kariaa_tool, check_post=lambda _text: [])
+        try:
+            with patch("api.job_market._json_rpc", side_effect=fake_rpc):
+                res = market.lookup(_json_bytes({"job_title": "Driver", "country": "AE", "consent": True}), "application/json")
+        finally:
+            market.close()
+        # Exactly one estimate_pay call and one search_jobs call — no retry on search_limit.
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(res["pay"]["status"], "could_not_check")
+        self.assertEqual(res["jobs"]["status"], "could_not_check")
+
+    def test_no_company_named_alone_is_not_could_not_check(self) -> None:
+        def fake_call(name: str, args: dict) -> dict:
+            if name == "estimate_pay":
+                return {"postings": 0, "examples": []}
+            if name == "search_jobs":
+                return {
+                    "more_pending": False,
+                    "jobs": [
+                        {
+                            "job_id": "j-missing-co", "title": "Driver", "company": None,
+                            "location": "Dubai, UAE", "url": "https://example.com/j-missing-co", "posted": "2026-12-01",
+                        },
+                        {
+                            "job_id": "j-unquoted-sign", "title": "Driver", "company": "Invented Co",
+                            "location": "Dubai, UAE", "url": "https://example.com/j-unquoted-sign", "posted": "2026-12-01",
+                        },
+                    ],
+                }
+            return {"description": "Driver role in Dubai with standard hours and monthly salary paid by bank transfer."}
+
+        def fake_check_post(_text: str) -> list[KariaaSignal]:
+            nonlocal call_idx
+            call_idx += 1
+            if call_idx == 1:
+                return [KariaaSignal("no_company_named", "low", "")]
+            return [KariaaSignal("upfront_fee", "high", "line not present in description")]
+
+        call_idx = 0
+        market = JobMarket(call=fake_call, check_post=fake_check_post)
+        try:
+            res = market.lookup(_json_bytes({"job_title": "Driver", "country": "AE", "consent": True}), "application/json")
+        finally:
+            market.close()
+        self.assertEqual(res["jobs"]["items"][0]["post_check"], {"status": "no_signs_found", "signs": []})
+        # A real warning sign without a quoted line still fails safe to could_not_check.
+        self.assertEqual(res["jobs"]["items"][1]["post_check"], {"status": "could_not_check", "signs": []})
 
 
 if __name__ == "__main__":

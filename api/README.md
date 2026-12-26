@@ -197,6 +197,7 @@ At start the service prints one line: live or fixture for each part, the allowed
 | `SAMEDEAL_BACKUP_READERS` | not set | `1` lets the backup pair read a document when Gemini is down (see Live readers) |
 | `SAMEDEAL_SOURCES_DATASET_ID` | not set | Adaption dataset of the official passages, for the case brief's hosted search |
 | `SAMEDEAL_CLIENT_IP_HEADER` | not set | The one header the host's proxy writes the visitor's address in |
+| `KARIAA_API_KEY` | not set | Optional Kariaa API key (`kra_…`), sent as `Authorization: Bearer` to avoid the 10-searches/hour unkeyed limit on `search_jobs`; never logged or returned |
 
 - **Set `SAMEDEAL_CLIENT_IP_HEADER` behind a proxy.** Without it every visitor appears to have the proxy's address and shares one limit. Name only a header the host's own documentation says its proxy writes (Railway: `X-Real-IP`). Only the last entry is read. Never set it when the service is reachable without that proxy, because a sender could then type any address.
 - **The daily limit counts** a contract check that reaches a reader, a message check with consent, and a job-market lookup that sends a title (model-written case briefs have their own count). It does not count refused uploads, cached readings or fixture mode. A check that fails at the provider still counts.
