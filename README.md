@@ -147,7 +147,7 @@ It was not online, and had no accounts, no way to save a case in the app and no 
 
 Demo: https://samedeal.vercel.app
 
-**To be added:** video link.
+**Video:** https://youtu.be/_puciGhMn7g (2:54, narrated with AI-generated voices)
 
 ## Credit
 

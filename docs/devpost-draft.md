@@ -6,7 +6,7 @@
 
 - **Try it:** https://samedeal.vercel.app (press "Try an example")
 - **Code:** https://github.com/p4rthh/forgehacks-dec-2026-main
-- **Video:** **To be added.**
+- **Video:** https://youtu.be/_puciGhMn7g
 
 ## The problem
 
